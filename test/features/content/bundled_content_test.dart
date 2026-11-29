@@ -59,6 +59,16 @@ void main() {
         'http_api',
         'git',
         'testing',
+        'realtime',
+        'firebase',
+        'maps',
+        'push',
+        'aws',
+        'docker',
+        'cicd',
+        'graphql',
+        'redis',
+        'message_queue',
       ],
     );
   });

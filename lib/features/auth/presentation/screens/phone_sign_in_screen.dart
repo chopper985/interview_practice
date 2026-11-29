@@ -14,8 +14,8 @@ import 'package:interview_practice/core/utils/sizer/design_size.dart';
 import 'package:interview_practice/features/auth/presentation/cubit/sign_in_cubit.dart';
 import 'package:interview_practice/features/auth/presentation/extensions/auth_failure_message.dart';
 import 'package:interview_practice/features/auth/presentation/widgets/auth_button.dart';
-import 'package:interview_practice/features/profile/presentation/widgets/profile_form_fields.dart';
 import 'package:interview_practice/features/auth/presentation/widgets/guest_data_dialog.dart';
+import 'package:interview_practice/features/profile/presentation/widgets/profile_form_fields.dart';
 
 /// Phone number, then the 6-digit SMS code. Pops `true` once signed in.
 class PhoneSignInScreen extends StatelessWidget {
@@ -26,44 +26,44 @@ class PhoneSignInScreen extends StatelessWidget {
     final cubit = context.read<SignInCubit>();
     return GuestDataListener(
       child: BlocConsumer<SignInCubit, SignInState>(
-      listenWhen: (previous, current) => !previous.done && current.done,
-      listener: (context, _) => context.pop(true),
-      builder: (context, state) => PopScope(
-        canPop: state.step == SignInStep.phone,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) cubit.editPhone();
-        },
-        child: Scaffold(
-          backgroundColor: AppPalette.surface,
-          body: SafeArea(
-            child: ListView(
-              padding: EdgeInsets.fromLTRB(16.dsp, 8.dsp, 16.dsp, 24.dsp),
-              children: [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: IconButton(
-                    tooltip:
-                        MaterialLocalizations.of(context).backButtonTooltip,
-                    onPressed: () => state.step == SignInStep.code
-                        ? cubit.editPhone()
-                        : context.pop(false),
-                    icon: Icon(
-                      Icons.arrow_back,
-                      size: 20.dsp,
-                      color: AppPalette.onSurface,
+        listenWhen: (previous, current) => !previous.done && current.done,
+        listener: (context, _) => context.pop(true),
+        builder: (context, state) => PopScope(
+          canPop: state.step == SignInStep.phone,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) cubit.editPhone();
+          },
+          child: Scaffold(
+            backgroundColor: AppPalette.surface,
+            body: SafeArea(
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(16.dsp, 8.dsp, 16.dsp, 24.dsp),
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: IconButton(
+                      tooltip:
+                          MaterialLocalizations.of(context).backButtonTooltip,
+                      onPressed: () => state.step == SignInStep.code
+                          ? cubit.editPhone()
+                          : context.pop(false),
+                      icon: Icon(
+                        Icons.arrow_back,
+                        size: 20.dsp,
+                        color: AppPalette.onSurface,
+                      ),
                     ),
                   ),
-                ),
-                SizedBox(height: 8.dsp),
-                if (state.step == SignInStep.phone)
-                  _PhoneStep(state: state)
-                else
-                  _CodeStep(state: state),
-              ],
+                  SizedBox(height: 8.dsp),
+                  if (state.step == SignInStep.phone)
+                    _PhoneStep(state: state)
+                  else
+                    _CodeStep(state: state),
+                ],
+              ),
             ),
           ),
         ),
-      ),
       ),
     );
   }

@@ -81,9 +81,9 @@ void main() {
         GetUserRoadmaps(graph.roadmaps),
         SuggestRoadmapLevel(graph.profiles),
         GetProfile(graph.profiles),
-        AddUserRoadmap(graph.roadmaps),
         GetPositions(graph.catalog),
         AddPositionRoadmap(graph.roadmaps, graph.catalog),
+        AddCustomRoadmap(graph.roadmaps),
       );
 
   group('Explore shows only the learner roadmaps', () {
@@ -259,7 +259,9 @@ void main() {
       cubit.selectTrack('go');
       expect((cubit.state as RoadmapPickerLoaded).selectedTrackId, 'dart');
 
-      cubit.selectLevel(QuestionLevel.junior);
+      cubit
+        ..selectMode(RoadmapPickerMode.language)
+        ..selectLevel(QuestionLevel.junior);
       await cubit.confirm();
       state = cubit.state as RoadmapPickerLoaded;
       expect(state.done, isTrue);
@@ -284,9 +286,42 @@ void main() {
       expect(state().visibleTracks, isEmpty);
 
       cubit
+        ..selectMode(RoadmapPickerMode.language)
         ..selectTrack('dart')
         ..selectLevel(QuestionLevel.fresher);
       expect(state().isExisting, isTrue);
+      await cubit.close();
+    });
+
+    test('a custom roadmap merges several tracks and keeps add-ons', () async {
+      await saveProfile(['dart']);
+      final cubit = newPicker();
+      await cubit.load();
+      cubit
+        ..selectMode(RoadmapPickerMode.language)
+        ..selectTrack('go')
+        ..selectLevel(QuestionLevel.junior);
+      // go is not available: still only dart.
+      expect((cubit.state as RoadmapPickerLoaded).selectedTrackIds, ['dart']);
+      await cubit.confirm();
+      expect(
+        graph.roadmaps.active?.id,
+        'dart:junior',
+        reason: 'one track without add-ons stays a language roadmap',
+      );
+
+      await graph.roadmaps.addCustom(
+        trackIds: ['dart', 'go'],
+        level: QuestionLevel.junior,
+        addonIds: ['firebase'],
+      );
+      final custom = graph.roadmaps.active!;
+      expect(custom.isCustom, isTrue);
+      expect(custom.id, 'custom:dart+go:junior');
+      expect(custom.addonIds, ['firebase']);
+
+      await graph.roadmaps.setAddons(custom.id, ['aws', 'aws']);
+      expect(graph.roadmaps.active!.addonIds, ['aws']);
       await cubit.close();
     });
   });
@@ -422,6 +457,7 @@ void main() {
       await saveProfile(['dart']);
       cubit = newPicker();
       await cubit.load();
+      cubit.selectMode(RoadmapPickerMode.language);
     });
     await pumpSmall(
       tester,

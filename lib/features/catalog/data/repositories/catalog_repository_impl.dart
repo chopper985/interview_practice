@@ -16,10 +16,12 @@ import 'package:interview_practice/features/catalog/domain/entities/track_detail
 import 'package:interview_practice/features/catalog/domain/entities/track_learning.dart';
 import 'package:interview_practice/features/catalog/domain/entities/track_not_found_failure.dart';
 import 'package:interview_practice/features/catalog/domain/entities/track_overview.dart';
+import 'package:interview_practice/features/catalog/domain/entities/user_roadmap.dart';
 import 'package:interview_practice/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:interview_practice/features/catalog/domain/repositories/saved_tracks_repository.dart';
 import 'package:interview_practice/features/catalog/domain/repositories/user_roadmaps_repository.dart';
 import 'package:interview_practice/features/content/domain/entities/content_catalog.dart';
+import 'package:interview_practice/features/content/domain/entities/localized_text.dart';
 import 'package:interview_practice/features/content/domain/entities/position.dart';
 import 'package:interview_practice/features/content/domain/entities/question.dart';
 import 'package:interview_practice/features/content/domain/entities/quiz_set.dart';
@@ -132,6 +134,7 @@ class CatalogRepositoryImpl implements CatalogRepository {
     String trackId, {
     QuestionLevel? maxLevel,
     String? positionId,
+    List<String>? topicIds,
   }) async {
     final result = await _contentRepository.loadCatalog();
     final catalog = result.value;
@@ -145,7 +148,8 @@ class CatalogRepositoryImpl implements CatalogRepository {
     bool included(QuestionLevel level) =>
         maxLevel == null || level.index <= maxLevel.index;
     bool forPosition(String topicId) =>
-        track.topicById(topicId)?.appliesTo(positionId) ?? true;
+        (topicIds == null || topicIds.contains(topicId)) &&
+        (track.topicById(topicId)?.appliesTo(positionId) ?? true);
     final questionIdsByTopic = _questionIdsByTopic(
       trackId,
       catalog,
@@ -196,25 +200,70 @@ class CatalogRepositoryImpl implements CatalogRepository {
   }
 
   @override
-  Future<Result<PositionDetail>> getPositionDetail(
-    String positionId,
-    String optionId,
-    QuestionLevel level,
-  ) async {
+  Future<Result<PositionDetail>> getRoadmapDetail(UserRoadmap roadmap) async {
     final result = await _contentRepository.loadCatalog();
     final catalog = result.value;
     if (catalog == null) return Result.failure(result.error!);
 
-    final position = catalog.positionById(positionId);
-    final option = position?.optionById(optionId);
-    if (position == null || option == null) {
-      return Result.failure(TrackNotFoundFailure('$positionId/$optionId'));
+    final level = roadmap.level;
+    final Position position;
+    final PositionOption option;
+    if (roadmap.isPosition) {
+      final found = catalog.positionById(roadmap.positionId!);
+      final foundOption = found?.optionById(roadmap.optionId ?? '');
+      if (found == null || foundOption == null) {
+        return Result.failure(TrackNotFoundFailure(roadmap.id));
+      }
+      position = found;
+      option = foundOption;
+    } else {
+      // A custom roadmap: the picked tracks as one option, no core tracks.
+      final tracks = [
+        for (final id in roadmap.trackIds)
+          if (catalog.trackById(id) case final track? when track.isAvailable)
+            track,
+      ];
+      if (tracks.isEmpty)
+        return Result.failure(TrackNotFoundFailure(roadmap.id));
+      final name = LocalizedText({
+        for (final language in const ['vi', 'en'])
+          language:
+              tracks.map((track) => track.name.resolve(language)).join(' + '),
+      });
+      option = PositionOption(
+        id: 'custom',
+        name: name,
+        trackIds: [for (final track in tracks) track.id],
+      );
+      position = Position(
+        id: customPositionId,
+        name: name,
+        options: [option],
+        coreTrackIds: const [],
+      );
+    }
+
+    List<String>? keptTopics(Track track) {
+      final topics = [
+        for (final topic in track.topics)
+          if (option.keepsTopic(track.id, topic.id) &&
+              topic.appliesTo(roadmap.isPosition ? position.id : null))
+            topic.id,
+      ];
+      return topics.length == track.topics.length ? null : topics;
     }
 
     final progress = await _progress();
-    final mockSetId = ContentCatalog.positionSetId(positionId, optionId, level);
+    final mockSetId = roadmap.isPosition
+        ? ContentCatalog.positionSetId(position.id, option.id, level)
+        : '';
     final mockSet =
         catalog.sets.where((set) => set.id == mockSetId).firstOrNull;
+    final addonTracks = [
+      for (final track in catalog.tracks)
+        if (track.isAddon && track.isAvailable) track,
+    ];
+    final suggested = option.addons.toSet();
     return Result.success(
       PositionDetail(
         position: position,
@@ -224,6 +273,13 @@ class CatalogRepositoryImpl implements CatalogRepository {
         mockSetId: mockSetId,
         mockQuestionIds: mockSet?.questionIds ?? const [],
         mockIsPremium: !(mockSet?.isFree ?? true),
+        roadmapId: roadmap.id,
+        isCustom: roadmap.isCustom,
+        suggestedAddonIds: suggested,
+        availableAddons: [
+          ...addonTracks.where((track) => suggested.contains(track.id)),
+          ...addonTracks.where((track) => !suggested.contains(track.id)),
+        ],
         tracks: [
           for (final trackId in position.trackIdsFor(option))
             if (catalog.trackById(trackId) case final track?)
@@ -233,11 +289,26 @@ class CatalogRepositoryImpl implements CatalogRepository {
                 progress,
                 level,
                 isMain: option.trackIds.contains(trackId),
+                topicIds: keptTopics(track),
+              ),
+          for (final addonId in roadmap.addonIds)
+            if (catalog.trackById(addonId) case final track?
+                when track.isAvailable)
+              _trackProgress(
+                track,
+                catalog,
+                progress,
+                level,
+                isMain: false,
+                isAddon: true,
               ),
         ],
       ),
     );
   }
+
+  /// Position id of the synthetic position describing a custom roadmap.
+  static const String customPositionId = 'custom';
 
   PositionTrackProgress _trackProgress(
     Track track,
@@ -245,15 +316,21 @@ class CatalogRepositoryImpl implements CatalogRepository {
     LearnerProgress progress,
     QuestionLevel level, {
     required bool isMain,
+    bool isAddon = false,
+    List<String>? topicIds,
   }) {
     final ids = [
       for (final question in catalog.questions)
-        if (question.trackId == track.id && question.level.index <= level.index)
+        if (question.trackId == track.id &&
+            question.level.index <= level.index &&
+            (topicIds == null || topicIds.contains(question.topicId)))
           question.id,
     ];
     return PositionTrackProgress(
       track: track,
       isMain: isMain,
+      isAddon: isAddon,
+      topicIds: topicIds,
       total: ids.length,
       answered: (progress.completion(ids) * ids.length).round(),
     );

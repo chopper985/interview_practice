@@ -1,0 +1,1328 @@
+{
+  "questions": [
+    {
+      "id": "maps.map_sdk.001",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "map_sdk",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong bản đồ dạng tile (Google Maps, Mapbox), khi tăng zoom level thêm 1 đơn vị thì điều gì xảy ra?",
+        "en": "In a tiled web map (Google Maps, Mapbox), what happens when the zoom level increases by 1?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Tỉ lệ bản đồ tăng gấp đôi; mỗi tile được chia thành 4 tile ở mức zoom mới",
+            "en": "The map scale doubles; each tile is split into 4 tiles at the new level"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tỉ lệ tăng thêm khoảng 10% và số tile cho cả thế giới tăng tuyến tính",
+            "en": "The scale grows by about 10% and the world tile count grows linearly"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Bán kính vùng hiển thị luôn giảm đúng 1 km, bất kể đang ở vĩ độ nào hay mức zoom hiện tại là bao nhiêu",
+            "en": "The visible radius shrinks by exactly 1 km, whatever the latitude or zoom"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chỉ độ nét ảnh thay đổi, còn vùng hiển thị giữ nguyên",
+            "en": "Only image sharpness changes; the visible area stays the same"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Ở zoom `z`, thế giới được chia thành `2^z × 2^z` tile, nên mỗi lần tăng một mức thì tỉ lệ gấp đôi và mỗi tile tách thành 4 tile con. Vì vậy số tile, chi phí tải và dung lượng cache offline tăng rất nhanh ở zoom cao. Khoảng cách thực mà một pixel biểu diễn còn phụ thuộc vĩ độ do phép chiếu Web Mercator.",
+        "en": "At zoom `z` the world is split into `2^z × 2^z` tiles, so each extra level doubles the scale and splits every tile into 4 children. That is why tile counts, download cost and offline cache size grow very quickly at high zoom. The real distance one pixel represents also depends on latitude because of the Web Mercator projection."
+      }
+    },
+    {
+      "id": "maps.map_sdk.002",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "map_sdk",
+      "level": "fresher",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Marker cho Hà Nội không hiện và console báo lỗi. Nguyên nhân là gì?",
+        "en": "The Hanoi marker never appears and the console shows an error. What is the cause?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "const hanoi = [21.0285, 105.8542]; // lat, lng\n\nnew mapboxgl.Marker()\n  .setLngLat(hanoi)\n  .addTo(map);"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`Marker` chỉ được tạo sau sự kiện `load` của map, nếu không sẽ luôn ném lỗi",
+            "en": "A `Marker` may only be created after the map `load` event, or it always throws"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Mapbox chỉ nhận tọa độ dạng object `{lat, lng}`, không nhận mảng",
+            "en": "Mapbox only accepts `{lat, lng}` objects, never arrays"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`setLngLat` nhận `[lng, lat]`, nên 105.85 bị hiểu là vĩ độ và vượt quá ±90",
+            "en": "`setLngLat` expects `[lng, lat]`, so 105.85 is read as a latitude beyond ±90"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Phải gọi `setPopup` trước khi gọi `addTo`",
+            "en": "`setPopup` must be called before `addTo`"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Mapbox GL JS, MapLibre và GeoJSON đều dùng thứ tự `[longitude, latitude]`, ngược với thói quen \"lat, lng\" của Google Maps. Ở đây 105.8542 bị đọc là vĩ độ nên `LngLat` ném lỗi `Invalid LngLat latitude value`. Nếu cả hai số đều nằm trong khoảng hợp lệ, marker sẽ âm thầm nằm sai chỗ và còn khó phát hiện hơn, nên hãy đặt tên rõ ràng hoặc dùng object `{ lng, lat }`.",
+        "en": "Mapbox GL JS, MapLibre and GeoJSON all use `[longitude, latitude]` order, the opposite of the Google Maps \"lat, lng\" habit. Here 105.8542 is read as the latitude, so `LngLat` throws `Invalid LngLat latitude value`. If both numbers happened to be in range, the marker would silently land in the wrong place, which is even harder to spot, so name values clearly or pass a `{ lng, lat }` object."
+      }
+    },
+    {
+      "id": "maps.map_sdk.003",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "map_sdk",
+      "level": "fresher",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Giải thích các thuộc tính của camera trên map SDK (target, zoom, bearing, tilt) và cách đưa camera về vừa khít một tuyến đường.",
+        "en": "Explain the map camera properties (target, zoom, bearing, tilt) and how to fit the camera to a route."
+      },
+      "keyPoints": [
+        {
+          "vi": "`target`: tọa độ ở tâm màn hình; `zoom`: mức phóng to",
+          "en": "`target`: the coordinate at the screen centre; `zoom`: the magnification level"
+        },
+        {
+          "vi": "`bearing`: góc xoay so với hướng Bắc; `tilt`/pitch: góc nghiêng 3D",
+          "en": "`bearing`: rotation relative to north; `tilt`/pitch: the 3D viewing angle"
+        },
+        {
+          "vi": "`move` đổi camera tức thì, `animate` chuyển động mượt và có thể bị cử chỉ của user ngắt",
+          "en": "`move` changes the camera instantly; `animate` transitions smoothly and can be interrupted by user gestures"
+        },
+        {
+          "vi": "Vừa khít tuyến đường: tạo bounds từ các điểm rồi dùng `newLatLngBounds`/`fitBounds` kèm padding",
+          "en": "Fitting a route: build bounds from its points, then use `newLatLngBounds`/`fitBounds` with padding"
+        }
+      ],
+      "explanation": {
+        "vi": "Camera quyết định người dùng nhìn thấy gì: `target` là điểm ở tâm, `zoom` là mức phóng, `bearing` xoay bản đồ (vd. theo hướng xe chạy) và `tilt` tạo góc nhìn 3D. Đổi camera tức thì phù hợp khi mở màn hình, còn animate phù hợp khi phản hồi thao tác. Để hiển thị trọn tuyến, gom các điểm thành bounds rồi fit kèm padding, chừa chỗ cho bottom sheet hoặc thanh tìm kiếm che phía trên.",
+        "en": "The camera decides what the user sees: `target` is the centre point, `zoom` the magnification, `bearing` rotates the map (e.g. to the driving direction) and `tilt` gives a 3D view. Instant moves suit opening a screen, while animations suit reacting to an action. To show a whole route, collect its points into bounds and fit them with padding that leaves room for bottom sheets or a search bar on top."
+      }
+    },
+    {
+      "id": "maps.map_sdk.004",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "map_sdk",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Màn hình hiển thị 8.000 cửa hàng bằng marker, bản đồ giật khi pan/zoom trên máy tầm trung. Hướng xử lý phù hợp nhất là gì?",
+        "en": "A screen shows 8,000 stores as markers and the map stutters when panning/zooming on mid-range phones. What is the most appropriate fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Giữ nguyên cả 8.000 marker trên bản đồ nhưng đổi toàn bộ icon sang ảnh PNG độ phân giải cao hơn",
+            "en": "Keep all 8,000 markers on the map but switch every icon to a sharper, higher-resolution PNG asset"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Gom cụm marker theo mức zoom (`ClusterManager`, `supercluster`) và tách ra khi phóng to",
+            "en": "Cluster markers by zoom level (`ClusterManager`, `supercluster`) and expand them on zoom-in"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Vẽ mỗi cửa hàng bằng một custom view/widget riêng để dễ tuỳ biến giao diện của từng marker",
+            "en": "Draw each store as its own custom view/widget so that every single marker is easier to style and animate"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Khoá camera ở mức zoom xa nhất để người dùng lúc nào cũng nhìn thấy toàn bộ cửa hàng cùng lúc",
+            "en": "Lock the camera at the widest zoom level so users can always see every single store at once"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Hàng nghìn marker riêng lẻ làm tốn bộ nhớ và thời gian vẽ mỗi frame, lại chồng lên nhau nên người dùng cũng không đọc được. Clustering gom các điểm gần nhau thành một cụm có số đếm ở zoom xa và tách dần khi phóng to; Google Maps Utils có `ClusterManager`, Mapbox/MapLibre có `cluster: true` trên GeoJSON source, web có `supercluster`. Khi dữ liệu còn lớn hơn nữa, hãy chỉ tải điểm trong viewport từ server.",
+        "en": "Thousands of individual markers cost memory and draw time on every frame, and they overlap so users cannot read them anyway. Clustering merges nearby points into a counted cluster at low zoom and splits them as the user zooms in; Google Maps Utils offers `ClusterManager`, Mapbox/MapLibre offer `cluster: true` on a GeoJSON source, and the web has `supercluster`. With even larger datasets, load only the points inside the viewport from the server."
+      }
+    },
+    {
+      "id": "maps.map_sdk.005",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "map_sdk",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trên Android, gọi `map.moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, 100))` ngay trong `onMapReady` đôi khi crash với lỗi \"Map size can't be 0\". Cách sửa đúng là gì?",
+        "en": "On Android, calling `map.moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, 100))` right inside `onMapReady` sometimes crashes with \"Map size can't be 0\". What is the right fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Giảm padding về 0, vì chính padding lớn hơn kích thước bounds đã gây ra crash này",
+            "en": "Lower the padding to 0, because padding larger than the bounds is what triggers this crash"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Bọc lời gọi trong `try/catch` và bỏ qua lỗi, vì camera sẽ tự cập nhật lại ngay sau đó",
+            "en": "Wrap the call in `try/catch` and ignore it, since the camera updates by itself right after"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chuyển sang `newLatLngZoom` với zoom cố định 15 để mọi tuyến đều dùng cùng một camera",
+            "en": "Switch to `newLatLngZoom` with a fixed zoom of 15 so every route uses the same camera"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chờ map layout xong (vd. `setOnMapLoadedCallback`) hoặc truyền width/height",
+            "en": "Wait for layout (e.g. `setOnMapLoadedCallback`) or pass width/height explicitly"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`newLatLngBounds(bounds, padding)` cần biết kích thước view để tính zoom; nếu map chưa được layout (kích thước 0) thì SDK ném `IllegalStateException`. Tài liệu gợi ý chờ layout xong, ví dụ trong `OnMapLoadedCallback`, hoặc dùng `newLatLngBounds(bounds, width, height, padding)` khi đã biết kích thước. Nuốt lỗi chỉ che giấu vấn đề, còn zoom cố định không vừa với các tuyến dài ngắn khác nhau.",
+        "en": "`newLatLngBounds(bounds, padding)` needs the view size to compute the zoom; if the map has not been laid out yet (size 0), the SDK throws an `IllegalStateException`. The docs suggest waiting for layout, for example in `OnMapLoadedCallback`, or using `newLatLngBounds(bounds, width, height, padding)` when you know the size. Swallowing the error only hides the problem, and a fixed zoom will not fit routes of different lengths."
+      }
+    },
+    {
+      "id": "maps.map_sdk.006",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "map_sdk",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Khi so sánh vector tile với raster tile, nhận định nào đúng?",
+        "en": "Comparing vector tiles with raster tiles, which statement is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Raster tile luôn nhẹ hơn và vẫn giữ chữ đứng thẳng khi xoay bản đồ",
+            "en": "Raster tiles are always lighter and keep labels upright when the map rotates"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Vector tile là ảnh PNG render sẵn trên server nên không thể đổi màu theo dark mode",
+            "en": "Vector tiles are PNGs pre-rendered on the server, so they cannot be recoloured for dark mode"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Vector tile cho phép đổi style, xoay, nghiêng mượt ở client, đổi lại tốn CPU/GPU để render",
+            "en": "Vector tiles allow restyling and smooth rotation/tilt on the client, at a CPU/GPU rendering cost"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Hai loại giống hệt nhau, chỉ khác phần mở rộng file",
+            "en": "The two are identical apart from the file extension"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Raster tile là ảnh đã render sẵn: hiển thị đơn giản nhưng đổi style phải render lại trên server, và khi xoay thì chữ xoay theo ảnh. Vector tile chứa hình học và thuộc tính (thường định dạng MVT), client tự vẽ nên đổi style, dark mode, xoay hay nghiêng 3D đều mượt và thường nhẹ hơn ở zoom cao. Đổi lại thiết bị phải tốn CPU/GPU để render, cần cân nhắc với máy yếu.",
+        "en": "Raster tiles are pre-rendered images: simple to display, but restyling means re-rendering on the server, and labels rotate with the image. Vector tiles carry geometry and attributes (usually MVT) that the client draws itself, so restyling, dark mode, rotation and 3D tilt are smooth and often lighter at high zoom. The trade-off is CPU/GPU rendering on the device, which matters on low-end phones."
+      }
+    },
+    {
+      "id": "maps.map_sdk.007",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "map_sdk",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bản đồ điều phối cần hiển thị vị trí 500 tài xế cập nhật mỗi 3 giây mà vẫn mượt. Bạn thiết kế phía client và server thế nào?",
+        "en": "A dispatch map must show 500 drivers updating every 3 seconds and still feel smooth. How do you design the client and server sides?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Server chỉ đẩy tài xế trong viewport/khu vực qua WebSocket, gửi delta thay vì toàn bộ danh sách",
+          "en": "The server pushes only drivers in the viewport/region over WebSocket, sending deltas rather than full lists"
+        },
+        {
+          "vi": "Client nội suy/animate marker giữa hai vị trí và xoay theo hướng di chuyển",
+          "en": "The client interpolates/animates markers between positions and rotates them by heading"
+        },
+        {
+          "vi": "Cập nhật marker theo id thay vì xoá rồi tạo lại; dùng GeoJSON source/symbol layer thay vì view",
+          "en": "Update markers by id instead of removing and re-adding; use a GeoJSON source/symbol layer instead of views"
+        },
+        {
+          "vi": "Gom và throttle cập nhật UI (vd. tối đa một lần mỗi frame), gom cụm khi zoom xa",
+          "en": "Batch and throttle UI updates (e.g. at most once per frame) and cluster when zoomed out"
+        }
+      ],
+      "explanation": {
+        "vi": "Nút thắt thường nằm ở việc tạo lại marker và vẽ lại quá nhiều, không phải ở mạng. Phía server nên lọc theo vùng nhìn thấy và chỉ gửi thay đổi; phía client giữ map id → marker, cập nhật vị trí rồi animate trong khoảng 3 giây để xe không \"nhảy cóc\". Với số lượng lớn, đưa dữ liệu vào một GeoJSON source và gọi `setData` theo lô sẽ rẻ hơn nhiều so với hàng trăm view riêng.",
+        "en": "The bottleneck is usually recreating markers and over-redrawing, not the network. The server should filter by visible region and send only changes; the client keeps an id → marker map, updates positions and animates over the 3 seconds so cars do not \"teleport\". At scale, feeding a GeoJSON source and calling `setData` in batches is far cheaper than hundreds of individual views."
+      }
+    },
+    {
+      "id": "maps.map_sdk.008",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "map_sdk",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "App gọi xe ở Việt Nam đang cân nhắc Google Maps, Mapbox hay MapLibre + dữ liệu OpenStreetMap tự host. Bạn phân tích và ra quyết định thế nào?",
+        "en": "A ride-hailing app in Vietnam is weighing Google Maps, Mapbox, or MapLibre with self-hosted OpenStreetMap data. How do you analyse and decide?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Chi phí theo quy mô: hiển thị map, geocoding, routing tính giá khác nhau giữa các nhà cung cấp",
+          "en": "Cost at scale: map display, geocoding and routing are priced differently by each provider"
+        },
+        {
+          "vi": "Chất lượng dữ liệu địa phương: địa chỉ, hẻm, POI ở Việt Nam; thử bằng dữ liệu thật",
+          "en": "Local data quality: Vietnamese addresses, alleys and POIs; test with real data"
+        },
+        {
+          "vi": "Điều khoản & license: ToS của Google hạn chế cache và trộn dữ liệu; OSM (ODbL) yêu cầu ghi nguồn",
+          "en": "Terms & licences: Google's ToS limits caching and mixing data; OSM (ODbL) requires attribution"
+        },
+        {
+          "vi": "Vận hành: offline, style tuỳ biến, chi phí tự host tile server và routing engine",
+          "en": "Operations: offline, custom styling, and the cost of self-hosting a tile server and routing engine"
+        },
+        {
+          "vi": "Bọc sau một lớp abstraction để có thể đổi hoặc kết hợp nhà cung cấp",
+          "en": "Wrap it behind an abstraction so providers can be swapped or combined"
+        }
+      ],
+      "explanation": {
+        "vi": "Không có lựa chọn đúng tuyệt đối; cần ước lượng chi phí theo số chuyến, số lần geocode và routing ở quy mô dự kiến, rồi đối chiếu chất lượng địa chỉ tại Việt Nam bằng bộ dữ liệu thật. Google thường mạnh về POI và địa chỉ nhưng điều khoản chặt; MapLibre + OSM rẻ ở quy mô lớn và tự chủ nhưng phải tự vận hành tile, geocoder, routing (OSRM, Valhalla). Nhiều đội kết hợp: render bằng MapLibre, geocoding bằng nhà cung cấp tốt nhất cho khu vực, tất cả sau một interface để đổi được về sau.",
+        "en": "There is no universally right answer; estimate costs from expected trips, geocodes and routing calls at target scale, then compare Vietnamese address quality using a real dataset. Google is usually strong on POIs and addresses but has strict terms; MapLibre + OSM is cheap at scale and independent but you must run tiles, geocoding and routing (OSRM, Valhalla) yourself. Many teams mix them: render with MapLibre, geocode with whichever provider is best for the region, all behind an interface so it can change later."
+      }
+    },
+    {
+      "id": "maps.location.001",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "location",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "`Location.accuracy` (Android) hoặc `horizontalAccuracy` (iOS) trả về `50`. Giá trị này nghĩa là gì?",
+        "en": "`Location.accuracy` (Android) or `horizontalAccuracy` (iOS) returns `50`. What does that value mean?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Bán kính ước lượng, tính bằng mét, quanh điểm trả về mà vị trí thật nhiều khả năng nằm trong đó",
+            "en": "An estimated radius in metres around the reported point that likely contains the true position"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tín hiệu GPS đạt 50% cường độ, nên vị trí chỉ đúng trong một nửa số lần đo",
+            "en": "GPS signal is at 50% strength, so the position is right in only half of the readings"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thiết bị đang bắt được đúng 50 vệ tinh; càng nhiều vệ tinh thì vị trí càng chính xác",
+            "en": "The device is locked onto exactly 50 satellites; more satellites mean a more accurate fix"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Vị trí luôn lệch đúng 50 mét về phía Bắc",
+            "en": "The position is always exactly 50 metres north"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Accuracy là bán kính sai số ước lượng tính bằng mét: trên Android là bán kính với độ tin cậy khoảng 68%, trên iOS giá trị âm nghĩa là vị trí không hợp lệ. Giá trị càng nhỏ thì vị trí càng đáng tin. Khi tracking hoặc tính quãng đường, nên bỏ qua những điểm có accuracy quá lớn thay vì vẽ chúng lên bản đồ.",
+        "en": "Accuracy is an estimated error radius in metres: on Android it is the radius at roughly 68% confidence, and on iOS a negative value means the fix is invalid. The smaller the value, the more trustworthy the position. When tracking or measuring distance, skip points with a very large accuracy instead of drawing them on the map."
+      }
+    },
+    {
+      "id": "maps.location.002",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "location",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong toà nhà, vị trí người dùng lệch 100–300 m, ra ngoài trời thì chính xác hơn nhiều. Giải thích hợp lý nhất là gì?",
+        "en": "Indoors the user's position is off by 100–300 m, while outdoors it is much more precise. What is the most likely explanation?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "App đang dùng sai hệ toạ độ nên cứ ở trong nhà là bị cộng thêm một độ lệch cố định",
+            "en": "The app uses the wrong coordinate system, which adds a fixed offset whenever indoors"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Hệ điều hành cố tình làm lệch vị trí trong nhà để bảo vệ quyền riêng tư của người dùng",
+            "en": "The OS deliberately shifts positions while indoors to protect the user's privacy"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Bản đồ trong nhà (sơ đồ từng tầng) của toà nhà này vẫn chưa được tải xuống thiết bị",
+            "en": "The indoor floor-plan maps for this building have not been downloaded to the device yet"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Vệ tinh bị che, hệ thống chuyển sang ước lượng Wi-Fi/trạm di động kém chính xác",
+            "en": "Satellites are blocked, so it falls back to less precise Wi-Fi/cell estimates"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "GPS/GNSS cần nhìn thấy vệ tinh; tường và mái che làm tín hiệu yếu hoặc mất hẳn. Khi đó fused location provider (Android) hay Core Location (iOS) dựa vào Wi-Fi và trạm di động, chỉ chính xác vài chục đến vài trăm mét. App nên hiển thị vòng tròn accuracy và không coi mọi điểm là chính xác tuyệt đối.",
+        "en": "GPS/GNSS needs a view of the satellites; walls and roofs weaken or block the signal. The fused location provider (Android) or Core Location (iOS) then relies on Wi-Fi and cell towers, which are only accurate to tens or hundreds of metres. Apps should show the accuracy circle and never treat every fix as exact."
+      }
+    },
+    {
+      "id": "maps.location.003",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "location",
+      "level": "fresher",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Trình bày luồng xin quyền vị trí foreground và background trên Android và iOS.",
+        "en": "Describe the flow for requesting foreground and background location permission on Android and iOS."
+      },
+      "keyPoints": [
+        {
+          "vi": "iOS: xin `When In Use` trước, `Always` sau; mỗi quyền cần chuỗi mô tả trong `Info.plist`",
+          "en": "iOS: request `When In Use` first and `Always` later; each needs a usage description in `Info.plist`"
+        },
+        {
+          "vi": "Android: xin `ACCESS_FINE_LOCATION` cùng `ACCESS_COARSE_LOCATION`; người dùng có thể chỉ cấp vị trí gần đúng",
+          "en": "Android: request `ACCESS_FINE_LOCATION` together with `ACCESS_COARSE_LOCATION`; users may grant approximate only"
+        },
+        {
+          "vi": "Android 10+: `ACCESS_BACKGROUND_LOCATION` xin riêng sau quyền foreground; Android 11+ đưa người dùng vào Settings",
+          "en": "Android 10+: `ACCESS_BACKGROUND_LOCATION` is requested separately after foreground; Android 11+ sends users to Settings"
+        },
+        {
+          "vi": "Giải thích lý do trước khi hỏi, xử lý khi bị từ chối và khi \"không hỏi lại\"",
+          "en": "Explain why before asking, and handle denial and the \"don't ask again\" state"
+        }
+      ],
+      "explanation": {
+        "vi": "Cả hai nền tảng đều theo hướng xin quyền tăng dần: trước hết là quyền khi đang dùng app, chỉ xin quyền background khi có tính năng thật sự cần. Trên Android 11+, quyền background không hiện dialog mà người dùng phải chọn \"Allow all the time\" trong Settings, còn iOS có thể hỏi nâng cấp lên `Always` sau. Store review cũng soi kỹ quyền background, nên cần lý do rõ ràng và xử lý tốt khi người dùng từ chối.",
+        "en": "Both platforms favour incremental requests: first while-in-use access, and background access only when a feature truly needs it. On Android 11+ background access shows no dialog; users must pick \"Allow all the time\" in Settings, while iOS can prompt for an upgrade to `Always` later. Store reviews scrutinise background location, so you need a clear justification and graceful handling of denial."
+      }
+    },
+    {
+      "id": "maps.location.004",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "location",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "App target Android 12+ chỉ request `ACCESS_FINE_LOCATION`, không kèm `ACCESS_COARSE_LOCATION`. Điều gì xảy ra?",
+        "en": "An app targeting Android 12+ requests only `ACCESS_FINE_LOCATION`, without `ACCESS_COARSE_LOCATION`. What happens?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Hệ thống tự cấp luôn cả hai quyền vì FINE đã bao gồm COARSE",
+            "en": "The system grants both, because FINE already includes COARSE"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Hệ thống bỏ qua yêu cầu và không cấp quyền nào; cần xin cả hai trong cùng một lần",
+            "en": "The system ignores the request and grants neither; both must be requested together"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Dialog vẫn hiện nhưng người dùng mất lựa chọn vị trí gần đúng",
+            "en": "The dialog appears as usual, but users no longer get the approximate option"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "App crash với `SecurityException` ngay khi gọi hàm request quyền vị trí",
+            "en": "The app crashes with a `SecurityException` as soon as it requests location"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Từ Android 12, người dùng có thể chọn vị trí chính xác hoặc gần đúng, nên app target API 31+ phải xin `ACCESS_FINE_LOCATION` cùng với `ACCESS_COARSE_LOCATION` trong một lần request. Nếu chỉ xin FINE, hệ thống bỏ qua yêu cầu và không cấp gì (lint cũng cảnh báo). App cũng phải hoạt động hợp lý khi người dùng chỉ cấp vị trí gần đúng.",
+        "en": "Since Android 12 users can choose precise or approximate location, so apps targeting API 31+ must request `ACCESS_FINE_LOCATION` together with `ACCESS_COARSE_LOCATION` in a single request. Requesting FINE alone makes the system ignore the request and grant nothing (lint also warns about it). The app must also behave sensibly when users grant only approximate location."
+      }
+    },
+    {
+      "id": "maps.location.005",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "location",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Màn hình chỉ cần hiển thị vị trí khi đang mở, nhưng người dùng báo app vẫn hao pin sau khi đã rời màn hình. Lỗi nằm ở đâu? (Giả sử quyền đã được cấp.)",
+        "en": "The screen only needs location while it is open, but users report battery drain after leaving it. Where is the bug? (Assume permission is granted.)"
+      },
+      "code": {
+        "language": "kotlin",
+        "source": "class TrackingActivity : AppCompatActivity() {\n    private val client by lazy { LocationServices.getFusedLocationProviderClient(this) }\n    private val callback = object : LocationCallback() {\n        override fun onLocationResult(result: LocationResult) {\n            showOnMap(result.lastLocation)\n        }\n    }\n\n    override fun onResume() {\n        super.onResume()\n        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1_000L).build()\n        client.requestLocationUpdates(request, callback, Looper.getMainLooper())\n    }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Interval tính bằng giây, nên `1_000L` nghĩa là chỉ cập nhật mỗi 16 phút",
+            "en": "The interval is in seconds, so `1_000L` means one update every 16 minutes"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Không gọi `removeLocationUpdates(callback)` khi rời màn hình, nên GPS vẫn chạy và giữ Activity",
+            "en": "It never calls `removeLocationUpdates(callback)` on leaving, so GPS keeps running and holds the Activity"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Phải truyền `Looper` của một background thread riêng, vì dùng main looper sẽ làm hao pin hơn rất nhiều",
+            "en": "It must pass the `Looper` of a dedicated background thread, because the main looper drains far more battery"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`lastLocation` luôn null nên app thử lại liên tục",
+            "en": "`lastLocation` is always null, so the app retries forever"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Fused location provider tiếp tục gửi cập nhật cho tới khi gọi `removeLocationUpdates`, kể cả khi Activity đã ở background, nên GPS độ chính xác cao chạy mỗi giây và callback còn giữ tham chiếu tới Activity. Cần huỷ đăng ký trong `onPause`/`onStop` (hoặc dùng component theo lifecycle). Interval tính bằng mili giây, và nếu màn hình không cần độ chính xác cao thì `PRIORITY_BALANCED_POWER_ACCURACY` sẽ tiết kiệm pin hơn.",
+        "en": "The fused location provider keeps delivering updates until `removeLocationUpdates` is called, even with the Activity in the background, so high-accuracy GPS runs every second and the callback keeps a reference to the Activity. Unregister in `onPause`/`onStop` (or use a lifecycle-aware component). The interval is in milliseconds, and if the screen does not need high accuracy, `PRIORITY_BALANCED_POWER_ACCURACY` saves more battery."
+      }
+    },
+    {
+      "id": "maps.location.006",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "location",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "App muốn nhắc người dùng khi đến gần bất kỳ cửa hàng nào trong 300 cửa hàng, dùng region monitoring của iOS. Vấn đề và cách làm đúng là gì?",
+        "en": "An app wants to notify users near any of its 300 stores using iOS region monitoring. What is the issue and the right approach?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Không giới hạn số region, nhưng mỗi region cần bán kính ít nhất 5 km mới hoạt động",
+            "en": "There is no region limit, but each region needs at least a 5 km radius to work"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Region monitoring chỉ chạy khi app đang mở, nên phải giữ GPS liên tục ở background",
+            "en": "Region monitoring only works while the app is open, so GPS must run in the background"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đăng ký cả 300 region cùng lúc rồi để hệ thống tự chọn ra những cái quan trọng nhất",
+            "en": "Register all 300 regions at once and let the system pick the most important ones"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Tối đa 20 region mỗi app: theo dõi cửa hàng gần nhất, làm mới khi user di chuyển",
+            "en": "Max 20 regions per app: monitor the nearest stores, refresh as the user moves"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Core Location chỉ cho mỗi app theo dõi tối đa 20 region cùng lúc (Android Geofencing API cho tối đa 100 geofence mỗi app). Cách phổ biến là đăng ký khoảng 19 cửa hàng gần nhất cộng một region lớn quanh vị trí hiện tại; khi người dùng ra khỏi region lớn đó hoặc có significant location change, tính lại danh sách. Region monitoring do hệ thống quản lý nên vẫn đánh thức app khi đã bị tắt và tiết kiệm pin hơn GPS liên tục.",
+        "en": "Core Location lets each app monitor at most 20 regions at once (Android's Geofencing API allows up to 100 geofences per app). A common pattern is to register about 19 nearest stores plus one large region around the current position; when the user exits that region or a significant location change fires, recompute the list. Region monitoring is system-managed, so it can wake a terminated app and uses far less battery than continuous GPS."
+      }
+    },
+    {
+      "id": "maps.location.007",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "location",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "App giao hàng cần ghi lại hành trình của tài xế suốt ca làm việc, kể cả khi app ở background, nhưng không được hao pin. Bạn triển khai thế nào trên Android và iOS?",
+        "en": "A delivery app must record a driver's route for the whole shift, including in the background, without draining the battery. How do you implement it on Android and iOS?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Android: foreground service với `foregroundServiceType=\"location\"` và notification; Android 14 cần quyền `FOREGROUND_SERVICE_LOCATION`",
+          "en": "Android: a foreground service with `foregroundServiceType=\"location\"` and a notification; Android 14 needs `FOREGROUND_SERVICE_LOCATION`"
+        },
+        {
+          "vi": "iOS: bật background mode Location updates, `allowsBackgroundLocationUpdates = true`, có quyền phù hợp",
+          "en": "iOS: enable the Location updates background mode and `allowsBackgroundLocationUpdates = true`, with proper authorization"
+        },
+        {
+          "vi": "Tiết kiệm pin: `distanceFilter`/interval thích ứng theo tốc độ, giảm độ chính xác khi đứng yên",
+          "en": "Save battery: adaptive `distanceFilter`/interval by speed, lower accuracy when stationary"
+        },
+        {
+          "vi": "Lọc điểm nhiễu theo accuracy, lưu cục bộ rồi gửi theo lô, retry khi mất mạng",
+          "en": "Drop noisy points by accuracy, store locally and upload in batches, retrying when offline"
+        },
+        {
+          "vi": "Kiểm thử với Doze, trình tối ưu pin của hãng (Xiaomi, Oppo…) và khi process bị kill",
+          "en": "Test under Doze, OEM battery savers (Xiaomi, Oppo…) and process death"
+        }
+      ],
+      "explanation": {
+        "vi": "Tracking dài hạn ở background là một trong những tính năng dễ bị hệ điều hành và store soi nhất. Trên Android, cách bền vững là foreground service loại location kèm notification thường trực; trên iOS là background mode location với quyền phù hợp và chỉ báo cho người dùng. Phần tối ưu nằm ở việc thu ít điểm khi không cần (đứng yên, đi chậm), lưu offline trước rồi upload theo lô để radio không phải bật liên tục.",
+        "en": "Long-running background tracking is one of the features most scrutinised by the OS and the stores. On Android the durable approach is a location-type foreground service with a persistent notification; on iOS it is the location background mode with the right authorization and a visible indicator. Optimisation comes from collecting fewer points when not needed (stationary, slow), storing offline first and uploading in batches so the radio is not always on."
+      }
+    },
+    {
+      "id": "maps.location.008",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "location",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "App gọi xe tính cước theo quãng đường GPS. Một số chuyến bị tính dư do GPS nhảy, một số tài xế dùng app giả lập vị trí. Bạn xử lý thế nào?",
+        "en": "A ride-hailing app charges by GPS distance. Some trips are overcharged because GPS jumps, and some drivers use location-spoofing apps. How do you handle it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Lọc điểm: bỏ điểm accuracy kém và tốc độ/gia tốc phi lý giữa hai điểm liên tiếp",
+          "en": "Filter points: drop poor-accuracy fixes and impossible speed/acceleration between consecutive points"
+        },
+        {
+          "vi": "Làm mượt (vd. Kalman) và map matching (snap vào đường) trước khi tính quãng đường",
+          "en": "Smooth (e.g. Kalman) and map-match (snap to roads) before computing distance"
+        },
+        {
+          "vi": "Đối chiếu với quãng đường từ routing API, gắn cờ chuyến lệch bất thường",
+          "en": "Compare with routing API distance and flag trips that deviate abnormally"
+        },
+        {
+          "vi": "Phát hiện mock location (`Location.isMock()`), dùng Play Integrity/App Attest, kiểm tra ở server",
+          "en": "Detect mock locations (`Location.isMock()`), use Play Integrity/App Attest, verify on the server"
+        },
+        {
+          "vi": "Server là nguồn sự thật cho cước; lưu dữ liệu thô để xử lý khiếu nại",
+          "en": "The server is the source of truth for fares; keep raw data for disputes"
+        }
+      ],
+      "explanation": {
+        "vi": "Cộng dồn khoảng cách giữa các điểm GPS thô luôn bị dư vì nhiễu dạng zig-zag, nhất là khi đứng chờ đèn đỏ. Pipeline chuẩn là lọc điểm xấu, làm mượt, map matching lên mạng lưới đường rồi mới tính cước ở server, kèm ngưỡng so với quãng đường routing dự kiến. Gian lận cần nhiều lớp: tín hiệu mock từ hệ điều hành, attestation của thiết bị và phát hiện bất thường ở server, vì mọi kiểm tra chỉ nằm trên client đều có thể bị vượt qua.",
+        "en": "Summing distances between raw GPS points always overshoots because of zig-zag noise, especially while waiting at red lights. The standard pipeline filters bad points, smooths, map-matches onto the road network and only then computes the fare on the server, with thresholds against the expected routing distance. Fraud needs several layers: OS mock signals, device attestation and server-side anomaly detection, because any check that lives only on the client can be bypassed."
+      }
+    },
+    {
+      "id": "maps.geo.001",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "geo",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Cách viết đúng một GeoJSON Point cho Hồ Gươm, Hà Nội (vĩ độ 21.0285, kinh độ 105.8542) là gì?",
+        "en": "What is the correct GeoJSON Point for Hoan Kiem Lake, Hanoi (latitude 21.0285, longitude 105.8542)?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`{\"type\": \"Point\", \"coordinates\": [105.8542, 21.0285]}`",
+            "en": "`{\"type\": \"Point\", \"coordinates\": [105.8542, 21.0285]}`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`{\"type\": \"Point\", \"coordinates\": [21.0285, 105.8542]}`",
+            "en": "`{\"type\": \"Point\", \"coordinates\": [21.0285, 105.8542]}`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`{\"type\": \"Point\", \"lat\": 21.0285, \"lng\": 105.8542}`",
+            "en": "`{\"type\": \"Point\", \"lat\": 21.0285, \"lng\": 105.8542}`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`{\"type\": \"Point\", \"coordinates\": \"105.8542,21.0285\"}`",
+            "en": "`{\"type\": \"Point\", \"coordinates\": \"105.8542,21.0285\"}`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "GeoJSON (RFC 7946) quy định thứ tự `[longitude, latitude]` và `coordinates` là mảng số. Các công cụ như PostGIS (`ST_MakePoint(x, y)`), MongoDB và Mapbox cũng dùng thứ tự kinh độ trước. Đảo ngược hai số là lỗi rất phổ biến, khiến điểm rơi xuống một nơi khác hẳn hoặc bị coi là không hợp lệ.",
+        "en": "GeoJSON (RFC 7946) specifies `[longitude, latitude]` order, with `coordinates` as an array of numbers. Tools such as PostGIS (`ST_MakePoint(x, y)`), MongoDB and Mapbox also put longitude first. Swapping the two numbers is a very common bug that drops the point somewhere else entirely or makes it invalid."
+      }
+    },
+    {
+      "id": "maps.geo.002",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "geo",
+      "level": "fresher",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Đoạn code tính khoảng cách bằng công thức Haversine sau in ra gì?",
+        "en": "What does the following Haversine distance code print?"
+      },
+      "code": {
+        "language": "python",
+        "source": "from math import radians, sin, cos, asin, sqrt\n\ndef haversine_km(lat1, lng1, lat2, lng2):\n    r = 6371\n    dlat = radians(lat2 - lat1)\n    dlng = radians(lng2 - lng1)\n    a = sin(dlat / 2) ** 2 + cos(radians(lat1)) * cos(radians(lat2)) * sin(dlng / 2) ** 2\n    return 2 * r * asin(sqrt(a))\n\nprint(round(haversine_km(0, 105, 1, 105)), round(haversine_km(60, 105, 60, 106)))"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`111 111`",
+            "en": "`111 111`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`56 111`",
+            "en": "`56 111`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`111 56`",
+            "en": "`111 56`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`111 222`",
+            "en": "`111 222`"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Một độ vĩ độ dài khoảng 111 km ở mọi nơi, còn một độ kinh độ dài khoảng 111 × cos(vĩ độ) km, nên ở vĩ độ 60° chỉ còn khoảng 56 km. Vì vậy không thể coi lat/lng như toạ độ phẳng rồi dùng khoảng cách Euclid. Haversine coi Trái Đất là hình cầu, đủ chính xác cho phần lớn tính năng \"gần tôi\".",
+        "en": "One degree of latitude is about 111 km everywhere, while one degree of longitude is about 111 × cos(latitude) km, so at 60° it is only about 56 km. That is why you cannot treat lat/lng as flat coordinates and use Euclidean distance. Haversine models the Earth as a sphere, which is accurate enough for most \"near me\" features."
+      }
+    },
+    {
+      "id": "maps.geo.003",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "geo",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "App có tọa độ GPS của người dùng và cần hiển thị tên đường, khu vực như \"Nguyễn Huệ, TP.HCM\". Đó là thao tác gì?",
+        "en": "The app has the user's GPS coordinates and needs to show a street and area such as \"Nguyen Hue, Ho Chi Minh City\". What is this operation?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Forward geocoding: chuyển toạ độ thành mã bưu chính của khu vực",
+            "en": "Forward geocoding: turning coordinates into the area postcode"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Map matching: gắn toạ độ vào đoạn đường gần nhất trên bản đồ số",
+            "en": "Map matching: snapping coordinates to the nearest mapped road"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Routing: tìm đường ngắn nhất tới địa chỉ",
+            "en": "Routing: finding the shortest path to it"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Reverse geocoding: chuyển toạ độ thành địa chỉ đọc được",
+            "en": "Reverse geocoding: turning coordinates into an address"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Geocoding (forward) đi từ chuỗi địa chỉ sang toạ độ, còn reverse geocoding đi từ toạ độ sang địa chỉ hoặc tên địa điểm. Kết quả reverse geocoding chỉ là gần đúng, nhất là trong hẻm hoặc khu vực mới, nên app thường cho người dùng chỉnh lại. Đây cũng là API tính phí, cần tránh gọi lại mỗi lần bản đồ di chuyển một chút.",
+        "en": "Forward geocoding goes from an address string to coordinates, while reverse geocoding goes from coordinates to an address or place name. Reverse geocoding results are approximate, especially in alleys or new areas, so apps usually let users correct them. It is also a billed API, so avoid calling it every time the map moves slightly."
+      }
+    },
+    {
+      "id": "maps.geo.004",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "geo",
+      "level": "junior",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Quán cà phê ở toạ độ `shop`; `userA` cách quán khoảng 20 m, `userB` cách quán khoảng 190 m. Đoạn code so sánh 5 ký tự đầu của geohash in ra gì?",
+        "en": "A café is at `shop`; `userA` is about 20 m away and `userB` about 190 m away. What does this code comparing the first 5 geohash characters print?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "const geohash = require('ngeohash');\n\nconst shop = geohash.encode(21.0234, 105.8203, 7);\nconst userA = geohash.encode(21.0234, 105.8205, 7); // ~20 m from shop\nconst userB = geohash.encode(21.0234, 105.8221, 7); // ~190 m from shop\n\nconst p5 = (h) => h.slice(0, 5);\nconsole.log(p5(shop) === p5(userA), p5(userA) === p5(userB));"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`true true`",
+            "en": "`true true`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`false true`",
+            "en": "`false true`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`true false`",
+            "en": "`true false`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`false false`",
+            "en": "`false false`"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`shop` nằm sát ranh giới ô geohash nên mã của nó là `w7epx…`, còn `userA` chỉ cách 20 m lại có mã `w7er8…`; ngược lại `userA` và `userB` cách nhau gần 170 m vẫn chung tiền tố. Chung tiền tố nghĩa là gần nhau, nhưng gần nhau thì chưa chắc chung tiền tố. Khi tìm theo bán kính bằng geohash phải query ô hiện tại cùng 8 ô lân cận rồi lọc lại bằng khoảng cách thật.",
+        "en": "`shop` sits right on a geohash cell boundary, so its hash is `w7epx…`, while `userA` only 20 m away gets `w7er8…`; meanwhile `userA` and `userB`, about 170 m apart, share the prefix. A shared prefix means nearby, but nearby does not guarantee a shared prefix. Radius searches with geohash must query the current cell plus its 8 neighbours and then filter by real distance."
+      }
+    },
+    {
+      "id": "maps.geo.005",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "geo",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Truy vấn tìm cửa hàng trong bán kính 1 km nhưng trả về gần như toàn bộ cửa hàng. Lỗi nằm ở đâu?",
+        "en": "The query should find stores within 1 km but returns almost every store. Where is the bug?"
+      },
+      "code": {
+        "language": "sql",
+        "source": "-- stores.location: geometry(Point, 4326)\nSELECT id, name\nFROM stores\nWHERE ST_DWithin(\n  location,\n  ST_SetSRID(ST_MakePoint(106.7009, 10.7769), 4326),\n  1000\n);"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`ST_MakePoint` nhận `(lat, lng)`, nên điểm truyền vào bị đảo và rơi xuống giữa biển",
+            "en": "`ST_MakePoint` takes `(lat, lng)`, so the point is swapped and lands in the sea"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`ST_DWithin` chỉ chạy khi có index GiST, thiếu index thì điều kiện bị bỏ qua",
+            "en": "`ST_DWithin` needs a GiST index; without one the condition is skipped"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Với `geometry` SRID 4326, `1000` được hiểu là 1000 độ; cần cast sang `geography` để dùng mét",
+            "en": "With `geometry` in SRID 4326, `1000` means 1000 degrees; cast to `geography` to use metres"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Phải dùng `ST_Distance(...) < 1` vì đơn vị luôn là km",
+            "en": "Use `ST_Distance(...) < 1`, as the unit is always km"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Với kiểu `geometry`, đơn vị khoảng cách là đơn vị của hệ toạ độ; SRID 4326 dùng độ, nên 1000 độ bao trùm cả Trái Đất. Cách sửa là dùng `ST_DWithin(location::geography, ST_MakePoint(106.7009, 10.7769)::geography, 1000)` hoặc lưu cột kiểu `geography` có index GiST. `ST_MakePoint(x, y)` nhận kinh độ trước nên đoạn code đã đúng thứ tự, và `ST_DWithin` tận dụng index tốt hơn `ST_Distance < r`.",
+        "en": "With `geometry`, distances use the units of the coordinate system; SRID 4326 is in degrees, so 1000 degrees covers the whole planet. Fix it with `ST_DWithin(location::geography, ST_MakePoint(106.7009, 10.7769)::geography, 1000)` or store a `geography` column with a GiST index. `ST_MakePoint(x, y)` takes longitude first, so the code's order is right, and `ST_DWithin` uses indexes better than `ST_Distance < r`."
+      }
+    },
+    {
+      "id": "maps.geo.006",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "geo",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Mô tả cách hiển thị tuyến đường và thời gian dự kiến (ETA) giữa hai điểm trong app, cùng những điểm cần lưu ý.",
+        "en": "Describe how to show a route and its ETA between two points in an app, and the pitfalls to watch for."
+      },
+      "keyPoints": [
+        {
+          "vi": "Gọi Directions/Routes API (Google, Mapbox, OSRM…) từ backend với điểm đi, điểm đến, phương tiện",
+          "en": "Call a Directions/Routes API (Google, Mapbox, OSRM…) from the backend with origin, destination and travel mode"
+        },
+        {
+          "vi": "Giải mã encoded polyline, vẽ polyline rồi fit camera theo bounds",
+          "en": "Decode the encoded polyline, draw it and fit the camera to its bounds"
+        },
+        {
+          "vi": "ETA phụ thuộc giao thông; khoảng cách đường chim bay không thay được quãng đường thực",
+          "en": "ETA depends on traffic; straight-line distance cannot replace road distance"
+        },
+        {
+          "vi": "Nhiều điểm đi/đến thì dùng distance matrix; cache và giới hạn số lần tính lại tuyến khi đi lệch",
+          "en": "Use a distance matrix for many origins/destinations; cache and limit re-routing when users go off route"
+        }
+      ],
+      "explanation": {
+        "vi": "Routing API trả về tuyến dưới dạng encoded polyline cùng quãng đường và thời gian, thường có tuỳ chọn tính theo giao thông thực tế. App giải mã polyline thành danh sách toạ độ để vẽ và fit camera. Vì mỗi lần gọi đều tính phí, nên gọi qua backend, cache theo cặp điểm gần giống nhau và chỉ tính lại tuyến khi người dùng lệch tuyến đủ xa.",
+        "en": "A routing API returns the route as an encoded polyline plus distance and duration, usually with a traffic-aware option. The app decodes the polyline into coordinates to draw it and fit the camera. Since every call is billed, go through the backend, cache by near-identical point pairs and only re-route when the user has strayed far enough."
+      }
+    },
+    {
+      "id": "maps.geo.007",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "geo",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Cần tìm 20 tài xế rảnh gần khách nhất trong 50.000 tài xế, mỗi tài xế gửi vị trí 5 giây một lần. Giải pháp nào hợp lý nhất?",
+        "en": "You need the 20 nearest free drivers out of 50,000, each reporting its position every 5 seconds. Which approach is most reasonable?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Vị trí mới nhất trong Redis GEO, truy vấn bằng `GEOSEARCH ... ASC COUNT 20`",
+            "en": "Latest positions in Redis GEO, queried with `GEOSEARCH ... ASC COUNT 20`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Ghi mọi điểm vào bảng lịch sử PostgreSQL và `ORDER BY ST_Distance` trên toàn bảng mỗi lần tìm",
+            "en": "Insert every point into a PostgreSQL history table and `ORDER BY ST_Distance` over it per search"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Gửi toàn bộ 50.000 vị trí về app của khách rồi tính Haversine và sắp xếp ngay trên client",
+            "en": "Send all 50,000 positions to the rider app, then compute Haversine and sort on the client"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Lưu mỗi tài xế thành document Firestore và lọc khoảng `lat`, `lng` trên hai trường riêng",
+            "en": "Store each driver as a Firestore document and filter `lat` and `lng` ranges on two fields"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Bài toán cần ghi rất nhiều (10.000 cập nhật/giây) và chỉ quan tâm vị trí mới nhất, nên kho in-memory có index không gian như Redis GEO (sorted set mã hoá geohash) phù hợp: `GEOADD` ghi đè vị trí, `GEOSEARCH` trả kết quả đã sắp xếp theo khoảng cách. Redis không có TTL cho từng member, nên cần lưu thời điểm cập nhật cuối và định kỳ xoá tài xế im lặng. Lịch sử hành trình nên ghi bất đồng bộ sang kho khác thay vì query trực tiếp.",
+        "en": "The workload is write-heavy (10,000 updates/second) and only cares about the latest position, so an in-memory store with a spatial index such as Redis GEO (a geohash-encoded sorted set) fits: `GEOADD` overwrites positions and `GEOSEARCH` returns results sorted by distance. Redis has no per-member TTL, so store a last-seen timestamp and periodically remove silent drivers. Trip history should be written asynchronously to another store rather than queried directly."
+      }
+    },
+    {
+      "id": "maps.cost_privacy.001",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "cost_privacy",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Google Maps API key nằm trong `AndroidManifest.xml`/`Info.plist` của app. Cách bảo vệ key phù hợp là gì?",
+        "en": "The Google Maps API key sits in the app's `AndroidManifest.xml`/`Info.plist`. What is the appropriate way to protect it?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Mã hoá key bằng Base64 trong code để công cụ dịch ngược không đọc được nữa",
+            "en": "Encode the key in Base64 in code so decompilers can no longer read it"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Giới hạn key theo package name + SHA-1 / bundle ID và chỉ bật API cần dùng",
+            "en": "Restrict the key by package name + SHA-1 / bundle ID and enable only needed APIs"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Không cần làm gì, vì key trong app mobile không thể bị trích xuất từ file APK/IPA",
+            "en": "Nothing is needed, because keys in a mobile app cannot be extracted from an APK/IPA"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đổi sang key mới mỗi lần phát hành bản cập nhật",
+            "en": "Switch to a new key with every app release"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Mọi chuỗi nằm trong app đều có thể bị trích xuất; Base64 chỉ là encoding, không phải mã hoá. Biện pháp đúng là application restriction (package name + SHA-1 certificate trên Android, bundle ID trên iOS) và API restriction để key chỉ gọi được Maps SDK. Thêm quota và budget alert để phát hiện sớm khi key bị lạm dụng.",
+        "en": "Any string shipped in an app can be extracted; Base64 is just encoding, not encryption. The right measures are application restrictions (package name + SHA-1 certificate on Android, bundle ID on iOS) and API restrictions so the key can only call the Maps SDK. Add quotas and budget alerts to catch abuse early."
+      }
+    },
+    {
+      "id": "maps.cost_privacy.002",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "cost_privacy",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Ô tìm địa chỉ gọi Places Autocomplete ở mọi lần gõ phím và hoá đơn tăng nhanh. Cách giảm chi phí hợp lý là gì?",
+        "en": "An address search box calls Places Autocomplete on every keystroke and the bill grows quickly. What is a sensible way to cut costs?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Vẫn gọi ở mọi phím nhưng hiển thị kết quả chậm hơn để người dùng gõ ít đi",
+            "en": "Keep calling the API on every keystroke but delay showing results so people type less"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chuyển sang gọi Geocoding API cho từng ký tự vì API này hoàn toàn miễn phí",
+            "en": "Call the Geocoding API for each typed character instead, since that API is completely free"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Tải toàn bộ địa chỉ Việt Nam vào app",
+            "en": "Bundle every Vietnamese address in the app"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Debounce khoảng 300 ms, chỉ gọi khi đủ vài ký tự và dùng session token",
+            "en": "Debounce about 300 ms, call only after a few characters and use session tokens"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Gọi API ở mỗi phím khiến một lần tìm \"Nguyễn Huệ\" có thể thành hơn chục request tính phí. Debounce và độ dài tối thiểu loại bỏ phần lớn request thừa, còn session token gom các request autocomplete và lần lấy chi tiết địa điểm cuối cùng thành một phiên tính phí. Thêm cache cho các truy vấn phổ biến cũng giúp giảm đáng kể.",
+        "en": "Calling on every keystroke can turn one search for \"Nguyen Hue\" into a dozen billed requests. Debouncing and a minimum length remove most of the extra calls, while a session token groups the autocomplete requests and the final place-details call into one billed session. Caching popular queries also helps significantly."
+      }
+    },
+    {
+      "id": "maps.cost_privacy.003",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "cost_privacy",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "App iOS cài mới gọi `requestWhenInUseAuthorization()` nhưng hộp thoại xin quyền vị trí không bao giờ hiện. Nguyên nhân thường gặp nhất là gì?",
+        "en": "A freshly installed iOS app calls `requestWhenInUseAuthorization()` but the location permission dialog never appears. What is the most common cause?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`Info.plist` thiếu khoá `NSLocationWhenInUseUsageDescription`",
+            "en": "`Info.plist` lacks the `NSLocationWhenInUseUsageDescription` key"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Simulator không hỗ trợ vị trí nên hộp thoại chỉ hiện trên máy thật",
+            "en": "The simulator has no location, so the dialog only shows on devices"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Phải gọi `startUpdatingLocation()` trước rồi mới được phép xin quyền vị trí",
+            "en": "You must call `startUpdatingLocation()` before you may request location access"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Người dùng chưa bật Bluetooth",
+            "en": "The user has not turned on Bluetooth"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "iOS yêu cầu chuỗi mô tả mục đích dùng vị trí trong `Info.plist`; nếu thiếu, yêu cầu cấp quyền thất bại ngay và không có hộp thoại nào hiện ra. Nội dung chuỗi này cũng được App Review kiểm tra, nên cần giải thích cụ thể vì sao app cần vị trí. Simulator vẫn hiển thị hộp thoại và cho giả lập vị trí bình thường.",
+        "en": "iOS requires a usage description for location in `Info.plist`; without it, the authorization request fails immediately and no dialog is shown. App Review also checks this text, so it must explain specifically why the app needs location. The simulator shows the dialog and can simulate locations normally."
+      }
+    },
+    {
+      "id": "maps.cost_privacy.004",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "cost_privacy",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "App cần gọi Geocoding và Directions API (web service) của Google. Bạn bảo vệ API key và kiểm soát chi phí thế nào?",
+        "en": "The app needs Google's Geocoding and Directions web-service APIs. How do you protect the API key and keep costs under control?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Gọi qua backend; key web service chỉ nằm ở server, giới hạn theo IP và API",
+          "en": "Call through your backend; the web-service key lives only on the server, restricted by IP and API"
+        },
+        {
+          "vi": "Xác thực người dùng và rate limit theo user/thiết bị tại proxy",
+          "en": "Authenticate users and rate-limit per user/device at the proxy"
+        },
+        {
+          "vi": "Cache kết quả trong phạm vi điều khoản cho phép, gộp request trùng",
+          "en": "Cache results as far as the terms allow and dedupe identical requests"
+        },
+        {
+          "vi": "Đặt quota cap, budget alert và theo dõi chi phí theo từng API/SKU",
+          "en": "Set quota caps and budget alerts, and track spend per API/SKU"
+        },
+        {
+          "vi": "Tách key theo môi trường/nền tảng để xoay vòng khi bị lộ",
+          "en": "Use separate keys per environment/platform so a leaked key can be rotated"
+        }
+      ],
+      "explanation": {
+        "vi": "Web service API không giới hạn được theo package name như Maps SDK, nên key đặt trong app gần như chắc chắn bị lấy ra và lạm dụng. Đặt một proxy ở backend vừa giữ key an toàn, vừa là chỗ để xác thực, rate limit, cache và ghi log chi phí. Quota cap và budget alert là lưới an toàn cuối cùng khi có lỗi gọi lặp hoặc bị tấn công.",
+        "en": "Web-service APIs cannot be restricted by package name like the Maps SDK, so a key shipped in the app will almost certainly be extracted and abused. A backend proxy keeps the key safe and is also the place for authentication, rate limiting, caching and cost logging. Quota caps and budget alerts are the last safety net against call loops or attacks."
+      }
+    },
+    {
+      "id": "maps.cost_privacy.005",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "cost_privacy",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Theo điều khoản Google Maps Platform, muốn lưu kết quả Geocoding/Places để giảm số lần gọi API thì cách nào được phép?",
+        "en": "Under the Google Maps Platform terms, what may you store from Geocoding/Places results to reduce API calls?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Lưu vĩnh viễn toàn bộ response, cả địa chỉ lẫn toạ độ, để tự dựng cơ sở dữ liệu",
+            "en": "Store full responses forever, addresses and coordinates, to build your own database"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Không được lưu gì, kể cả `place_id` hay dữ liệu tạm trong bộ nhớ RAM",
+            "en": "Nothing may be stored at all, not even `place_id` or temporary data held in memory"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Lưu `place_id` lâu dài; toạ độ chỉ được cache tạm, tối đa 30 ngày",
+            "en": "Keep `place_id` indefinitely; cache coordinates temporarily, up to 30 days"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chỉ được cache khi hiển thị trên Mapbox",
+            "en": "Caching is fine only when shown on Mapbox"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Điều khoản của Google cho phép lưu `place_id` không giới hạn thời gian, còn latitude/longitude chỉ được cache tạm tối đa 30 ngày liên tiếp rồi phải xoá. Không được dùng dữ liệu Google để tự dựng cơ sở dữ liệu thay thế, và nội dung Google không được hiển thị trên bản đồ của nhà cung cấp khác. Vì vậy nên lưu `place_id` rồi làm mới chi tiết khi cần.",
+        "en": "Google's terms let you store `place_id` indefinitely, while latitude/longitude may only be cached for up to 30 consecutive days and then deleted. You may not use Google data to build a replacement database, and Google content may not be displayed on another provider's map. So store the `place_id` and refresh details when needed."
+      }
+    },
+    {
+      "id": "maps.cost_privacy.006",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "cost_privacy",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "App lưu lịch sử vị trí của người dùng để gợi ý địa điểm. Bạn cần những biện pháp gì về quyền riêng tư và bảo mật?",
+        "en": "An app stores users' location history to suggest places. What privacy and security measures do you need?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Chỉ thu thập khi cần, có đồng ý rõ ràng; giải thích mục đích trong app và chính sách",
+          "en": "Collect only when needed, with explicit consent; explain the purpose in-app and in the policy"
+        },
+        {
+          "vi": "Giảm độ chính xác/tần suất nếu đủ dùng; tách vị trí khỏi định danh khi phân tích",
+          "en": "Reduce precision/frequency where enough; separate location from identity for analytics"
+        },
+        {
+          "vi": "Mã hoá khi truyền và lưu, phân quyền truy cập, không ghi toạ độ chính xác vào log",
+          "en": "Encrypt in transit and at rest, restrict access, keep exact coordinates out of logs"
+        },
+        {
+          "vi": "Giới hạn thời gian lưu, cho người dùng xem/xoá; tuân thủ GDPR và quy định bảo vệ dữ liệu cá nhân của Việt Nam",
+          "en": "Limit retention and let users view/delete; comply with GDPR and Vietnam's personal data protection rules"
+        },
+        {
+          "vi": "Khai báo đúng privacy label trên App Store và Data safety trên Google Play",
+          "en": "Declare it correctly in App Store privacy labels and Google Play Data safety"
+        }
+      ],
+      "explanation": {
+        "vi": "Lịch sử vị trí tiết lộ nhà, nơi làm việc và thói quen của một người, và quy định của Việt Nam xếp dữ liệu vị trí qua dịch vụ định vị vào nhóm dữ liệu cá nhân nhạy cảm. Nguyên tắc là tối thiểu hoá: chỉ lấy độ chính xác và thời gian lưu đủ cho tính năng. Bảo mật kỹ thuật (mã hoá, phân quyền, log sạch) phải đi kèm quyền kiểm soát của người dùng và khai báo minh bạch trên store.",
+        "en": "Location history reveals someone's home, workplace and habits, and Vietnamese regulation treats location data from positioning services as sensitive personal data. The principle is minimisation: collect only the precision and retention the feature needs. Technical security (encryption, access control, clean logs) must come with user control and transparent store declarations."
+      }
+    },
+    {
+      "id": "maps.cost_privacy.007",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "cost_privacy",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Hoá đơn Google Maps Platform tăng từ 200 USD lên 8.000 USD trong một tháng. Bạn điều tra và giảm chi phí thế nào?",
+        "en": "The Google Maps Platform bill jumped from 200 USD to 8,000 USD in one month. How do you investigate and reduce it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Phân tích billing theo API/SKU và theo key, so với lượng người dùng thực",
+          "en": "Break billing down by API/SKU and key, and compare with real usage"
+        },
+        {
+          "vi": "Kiểm tra key bị lộ/không giới hạn: traffic lạ, xoay key và thêm restriction",
+          "en": "Check for leaked/unrestricted keys: odd traffic, rotate keys and add restrictions"
+        },
+        {
+          "vi": "Tìm lỗi gọi lặp: geocode mỗi lần render, autocomplete thiếu debounce/session token",
+          "en": "Find call loops: geocoding on every render, autocomplete without debounce/session tokens"
+        },
+        {
+          "vi": "Dùng field mask cho Places/Routes để không trả tiền cho trường không dùng",
+          "en": "Use field masks for Places/Routes so you don't pay for unused fields"
+        },
+        {
+          "vi": "Đặt quota cap, budget alert; cache hợp lệ, cân nhắc nhà cung cấp khác cho phần tốn kém",
+          "en": "Set quota caps and budget alerts, cache where allowed, consider other providers for costly parts"
+        }
+      ],
+      "explanation": {
+        "vi": "Bước đầu là xác định chính xác API, SKU và key nào gây ra phần tăng, rồi đối chiếu với số người dùng hoạt động để biết đó là tăng trưởng thật hay lỗi. Nguyên nhân thường gặp là key không giới hạn bị lấy dùng, vòng lặp gọi geocoding trong UI, hoặc Places trả về các trường đắt tiền không cần thiết. Sau khi sửa, cần quota cap và alert để lần sau phát hiện trong vài giờ thay vì cuối tháng.",
+        "en": "The first step is to pinpoint which API, SKU and key drove the increase, then compare against active users to tell real growth from a bug. Common causes are an unrestricted key being reused by others, a geocoding call loop in the UI, or Places returning expensive fields nobody needs. After fixing it, add quota caps and alerts so next time it is caught within hours rather than at month end."
+      }
+    }
+  ]
+}

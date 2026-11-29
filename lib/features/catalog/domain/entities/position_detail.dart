@@ -13,6 +13,12 @@ class PositionTrackProgress extends Equatable {
 
   /// Part of the chosen option (vs shared core knowledge).
   final bool isMain;
+
+  /// An add-on module added to the roadmap (Firebase, AWS…).
+  final bool isAddon;
+
+  /// Topics of the track kept for this roadmap; `null` keeps them all.
+  final List<String>? topicIds;
   final int total;
   final int answered;
 
@@ -21,12 +27,15 @@ class PositionTrackProgress extends Equatable {
     required this.isMain,
     required this.total,
     required this.answered,
+    this.isAddon = false,
+    this.topicIds,
   });
 
   double get ratio => total == 0 ? 0 : answered / total;
 
   @override
-  List<Object?> get props => [track, isMain, total, answered];
+  List<Object?> get props =>
+      [track, isMain, isAddon, topicIds, total, answered];
 }
 
 /// A position roadmap: tracks with progress and the mixed mock test pool.
@@ -42,6 +51,18 @@ class PositionDetail extends Equatable {
   final bool mockIsPremium;
   final LearnerSummary learner;
 
+  /// Id of the roadmap shown, to change its add-ons.
+  final String roadmapId;
+
+  /// Every add-on module, suggested ones for this stack first.
+  final List<Track> availableAddons;
+
+  /// Add-ons suggested for this stack (subset of [availableAddons]).
+  final Set<String> suggestedAddonIds;
+
+  /// A custom roadmap (picked tracks) rather than a ready-made one.
+  final bool isCustom;
+
   const PositionDetail({
     required this.position,
     required this.option,
@@ -51,7 +72,18 @@ class PositionDetail extends Equatable {
     required this.mockQuestionIds,
     required this.mockIsPremium,
     required this.learner,
+    this.roadmapId = '',
+    this.availableAddons = const [],
+    this.suggestedAddonIds = const {},
+    this.isCustom = false,
   });
+
+  /// Main and core tracks (progress counts them), without add-ons.
+  List<PositionTrackProgress> get coreTracks =>
+      tracks.where((track) => !track.isAddon).toList();
+
+  List<PositionTrackProgress> get addons =>
+      tracks.where((track) => track.isAddon).toList();
 
   int get total => tracks.fold(0, (sum, track) => sum + track.total);
 
@@ -69,5 +101,9 @@ class PositionDetail extends Equatable {
         mockQuestionIds,
         mockIsPremium,
         learner,
+        roadmapId,
+        availableAddons,
+        suggestedAddonIds,
+        isCustom,
       ];
 }

@@ -156,6 +156,16 @@ class Strings {
   static const String switcherRemoveMessage = "switcherRemoveMessage";
   static const String switcherRemoveConfirm = "switcherRemoveConfirm";
   static const String switcherRemoveCancel = "switcherRemoveCancel";
+  static const String addonsTitle = "addonsTitle";
+  static const String addonsHint = "addonsHint";
+  static const String addonsEdit = "addonsEdit";
+  static const String addonsEmpty = "addonsEmpty";
+  static const String addonsSuggested = "addonsSuggested";
+  static const String addonsSave = "addonsSave";
+  static const String addonBadge = "addonBadge";
+  static const String customRoadmap = "customRoadmap";
+  static const String pickerCustomHint = "pickerCustomHint";
+  static const String pickerCustomPicked = "pickerCustomPicked";
   static const String exploreMyTracks = "exploreMyTracks";
   static const String exploreRoleAdd = "exploreRoleAdd";
   static const String exploreRoleAdded = "exploreRoleAdded";

@@ -1,0 +1,1344 @@
+{
+  "questions": [
+    {
+      "id": "docker.images.001",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "images",
+      "level": "fresher",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Phân biệt image, container, layer và registry trong Docker. Khi chạy `docker run nginx` hai lần, chuyện gì xảy ra với image và container?",
+        "en": "Explain the difference between an image, a container, a layer and a registry in Docker. When you run `docker run nginx` twice, what happens to the image and the containers?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Image: template chỉ đọc gồm nhiều layer xếp chồng, kèm metadata như `CMD`, `ENV`",
+          "en": "Image: a read-only template made of stacked layers, plus metadata such as `CMD` and `ENV`"
+        },
+        {
+          "vi": "Container: một instance đang chạy của image, có thêm writable layer riêng",
+          "en": "Container: a running instance of an image with its own writable layer on top"
+        },
+        {
+          "vi": "Layer được chia sẻ và cache giữa các image/container nên tiết kiệm đĩa",
+          "en": "Layers are shared and cached across images/containers, saving disk space"
+        },
+        {
+          "vi": "Registry (Docker Hub, ECR, GHCR) lưu và phân phối image theo `repo:tag` hoặc digest",
+          "en": "A registry (Docker Hub, ECR, GHCR) stores and distributes images by `repo:tag` or digest"
+        },
+        {
+          "vi": "Chạy hai lần: image chỉ pull một lần, tạo ra hai container độc lập",
+          "en": "Running it twice: the image is pulled once and two independent containers are created"
+        }
+      ],
+      "explanation": {
+        "vi": "Image là bản đóng gói bất biến gồm các layer filesystem và cấu hình khởi chạy; container là process chạy từ image đó, được thêm một writable layer mỏng để ghi thay đổi. Vì layer dùng chung, chạy nhiều container từ cùng image gần như không tốn thêm đĩa, và lần `docker run` thứ hai không pull lại image. Registry là nơi push/pull image; trong production nên tham chiếu image bằng tag bất biến hoặc digest để biết chính xác đang chạy gì.",
+        "en": "An image is an immutable package of filesystem layers and start-up configuration; a container is a process started from it, with a thin writable layer for changes. Because layers are shared, running many containers from the same image costs almost no extra disk, and the second `docker run` does not pull the image again. A registry is where images are pushed and pulled; in production, reference images by an immutable tag or digest so you know exactly what is running."
+      }
+    },
+    {
+      "id": "docker.images.002",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "images",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Vì sao Dockerfile cho app Node.js thường `COPY package.json package-lock.json ./` và `RUN npm ci` trước, rồi mới `COPY . .`?",
+        "en": "Why does a Node.js Dockerfile usually `COPY package.json package-lock.json ./` and `RUN npm ci` first, and only then `COPY . .`?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Vì `npm ci` không đọc được lockfile nếu toàn bộ source được copy cùng lúc",
+            "en": "Because `npm ci` can't read the lockfile if all the source is copied at once"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Để `COPY . .` ở sau ghi đè và xoá hẳn layer `node_modules`, giúp image cuối nhỏ hơn nhiều",
+            "en": "So the later `COPY . .` overwrites and deletes the `node_modules` layer, making the final image much smaller"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Vì Docker bắt buộc copy file manifest trước mọi file khác",
+            "en": "Because Docker requires manifest files to be copied before anything else"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Để layer cài dependency được cache và chỉ chạy lại khi manifest hoặc lockfile thay đổi",
+            "en": "So the dependency layer is cached and reruns only when the manifest or lockfile changes"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Mỗi instruction tạo một layer và Docker dùng lại cache cho tới instruction đầu tiên có input thay đổi. Copy riêng manifest/lockfile rồi `npm ci` giúp layer dependency (thường nặng nhất) chỉ build lại khi dependency đổi; sửa code thông thường chỉ làm chạy lại từ `COPY . .`. Thứ tự này không làm image nhỏ hơn và Docker cũng không bắt buộc, nó chỉ giúp build nhanh hơn rất nhiều.",
+        "en": "Each instruction creates a layer, and Docker reuses the cache up to the first instruction whose inputs changed. Copying the manifest/lockfile first and then running `npm ci` means the dependency layer (usually the heaviest) is rebuilt only when dependencies change; ordinary code edits only rerun from `COPY . .`. This order doesn't shrink the image and Docker doesn't require it; it just makes builds much faster."
+      }
+    },
+    {
+      "id": "docker.images.003",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "images",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Project không có `.dockerignore`, trong thư mục có `node_modules` 800 MB, `.git` và file `.env` chứa secret. Dockerfile dùng `COPY . .`. Hệ quả là gì?",
+        "en": "A project has no `.dockerignore`; the folder contains an 800 MB `node_modules`, `.git` and a `.env` file with secrets. The Dockerfile uses `COPY . .`. What is the consequence?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Không ảnh hưởng gì vì Docker tự bỏ qua `node_modules`, `.git` và các file ẩn",
+            "en": "No effect, since Docker skips `node_modules`, `.git` and hidden files automatically"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Build context lớn nên gửi chậm, cache bị phá mỗi khi `.git` đổi, và `.env` bị copy vào image",
+            "en": "The build context is large and slow to send, the cache breaks whenever `.git` changes, and `.env` is copied into the image"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Build lỗi vì Docker không cho phép `COPY` các thư mục ẩn như `.git`",
+            "en": "The build fails because Docker doesn't allow `COPY` of hidden folders like `.git`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chỉ làm build chậm hơn, image cuối không bao giờ chứa file `.env`",
+            "en": "Builds are only slower; the final image never contains `.env`"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Không có `.dockerignore`, toàn bộ thư mục được gửi làm build context và `COPY . .` chép tất cả vào image, kể cả `.env` và `node_modules` build trên máy dev (có thể sai nền tảng). Thay đổi bất kỳ trong `.git` cũng làm hỏng cache của layer `COPY`. Nên thêm `.dockerignore` loại `node_modules`, `.git`, `.env*`, log và output build; secret phải được truyền lúc chạy chứ không nằm trong image.",
+        "en": "Without a `.dockerignore`, the whole folder is sent as the build context and `COPY . .` copies everything into the image, including `.env` and a `node_modules` built on the dev machine (possibly for the wrong platform). Any change in `.git` also invalidates the `COPY` layer cache. Add a `.dockerignore` excluding `node_modules`, `.git`, `.env*`, logs and build output; secrets should be provided at runtime, not live in the image."
+      }
+    },
+    {
+      "id": "docker.images.004",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "images",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Image của một service TypeScript nặng 1.1 GB vì chứa compiler, dev dependency và source. Multi-stage build giải quyết vấn đề này thế nào?",
+        "en": "A TypeScript service image weighs 1.1 GB because it contains the compiler, dev dependencies and source. How does a multi-stage build fix this?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Docker nén mọi stage thành một layer nên image nhỏ hơn",
+            "en": "Docker squashes all stages into one layer, shrinking the image"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Stage cuối kế thừa toàn bộ file của các stage trước nhưng loại bỏ lịch sử layer",
+            "en": "The final stage inherits all files from earlier stages but drops the layer history"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Multi-stage chỉ dùng để build nhiều kiến trúc CPU trong cùng một Dockerfile",
+            "en": "Multi-stage builds exist only to target several CPU architectures from one Dockerfile"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Build ở stage riêng, stage cuối chỉ `COPY --from=build` artifact cần chạy",
+            "en": "Build in its own stage; the last stage just `COPY --from=build`s artifacts"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Mỗi `FROM` bắt đầu một stage mới với filesystem riêng; image cuối chỉ chứa stage cuối cùng. Vì vậy có thể compile ở stage `build` rồi chỉ copy thư mục `dist` và dependency production sang một base nhỏ (`node:22-slim`, distroless), bỏ lại compiler và dev dependency. Image nhỏ hơn đồng nghĩa pull nhanh hơn và ít lỗ hổng hơn; build đa kiến trúc là việc của `docker buildx`, không phải mục đích của multi-stage.",
+        "en": "Each `FROM` starts a new stage with its own filesystem, and the final image contains only the last stage. So you can compile in a `build` stage and copy just `dist` and production dependencies onto a small base (`node:22-slim`, distroless), leaving the compiler and dev dependencies behind. A smaller image means faster pulls and fewer vulnerabilities; multi-architecture builds are the job of `docker buildx`, not the purpose of multi-stage."
+      }
+    },
+    {
+      "id": "docker.images.005",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "images",
+      "level": "junior",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Script sau tạo một image nhỏ rồi chạy nó. Lệnh `docker run` cuối cùng in ra gì?",
+        "en": "The script below builds a small image and runs it. What does the final `docker run` print?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "cat > app.py <<'EOF'\nimport sys\nprint(sys.argv[1:])\nEOF\n\ncat > Dockerfile <<'EOF'\nFROM python:3.13-slim\nCOPY app.py /app.py\nENTRYPOINT [\"python\", \"/app.py\"]\nCMD [\"--port\", \"8000\"]\nEOF\n\ndocker build -t demo .\ndocker run --rm demo --port 9000"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`['--port', '9000']`",
+            "en": "`['--port', '9000']`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`['--port', '8000', '--port', '9000']`",
+            "en": "`['--port', '8000', '--port', '9000']`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`['python', '--port', '9000']`",
+            "en": "`['python', '--port', '9000']`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`['/app.py', '--port', '9000']`",
+            "en": "`['/app.py', '--port', '9000']`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Với `ENTRYPOINT` dạng exec, `CMD` chỉ là tham số mặc định được nối vào sau entrypoint. Khi `docker run` có thêm đối số, chúng thay thế toàn bộ `CMD`, nên lệnh thực tế là `python /app.py --port 9000`. `sys.argv[1:]` bỏ tên script nên in `['--port', '9000']`. Muốn thay cả entrypoint thì phải dùng `--entrypoint`.",
+        "en": "With an exec-form `ENTRYPOINT`, `CMD` is just the default arguments appended to the entrypoint. When `docker run` gets extra arguments, they replace `CMD` entirely, so the actual command is `python /app.py --port 9000`. `sys.argv[1:]` drops the script name, so it prints `['--port', '9000']`. To replace the entrypoint itself you need `--entrypoint`."
+      }
+    },
+    {
+      "id": "docker.images.006",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "images",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Team dùng Dockerfile sau để cài package npm private. Image chạy bình thường nhưng security review kết luận token bị lộ. Vấn đề nằm ở đâu?",
+        "en": "The team uses the Dockerfile below to install private npm packages. The image works, but a security review says the token is leaked. Where is the problem?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "cat > Dockerfile <<'EOF'\nFROM node:22-slim\nWORKDIR /app\nARG NPM_TOKEN\nCOPY package.json package-lock.json ./\nRUN echo \"//registry.npmjs.org/:_authToken=${NPM_TOKEN}\" > .npmrc && npm ci --omit=dev\nRUN rm .npmrc\nCOPY . .\nUSER node\nCMD [\"node\", \"server.js\"]\nEOF\n\ndocker build --build-arg NPM_TOKEN=\"$NPM_TOKEN\" -t api ."
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`RUN rm .npmrc` không xoá được file vì `npm ci` vẫn đang giữ file đó",
+            "en": "`RUN rm .npmrc` can't delete the file because `npm ci` still holds it open"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`ARG` tự động trở thành biến `ENV` của container lúc chạy, nên lệnh `docker exec api env` sẽ in ra nguyên token đó",
+            "en": "`ARG` automatically becomes a container `ENV` at runtime, so running `docker exec api env` prints the full token"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`RUN rm .npmrc` đã xoá file khỏi mọi layer, chỉ còn lộ token trong log CI",
+            "en": "`RUN rm .npmrc` removed the file from all layers; only the CI log leaks the token"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Token còn trong layer `RUN` trước đó và trong lịch sử build qua `ARG`; nên dùng `RUN --mount=type=secret`",
+            "en": "The token remains in the earlier `RUN` layer and in build history via `ARG`; use `RUN --mount=type=secret`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Mỗi `RUN` là một layer bất biến: file `.npmrc` được tạo trong layer cài package và vẫn nằm đó, `rm` ở layer sau chỉ che nó đi, ai có image đều trích ra được. Giá trị `ARG` dùng trong `RUN` cũng hiện trong metadata/`docker history`. `ARG` không trở thành `ENV` lúc chạy. Cách đúng là BuildKit secret: `RUN --mount=type=secret,id=npmrc,target=/root/.npmrc npm ci` và `docker build --secret id=npmrc,src=$HOME/.npmrc`, secret chỉ tồn tại trong lúc chạy lệnh đó.",
+        "en": "Each `RUN` is an immutable layer: `.npmrc` is created in the install layer and stays there; the `rm` in a later layer only hides it, and anyone with the image can extract it. `ARG` values used in `RUN` also show up in metadata/`docker history`. `ARG` does not become a runtime `ENV`. The right approach is a BuildKit secret: `RUN --mount=type=secret,id=npmrc,target=/root/.npmrc npm ci` with `docker build --secret id=npmrc,src=$HOME/.npmrc`, so the secret exists only while that command runs."
+      }
+    },
+    {
+      "id": "docker.images.007",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "images",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Pipeline CI build image Node.js mất 10 phút mỗi lần và image nặng 1.2 GB. Bạn tối ưu thời gian build và kích thước image như thế nào?",
+        "en": "The CI pipeline takes 10 minutes to build a Node.js image every time and the image is 1.2 GB. How do you optimize build time and image size?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Sắp xếp layer: copy lockfile + cài dependency trước, source sau; thêm `.dockerignore`",
+          "en": "Order layers: copy lockfile + install dependencies first, source later; add a `.dockerignore`"
+        },
+        {
+          "vi": "Multi-stage: build ở stage riêng, stage cuối chỉ có `dist` + dependency production (`npm ci --omit=dev`)",
+          "en": "Multi-stage: build in its own stage; the final stage has only `dist` + production deps (`npm ci --omit=dev`)"
+        },
+        {
+          "vi": "Base image nhỏ (`-slim`, distroless), pin version; gộp lệnh và dọn cache package trong cùng `RUN`",
+          "en": "Small base images (`-slim`, distroless), pinned versions; combine commands and clean package caches in the same `RUN`"
+        },
+        {
+          "vi": "CI runner thường không giữ cache: dùng `--cache-from/--cache-to` (registry/gha) với buildx",
+          "en": "CI runners usually lose cache: use `--cache-from/--cache-to` (registry/gha) with buildx"
+        },
+        {
+          "vi": "BuildKit cache mount `RUN --mount=type=cache,target=/root/.npm` và đo bằng `docker history`/dive",
+          "en": "BuildKit cache mounts `RUN --mount=type=cache,target=/root/.npm`, and measure with `docker history`/dive"
+        }
+      ],
+      "explanation": {
+        "vi": "Phần lớn thời gian thường tốn ở việc cài lại dependency mỗi lần do thứ tự layer sai hoặc runner CI không có cache. Sửa thứ tự layer, thêm `.dockerignore`, rồi bật cache bên ngoài bằng buildx (`type=registry` hoặc `type=gha`) để các lần build sau tái sử dụng layer. Kích thước giảm mạnh nhờ multi-stage, base nhỏ và chỉ giữ dependency production; nhớ rằng xoá file ở layer sau không làm image nhỏ đi. Luôn đo trước và sau bằng `docker history` hay `dive` để biết layer nào nặng.",
+        "en": "Most of the time usually goes to reinstalling dependencies on every build because of bad layer order or a CI runner without cache. Fix the layer order, add a `.dockerignore`, then enable an external cache with buildx (`type=registry` or `type=gha`) so later builds reuse layers. Size drops sharply with multi-stage builds, small bases and only production dependencies; remember that deleting files in a later layer doesn't shrink the image. Always measure before and after with `docker history` or `dive` to see which layers are heavy."
+      }
+    },
+    {
+      "id": "docker.images.008",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "images",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Công ty chạy cả server x86 và Graviton (arm64), dev dùng Mac Apple Silicon. Bạn xây quy trình build và phát hành image thế nào để đa kiến trúc, tái lập được và an toàn chuỗi cung ứng?",
+        "en": "The company runs both x86 and Graviton (arm64) servers, and developers use Apple Silicon Macs. How do you design image build and release so it is multi-architecture, reproducible and supply-chain safe?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`docker buildx build --platform linux/amd64,linux/arm64` tạo multi-arch manifest; tránh emulation chậm bằng native runner",
+          "en": "`docker buildx build --platform linux/amd64,linux/arm64` produces a multi-arch manifest; avoid slow emulation with native runners"
+        },
+        {
+          "vi": "Pin base image theo digest (`@sha256:...`), cập nhật có kiểm soát bằng Renovate/Dependabot",
+          "en": "Pin base images by digest (`@sha256:...`) and update them in a controlled way with Renovate/Dependabot"
+        },
+        {
+          "vi": "Tag bất biến theo git SHA/semver; deploy theo digest, không dùng `latest`",
+          "en": "Immutable tags by git SHA/semver; deploy by digest, never `latest`"
+        },
+        {
+          "vi": "Sinh SBOM và provenance attestation, ký image (cosign/Notation) và verify khi deploy",
+          "en": "Generate SBOMs and provenance attestations, sign images (cosign/Notation) and verify on deploy"
+        },
+        {
+          "vi": "Quét lỗ hổng trong CI (Trivy, Docker Scout, ECR scanning) và rebuild định kỳ để nhận bản vá base",
+          "en": "Scan for vulnerabilities in CI (Trivy, Docker Scout, ECR scanning) and rebuild regularly to pick up base patches"
+        }
+      ],
+      "explanation": {
+        "vi": "Buildx tạo một manifest list chứa image cho từng kiến trúc, nên cùng một tag chạy được trên x86, Graviton và Mac; dùng QEMU thì build arm64 rất chậm, nên tách runner native cho từng kiến trúc rồi gộp manifest. Tái lập nghĩa là cùng input cho cùng output: pin base image theo digest, lockfile cho dependency, tag bất biến và deploy bằng digest. Về chuỗi cung ứng, sinh SBOM và provenance (SLSA), ký image và cấu hình môi trường chạy chỉ chấp nhận image đã ký; quét lỗ hổng là cần nhưng chưa đủ nếu không rebuild thường xuyên.",
+        "en": "Buildx produces a manifest list with an image per architecture, so the same tag runs on x86, Graviton and Macs; building arm64 under QEMU is very slow, so use native runners per architecture and merge the manifests. Reproducible means the same inputs give the same outputs: pin base images by digest, lock dependencies, use immutable tags and deploy by digest. For the supply chain, generate SBOMs and provenance (SLSA), sign images and configure the runtime to admit only signed images; scanning is necessary but not enough without frequent rebuilds."
+      }
+    },
+    {
+      "id": "docker.containers.001",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "containers",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Lệnh `docker run -d -p 8080:3000 api` có ý nghĩa gì về cổng?",
+        "en": "What does `docker run -d -p 8080:3000 api` mean in terms of ports?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Cổng 8080 bên trong container được chuyển ra cổng 3000 của host",
+            "en": "Port 8080 inside the container is forwarded to host port 3000"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "App phải lắng nghe cả 8080 và 3000 thì container mới khởi động được",
+            "en": "The app must listen on both 8080 and 3000 for the container to start"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Cổng 8080 của host chuyển tới cổng 3000 trong container",
+            "en": "Host port 8080 forwards to port 3000 in the container"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Container chỉ nhận traffic từ container khác trên dải cổng từ 3000 tới 8080",
+            "en": "The container only accepts traffic from other containers on ports 3000 to 8080"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Cú pháp `-p HOST:CONTAINER` publish cổng: request tới `localhost:8080` trên host được chuyển tới cổng 3000 mà app trong container đang lắng nghe. Mặc định Docker bind trên mọi interface của host, nên muốn chỉ mở cho máy local thì viết `-p 127.0.0.1:8080:3000`. Container trong cùng network gọi nhau qua cổng container (3000), không cần publish.",
+        "en": "The `-p HOST:CONTAINER` syntax publishes a port: requests to `localhost:8080` on the host are forwarded to port 3000 where the app inside the container listens. By default Docker binds on all host interfaces, so to expose it only locally use `-p 127.0.0.1:8080:3000`. Containers on the same network talk to each other on the container port (3000) without publishing."
+      }
+    },
+    {
+      "id": "docker.containers.002",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "containers",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một API lưu ảnh người dùng upload vào `/app/uploads` trong container, không cấu hình volume. Sau khi `docker rm -f` và chạy container mới từ image phiên bản mới, toàn bộ ảnh biến mất. Vì sao, và nên làm gì?",
+        "en": "An API stores user uploads in `/app/uploads` inside the container, with no volume configured. After `docker rm -f` and starting a new container from a new image version, all images are gone. Why, and what should you do?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Ảnh nằm trong writable layer, bị xoá cùng container; nên dùng volume hoặc lưu lên object storage như S3",
+            "en": "Uploads lived in the writable layer, removed with the container; use a volume or object storage like S3"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Image mới ghi đè thư mục `/app/uploads`, nên chỉ cần build lại với tag cũ",
+            "en": "The new image overwrote `/app/uploads`, so just rebuild with the old tag"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Docker tự dọn file lớn hơn 10 MB khi container dừng",
+            "en": "Docker deletes files larger than 10 MB when a container stops"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`-f` là cờ xoá dữ liệu; `docker rm` thường sẽ giữ lại file",
+            "en": "`-f` is the data-wiping flag; a plain `docker rm` keeps the files"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Mọi thay đổi trên filesystem của container nằm ở writable layer riêng của nó và mất khi container bị xoá, dù có `-f` hay không. Dữ liệu cần tồn tại phải nằm ngoài vòng đời container: named volume (`-v uploads:/app/uploads`), bind mount, hoặc tốt hơn với ứng dụng chạy nhiều instance là object storage như S3. Container nên được coi là tạm thời, có thể thay thế bất cứ lúc nào.",
+        "en": "All filesystem changes in a container live in its own writable layer and are lost when the container is removed, with or without `-f`. Data that must survive belongs outside the container lifecycle: a named volume (`-v uploads:/app/uploads`), a bind mount, or, for apps running multiple instances, object storage such as S3. Containers should be treated as disposable and replaceable at any time."
+      }
+    },
+    {
+      "id": "docker.containers.003",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "containers",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Khi chạy `docker stop api`, Docker làm gì với process chính trong container?",
+        "en": "When you run `docker stop api`, what does Docker do to the container's main process?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Gửi `SIGKILL` ngay lập tức cho mọi process để đảm bảo container dừng hẳn",
+            "en": "Sends `SIGKILL` to every process immediately to make sure the container stops"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tạm dừng (freeze) mọi process, có thể tiếp tục bằng `docker start`",
+            "en": "Freezes every process in place so they can resume later with `docker start`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Gửi `SIGTERM`, chờ 10 giây mặc định rồi mới `SIGKILL`",
+            "en": "Sends `SIGTERM`, waits 10 seconds by default, then `SIGKILL`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Gửi `SIGINT` rồi chờ vô hạn",
+            "en": "Sends `SIGINT` and waits forever"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`docker stop` gửi stop signal (mặc định `SIGTERM`, đổi được bằng `STOPSIGNAL`) tới PID 1, chờ grace period (mặc định 10 giây, chỉnh bằng `-t`/`--time` hoặc `stop_grace_period` trong Compose), sau đó gửi `SIGKILL`. Ứng dụng nên bắt `SIGTERM` để ngừng nhận request, hoàn tất việc đang làm và đóng kết nối. Tạm dừng process là việc của `docker pause`, còn `docker kill` mới gửi `SIGKILL` ngay.",
+        "en": "`docker stop` sends the stop signal (`SIGTERM` by default, configurable with `STOPSIGNAL`) to PID 1, waits for a grace period (10 seconds by default, set with `-t`/`--time` or `stop_grace_period` in Compose), then sends `SIGKILL`. The app should catch `SIGTERM` to stop accepting requests, finish in-flight work and close connections. Freezing processes is what `docker pause` does, and `docker kill` is the one that sends `SIGKILL` immediately."
+      }
+    },
+    {
+      "id": "docker.containers.004",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "containers",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Container được chạy bằng `docker run -p 3000:3000 api` và log in `listening on 3000`, nhưng `curl localhost:3000` từ máy host báo `Connection reset by peer`. Lỗi nằm ở đâu?",
+        "en": "The container runs with `docker run -p 3000:3000 api` and logs `listening on 3000`, but `curl localhost:3000` from the host says `Connection reset by peer`. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "const http = require('http');\n\nconst PORT = process.env.PORT || 3000;\n\nconst server = http.createServer((req, res) => {\n  res.end('ok');\n});\n\nserver.listen(PORT, '127.0.0.1', () => {\n  console.log(`listening on ${PORT}`);\n});"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thiếu `EXPOSE 3000` nên cờ `-p` không có tác dụng",
+            "en": "`EXPOSE 3000` is missing, so `-p` has no effect"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`process.env.PORT` là chuỗi nên `listen` bỏ qua và chọn một cổng ngẫu nhiên khác",
+            "en": "`process.env.PORT` is a string, so `listen` ignores it and picks some other random port"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Phải viết `-p 3000` khi hai cổng trùng nhau",
+            "en": "Use `-p 3000` when both ports match"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Server chỉ lắng nghe `127.0.0.1` trong container; phải bind `0.0.0.0`",
+            "en": "The server listens only on `127.0.0.1` in the container; it must bind `0.0.0.0`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Loopback `127.0.0.1` bên trong container là của riêng network namespace của container; traffic được Docker chuyển vào đi qua interface `eth0` của container nên không tới được socket chỉ bind loopback. Sửa bằng `server.listen(PORT, '0.0.0.0')` hoặc bỏ tham số host. `EXPOSE` chỉ mang tính tài liệu, không bắt buộc cho `-p`, còn `listen` chấp nhận cổng dạng chuỗi số.",
+        "en": "The `127.0.0.1` loopback inside a container belongs to the container's own network namespace; traffic forwarded by Docker arrives on the container's `eth0`, so it never reaches a socket bound only to loopback. Fix it with `server.listen(PORT, '0.0.0.0')` or by omitting the host argument. `EXPOSE` is documentation only and not required for `-p`, and `listen` accepts a numeric string port."
+      }
+    },
+    {
+      "id": "docker.containers.005",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "containers",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn chạy `docker run -d --name db postgres:17` và `docker run -d --name api my-api`, không chỉ định network. App trong `api` kết nối tới host `db` thì lỗi `getaddrinfo ENOTFOUND db`. Cách sửa đúng là gì?",
+        "en": "You run `docker run -d --name db postgres:17` and `docker run -d --name api my-api` without specifying a network. The app in `api` connects to host `db` and fails with `getaddrinfo ENOTFOUND db`. What is the right fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đổi host thành `localhost` vì hai container cùng chạy trên một máy",
+            "en": "Change the host to `localhost` since both containers run on one machine"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tạo network riêng và chạy cả hai với `--network`",
+            "en": "Create a user-defined network and run both with `--network`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Publish cổng của db bằng `-p 5432:5432` để `api` phân giải được tên `db`",
+            "en": "Publish the DB port with `-p 5432:5432` so `api` can resolve the name `db`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Dùng `--link db` vì đây là cách khuyến nghị hiện nay trong Docker",
+            "en": "Use `--link db`, as this is the currently recommended Docker approach"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Network `bridge` mặc định không có DNS theo tên container, nên `db` không phân giải được. User-defined network (`docker network create app` rồi `--network app`) có DNS nội bộ, container gọi nhau bằng tên hoặc alias. `localhost` trong container là chính container đó, publish cổng chỉ phục vụ truy cập từ host, còn `--link` là tính năng legacy không nên dùng nữa; Docker Compose tự tạo network kiểu này cho bạn.",
+        "en": "The default `bridge` network has no DNS by container name, so `db` cannot be resolved. A user-defined network (`docker network create app`, then `--network app`) provides embedded DNS, so containers reach each other by name or alias. `localhost` inside a container is that container itself, publishing ports only serves access from the host, and `--link` is a legacy feature you should no longer use; Docker Compose creates such a network for you automatically."
+      }
+    },
+    {
+      "id": "docker.containers.006",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "containers",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Image dùng `ENTRYPOINT [\"/entrypoint.sh\"]` với script dưới đây. `server.js` có handler `SIGTERM` để đóng kết nối gọn gàng, nhưng `docker stop` luôn mất đúng 10 giây, container thoát với mã `137` và handler không bao giờ chạy. Lỗi nằm ở đâu?",
+        "en": "The image uses `ENTRYPOINT [\"/entrypoint.sh\"]` with the script below. `server.js` has a `SIGTERM` handler for graceful shutdown, but `docker stop` always takes exactly 10 seconds, the container exits with code `137`, and the handler never runs. Where is the bug?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "#!/bin/sh\nset -e\n\necho \"Running migrations...\"\nnode migrate.js\n\necho \"Starting server...\"\nnode server.js"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`set -e` khiến shell chặn mọi signal cho tới khi script chạy xong toàn bộ",
+            "en": "`set -e` makes the shell block every signal until the whole script has finished"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`node migrate.js` vẫn chạy nền sau khi xong nên giữ container không cho dừng",
+            "en": "`node migrate.js` keeps running in the background and holds the container open"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`sh` là PID 1 và không chuyển `SIGTERM` cho `node`; cần dùng `exec`",
+            "en": "`sh` is PID 1 and doesn't forward `SIGTERM` to `node`; use `exec`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Phải đổi `ENTRYPOINT` thành `CMD`",
+            "en": "`ENTRYPOINT` must become `CMD`"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Script chạy bằng `sh` nên shell là PID 1, còn `node server.js` là process con. `SIGTERM` của `docker stop` chỉ tới PID 1; shell không chuyển tiếp nó, và PID 1 trong namespace bỏ qua signal không có handler, nên sau 10 giây Docker gửi `SIGKILL` (mã `128 + 9 = 137`). Dùng `exec` để `node` thay thế shell và trở thành PID 1, hoặc thêm init nhỏ như `tini`/`docker run --init` để chuyển tiếp signal và dọn zombie process.",
+        "en": "The script runs under `sh`, so the shell is PID 1 and `node server.js` is a child process. The `SIGTERM` from `docker stop` goes only to PID 1; the shell doesn't forward it, and PID 1 in a namespace ignores signals it has no handler for, so after 10 seconds Docker sends `SIGKILL` (exit code `128 + 9 = 137`). Use `exec` so `node` replaces the shell and becomes PID 1, or add a tiny init like `tini`/`docker run --init` to forward signals and reap zombies."
+      }
+    },
+    {
+      "id": "docker.containers.007",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "containers",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một container production liên tục restart, `docker ps` hiện `Restarting (137)`. Bạn điều tra và xử lý thế nào?",
+        "en": "A production container keeps restarting and `docker ps` shows `Restarting (137)`. How do you investigate and fix it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Mã 137 = bị `SIGKILL`: thường do OOM killer hoặc bị kill sau grace period khi stop",
+          "en": "Exit code 137 = killed by `SIGKILL`: usually the OOM killer or a kill after the stop grace period"
+        },
+        {
+          "vi": "Xem `docker inspect` (`State.OOMKilled`, `ExitCode`), `docker logs --previous`/`docker events`, `docker stats`",
+          "en": "Check `docker inspect` (`State.OOMKilled`, `ExitCode`), `docker logs`, `docker events`, `docker stats`"
+        },
+        {
+          "vi": "So memory limit với bộ nhớ thực tế; cấu hình runtime theo cgroup (`--max-old-space-size`, `-XX:MaxRAMPercentage`)",
+          "en": "Compare the memory limit with real usage; size the runtime to the cgroup (`--max-old-space-size`, `-XX:MaxRAMPercentage`)"
+        },
+        {
+          "vi": "Kiểm tra healthcheck/liveness quá khắt khe làm container bị kill và restart policy gây vòng lặp",
+          "en": "Check for overly strict healthchecks/liveness probes killing the container and restart policies causing loops"
+        },
+        {
+          "vi": "Tìm memory leak bằng heap snapshot/profiling, rồi đặt limit và alert hợp lý",
+          "en": "Hunt memory leaks with heap snapshots/profiling, then set sensible limits and alerts"
+        }
+      ],
+      "explanation": {
+        "vi": "Mã thoát `137` nghĩa là process bị `SIGKILL`; nguyên nhân phổ biến nhất là vượt memory limit của cgroup và bị OOM killer giết, và `docker inspect` sẽ cho biết qua `State.OOMKilled`. Runtime như Node hay JVM nếu không được cấu hình theo limit của container có thể cấp heap vượt quá giới hạn, nên cần đặt `--max-old-space-size` hoặc `MaxRAMPercentage` hợp lý. Nếu không phải OOM, hãy kiểm tra liveness probe hay healthcheck có giết container khi nó chậm không. Sau khi sửa, thêm theo dõi bộ nhớ để phát hiện leak sớm thay vì chỉ tăng limit.",
+        "en": "Exit code `137` means the process got `SIGKILL`; the most common cause is exceeding the cgroup memory limit and being killed by the OOM killer, which `docker inspect` reveals via `State.OOMKilled`. Runtimes like Node or the JVM, if not configured for the container's limit, may size their heap beyond it, so set `--max-old-space-size` or `MaxRAMPercentage` sensibly. If it's not OOM, check whether a liveness probe or healthcheck kills the container when it's slow. After fixing, add memory monitoring to catch leaks early rather than just raising the limit."
+      }
+    },
+    {
+      "id": "docker.containers.008",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "containers",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Container khác máy ảo ở điểm nào về cơ chế cô lập? Từ đó, những cấu hình nào khiến container gần như mất hết ranh giới bảo mật với host?",
+        "en": "How do containers differ from virtual machines in their isolation mechanism? Given that, which configurations nearly remove the security boundary between a container and the host?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Container là process trên kernel của host, cô lập bằng namespace (pid, net, mnt, user...) và giới hạn bằng cgroup",
+          "en": "Containers are processes on the host kernel, isolated with namespaces (pid, net, mnt, user...) and limited by cgroups"
+        },
+        {
+          "vi": "VM có kernel riêng trên hypervisor nên ranh giới mạnh hơn; lỗ hổng kernel ảnh hưởng mọi container",
+          "en": "VMs have their own kernel on a hypervisor, a stronger boundary; a kernel vulnerability affects every container"
+        },
+        {
+          "vi": "Nguy hiểm: `--privileged`, mount `/var/run/docker.sock`, `--pid=host`/`--network=host`, mount `/` của host",
+          "en": "Dangerous: `--privileged`, mounting `/var/run/docker.sock`, `--pid=host`/`--network=host`, mounting the host's `/`"
+        },
+        {
+          "vi": "Giảm rủi ro: chạy non-root, rootless Docker/user namespace, `--cap-drop ALL`, seccomp/AppArmor, read-only rootfs",
+          "en": "Mitigate: run as non-root, rootless Docker/user namespaces, `--cap-drop ALL`, seccomp/AppArmor, read-only rootfs"
+        },
+        {
+          "vi": "Workload không tin cậy: dùng sandbox như gVisor, Kata Containers hoặc Firecracker microVM",
+          "en": "Untrusted workloads: use sandboxes such as gVisor, Kata Containers or Firecracker microVMs"
+        }
+      ],
+      "explanation": {
+        "vi": "Container không phải VM thu nhỏ: nó là process bình thường của host, được namespace che bớt tầm nhìn và cgroup giới hạn tài nguyên, nên tất cả dùng chung một kernel. Vì vậy cấu hình như `--privileged` (gần như mọi capability và truy cập thiết bị) hay mount `docker.sock` (điều khiển được Docker daemon, tức là root trên host) xoá gần hết ranh giới. Thực hành tốt là chạy non-root, bỏ capability không cần, giữ seccomp mặc định và dùng rootless khi có thể. Với code không tin cậy (multi-tenant, chạy code người dùng), cần thêm lớp sandbox như gVisor hoặc microVM.",
+        "en": "A container is not a tiny VM: it's an ordinary host process whose view is narrowed by namespaces and whose resources are capped by cgroups, so everything shares one kernel. That's why options like `--privileged` (almost every capability plus device access) or mounting `docker.sock` (control of the Docker daemon, i.e. root on the host) erase most of the boundary. Good practice is running as non-root, dropping unneeded capabilities, keeping the default seccomp profile and using rootless mode where possible. For untrusted code (multi-tenant, running user code), add a sandbox layer such as gVisor or microVMs."
+      }
+    },
+    {
+      "id": "docker.compose.001",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "compose",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Service `api` trong Compose được build từ Dockerfile, không mount source code. Bạn sửa code rồi chạy `docker compose up -d`, nhưng API vẫn chạy code cũ. Vì sao?",
+        "en": "The `api` service in Compose is built from a Dockerfile, with no source code mount. You edit code and run `docker compose up -d`, but the API still runs the old code. Why?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Compose chỉ nhận code mới sau khi xoá volume bằng `docker compose down -v`",
+            "en": "Compose only picks up new code after removing volumes with `docker compose down -v`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Phải đổi tên service mỗi lần sửa code thì Compose mới tạo container mới",
+            "en": "You must rename the service on every change for Compose to create a new container"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Compose dùng lại image đã có; phải chạy `docker compose up -d --build` hoặc `docker compose build` trước",
+            "en": "Compose reuses the existing image; you must run `docker compose up -d --build` or `docker compose build` first"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Docker Desktop cache code trong RAM tới khi khởi động lại daemon",
+            "en": "Docker Desktop caches code in RAM until the daemon restarts"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`docker compose up` chỉ build image khi image của service chưa tồn tại; nếu đã có, nó dùng lại image đó, nên code mới không được đưa vào. Dùng `--build` để build lại (nhờ cache, chỉ các layer thay đổi mới chạy lại), sau đó Compose recreate container vì image đã đổi. Khi dev, có thể dùng bind mount hoặc `docker compose watch` để đồng bộ code mà không cần build lại mỗi lần.",
+        "en": "`docker compose up` only builds a service's image when it doesn't exist yet; otherwise it reuses it, so new code never gets in. Use `--build` to rebuild (thanks to caching, only changed layers rerun), after which Compose recreates the container because the image changed. For development, a bind mount or `docker compose watch` syncs code without rebuilding every time."
+      }
+    },
+    {
+      "id": "docker.compose.002",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "compose",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Môi trường dev có service `db` (Postgres) dùng named volume `pgdata`. Sau khi chạy `docker compose down -v` rồi `docker compose up -d`, database trống trơn. Vì sao?",
+        "en": "A dev environment has a `db` service (Postgres) using the named volume `pgdata`. After `docker compose down -v` and then `docker compose up -d`, the database is empty. Why?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`down` luôn xoá volume, còn `-v` chỉ để in log chi tiết hơn",
+            "en": "`down` always removes volumes; `-v` just prints more verbose logs"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Cờ `-v` xoá cả named volume khai báo trong compose file, gồm `pgdata`",
+            "en": "The `-v` flag also removes named volumes declared in the compose file, including `pgdata`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Postgres tự xoá dữ liệu khi container dừng quá lâu",
+            "en": "Postgres wipes its data when stopped for too long"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`down -v` chỉ xoá image, dữ liệu mất vì Postgres tự khởi tạo lại mỗi lần `up` chạy",
+            "en": "`down -v` only removes images; the data is lost because Postgres re-initializes on every `up` run"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`docker compose down` mặc định xoá container và network nhưng giữ named volume; thêm `-v` (`--volumes`) thì xoá luôn các named volume khai báo trong file và anonymous volume. Vì dữ liệu Postgres nằm trong `pgdata`, nó mất theo. Dùng `down` (không `-v`) hoặc `stop` khi muốn giữ dữ liệu, và chỉ dùng `-v` khi cố ý reset môi trường dev.",
+        "en": "`docker compose down` by default removes containers and networks but keeps named volumes; adding `-v` (`--volumes`) also removes the named volumes declared in the file and anonymous volumes. Since Postgres data lives in `pgdata`, it goes too. Use `down` (without `-v`) or `stop` to keep data, and use `-v` only when you deliberately want to reset the dev environment."
+      }
+    },
+    {
+      "id": "docker.compose.003",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "compose",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong `compose.yaml`, service `api` có `depends_on: [db]` (cú pháp ngắn). Compose đảm bảo điều gì?",
+        "en": "In `compose.yaml`, the `api` service has `depends_on: [db]` (short syntax). What does Compose guarantee?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chỉ thứ tự khởi động container, không chờ DB sẵn sàng",
+            "en": "Only container start order, not that the DB is ready"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`api` chỉ khởi động khi Postgres đã nhận kết nối và chạy xong migration",
+            "en": "`api` starts only once Postgres accepts connections and migrations have finished"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Nếu `db` bị crash khi đang chạy thì Compose sẽ tự động dừng luôn `api`",
+            "en": "If `db` crashes while running, Compose automatically stops `api` as well"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`api` và `db` được đặt chung một container để chia sẻ `localhost`",
+            "en": "`api` and `db` are placed in one container so they share `localhost`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Cú pháp ngắn của `depends_on` chỉ khiến Compose tạo và start `db` trước `api`; Postgres có thể vẫn đang khởi tạo khi `api` kết nối. Muốn chờ thật sự, khai báo `healthcheck` cho `db` (ví dụ `pg_isready`) và dùng cú pháp dài `depends_on: db: condition: service_healthy`. Dù vậy app vẫn nên có retry kết nối, vì DB có thể restart lúc đang chạy.",
+        "en": "The short `depends_on` syntax only makes Compose create and start `db` before `api`; Postgres may still be initializing when `api` connects. To actually wait, declare a `healthcheck` on `db` (e.g. `pg_isready`) and use the long syntax `depends_on: db: condition: service_healthy`. Even so, the app should retry connections, because the DB can restart while running."
+      }
+    },
+    {
+      "id": "docker.compose.004",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "compose",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Với cấu hình Compose dưới đây, `api` liên tục báo `ECONNREFUSED 172.18.0.2:5433` dù `db` đang chạy và từ máy host `psql -p 5433` kết nối được. Lỗi nằm ở đâu?",
+        "en": "With the Compose setup below, `api` keeps reporting `ECONNREFUSED 172.18.0.2:5433` even though `db` is running and `psql -p 5433` works from the host. Where is the bug?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "cat > compose.yaml <<'EOF'\nservices:\n  db:\n    image: postgres:17\n    environment:\n      POSTGRES_PASSWORD: secret\n    ports:\n      - \"5433:5432\"\n  api:\n    build: .\n    environment:\n      DATABASE_URL: postgres://postgres:secret@db:5433/postgres\n    depends_on:\n      - db\nEOF\n\ndocker compose up -d\ndocker compose logs api"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Hostname phải là `localhost`",
+            "en": "The hostname must be `localhost`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Postgres cần thêm `POSTGRES_USER` thì mới nhận kết nối từ container khác",
+            "en": "Postgres needs `POSTGRES_USER` before it accepts connections from other containers"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`depends_on` phải ghi `db:5433` để Compose mở đúng cổng cho service `api`",
+            "en": "`depends_on` must say `db:5433` so Compose opens the right port for the `api` service"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Giữa các container phải dùng cổng `5432`, không phải `5433`",
+            "en": "Between containers use port `5432`, not the published `5433`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`ports: \"5433:5432\"` chỉ ánh xạ cổng 5433 trên host tới 5432 trong container; giữa các container trong cùng network, `db` vẫn lắng nghe ở 5432. Lỗi `ECONNREFUSED` (không phải `ENOTFOUND`) cho thấy tên `db` phân giải được nhưng cổng sai. Sửa `DATABASE_URL` thành `db:5432`; nếu chỉ `api` cần DB thì thậm chí có thể bỏ `ports` để không mở DB ra host. `POSTGRES_USER` mặc định là `postgres`.",
+        "en": "`ports: \"5433:5432\"` only maps port 5433 on the host to 5432 in the container; between containers on the same network, `db` still listens on 5432. `ECONNREFUSED` (not `ENOTFOUND`) shows the name `db` resolves but the port is wrong. Change `DATABASE_URL` to `db:5432`; if only `api` needs the DB you can even drop `ports` so the DB isn't exposed to the host. `POSTGRES_USER` defaults to `postgres`."
+      }
+    },
+    {
+      "id": "docker.compose.005",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "compose",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Thư mục project có file `.env` chứa `TAG=1.4.0`, còn `compose.yaml` có `image: shop/api:${TAG}` và `env_file: api.env`. Phát biểu nào đúng?",
+        "en": "The project folder has a `.env` file with `TAG=1.4.0`, and `compose.yaml` has `image: shop/api:${TAG}` and `env_file: api.env`. Which statement is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`.env` dùng để thay biến `${TAG}` trong compose file; `env_file` mới đưa biến vào môi trường của container",
+            "en": "`.env` substitutes `${TAG}` in the compose file; `env_file` is what injects variables into the container's environment"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Mọi biến trong `.env` đều tự động có trong container, `env_file` chỉ là tên cũ của nó",
+            "en": "Every variable in `.env` is automatically in the container; `env_file` is just its old name"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`${TAG}` chỉ đọc từ `api.env`, còn file `.env` bị Compose bỏ qua",
+            "en": "`${TAG}` is read only from `api.env`; Compose ignores the `.env` file"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Compose không hỗ trợ biến trong `image:`, phải viết cứng tag",
+            "en": "Compose doesn't support variables in `image:`; the tag must be hard-coded"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "File `.env` cạnh compose file được Compose đọc để interpolate các biểu thức `${VAR}` trong chính compose file (biến shell cùng tên sẽ ưu tiên hơn). Nó không tự đưa biến vào container; muốn vậy phải dùng `environment:` hoặc `env_file:`. Nhầm lẫn hai cơ chế này là nguyên nhân phổ biến của lỗi \"biến có trong `.env` nhưng app không đọc được\".",
+        "en": "The `.env` file next to the compose file is read by Compose to interpolate `${VAR}` expressions in the compose file itself (a shell variable with the same name takes precedence). It does not inject variables into containers; for that you need `environment:` or `env_file:`. Confusing the two mechanisms is a common cause of \"the variable is in `.env` but the app can't see it\"."
+      }
+    },
+    {
+      "id": "docker.compose.006",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "compose",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn được giao dựng môi trường dev bằng Docker Compose cho app gồm API Node.js, Postgres và Redis, sao cho dev mới chỉ cần một lệnh là chạy được và sửa code thấy ngay. Bạn cấu hình thế nào?",
+        "en": "You must set up a Docker Compose dev environment for an app with a Node.js API, Postgres and Redis, so a new developer can start everything with one command and see code changes immediately. How do you configure it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Hot reload bằng bind mount source hoặc `docker compose watch` (sync/rebuild), không build lại mỗi lần",
+          "en": "Hot reload via a bind-mounted source or `docker compose watch` (sync/rebuild), no rebuild every time"
+        },
+        {
+          "vi": "Giữ `node_modules` của container (anonymous volume hoặc chỉ sync `src`) để không lẫn binary của host",
+          "en": "Keep the container's `node_modules` (anonymous volume, or sync only `src`) so host binaries don't leak in"
+        },
+        {
+          "vi": "Named volume cho dữ liệu Postgres; script seed/migration chạy tự động",
+          "en": "Named volume for Postgres data; seed/migration scripts run automatically"
+        },
+        {
+          "vi": "`healthcheck` cho db/redis và `depends_on` với `condition: service_healthy`",
+          "en": "`healthcheck` for db/redis and `depends_on` with `condition: service_healthy`"
+        },
+        {
+          "vi": "Cấu hình qua `.env`/`env_file` có file mẫu; `profiles` cho service tuỳ chọn; file override cho dev",
+          "en": "Config via `.env`/`env_file` with a sample file; `profiles` for optional services; an override file for dev"
+        }
+      ],
+      "explanation": {
+        "vi": "Mục tiêu là `docker compose up` là chạy được: DB và Redis có healthcheck để API chỉ khởi động khi chúng sẵn sàng, Postgres có named volume và migration/seed chạy tự động. Để sửa code thấy ngay, dùng bind mount kèm nodemon/`--watch`, hoặc `develop.watch` của Compose để sync file và rebuild khi `package.json` đổi; cần tránh để `node_modules` từ máy host (có thể khác OS) đè lên container. Biến môi trường để trong file mẫu như `.env.example`, còn service phụ (công cụ quản trị DB, mail catcher) đặt sau `profiles` để không chạy mặc định.",
+        "en": "The goal is that `docker compose up` just works: DB and Redis have healthchecks so the API starts only when they're ready, Postgres has a named volume, and migrations/seeds run automatically. For instant code changes, use a bind mount with nodemon/`--watch`, or Compose's `develop.watch` to sync files and rebuild when `package.json` changes; avoid letting the host's `node_modules` (possibly a different OS) shadow the container's. Environment variables live in a sample file like `.env.example`, and auxiliary services (DB admin tools, mail catchers) sit behind `profiles` so they don't run by default."
+      }
+    },
+    {
+      "id": "docker.compose.007",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "compose",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một startup đang chạy production bằng Docker Compose trên một VM. Khi nào cách này vẫn chấp nhận được, giới hạn của nó là gì, và dấu hiệu nào cho thấy nên chuyển sang ECS hay Kubernetes?",
+        "en": "A startup runs production with Docker Compose on a single VM. When is this still acceptable, what are its limits, and what signs show it's time to move to ECS or Kubernetes?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Chấp nhận được với app nhỏ, traffic thấp, chấp nhận downtime ngắn, team ít người",
+          "en": "Acceptable for small apps with low traffic, tolerance for brief downtime, and a small team"
+        },
+        {
+          "vi": "Giới hạn: một host là single point of failure, không tự lên lịch qua nhiều node, không autoscale",
+          "en": "Limits: one host is a single point of failure, no scheduling across nodes, no autoscaling"
+        },
+        {
+          "vi": "Rolling update/zero-downtime, quản lý secret, service discovery nhiều máy đều phải tự làm",
+          "en": "Rolling updates/zero downtime, secret management and multi-host service discovery are all DIY"
+        },
+        {
+          "vi": "Vẫn cần `restart: unless-stopped`, healthcheck, giới hạn tài nguyên, backup volume, log tập trung",
+          "en": "Still needs `restart: unless-stopped`, healthchecks, resource limits, volume backups and central logging"
+        },
+        {
+          "vi": "Dấu hiệu chuyển: cần HA nhiều AZ, autoscale, deploy thường xuyên không downtime, nhiều service/team",
+          "en": "Signs to move: need for multi-AZ HA, autoscaling, frequent zero-downtime deploys, many services/teams"
+        }
+      ],
+      "explanation": {
+        "vi": "Compose trên một VM đơn giản, rẻ và đủ cho sản phẩm giai đoạn đầu nếu có restart policy, healthcheck, backup DB và monitoring. Nhưng nó chỉ quản lý một host: máy chết là cả hệ thống chết, không tự scale và việc deploy không downtime phải tự viết script. Khi cần độ sẵn sàng cao, autoscale hoặc nhiều team deploy độc lập, nên chuyển sang orchestrator: ECS/Fargate thường ít vận hành hơn trên AWS, còn Kubernetes linh hoạt hơn nhưng đòi hỏi nhiều kỹ năng. Đặt DB vào dịch vụ managed (RDS) là bước cải thiện lớn ngay cả khi vẫn dùng Compose.",
+        "en": "Compose on one VM is simple, cheap and enough for an early-stage product if it has restart policies, healthchecks, DB backups and monitoring. But it manages a single host: if the machine dies everything dies, it doesn't scale itself, and zero-downtime deploys need custom scripting. When you need high availability, autoscaling or many teams deploying independently, move to an orchestrator: ECS/Fargate usually means less operations on AWS, while Kubernetes is more flexible but demands more skill. Moving the DB to a managed service (RDS) is a big improvement even while staying on Compose."
+      }
+    },
+    {
+      "id": "docker.production.001",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "production",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Vì sao nên thêm `USER` (ví dụ `USER node`) thay vì để container chạy bằng root mặc định?",
+        "en": "Why should you add `USER` (e.g. `USER node`) instead of letting the container run as the default root?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Root trong container luôn bị Docker tự giới hạn quyền giống hệt một user thường",
+            "en": "Root inside a container is always automatically restricted by Docker to match a regular user"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Container chạy bằng root không thể mở cổng lớn hơn 1024",
+            "en": "Containers running as root cannot open ports above 1024"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Nếu app bị khai thác, attacker có ít quyền hơn trong và ngoài container",
+            "en": "If the app is exploited, the attacker gets fewer privileges inside and on escape"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chạy non-root giúp image nhỏ hơn và build nhanh hơn đáng kể vì bỏ được layer root",
+            "en": "Running as non-root makes the image smaller and builds much faster by skipping the root layer"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Mặc định UID 0 trong container chính là UID 0 trên host (trừ khi dùng user namespace/rootless), chỉ bị bớt một số capability. Nếu attacker chiếm được app chạy root, họ dễ sửa file trong container, khai thác volume mount hoặc lỗ hổng kernel để leo thang. Chạy bằng user không đặc quyền là lớp phòng thủ rẻ; nhớ `chown` thư mục app cần ghi và dùng cổng > 1024. Kubernetes có thể ép điều này bằng `runAsNonRoot`.",
+        "en": "By default UID 0 in a container is UID 0 on the host (unless you use user namespaces/rootless), just with some capabilities dropped. If an attacker takes over an app running as root, they can more easily modify files in the container, abuse volume mounts or exploit kernel bugs to escalate. Running as an unprivileged user is a cheap layer of defense; remember to `chown` directories the app writes to and use ports > 1024. Kubernetes can enforce this with `runAsNonRoot`."
+      }
+    },
+    {
+      "id": "docker.production.002",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "production",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Ứng dụng chạy trong container nên ghi log như thế nào để dễ vận hành nhất?",
+        "en": "How should an application running in a container write its logs for the easiest operations?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Ghi ra `stdout`/`stderr`, để runtime và hệ thống log thu thập",
+            "en": "Write to `stdout`/`stderr` and let the runtime and log system collect them"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Ghi vào file `/var/log/app.log` trong container và vào xem bằng `docker exec` khi cần",
+            "en": "Write to `/var/log/app.log` inside the container and read it with `docker exec` when needed"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Gửi log thẳng tới email của team on-call qua SMTP để không bỏ sót lỗi quan trọng",
+            "en": "Send logs directly to the on-call team's email over SMTP so no important error is missed"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Tắt log trong production để container chạy nhanh hơn và tiết kiệm đĩa của host",
+            "en": "Disable logging in production so the container runs faster and saves host disk"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Theo nguyên tắc 12-factor, app chỉ việc ghi log ra `stdout`/`stderr`; Docker log driver, CloudWatch, Fluent Bit hay agent của Kubernetes sẽ thu thập, gắn metadata và đẩy về hệ thống tập trung. Log ghi vào file trong container mất khi container bị xoá và có thể làm đầy writable layer. Nên ghi log có cấu trúc (JSON) kèm request id, và cấu hình rotate cho log driver (`max-size`) trên host.",
+        "en": "Following the 12-factor principle, the app simply writes logs to `stdout`/`stderr`; the Docker log driver, CloudWatch, Fluent Bit or a Kubernetes agent collects them, adds metadata and ships them to a central system. Logs written to files inside the container disappear when it's removed and can fill the writable layer. Prefer structured (JSON) logs with request ids, and configure rotation for the log driver (`max-size`) on the host."
+      }
+    },
+    {
+      "id": "docker.production.003",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "production",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong Kubernetes, object nào đảm bảo luôn có đủ N bản sao Pod của API và hỗ trợ rolling update khi đổi image?",
+        "en": "In Kubernetes, which object keeps N Pod replicas of an API running and supports rolling updates when the image changes?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`Service`, vì nó tạo Pod mới khi Pod cũ chết",
+            "en": "A `Service`, because it creates new Pods when old ones die"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`Deployment`, quản lý `ReplicaSet` bên dưới",
+            "en": "A `Deployment`, which manages `ReplicaSet`s underneath"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`Pod`, đặt `replicas: 3` trong spec",
+            "en": "A `Pod`, with `replicas: 3` in its spec"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`ConfigMap`, lưu số bản sao cần chạy",
+            "en": "A `ConfigMap`, storing the replica count"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`Deployment` khai báo trạng thái mong muốn (image, số replica) và tạo `ReplicaSet` để duy trì đúng số Pod; khi đổi image, nó tạo ReplicaSet mới và chuyển dần Pod theo chiến lược rolling update, có thể rollback. `Service` chỉ cung cấp địa chỉ ổn định và cân bằng tải tới các Pod, không tạo Pod. Bản thân `Pod` không có trường `replicas`, còn `ConfigMap` chỉ chứa cấu hình.",
+        "en": "A `Deployment` declares the desired state (image, replica count) and creates a `ReplicaSet` to keep the right number of Pods; when the image changes, it creates a new ReplicaSet and shifts Pods over with a rolling update, with rollback available. A `Service` only provides a stable address and load balancing to Pods; it doesn't create them. A `Pod` itself has no `replicas` field, and a `ConfigMap` only holds configuration."
+      }
+    },
+    {
+      "id": "docker.production.004",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "production",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Team đang deploy bằng tag `myapp:latest`. Vì sao đây là thói quen xấu trong production, và bạn đề xuất chiến lược tag image thế nào?",
+        "en": "The team deploys using the `myapp:latest` tag. Why is this a bad habit in production, and what image tagging strategy do you propose?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`latest` chỉ là tag mặc định, có thể bị ghi đè, không có nghĩa là bản mới nhất",
+          "en": "`latest` is just the default tag; it can be overwritten and doesn't mean newest"
+        },
+        {
+          "vi": "Không biết chính xác đang chạy version nào; các node có thể pull khác nhau, rollback khó",
+          "en": "You can't tell which version is running; nodes may pull different images, rollbacks are hard"
+        },
+        {
+          "vi": "Tag theo git SHA (và semver cho release), không ghi đè tag đã đẩy (bật tag immutability ở registry)",
+          "en": "Tag by git SHA (and semver for releases), never overwrite a pushed tag (enable registry tag immutability)"
+        },
+        {
+          "vi": "Deploy hoặc pin theo digest `@sha256:` để bảo đảm đúng nội dung",
+          "en": "Deploy or pin by `@sha256:` digest to guarantee exact content"
+        },
+        {
+          "vi": "Promote cùng một image qua staging → production thay vì build lại",
+          "en": "Promote the same image through staging → production instead of rebuilding"
+        }
+      ],
+      "explanation": {
+        "vi": "`latest` là tag di động: mỗi lần push nó trỏ sang image khác, nên hai node pull vào hai thời điểm có thể chạy hai phiên bản khác nhau, và khi sự cố xảy ra rất khó biết đang chạy gì để rollback. Chiến lược phổ biến là tag mỗi build bằng git SHA, gắn thêm semver cho bản release, bật tag immutability (ví dụ trên ECR) và deploy bằng digest. Build một lần rồi promote cùng image qua các môi trường giúp thứ đã test chính là thứ lên production.",
+        "en": "`latest` is a moving tag: each push points it at a different image, so two nodes pulling at different times may run different versions, and during an incident it's hard to know what's running in order to roll back. A common strategy is tagging every build with the git SHA, adding semver for releases, enabling tag immutability (e.g. on ECR) and deploying by digest. Building once and promoting the same image across environments ensures what was tested is exactly what reaches production."
+      }
+    },
+    {
+      "id": "docker.production.005",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "production",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Pod Java mất khoảng 90 giây để khởi động. Liveness probe đặt `initialDelaySeconds: 10`, `periodSeconds: 10`, `failureThreshold: 3`, và Pod rơi vào `CrashLoopBackOff` dù app không lỗi. Cách sửa tốt nhất là gì?",
+        "en": "A Java Pod takes about 90 seconds to start. The liveness probe has `initialDelaySeconds: 10`, `periodSeconds: 10`, `failureThreshold: 3`, and the Pod ends up in `CrashLoopBackOff` even though the app is fine. What is the best fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Xoá readiness probe vì chính nó khiến kubelet restart container",
+            "en": "Remove the readiness probe, since it is what makes the kubelet restart the container"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Thêm `startupProbe` đủ dài; liveness chỉ chạy sau khi startup probe thành công, còn readiness quyết định nhận traffic",
+            "en": "Add a long enough `startupProbe`; liveness runs only after it succeeds, and readiness decides when traffic arrives"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Tăng `replicas` để luôn có Pod sống trong lúc Pod khác restart",
+            "en": "Increase `replicas` so some Pod is always alive while others restart"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đặt `restartPolicy: Never` để Pod không bao giờ bị restart",
+            "en": "Set `restartPolicy: Never` so the Pod never gets restarted"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Với cấu hình này, liveness bắt đầu fail từ giây thứ 10 và sau 3 lần liên tiếp (khoảng 40 giây) kubelet giết container, trước khi app kịp khởi động xong, tạo vòng lặp restart. `startupProbe` (ví dụ `failureThreshold: 30`, `periodSeconds: 5`) tạm hoãn liveness và readiness cho tới khi app khởi động xong, sau đó liveness có thể giữ khắt khe. Readiness fail chỉ rút Pod khỏi Service chứ không restart; Deployment cũng chỉ chấp nhận `restartPolicy: Always`.",
+        "en": "With this config, liveness starts failing at second 10 and after 3 consecutive failures (about 40 seconds) the kubelet kills the container before the app finishes starting, creating a restart loop. A `startupProbe` (e.g. `failureThreshold: 30`, `periodSeconds: 5`) holds off liveness and readiness until startup completes, after which liveness can stay strict. A failing readiness probe only removes the Pod from the Service without restarting it, and Deployments only allow `restartPolicy: Always`."
+      }
+    },
+    {
+      "id": "docker.production.006",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "production",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Ứng dụng container cần cấu hình (URL dịch vụ, feature flag) và secret (mật khẩu DB, API key). Bạn truyền chúng vào container trong production như thế nào?",
+        "en": "A containerized app needs configuration (service URLs, feature flags) and secrets (DB passwords, API keys). How do you provide them to the container in production?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Một image cho mọi môi trường; cấu hình khác nhau truyền lúc chạy qua biến môi trường (12-factor)",
+          "en": "One image for every environment; per-environment config supplied at runtime via environment variables (12-factor)"
+        },
+        {
+          "vi": "Không bake secret vào image, `ENV`, `ARG` hay commit vào repo/compose file",
+          "en": "Never bake secrets into the image, `ENV`, `ARG`, or commit them to the repo/compose file"
+        },
+        {
+          "vi": "Lấy secret từ secret manager (AWS Secrets Manager, Vault) hoặc Kubernetes Secret/Docker secret mount dạng file",
+          "en": "Pull secrets from a secret manager (AWS Secrets Manager, Vault) or Kubernetes Secrets/Docker secrets mounted as files"
+        },
+        {
+          "vi": "Kubernetes Secret chỉ là base64: bật mã hoá at-rest, RBAC chặt hoặc dùng External Secrets/CSI driver",
+          "en": "Kubernetes Secrets are just base64: enable encryption at rest, tight RBAC, or use External Secrets/CSI driver"
+        },
+        {
+          "vi": "Có cơ chế xoay vòng secret và không in secret ra log",
+          "en": "Have a rotation process and never print secrets to logs"
+        }
+      ],
+      "explanation": {
+        "vi": "Build một image rồi chạy ở mọi môi trường, chỉ khác cấu hình lúc chạy; nhờ vậy thứ đã test là thứ được deploy. Cấu hình không nhạy cảm truyền qua biến môi trường hoặc ConfigMap, còn secret lấy từ secret manager và inject lúc chạy, ưu tiên mount dạng file vì biến môi trường dễ lộ qua `docker inspect`, crash dump hay log. Kubernetes Secret mặc định chỉ được encode base64 trong etcd, nên cần bật encryption at rest và giới hạn quyền đọc. Cuối cùng phải có quy trình rotation để đổi secret không cần build lại image.",
+        "en": "Build one image and run it everywhere, varying only runtime configuration; that way what you tested is what you deploy. Non-sensitive config goes in environment variables or ConfigMaps, while secrets come from a secret manager and are injected at runtime, preferably mounted as files since environment variables leak easily via `docker inspect`, crash dumps or logs. Kubernetes Secrets are only base64-encoded in etcd by default, so enable encryption at rest and restrict read access. Finally, have a rotation process so secrets can change without rebuilding the image."
+      }
+    },
+    {
+      "id": "docker.production.007",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "production",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Mỗi lần deploy phiên bản mới của API chạy container (ECS hoặc Kubernetes), người dùng gặp một loạt lỗi `502` trong vài giây. Bạn làm gì để deploy không gián đoạn?",
+        "en": "Every time a new version of a containerized API is deployed (ECS or Kubernetes), users see a burst of `502` errors for a few seconds. What do you do to achieve zero-downtime deploys?"
+      },
+      "keyPoints": [
+        {
+          "vi": "App bắt `SIGTERM`: ngừng nhận request mới, xử lý xong request đang chạy, đóng kết nối rồi thoát",
+          "en": "The app catches `SIGTERM`: stops accepting new requests, finishes in-flight ones, closes connections, then exits"
+        },
+        {
+          "vi": "Đảm bảo signal tới được app: exec form, `exec` trong entrypoint hoặc `tini`",
+          "en": "Make sure the signal reaches the app: exec form, `exec` in the entrypoint, or `tini`"
+        },
+        {
+          "vi": "Readiness probe đúng để chỉ nhận traffic khi sẵn sàng; rolling update với `maxUnavailable: 0`",
+          "en": "A correct readiness probe so traffic arrives only when ready; rolling update with `maxUnavailable: 0`"
+        },
+        {
+          "vi": "Trễ shutdown (`preStop` sleep) để load balancer kịp gỡ target; deregistration delay phù hợp",
+          "en": "Delay shutdown (`preStop` sleep) so the load balancer removes the target first; tune the deregistration delay"
+        },
+        {
+          "vi": "Grace period dài hơn thời gian drain; keep-alive timeout của app lớn hơn idle timeout của LB",
+          "en": "A grace period longer than the drain time; app keep-alive timeout above the LB idle timeout"
+        }
+      ],
+      "explanation": {
+        "vi": "Lỗi `502` khi deploy thường do container cũ bị kill khi vẫn còn request, hoặc load balancer vẫn gửi traffic tới Pod đang tắt, hoặc Pod mới nhận traffic trước khi sẵn sàng. Cần ba thứ: app shutdown gọn khi nhận `SIGTERM` (và signal thực sự tới được app), readiness probe chính xác cùng chiến lược rolling update không làm giảm capacity, và một khoảng trễ trước khi tắt để LB/endpoint kịp cập nhật. Một lỗi khó thấy là keep-alive timeout của Node (mặc định 5 giây) ngắn hơn idle timeout của ALB (60 giây), khiến LB dùng lại kết nối đã bị đóng và trả `502`.",
+        "en": "`502`s during deploys usually come from old containers being killed with requests still in flight, the load balancer still sending traffic to a terminating Pod, or new Pods receiving traffic before they're ready. You need three things: a graceful shutdown on `SIGTERM` (with the signal actually reaching the app), an accurate readiness probe plus a rolling strategy that doesn't reduce capacity, and a delay before shutdown so the LB/endpoints can update. A subtle one is Node's keep-alive timeout (5 seconds by default) being shorter than the ALB idle timeout (60 seconds), so the LB reuses connections the app already closed and returns `502`."
+      }
+    }
+  ]
+}

@@ -1,0 +1,1316 @@
+{
+  "questions": [
+    {
+      "id": "redis.data_structures.001",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "data_structures",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn cần làm bảng xếp hạng điểm game, thường xuyên lấy top 10 và thứ hạng của một user. Kiểu dữ liệu Redis nào phù hợp nhất?",
+        "en": "You need a game leaderboard that frequently fetches the top 10 and a single user's rank. Which Redis data type fits best?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Sorted set (`ZSET`) với score là điểm, dùng `ZRANGE ... REV`",
+            "en": "A sorted set (`ZSET`) scored by points, using `ZRANGE ... REV`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "List: `LPUSH` từng lượt chơi rồi tải hết về app để sắp xếp lại theo điểm",
+            "en": "A list: `LPUSH` every play, then load it all into the app and sort by points"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Hash: mỗi field là một user, dùng `HGETALL` rồi sắp xếp phía client theo điểm",
+            "en": "A hash: one field per user, then `HGETALL` and sort by points on the client"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Set: `SADD` từng user rồi `SMEMBERS` vì set đã tự sắp xếp theo thứ tự thêm vào",
+            "en": "A set: `SADD` each user, then `SMEMBERS`, since sets keep insertion order"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Sorted set giữ các member theo thứ tự score, nên lấy top N hay thứ hạng của một user đều có độ phức tạp `O(log N)` (cộng số phần tử trả về) mà không cần tải dữ liệu về app. Cập nhật điểm chỉ cần `ZADD` hoặc `ZINCRBY`. List và hash buộc bạn sắp xếp phía client, còn set không có thứ tự nào cả.",
+        "en": "A sorted set keeps members ordered by score, so fetching the top N or one user's rank is `O(log N)` (plus the number of returned elements) without pulling data into the app. Updating points is just `ZADD` or `ZINCRBY`. Lists and hashes force you to sort on the client, and sets have no order at all."
+      }
+    },
+    {
+      "id": "redis.data_structures.002",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "data_structures",
+      "level": "fresher",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Chạy lần lượt các lệnh sau trên một Redis trống. Lệnh cuối cùng trả về gì?",
+        "en": "Run the following commands in order on an empty Redis. What does the last command return?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "redis-cli SET counter 10\nredis-cli INCR counter\nredis-cli INCRBY counter 5\nredis-cli GET counter"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`11`",
+            "en": "`11`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`105`",
+            "en": "`105`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`16`",
+            "en": "`16`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Lỗi `WRONGTYPE`",
+            "en": "A `WRONGTYPE` error"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`SET` lưu chuỗi `\"10\"`, nhưng `INCR`/`INCRBY` vẫn chạy được vì Redis diễn giải chuỗi đó như số nguyên 64-bit: `INCR` tăng lên 11, `INCRBY counter 5` tăng tiếp lên 16. Redis không nối chuỗi và chỉ báo lỗi `ERR value is not an integer` khi giá trị không phải số nguyên. Các lệnh này là atomic, nên rất hợp để làm counter dùng chung giữa nhiều instance.",
+        "en": "`SET` stores the string `\"10\"`, but `INCR`/`INCRBY` still work because Redis interprets it as a 64-bit integer: `INCR` makes it 11 and `INCRBY counter 5` makes it 16. Redis does not concatenate strings, and only fails with `ERR value is not an integer` when the value is not an integer. These commands are atomic, which makes them a good fit for counters shared across instances."
+      }
+    },
+    {
+      "id": "redis.data_structures.003",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "data_structures",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Lệnh `TTL session:42` trả về `-2`. Điều đó nghĩa là gì?",
+        "en": "`TTL session:42` returns `-2`. What does that mean?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Key vẫn tồn tại nhưng không có thời hạn, nên sẽ sống mãi cho tới khi bị xóa",
+            "en": "The key still exists but has no expiry, so it lives until it is deleted"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Key không tồn tại: đã hết hạn, đã bị xóa hoặc chưa từng được tạo",
+            "en": "The key does not exist: it expired, was deleted or was never created"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Key sẽ hết hạn sau khoảng 2 giây nữa, tính theo đồng hồ của server",
+            "en": "The key will expire in about 2 seconds, by the server's clock"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Key có TTL tính bằng mili giây nên phải đọc lại bằng lệnh `PTTL`",
+            "en": "The key has a millisecond TTL, so you must read it with `PTTL`"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`TTL` trả về số giây còn lại nếu key có thời hạn, `-1` nếu key tồn tại nhưng không có expiry, và `-2` nếu key không tồn tại. `PTTL` cũng dùng cùng quy ước, chỉ khác đơn vị là mili giây. Phân biệt `-1` và `-2` hữu ích khi debug: `-1` thường là dấu hiệu code quên đặt TTL, khiến key tích tụ và chiếm bộ nhớ.",
+        "en": "`TTL` returns the remaining seconds when the key has an expiry, `-1` when the key exists without one, and `-2` when the key does not exist. `PTTL` uses the same convention in milliseconds. Telling `-1` from `-2` helps when debugging: `-1` often means some code forgot to set a TTL, so keys pile up and eat memory."
+      }
+    },
+    {
+      "id": "redis.data_structures.004",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "data_structures",
+      "level": "fresher",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Lưu thông tin user (tên, email, số điểm) bằng một Hash với các field riêng khác gì so với một String chứa JSON? Khi nào bạn chọn cách nào?",
+        "en": "How does storing a user (name, email, points) as a Hash with separate fields differ from a String holding JSON? When would you pick each?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Hash cho đọc/ghi từng field (`HGET`, `HSET`, `HINCRBY`) mà không phải tải và ghi lại cả object",
+          "en": "A hash lets you read/write single fields (`HGET`, `HSET`, `HINCRBY`) without loading and rewriting the whole object"
+        },
+        {
+          "vi": "String JSON đơn giản, đọc một lần là đủ, hợp với object đọc nguyên khối và hiếm khi sửa lẻ",
+          "en": "A JSON string is simple and read in one go; it suits objects read as a whole and rarely patched"
+        },
+        {
+          "vi": "Sửa JSON theo kiểu get–sửa–set dễ bị race khi nhiều client cùng ghi; `HINCRBY` thì atomic",
+          "en": "Patching JSON with get–modify–set races when several clients write; `HINCRBY` is atomic"
+        },
+        {
+          "vi": "Hash chỉ có một tầng, field lồng nhau vẫn phải serialize; từ Redis 7.4 hash còn hỗ trợ TTL theo từng field",
+          "en": "Hashes are flat, so nested data still needs serializing; since Redis 7.4 hashes also support per-field TTLs"
+        }
+      ],
+      "explanation": {
+        "vi": "Hash phù hợp khi bạn thường cập nhật hoặc đọc lẻ từng field, ví dụ tăng điểm bằng `HINCRBY` một cách atomic thay vì đọc JSON, sửa rồi ghi lại (dễ ghi đè thay đổi của request khác). String JSON đơn giản hơn khi object luôn được đọc nguyên khối, như cache response của API. Hash nhỏ còn được Redis lưu ở dạng listpack rất tiết kiệm bộ nhớ, nhưng hash chỉ có một tầng nên dữ liệu lồng nhau vẫn phải serialize. Câu trả lời tốt nêu được trade-off chứ không khẳng định một cách luôn tốt hơn.",
+        "en": "A hash fits when you often update or read individual fields, e.g. bumping points atomically with `HINCRBY` instead of reading JSON, modifying it and writing it back (which can overwrite another request's change). A JSON string is simpler when the object is always read as a whole, like a cached API response. Small hashes are also stored as memory-efficient listpacks, but hashes are flat, so nested data still has to be serialized. A good answer states the trade-off rather than claiming one is always better."
+      }
+    },
+    {
+      "id": "redis.data_structures.005",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "data_structures",
+      "level": "junior",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Chạy lần lượt các lệnh sau. Lệnh `TTL` cuối cùng trả về gì?",
+        "en": "Run the following commands in order. What does the final `TTL` return?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "redis-cli SET promo:banner v1 EX 100\nredis-cli SET promo:banner v2\nredis-cli TTL promo:banner"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`100`",
+            "en": "`100`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`-2`",
+            "en": "`-2`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Khoảng `99`",
+            "en": "About `99`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`-1`",
+            "en": "`-1`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Lệnh `SET` ghi đè cả giá trị lẫn thời hạn: nếu không truyền `EX`/`PX` hoặc `KEEPTTL`, TTL cũ bị xóa và key trở thành vĩnh viễn, nên `TTL` trả về `-1`. Đây là lỗi production hay gặp khi một đoạn code khác cập nhật cache mà quên đặt lại TTL, khiến key không bao giờ hết hạn. Muốn giữ thời hạn cũ, dùng `SET key value KEEPTTL` (Redis 6.0+).",
+        "en": "`SET` overwrites both the value and the expiry: without `EX`/`PX` or `KEEPTTL`, the old TTL is cleared and the key becomes persistent, so `TTL` returns `-1`. This is a common production bug when another code path updates the cache and forgets to set the TTL again, leaving keys that never expire. To keep the existing expiry, use `SET key value KEEPTTL` (Redis 6.0+)."
+      }
+    },
+    {
+      "id": "redis.data_structures.006",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "data_structures",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Sorted set `board` lưu điểm của người chơi. Lệnh nào lấy 3 người điểm cao nhất kèm điểm, xếp từ cao xuống thấp (Redis 7)?",
+        "en": "The sorted set `board` stores player scores. Which command fetches the 3 highest-scoring players with scores, ordered high to low (Redis 7)?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`ZRANGE board 0 2 WITHSCORES`",
+            "en": "`ZRANGE board 0 2 WITHSCORES`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`ZRANGE board 0 2 REV WITHSCORES`",
+            "en": "`ZRANGE board 0 2 REV WITHSCORES`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`ZRANGE board -3 -1 WITHSCORES`",
+            "en": "`ZRANGE board -3 -1 WITHSCORES`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`ZRANGEBYSCORE board +inf -inf LIMIT 0 3`",
+            "en": "`ZRANGEBYSCORE board +inf -inf LIMIT 0 3`"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Mặc định `ZRANGE` sắp xếp score tăng dần, nên thêm `REV` để lấy từ cao xuống thấp; đây là cú pháp hợp nhất từ Redis 6.2 thay cho `ZREVRANGE` (đã bị đánh dấu deprecated). `-3 -1` đúng là 3 người cao nhất nhưng trả về theo thứ tự tăng dần. `ZRANGEBYSCORE` với max đứng trước min sẽ trả về rỗng, vì muốn đảo chiều phải dùng `ZREVRANGEBYSCORE` hoặc `ZRANGE ... BYSCORE REV`.",
+        "en": "By default `ZRANGE` orders scores ascending, so add `REV` to go high to low; this is the unified syntax since Redis 6.2, replacing the deprecated `ZREVRANGE`. `-3 -1` does give the top 3 but in ascending order. `ZRANGEBYSCORE` with max before min returns an empty list, because reversing requires `ZREVRANGEBYSCORE` or `ZRANGE ... BYSCORE REV`."
+      }
+    },
+    {
+      "id": "redis.data_structures.007",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "data_structures",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một job chạy `DEL tmp:ids`, rồi `EXPIRE tmp:ids 60`, rồi mới `RPUSH tmp:ids 1 2 3`. Sau đó key `tmp:ids` sẽ thế nào?",
+        "en": "A job runs `DEL tmp:ids`, then `EXPIRE tmp:ids 60`, and only then `RPUSH tmp:ids 1 2 3`. What happens to `tmp:ids` afterwards?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Không bao giờ hết hạn: `EXPIRE` trên key chưa có bị bỏ qua",
+            "en": "It never expires: `EXPIRE` on a missing key is a no-op"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Hết hạn sau 60 giây vì Redis ghi nhớ TTL và áp dụng khi key được tạo ra",
+            "en": "It expires after 60 seconds, since Redis remembers the TTL until the key appears"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`RPUSH` báo lỗi vì key đang có lệnh `EXPIRE` chờ áp dụng cho nó",
+            "en": "`RPUSH` fails because the key has a pending `EXPIRE` waiting on it"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Hết hạn ngay lập tức vì TTL được tính từ thời điểm gọi lệnh `DEL`",
+            "en": "It expires immediately, since the TTL counts from the `DEL` call"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "TTL gắn với một key đang tồn tại; `EXPIRE` trên key không tồn tại chỉ trả về `0` và không ghi nhớ gì. Vì vậy `RPUSH` tạo ra một list mới không có thời hạn, và key tạm này nằm lại mãi trong bộ nhớ. Hãy đặt `EXPIRE` sau khi ghi dữ liệu, tốt nhất gom vào `MULTI`/pipeline hoặc script Lua, và kiểm tra giá trị trả về của `EXPIRE` khi debug.",
+        "en": "A TTL is attached to an existing key; `EXPIRE` on a missing key just returns `0` and remembers nothing. So `RPUSH` creates a brand-new list with no expiry, and this temporary key stays in memory forever. Set `EXPIRE` after writing the data, ideally in a `MULTI`/pipeline or a Lua script, and check `EXPIRE`'s return value when debugging."
+      }
+    },
+    {
+      "id": "redis.data_structures.008",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "data_structures",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Đội vận hành báo Redis thỉnh thoảng có latency spike vài trăm ms và một node trong cluster dùng RAM gấp đôi các node khác. Bạn nghi ngờ \"big key\" hoặc \"hot key\". Bạn sẽ phát hiện và xử lý thế nào?",
+        "en": "Ops reports occasional Redis latency spikes of a few hundred ms, and one cluster node uses twice the RAM of the others. You suspect a \"big key\" or a \"hot key\". How would you find and fix it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Phát hiện bằng `redis-cli --bigkeys`/`--memkeys`/`--hotkeys`, `MEMORY USAGE`, `SLOWLOG` và `LATENCY`",
+          "en": "Find them with `redis-cli --bigkeys`/`--memkeys`/`--hotkeys`, `MEMORY USAGE`, `SLOWLOG` and `LATENCY`"
+        },
+        {
+          "vi": "Big key làm lệnh `O(N)` như `HGETALL`, `LRANGE 0 -1` hay `DEL` chặn event loop; dùng `UNLINK`/lazyfree để xóa",
+          "en": "Big keys make `O(N)` commands like `HGETALL`, `LRANGE 0 -1` or `DEL` block the event loop; delete with `UNLINK`/lazyfree"
+        },
+        {
+          "vi": "Chia nhỏ big key thành nhiều key (bucket theo hash của id) và đọc phân trang bằng `HSCAN`/`ZSCAN`",
+          "en": "Split a big key into several keys (bucketed by id hash) and read incrementally with `HSCAN`/`ZSCAN`"
+        },
+        {
+          "vi": "Hot key dồn tải lên một slot/node: thêm cache cục bộ ngắn hạn trong app, đọc từ replica hoặc nhân bản key",
+          "en": "A hot key concentrates load on one slot/node: add a short local in-app cache, read from replicas or replicate the key"
+        }
+      ],
+      "explanation": {
+        "vi": "Redis thực thi lệnh trên một thread, nên một lệnh xử lý key hàng triệu phần tử sẽ chặn mọi client khác, và một key lớn trong cluster còn làm lệch bộ nhớ giữa các node. Công cụ đầu tiên là `redis-cli --bigkeys`/`--memkeys` (quét bằng `SCAN`, an toàn cho production), `MEMORY USAGE`, `SLOWLOG GET` và `LATENCY DOCTOR`. Cách sửa là chia nhỏ dữ liệu, tránh lệnh đọc toàn bộ, xóa bằng `UNLINK` thay cho `DEL`. Với hot key, giải pháp thường là cache cục bộ vài giây trong app hoặc tách bản sao key ra nhiều slot, vì thêm node cũng không giúp khi mọi request trỏ vào cùng một key.",
+        "en": "Redis executes commands on one thread, so a command touching a key with millions of elements blocks every other client, and one large key in a cluster also skews memory across nodes. The first tools are `redis-cli --bigkeys`/`--memkeys` (they use `SCAN`, so they are safe in production), `MEMORY USAGE`, `SLOWLOG GET` and `LATENCY DOCTOR`. Fixes are splitting the data, avoiding read-everything commands, and deleting with `UNLINK` instead of `DEL`. For hot keys the usual answer is a few seconds of local in-app caching or spreading copies of the key across slots, because adding nodes does not help when every request hits the same key."
+      }
+    },
+    {
+      "id": "redis.caching.001",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "caching",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong pattern cache-aside (lazy loading), luồng đọc dữ liệu diễn ra thế nào?",
+        "en": "In the cache-aside (lazy loading) pattern, how does a read work?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "App chỉ đọc Redis; khi miss, Redis tự truy vấn DB và nạp dữ liệu vào cache",
+            "en": "The app only reads Redis; on a miss, Redis queries the DB and fills the cache itself"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "App ghi vào Redis trước, sau đó Redis tự đồng bộ dữ liệu xuống DB",
+            "en": "The app writes to Redis first, then Redis syncs it down to the DB"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "DB dùng trigger đẩy mọi thay đổi sang Redis, còn app luôn đọc thẳng từ DB",
+            "en": "The DB pushes every change to Redis via triggers, while the app reads the DB"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "App đọc Redis trước; nếu miss thì đọc DB rồi tự ghi vào cache kèm TTL",
+            "en": "The app reads Redis; on a miss it reads the DB and writes the cache with a TTL"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Cache-aside đặt toàn bộ logic ở app: đọc cache, nếu miss thì đọc nguồn dữ liệu chính và ghi kết quả vào cache với TTL để lần sau hit. Redis không tự biết DB của bạn, nên \"cache tự nạp khi miss\" (read-through) hay \"cache tự ghi xuống DB\" (write-behind) cần một lớp thư viện hoặc service khác đảm nhiệm. Ưu điểm của cache-aside là đơn giản, và nếu Redis chết thì app vẫn chạy được, chỉ chậm hơn.",
+        "en": "Cache-aside keeps all the logic in the app: read the cache, on a miss read the source of truth and write the result to the cache with a TTL so the next read hits. Redis knows nothing about your DB, so \"the cache loads itself on a miss\" (read-through) or \"the cache writes to the DB\" (write-behind) needs another library or service to do it. Cache-aside is simple, and if Redis goes down the app still works, just slower."
+      }
+    },
+    {
+      "id": "redis.caching.002",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "caching",
+      "level": "fresher",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Vì sao gần như mọi key cache nên có TTL? Bạn chọn giá trị TTL dựa trên những yếu tố nào?",
+        "en": "Why should almost every cache key have a TTL? What factors drive the TTL value you pick?"
+      },
+      "keyPoints": [
+        {
+          "vi": "TTL là lưới an toàn: dữ liệu cũ tự hết hạn kể cả khi code quên invalidate",
+          "en": "A TTL is a safety net: stale data expires even if some code forgets to invalidate"
+        },
+        {
+          "vi": "Giới hạn bộ nhớ: key không còn được dùng tự biến mất thay vì tích tụ mãi",
+          "en": "It bounds memory: keys nobody reads disappear instead of piling up forever"
+        },
+        {
+          "vi": "Chọn TTL theo mức chấp nhận dữ liệu cũ của nghiệp vụ và tần suất dữ liệu thay đổi",
+          "en": "Pick the TTL from how much staleness the business accepts and how often the data changes"
+        },
+        {
+          "vi": "Thêm jitter ngẫu nhiên để nhiều key không hết hạn cùng một lúc",
+          "en": "Add random jitter so many keys do not expire at the same moment"
+        }
+      ],
+      "explanation": {
+        "vi": "TTL bảo vệ bạn khỏi hai rủi ro: dữ liệu sai nằm trong cache mãi mãi khi có một đường cập nhật quên xóa cache, và bộ nhớ đầy dần bởi những key không còn ai đọc. Giá trị TTL là quyết định nghiệp vụ: tỷ giá có thể chấp nhận cũ vài phút, còn số dư tài khoản thì gần như không nên cache. Khi set TTL cho cả loạt key cùng lúc, hãy cộng thêm jitter (ví dụ ±10%) để tránh chúng hết hạn đồng loạt và dội tải vào DB.",
+        "en": "A TTL protects you from two risks: wrong data living in the cache forever when some update path forgets to clear it, and memory filling up with keys nobody reads anymore. The value itself is a business decision: an exchange rate may be a few minutes stale, while an account balance should barely be cached at all. When setting TTLs for a batch of keys, add jitter (e.g. ±10%) so they don't all expire together and flood the DB."
+      }
+    },
+    {
+      "id": "redis.caching.003",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "caching",
+      "level": "fresher",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Khi được hỏi \"Bạn đã cache những gì bằng Redis?\", hãy giải thích loại dữ liệu nào nên cache và loại nào không nên.",
+        "en": "When asked \"What did you cache with Redis?\", explain which kinds of data are worth caching and which are not."
+      },
+      "keyPoints": [
+        {
+          "vi": "Nên cache dữ liệu đọc nhiều, ghi ít và tốn công tính: danh mục sản phẩm, cấu hình, kết quả query nặng",
+          "en": "Cache read-heavy, rarely written, expensive-to-compute data: catalogs, config, heavy query results"
+        },
+        {
+          "vi": "Đo cache hit ratio để biết cache có thực sự giảm tải DB và latency hay không",
+          "en": "Measure the cache hit ratio to know whether the cache actually reduces DB load and latency"
+        },
+        {
+          "vi": "Thận trọng với dữ liệu cần chính xác tuyệt đối như số dư, tồn kho lúc thanh toán",
+          "en": "Be careful with data that must be exact, such as balances or stock at checkout"
+        },
+        {
+          "vi": "Dữ liệu riêng tư theo user cần key chứa user id và TTL ngắn để tránh lộ chéo",
+          "en": "Per-user private data needs the user id in the key and a short TTL to avoid leaking across users"
+        }
+      ],
+      "explanation": {
+        "vi": "Cache đáng giá nhất khi dữ liệu được đọc nhiều hơn ghi rất nhiều và việc lấy từ nguồn gốc tốn kém, ví dụ trang danh mục, cấu hình feature, kết quả aggregate. Dữ liệu thay đổi liên tục hoặc phải chính xác tuyệt đối (số dư, tồn kho khi đặt hàng) thì cache dễ gây sai, nên hoặc không cache, hoặc chỉ cache để hiển thị và luôn kiểm tra lại ở DB khi ghi. Một câu trả lời tốt nhắc tới chỉ số hit ratio và lỗi bảo mật kinh điển: key cache thiếu user id khiến user này thấy dữ liệu của user khác.",
+        "en": "Caching pays off most when data is read far more than written and fetching it from the source is expensive, e.g. catalog pages, feature config, aggregates. Data that changes constantly or must be exact (balances, stock at order time) is easy to get wrong in a cache, so either don't cache it or cache it for display only and re-check the DB on writes. A good answer mentions the hit ratio and the classic security bug: a cache key missing the user id, so one user sees another user's data."
+      }
+    },
+    {
+      "id": "redis.caching.004",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "caching",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Dùng cache-aside cho `product:{id}`. Khi admin sửa giá sản phẩm, cách cập nhật nào ít gây dữ liệu cũ nhất?",
+        "en": "You use cache-aside for `product:{id}`. When an admin changes a product's price, which update approach leaves the least stale data?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`SET` giá mới vào cache trước, sau đó mới cập nhật DB trong transaction",
+            "en": "`SET` the new price in the cache first, then update the DB in a transaction"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Xóa key cache trước rồi mới cập nhật DB để không ai đọc giá cũ",
+            "en": "`DEL` the cache key first and then update the DB, so nobody reads the old price"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Cập nhật DB, commit xong thì `DEL` key cache để lần đọc sau nạp lại",
+            "en": "Update the DB, then after commit `DEL` the key so the next read reloads it"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Không làm gì thêm, chỉ chờ TTL của key hết hạn rồi cache tự làm mới",
+            "en": "Do nothing extra and wait for the key's TTL to expire and refresh it"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Cập nhật DB rồi xóa key là cách phổ biến nhất: lần đọc kế tiếp sẽ miss và nạp giá trị mới. Xóa cache trước khi ghi DB tạo khe hở để một request đọc song song lấy giá cũ từ DB và ghi lại vào cache; ghi cache trước DB thì cache có thể chứa giá trị mà DB rollback. Vẫn có race hiếm gặp, nên thực tế người ta kết hợp với TTL, xóa trễ lần hai (delayed double delete) hoặc invalidate qua CDC/event.",
+        "en": "Updating the DB and then deleting the key is the most common approach: the next read misses and loads the new value. Deleting the cache before writing the DB opens a window where a concurrent read fetches the old price from the DB and writes it back; writing the cache before the DB can leave a value the DB later rolls back. A rare race still exists, so in practice it is combined with TTLs, a delayed second delete, or invalidation via CDC/events."
+      }
+    },
+    {
+      "id": "redis.caching.005",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "caching",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Lần gọi đầu tiên `getUser(1)` chạy đúng, nhưng các lần sau lại ném `SyntaxError`. Lỗi nằm ở đâu?",
+        "en": "The first `getUser(1)` call works, but later calls throw a `SyntaxError`. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "async function getUser(id) {\n  const key = `user:${id}`;\n  const cached = await redis.get(key);\n  if (cached) return JSON.parse(cached);\n\n  const user = await db.users.findById(id); // { id, name }\n  await redis.set(key, user, 'EX', 300);\n  return user;\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`EX` phải viết thường là `ex`, nếu không ioredis lưu TTL thành một phần giá trị",
+            "en": "`EX` must be lowercase `ex`, otherwise ioredis stores the TTL as part of the value"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`redis.get` trả về Buffer nên `JSON.parse` lỗi; phải dùng `redis.getBuffer`",
+            "en": "`redis.get` returns a Buffer, so `JSON.parse` fails; you must use `redis.getBuffer`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`redis.set` nhận object nên lưu chuỗi `\"[object Object]\"`; cần `JSON.stringify(user)`",
+            "en": "`redis.set` gets an object, so it stores `\"[object Object]\"`; use `JSON.stringify(user)`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`if (cached)` sai khi cache rỗng; phải so sánh `cached !== undefined`",
+            "en": "`if (cached)` is wrong for an empty cache; compare `cached !== undefined`"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Redis chỉ lưu chuỗi/byte, và ioredis chuyển đối số không phải string hay Buffer bằng `String(arg)`, nên object trở thành `\"[object Object]\"`. Lần đầu hàm trả về `user` lấy từ DB nên trông vẫn đúng, nhưng các lần sau `JSON.parse(\"[object Object]\")` ném lỗi. Hãy serialize rõ ràng bằng `JSON.stringify` khi ghi, và lưu ý `redis.get` trả về `null` (không phải `undefined`) khi miss.",
+        "en": "Redis only stores strings/bytes, and ioredis converts non-string, non-Buffer arguments with `String(arg)`, so the object becomes `\"[object Object]\"`. The first call returns the `user` from the DB, so it looks fine, but later calls run `JSON.parse(\"[object Object]\")` and throw. Serialize explicitly with `JSON.stringify` on write, and note that `redis.get` returns `null` (not `undefined`) on a miss."
+      }
+    },
+    {
+      "id": "redis.caching.006",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "caching",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Key `home:feed` rất hot, hết hạn đúng giờ cao điểm và DB bị dội hàng nghìn query giống hệt nhau trong vài giây. Cách xử lý phù hợp nhất là gì?",
+        "en": "The very hot key `home:feed` expires at peak time and the DB is hit by thousands of identical queries within seconds. What is the most suitable fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Giảm TTL xuống vài giây để cache luôn mới và mỗi lần miss sẽ nhẹ hơn",
+            "en": "Cut the TTL to a few seconds so the cache stays fresh and each miss is lighter"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tăng `maxmemory` để Redis giữ được nhiều key hơn trong bộ nhớ",
+            "en": "Raise `maxmemory` so Redis can keep more keys in memory"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chuyển `home:feed` từ string sang hash để Redis trả về nhanh hơn",
+            "en": "Change `home:feed` from a string to a hash so Redis responds faster"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Cho một request rebuild (single-flight), số còn lại dùng bản cũ",
+            "en": "Let one request rebuild (single-flight); the rest serve the old copy"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Đây là cache stampede (thundering herd): khi một key hot hết hạn, mọi request cùng miss và cùng đi rebuild. Cách xử lý là đảm bảo chỉ một tiến trình rebuild, ví dụ lấy lock `SET rebuild:home:feed 1 NX EX 10`, trong lúc đó trả bản cũ (stale-while-revalidate) hoặc cho request khác chờ ngắn. Kết hợp thêm làm mới sớm trước khi hết hạn và jitter TTL; giảm TTL chỉ khiến stampede xảy ra thường xuyên hơn.",
+        "en": "This is a cache stampede (thundering herd): when a hot key expires, every request misses and rebuilds at once. The fix is making sure only one process rebuilds, e.g. taking a lock with `SET rebuild:home:feed 1 NX EX 10`, while others get the old copy (stale-while-revalidate) or wait briefly. Combine it with early refresh before expiry and TTL jitter; shortening the TTL only makes stampedes happen more often."
+      }
+    },
+    {
+      "id": "redis.caching.007",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "caching",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bot liên tục gọi `GET /products/{id}` với các id ngẫu nhiên không tồn tại, cache luôn miss và DB quá tải. Biện pháp nào trực tiếp nhất?",
+        "en": "A bot keeps calling `GET /products/{id}` with random, non-existent ids; the cache always misses and the DB is overloaded. Which measure is most direct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Cache cả kết quả \"không tồn tại\" với TTL ngắn, hoặc dùng Bloom filter",
+            "en": "Cache \"not found\" results with a short TTL, or use a Bloom filter"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tăng TTL các key sản phẩm đã có lên vài ngày để hit nhiều hơn",
+            "en": "Raise the TTL of existing product keys to several days to boost the hit rate"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đổi `maxmemory-policy` sang `allkeys-lfu` để giữ lại các key được đọc nhiều",
+            "en": "Switch `maxmemory-policy` to `allkeys-lfu` to keep the most-read keys"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Thêm replica cho Redis để chia tải đọc ra nhiều node khác nhau",
+            "en": "Add Redis replicas to spread the read load across several nodes"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Đây là cache penetration: request trỏ tới dữ liệu không tồn tại nên không bao giờ có gì để cache, mọi request đều xuống DB. Cách trực tiếp là lưu một giá trị đánh dấu \"không có\" (negative caching) với TTL ngắn, hoặc dùng Bloom filter chứa các id hợp lệ để loại request trước khi chạm DB; kèm theo validate input và rate limit. TTL dài, eviction policy hay replica đều không giúp vì bản thân key được hỏi không có trong cache.",
+        "en": "This is cache penetration: requests target data that does not exist, so there is never anything to cache and every request reaches the DB. The direct fix is storing a \"not found\" marker (negative caching) with a short TTL, or keeping a Bloom filter of valid ids to drop requests before they touch the DB, plus input validation and rate limiting. Longer TTLs, eviction policies or replicas don't help, because the requested keys are never in the cache."
+      }
+    },
+    {
+      "id": "redis.caching.008",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "caching",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Thiết kế tầng cache cho trang chi tiết sản phẩm của một sàn TMĐT trong đợt flash sale: lượng đọc tăng 50 lần, giá và tồn kho thay đổi liên tục. Bạn cân nhắc những gì?",
+        "en": "Design the caching layer for an e-commerce product detail page during a flash sale: reads jump 50x, and price and stock change constantly. What do you weigh up?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Tách dữ liệu ít đổi (mô tả, ảnh) với dữ liệu nóng (giá, tồn kho) và cache với TTL khác nhau",
+          "en": "Split rarely changing data (description, images) from hot data (price, stock) and cache them with different TTLs"
+        },
+        {
+          "vi": "Nhiều tầng: CDN/edge cho phần tĩnh, cache cục bộ trong app vài giây, Redis dùng chung",
+          "en": "Multiple layers: CDN/edge for static parts, a few seconds of local app cache, shared Redis"
+        },
+        {
+          "vi": "Chống stampede bằng warm-up trước sale, single-flight và stale-while-revalidate",
+          "en": "Prevent stampedes with pre-sale warm-up, single-flight and stale-while-revalidate"
+        },
+        {
+          "vi": "Tồn kho hiển thị có thể hơi cũ, nhưng trừ kho phải atomic (Lua/`DECRBY` hoặc DB) và kiểm tra lại khi đặt hàng",
+          "en": "Displayed stock can be slightly stale, but decrementing must be atomic (Lua/`DECRBY` or the DB) and re-checked at checkout"
+        },
+        {
+          "vi": "Invalidate qua event/CDC, có giám sát hit ratio, hot key, và kế hoạch khi Redis lỗi (fallback, circuit breaker)",
+          "en": "Invalidate via events/CDC, monitor hit ratio and hot keys, and plan for Redis failure (fallback, circuit breaker)"
+        }
+      ],
+      "explanation": {
+        "vi": "Không có một TTL cho tất cả: phần mô tả sản phẩm có thể cache hàng giờ ở CDN, trong khi giá và tồn kho cần cơ chế cập nhật chủ động qua event hoặc CDC. Vài giây cache cục bộ trong app giúp hấp thụ hot key, vì mọi người cùng xem một vài sản phẩm. Điểm phân biệt senior là tách \"hiển thị\" khỏi \"giao dịch\": số tồn kho hiển thị được phép sai lệch nhỏ, nhưng việc trừ kho phải atomic và được xác nhận lại ở nguồn chuẩn. Hãy nói thêm về warm-up, chống stampede, giám sát và hành vi khi Redis không khả dụng.",
+        "en": "There is no single TTL for everything: the product description can be cached for hours at the CDN, while price and stock need active updates via events or CDC. A few seconds of local in-app caching absorbs hot keys, since everyone views the same handful of products. The senior-level distinction is separating \"display\" from \"transaction\": displayed stock may drift slightly, but decrementing stock must be atomic and confirmed against the source of truth. Also cover warm-up, stampede protection, monitoring and behaviour when Redis is unavailable."
+      }
+    },
+    {
+      "id": "redis.patterns.001",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "patterns",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "App chạy 3 instance sau load balancer và lưu session trong RAM của từng process, nên user bị logout ngẫu nhiên. Vì sao chuyển session sang Redis giải quyết được việc này?",
+        "en": "An app runs 3 instances behind a load balancer and keeps sessions in each process's RAM, so users get logged out at random. Why does moving sessions to Redis fix it?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Redis tự cấu hình sticky session cho load balancer theo cookie của user",
+            "en": "Redis configures sticky sessions on the load balancer from the user's cookie"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Mọi instance cùng đọc/ghi một kho session chung, request vào instance nào cũng thấy",
+            "en": "Every instance reads/writes one shared session store, so any instance sees the session"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Redis mã hóa cookie session nên trình duyệt không còn tự xóa nó nữa",
+            "en": "Redis encrypts the session cookie so the browser stops deleting it"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Redis đồng bộ vùng RAM giữa ba process Node.js theo thời gian thực",
+            "en": "Redis syncs RAM between the three Node.js processes in real time"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Khi session nằm trong bộ nhớ từng process, request kế tiếp có thể rơi vào instance khác không biết session đó. Đưa session ra một kho dùng chung như Redis làm app trở nên stateless: instance nào cũng tra được session theo id trong cookie, và TTL của key đóng vai trò thời hạn session. Sticky session cũng chữa được triệu chứng, nhưng mất session khi instance restart và cân bằng tải kém hơn.",
+        "en": "With sessions in each process's memory, the next request may land on an instance that doesn't know the session. Moving sessions to a shared store like Redis makes the app stateless: any instance can look up the session by the id in the cookie, and the key's TTL acts as the session lifetime. Sticky sessions also hide the symptom, but sessions are lost on restart and load balancing suffers."
+      }
+    },
+    {
+      "id": "redis.patterns.002",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "patterns",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Service A `PUBLISH` một message lên channel `orders` đúng lúc service B (subscriber duy nhất) đang restart. Khi B kết nối lại thì sao?",
+        "en": "Service A `PUBLISH`es a message to the `orders` channel exactly while service B (the only subscriber) is restarting. What happens when B reconnects?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Redis giữ message trong channel và gửi bù cho B ngay khi B subscribe lại",
+            "en": "Redis keeps the message in the channel and delivers it once B resubscribes"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Message được lưu vào một list tạm để B đọc lại bằng `LRANGE`",
+            "en": "The message goes to a temporary list for B to read via `LRANGE`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`PUBLISH` báo lỗi cho A vì lúc đó channel không có subscriber nào",
+            "en": "`PUBLISH` returns an error to A because the channel has no subscribers"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "B không bao giờ nhận được message đó vì Redis không lưu",
+            "en": "B never gets that message, since Redis does not store it"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Pub/Sub không lưu lại gì. Redis Pub/Sub là fire-and-forget: message chỉ được đẩy tới các subscriber đang kết nối tại thời điểm publish, không lưu lại và không có ack. `PUBLISH` không lỗi mà chỉ trả về số subscriber đã nhận (ở đây là `0`). Nếu cần không mất message khi consumer offline, hãy dùng Redis Streams với consumer group, hoặc một message broker thực thụ.",
+        "en": "Pub/Sub stores nothing. Redis Pub/Sub is fire-and-forget: a message is pushed only to subscribers connected at publish time, with no storage and no acks. `PUBLISH` doesn't fail; it just returns the number of subscribers that received it (here `0`). If messages must survive an offline consumer, use Redis Streams with consumer groups or a real message broker."
+      }
+    },
+    {
+      "id": "redis.patterns.003",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "patterns",
+      "level": "junior",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Rate limiter fixed-window dưới đây cho phép 5 request/phút. Key chưa tồn tại và 7 lần gọi diễn ra trong cùng một giây. Đoạn code in ra gì?",
+        "en": "The fixed-window rate limiter below allows 5 requests per minute. The key does not exist yet and all 7 calls happen within the same second. What does it print?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "async function allow(userId) {\n  const key = `rl:${userId}`;\n  const n = await redis.incr(key);\n  if (n === 1) await redis.expire(key, 60);\n  return n <= 5;\n}\n\nconst results = [];\nfor (let i = 0; i < 7; i++) {\n  results.push((await allow('u1')) ? 'ok' : '429');\n}\nconsole.log(results.join(' '));"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`ok ok ok ok ok ok 429`",
+            "en": "`ok ok ok ok ok ok 429`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`ok ok ok ok ok 429 429`",
+            "en": "`ok ok ok ok ok 429 429`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`ok ok ok ok 429 429 429`",
+            "en": "`ok ok ok ok 429 429 429`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`ok 429 429 429 429 429 429`",
+            "en": "`ok 429 429 429 429 429 429`"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`INCR` trả về giá trị sau khi tăng, nên 7 lần gọi lần lượt nhận 1 tới 7; `n <= 5` đúng với 5 lần đầu, hai lần cuối bị từ chối. `EXPIRE` chỉ được đặt ở lần đầu để cửa sổ kéo dài 60 giây. Điểm yếu cần nêu khi phỏng vấn: `INCR` và `EXPIRE` là hai lệnh riêng, nếu process chết ở giữa thì key không có TTL và user bị chặn vĩnh viễn, nên production thường gói vào script Lua hoặc `MULTI`; ngoài ra fixed window cho phép burst gấp đôi ở ranh giới cửa sổ.",
+        "en": "`INCR` returns the value after incrementing, so the 7 calls get 1 through 7; `n <= 5` holds for the first five and the last two are rejected. `EXPIRE` is set only on the first call so the window lasts 60 seconds. A weakness worth raising in an interview: `INCR` and `EXPIRE` are separate commands, so if the process dies in between the key has no TTL and the user is blocked forever, which is why production code wraps them in a Lua script or `MULTI`; fixed windows also allow double bursts at window boundaries."
+      }
+    },
+    {
+      "id": "redis.patterns.004",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "patterns",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Nhiều worker cùng chạy một cron job, bạn muốn chỉ một worker được chạy tại một thời điểm. Cách lấy lock nào đúng trên một Redis instance?",
+        "en": "Several workers run the same cron job and you want only one to run at a time. Which way of taking the lock is correct on a single Redis instance?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`SETNX lock:job 1`, nếu thành công thì gọi tiếp `EXPIRE lock:job 30`",
+            "en": "`SETNX lock:job 1`, and if it succeeds call `EXPIRE lock:job 30` next"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`GET lock:job`, nếu kết quả là `nil` thì `SET lock:job 1 EX 30`",
+            "en": "`GET lock:job`, and if it returns `nil` run `SET lock:job 1 EX 30`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`SET lock:job <token> NX PX 30000` trong một lệnh",
+            "en": "`SET lock:job <token> NX PX 30000` in one command"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`EXISTS lock:job` trước, rồi `SET` nếu kết quả trả về `0`",
+            "en": "Check `EXISTS lock:job`, then `SET` if it returns `0`"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`SET ... NX PX` vừa kiểm tra-và-đặt vừa gắn thời hạn trong một thao tác atomic, nên không có khe hở cho worker khác chen vào và lock tự nhả nếu worker chết. `SETNX` rồi `EXPIRE` là hai lệnh: process chết giữa chừng sẽ để lại lock vĩnh viễn. `GET`/`EXISTS` rồi `SET` có race vì hai worker có thể cùng thấy lock trống. Giá trị `<token>` ngẫu nhiên dùng để chỉ chủ lock mới được nhả lock.",
+        "en": "`SET ... NX PX` does check-and-set and attaches the expiry in one atomic operation, so no other worker can sneak in, and the lock frees itself if the worker dies. `SETNX` followed by `EXPIRE` is two commands: a crash in between leaves the lock forever. `GET`/`EXISTS` then `SET` races because two workers can both see the lock as free. The random `<token>` lets only the owner release the lock."
+      }
+    },
+    {
+      "id": "redis.patterns.005",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "patterns",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "`generateReport()` thường mất 5 giây nhưng đôi khi tới 15 giây. Thỉnh thoảng hai báo cáo vẫn chạy song song. Lỗi nằm ở đâu?",
+        "en": "`generateReport()` usually takes 5 seconds but sometimes 15. Occasionally two reports still run in parallel. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "const token = crypto.randomUUID();\nconst ok = await redis.set('lock:report', token, 'PX', 10000, 'NX');\nif (!ok) return;\n\ntry {\n  await generateReport();\n} finally {\n  await redis.del('lock:report');\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`DEL` xóa lock không cần biết chủ; nếu lock đã hết hạn sẽ xóa nhầm lock của worker khác",
+            "en": "`DEL` removes the lock regardless of owner; after expiry it can delete another worker's lock"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`NX` phải đứng trước `PX` trong lệnh `SET`, nếu không Redis bỏ qua điều kiện `NX`",
+            "en": "`NX` must come before `PX` in `SET`, otherwise Redis ignores the `NX` condition"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`randomUUID()` có thể sinh trùng giá trị nên hai worker cùng giữ được lock",
+            "en": "`randomUUID()` can collide, so two workers end up holding the lock together"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`finally` không chạy khi `generateReport()` ném lỗi nên lock bị giữ mãi",
+            "en": "`finally` doesn't run when `generateReport()` throws, so the lock is held forever"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Khi job chạy lâu hơn 10 giây, lock tự hết hạn và worker B lấy được lock mới; lúc A chạy xong, `DEL` của A xóa luôn lock của B, mở đường cho worker C chạy song song. Phải so sánh token trước khi xóa trong cùng một thao tác atomic, thường là script Lua `if redis.call(\"GET\", KEYS[1]) == ARGV[1] then return redis.call(\"DEL\", KEYS[1]) end`. Ngoài ra cần TTL lớn hơn thời gian chạy tối đa hoặc gia hạn lock (watchdog) khi job còn chạy.",
+        "en": "When the job runs longer than 10 seconds, the lock expires and worker B acquires a new one; when A finishes, A's `DEL` wipes B's lock, letting worker C run in parallel. You must compare the token before deleting in one atomic step, usually a Lua script like `if redis.call(\"GET\", KEYS[1]) == ARGV[1] then return redis.call(\"DEL\", KEYS[1]) end`. You also need a TTL longer than the worst-case runtime, or a watchdog that extends the lock while the job runs."
+      }
+    },
+    {
+      "id": "redis.patterns.006",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "patterns",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn cần một hàng đợi job đơn giản dùng Redis (gửi email, resize ảnh). So sánh Pub/Sub, List (`LPUSH`/`BRPOP`) và Streams, và giải thích vì sao Streams thường là lựa chọn an toàn nhất.",
+        "en": "You need a simple Redis-backed job queue (sending emails, resizing images). Compare Pub/Sub, Lists (`LPUSH`/`BRPOP`) and Streams, and explain why Streams are usually the safest choice."
+      },
+      "keyPoints": [
+        {
+          "vi": "Pub/Sub không lưu message: consumer offline là mất, không hợp làm job queue",
+          "en": "Pub/Sub stores nothing: an offline consumer loses messages, so it is unfit for jobs"
+        },
+        {
+          "vi": "List với `BRPOP`: job bị lấy ra rồi worker chết là mất, trừ khi dùng `LMOVE`/`BLMOVE` sang list xử lý",
+          "en": "Lists with `BRPOP`: a job popped by a worker that then dies is lost, unless you `LMOVE`/`BLMOVE` it to a processing list"
+        },
+        {
+          "vi": "Streams có consumer group (`XREADGROUP`), mỗi message vào Pending Entries List tới khi `XACK`",
+          "en": "Streams have consumer groups (`XREADGROUP`); each message sits in the Pending Entries List until `XACK`"
+        },
+        {
+          "vi": "Message treo quá lâu được worker khác nhận lại bằng `XAUTOCLAIM`; giới hạn độ dài bằng `XADD ... MAXLEN ~`",
+          "en": "Stuck messages are reclaimed by other workers via `XAUTOCLAIM`; cap length with `XADD ... MAXLEN ~`"
+        },
+        {
+          "vi": "Vẫn là at-least-once nên handler phải idempotent; job phức tạp có thể cần broker chuyên dụng",
+          "en": "It is still at-least-once, so handlers must be idempotent; complex jobs may need a dedicated broker"
+        }
+      ],
+      "explanation": {
+        "vi": "Pub/Sub chỉ là kênh phát sóng tức thời, không có lưu trữ hay ack. List đơn giản và nhanh, nhưng `BRPOP` xóa job khỏi Redis ngay khi worker nhận, nên worker crash là mất job; pattern reliable queue với `BLMOVE` vá được nhưng bạn phải tự viết logic thu hồi. Streams cung cấp sẵn consumer group, ack, danh sách pending, thu hồi message treo bằng `XAUTOCLAIM` và đọc lại lịch sử. Dù vậy Streams vẫn là at-least-once, nên handler cần idempotent; còn retry có delay, DLQ hay ưu tiên phức tạp thì các thư viện như BullMQ hoặc broker chuyên dụng làm tốt hơn.",
+        "en": "Pub/Sub is just an instant broadcast channel with no storage or acks. Lists are simple and fast, but `BRPOP` removes the job from Redis the moment a worker takes it, so a worker crash loses it; the reliable-queue pattern with `BLMOVE` fixes that, but you must write the recovery logic yourself. Streams provide consumer groups, acks, a pending list, reclaiming stuck messages via `XAUTOCLAIM`, and history replay out of the box. Streams are still at-least-once, so handlers must be idempotent; delayed retries, DLQs or complex priorities are better served by libraries like BullMQ or a dedicated broker."
+      }
+    },
+    {
+      "id": "redis.patterns.007",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "patterns",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Interviewer hỏi: \"Distributed lock bằng Redis có an toàn tuyệt đối không? Redlock thì sao?\". Bạn trả lời thế nào và khi nào bạn không dùng Redis làm lock?",
+        "en": "The interviewer asks: \"Is a Redis distributed lock perfectly safe? What about Redlock?\" How do you answer, and when would you not use Redis for locking?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Phân biệt lock vì hiệu năng (tránh làm trùng, chấp nhận hiếm khi trùng) và lock vì đúng đắn (trùng là hỏng dữ liệu)",
+          "en": "Separate efficiency locks (avoid duplicate work, rare overlap is fine) from correctness locks (overlap corrupts data)"
+        },
+        {
+          "vi": "Lock có TTL vẫn có thể bị hai bên cùng giữ do GC pause, mạng chậm, lệch đồng hồ hoặc failover mất dữ liệu",
+          "en": "A TTL lock can still be held twice due to GC pauses, network delays, clock drift or failover data loss"
+        },
+        {
+          "vi": "Redlock dùng đa số trong N node độc lập, nhưng vẫn dựa vào giả định thời gian nên bị tranh cãi về độ an toàn",
+          "en": "Redlock uses a majority of N independent nodes but still relies on timing assumptions, so its safety is debated"
+        },
+        {
+          "vi": "Với yêu cầu đúng đắn: dùng fencing token tăng dần được tài nguyên đích kiểm tra, hoặc ràng buộc/lock ở DB",
+          "en": "For correctness, use monotonically increasing fencing tokens checked by the target resource, or DB constraints/locks"
+        },
+        {
+          "vi": "Cân nhắc công cụ có consensus như etcd/ZooKeeper, hoặc thiết kế lại để thao tác idempotent",
+          "en": "Consider consensus-based tools like etcd/ZooKeeper, or redesign the operation to be idempotent"
+        }
+      ],
+      "explanation": {
+        "vi": "Lock Redis có TTL là một lease: nếu process bị GC pause hoặc nghẽn mạng lâu hơn TTL, lock hết hạn và process khác lấy được trong khi process cũ vẫn tưởng mình đang giữ. Replication bất đồng bộ cũng có thể làm mất lock khi failover; Redlock giảm rủi ro này bằng cách lấy đa số trên nhiều node độc lập nhưng vẫn phụ thuộc giả định về thời gian, đó là trọng tâm của tranh luận giữa Martin Kleppmann và antirez. Câu trả lời senior là: Redis lock rất tốt để tránh làm việc trùng, còn khi trùng là hỏng dữ liệu thì cần fencing token được tài nguyên đích từ chối nếu cũ hơn, hoặc dựa vào transaction/unique constraint của DB.",
+        "en": "A Redis lock with a TTL is a lease: if the process hits a GC pause or network stall longer than the TTL, the lock expires and another process takes it while the old one still thinks it holds it. Asynchronous replication can also lose a lock on failover; Redlock reduces that by taking a majority across independent nodes but still depends on timing assumptions, which is the heart of the Martin Kleppmann vs antirez debate. The senior answer: Redis locks are great for avoiding duplicate work, but when overlap corrupts data you need fencing tokens that the target resource rejects when stale, or DB transactions/unique constraints."
+      }
+    },
+    {
+      "id": "redis.operations.001",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "operations",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Điểm khác biệt chính giữa hai cơ chế persistence RDB và AOF của Redis là gì?",
+        "en": "What is the main difference between Redis's two persistence mechanisms, RDB and AOF?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "RDB chụp snapshot định kỳ, còn AOF ghi log từng lệnh ghi",
+            "en": "RDB takes periodic snapshots, while AOF logs every write"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "RDB chỉ lưu trong RAM, còn AOF mới thực sự ghi dữ liệu xuống đĩa",
+            "en": "RDB stays in RAM only, while AOF is what actually writes data to disk"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "AOF lưu snapshot dạng nhị phân, còn RDB ghi log dạng text từng lệnh",
+            "en": "AOF stores binary snapshots, while RDB writes a text log of each command"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "RDB dùng cho replica, còn AOF dùng cho master và không thể bật cùng nhau",
+            "en": "RDB is for replicas, AOF is for masters, and they cannot be enabled together"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "RDB lưu toàn bộ dataset tại một thời điểm (file nhỏ, khởi động lại nhanh) nhưng có thể mất mọi thay đổi kể từ snapshot cuối. AOF ghi nối từng lệnh ghi; với `appendfsync everysec` (mặc định) bạn thường chỉ mất khoảng một giây dữ liệu khi crash, đổi lại file lớn hơn và cần rewrite định kỳ. Hai cơ chế có thể bật cùng lúc, và từ Redis 7 AOF được tổ chức thành nhiều file với phần base có thể ở dạng RDB.",
+        "en": "RDB saves the whole dataset at a point in time (small file, fast restarts) but can lose every change since the last snapshot. AOF appends each write command; with `appendfsync everysec` (the default) a crash usually loses about one second of data, at the cost of larger files and periodic rewrites. Both can be enabled together, and since Redis 7 AOF is split into multiple files whose base can be in RDB format."
+      }
+    },
+    {
+      "id": "redis.operations.002",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "operations",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Vì sao không nên chạy `KEYS user:*` trên Redis production có hàng chục triệu key?",
+        "en": "Why shouldn't you run `KEYS user:*` on a production Redis holding tens of millions of keys?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`KEYS` chỉ trả tối đa 10.000 key nên kết quả luôn bị thiếu",
+            "en": "`KEYS` returns at most 10,000 keys, so the result is always incomplete"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`KEYS` buộc Redis ghi lại toàn bộ file RDB xuống đĩa trước khi trả kết quả",
+            "en": "`KEYS` forces Redis to rewrite the whole RDB file to disk before replying"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`KEYS` không hỗ trợ pattern có dấu `*` ở cuối như `user:*`",
+            "en": "`KEYS` doesn't support patterns with a trailing `*` like `user:*`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Lệnh quét toàn bộ keyspace `O(N)` và chặn mọi client khác tới khi xong",
+            "en": "It scans the whole keyspace in `O(N)` and blocks every other client until done"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Redis thực thi lệnh tuần tự trên một thread, nên `KEYS` duyệt hàng chục triệu key sẽ khiến mọi request khác phải chờ, có thể gây timeout dây chuyền cho cả hệ thống. Thay vào đó dùng `SCAN 0 MATCH user:* COUNT 1000` với cursor, mỗi lần chỉ trả một phần nhỏ. Nhiều đội còn chặn hẳn `KEYS` bằng ACL hoặc `rename-command`.",
+        "en": "Redis executes commands one at a time on a single thread, so `KEYS` walking tens of millions of keys makes every other request wait and can cause cascading timeouts. Use `SCAN 0 MATCH user:* COUNT 1000` with a cursor instead, which returns a small batch per call. Many teams block `KEYS` entirely with ACLs or `rename-command`."
+      }
+    },
+    {
+      "id": "redis.operations.003",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "operations",
+      "level": "fresher",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Redis xử lý lệnh trên một thread nhưng vẫn rất nhanh. Giải thích vì sao, và điều đó ảnh hưởng thế nào tới cách bạn dùng Redis?",
+        "en": "Redis executes commands on a single thread yet is very fast. Explain why, and how that affects the way you use it."
+      },
+      "keyPoints": [
+        {
+          "vi": "Dữ liệu nằm trong RAM, cấu trúc dữ liệu tối ưu nên phần lớn lệnh chỉ mất micro giây",
+          "en": "Data lives in RAM with optimised structures, so most commands take microseconds"
+        },
+        {
+          "vi": "I/O multiplexing (epoll/kqueue) cho một thread phục vụ hàng nghìn kết nối; Redis 6+ có thể bật I/O threads",
+          "en": "I/O multiplexing (epoll/kqueue) lets one thread serve thousands of connections; Redis 6+ can enable I/O threads"
+        },
+        {
+          "vi": "Một thread nên mỗi lệnh là atomic, không cần lock bên trong",
+          "en": "One thread means each command is atomic, with no internal locking"
+        },
+        {
+          "vi": "Hệ quả: một lệnh chậm (`KEYS`, `HGETALL` key lớn, Lua dài) chặn tất cả client khác",
+          "en": "Consequence: one slow command (`KEYS`, `HGETALL` on a big key, long Lua) blocks every client"
+        }
+      ],
+      "explanation": {
+        "vi": "Redis nhanh vì mọi thao tác diễn ra trong bộ nhớ, dùng các cấu trúc dữ liệu hiệu quả và một event loop với I/O multiplexing, không tốn chi phí chuyển ngữ cảnh hay lock giữa các thread. Một thread thực thi cũng làm mỗi lệnh (và mỗi script Lua hay `MULTI`/`EXEC`) atomic, rất tiện cho counter và lock. Đổi lại, bạn phải tránh lệnh có độ phức tạp lớn trên dữ liệu lớn, vì trong lúc nó chạy mọi client khác đều phải chờ. Pipeline giúp giảm số round-trip khi cần gửi nhiều lệnh.",
+        "en": "Redis is fast because everything happens in memory, with efficient data structures and an event loop using I/O multiplexing, so there is no context switching or locking between threads. A single execution thread also makes every command (and every Lua script or `MULTI`/`EXEC`) atomic, which is handy for counters and locks. The trade-off is that you must avoid high-complexity commands on large data, since every other client waits while it runs. Pipelining cuts round trips when you need to send many commands."
+      }
+    },
+    {
+      "id": "redis.operations.004",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "operations",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Redis chỉ dùng làm cache và phần lớn key không đặt TTL. Khi chạm `maxmemory`, lệnh `SET` lỗi `OOM command not allowed`. Nên làm gì?",
+        "en": "Redis is used purely as a cache and most keys have no TTL. On reaching `maxmemory`, `SET` fails with `OOM command not allowed`. What should you do?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đặt `maxmemory-policy` thành `volatile-lru` để Redis xóa bớt key ít dùng",
+            "en": "Set `maxmemory-policy` to `volatile-lru` so Redis evicts rarely used keys"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Đặt `maxmemory-policy` thành `allkeys-lru` hoặc `allkeys-lfu` để loại key trên toàn keyspace",
+            "en": "Set `maxmemory-policy` to `allkeys-lru` or `allkeys-lfu` to evict across all keys"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Bật AOF để Redis chuyển bớt dữ liệu từ RAM xuống đĩa",
+            "en": "Enable AOF so Redis moves some data from RAM to disk"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đặt cron chạy `FLUSHALL` mỗi đêm để dọn bộ nhớ",
+            "en": "Schedule a nightly `FLUSHALL` cron job to free memory"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Policy mặc định `noeviction` từ chối lệnh ghi khi hết bộ nhớ, hợp với dữ liệu không được mất nhưng không hợp với cache. `allkeys-lru`/`allkeys-lfu` cho phép Redis tự loại các key ít dùng trên toàn bộ keyspace. Các policy `volatile-*` chỉ loại key có TTL, nên khi phần lớn key không có TTL thì vẫn lỗi OOM. AOF chỉ là persistence, không giải phóng RAM, còn `FLUSHALL` xóa sạch cache và gây stampede.",
+        "en": "The default `noeviction` policy rejects writes when memory is full, which suits data that must not be lost but not a cache. `allkeys-lru`/`allkeys-lfu` let Redis evict rarely used keys across the whole keyspace. `volatile-*` policies only evict keys with a TTL, so with most keys lacking one you still hit OOM. AOF is persistence and frees no RAM, and `FLUSHALL` wipes the cache and triggers a stampede."
+      }
+    },
+    {
+      "id": "redis.operations.005",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "operations",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Client nhận `OK` cho một lệnh `SET` trên master; vài mili giây sau master chết và Sentinel promote replica. Key vừa ghi có thể bị mất không?",
+        "en": "A client gets `OK` for a `SET` on the master; a few milliseconds later the master dies and Sentinel promotes a replica. Can the key just written be lost?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Không, master chỉ trả `OK` sau khi mọi replica đã xác nhận đã nhận lệnh",
+            "en": "No, the master only replies `OK` after every replica has acknowledged the write"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Không, vì AOF luôn fsync xuống đĩa trước khi Redis trả `OK` cho client",
+            "en": "No, because AOF always fsyncs to disk before Redis replies `OK` to the client"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Có, vì replication bất đồng bộ; `WAIT` giảm rủi ro nhưng không loại bỏ hẳn",
+            "en": "Yes, replication is asynchronous; `WAIT` lowers the risk but doesn't remove it"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chỉ mất khi chạy Redis Cluster, còn với Sentinel thì không mất",
+            "en": "Only with Redis Cluster; with Sentinel the write is never lost"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Master trả `OK` ngay sau khi thực thi lệnh và gửi sang replica bất đồng bộ, nên nếu master chết trước khi replica nhận được thì replica được promote sẽ không có key đó. Lệnh `WAIT numreplicas timeout` chờ đủ replica xác nhận, giúp giảm cửa sổ mất dữ liệu nhưng Redis vẫn không phải hệ strongly consistent. Vì vậy đừng coi Redis là nguồn dữ liệu duy nhất cho thứ không được mất như giao dịch tiền.",
+        "en": "The master replies `OK` right after executing the command and ships it to replicas asynchronously, so if it dies before a replica receives the write, the promoted replica won't have the key. `WAIT numreplicas timeout` waits for replicas to acknowledge, shrinking the loss window, but Redis still isn't strongly consistent. So don't treat Redis as the only source of truth for things that must not be lost, like money transactions."
+      }
+    },
+    {
+      "id": "redis.operations.006",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "operations",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "So sánh Redis Sentinel và Redis Cluster. Khi nào bạn chọn mỗi loại cho một dự án?",
+        "en": "Compare Redis Sentinel and Redis Cluster. When would you choose each for a project?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Sentinel: một master và nhiều replica, Sentinel giám sát và tự failover; không chia dữ liệu",
+          "en": "Sentinel: one master plus replicas, with Sentinels monitoring and failing over; no sharding"
+        },
+        {
+          "vi": "Cluster: chia dữ liệu theo 16384 hash slot trên nhiều master, mỗi master có replica",
+          "en": "Cluster: data split across 16384 hash slots over several masters, each with replicas"
+        },
+        {
+          "vi": "Chọn Sentinel khi dữ liệu vừa một node và cần HA; chọn Cluster khi cần mở rộng bộ nhớ/throughput ghi",
+          "en": "Pick Sentinel when data fits one node and you need HA; pick Cluster to scale memory/write throughput"
+        },
+        {
+          "vi": "Cluster hạn chế lệnh multi-key khác slot và cần client hỗ trợ cluster; dịch vụ managed che bớt phần vận hành",
+          "en": "Cluster restricts cross-slot multi-key commands and needs a cluster-aware client; managed services hide much of the ops"
+        }
+      ],
+      "explanation": {
+        "vi": "Sentinel giải quyết tính sẵn sàng: các tiến trình Sentinel (thường 3) theo dõi master, bỏ phiếu failover và cho client biết master mới, nhưng toàn bộ dữ liệu vẫn nằm trên một master. Cluster giải quyết cả mở rộng: keyspace chia thành 16384 slot phân bố trên nhiều master, client được điều hướng bằng `MOVED`/`ASK`. Đổi lại Cluster không cho lệnh multi-key, transaction hay Lua trên các key khác slot, và không có nhiều database (`SELECT`). Nếu dữ liệu vài chục GB và tải vừa phải, Sentinel hoặc dịch vụ managed một shard thường đơn giản hơn.",
+        "en": "Sentinel solves availability: Sentinel processes (usually 3) watch the master, vote on failover and tell clients the new master, but all data still lives on one master. Cluster also solves scaling: the keyspace is split into 16384 slots spread over several masters, and clients are redirected with `MOVED`/`ASK`. In exchange, Cluster forbids multi-key commands, transactions or Lua across keys in different slots, and has no multiple databases (`SELECT`). With a few tens of GB and moderate load, Sentinel or a single-shard managed service is usually simpler."
+      }
+    },
+    {
+      "id": "redis.operations.007",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "operations",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Sau khi chuyển sang Redis Cluster, script Lua cập nhật `cart:42` và `cart:42:count` báo lỗi `CROSSSLOT`. Giải thích nguyên nhân và cách bạn thiết kế key để tránh lỗi này.",
+        "en": "After moving to Redis Cluster, a Lua script updating `cart:42` and `cart:42:count` fails with `CROSSSLOT`. Explain the cause and how you design keys to avoid it."
+      },
+      "keyPoints": [
+        {
+          "vi": "Mỗi key thuộc một slot = `CRC16(key) mod 16384`; hai key khác slot có thể nằm trên node khác nhau",
+          "en": "Each key maps to slot `CRC16(key) mod 16384`; keys in different slots may live on different nodes"
+        },
+        {
+          "vi": "Lệnh multi-key, `MULTI`/`EXEC` và Lua chỉ chạy khi mọi key cùng một slot, nếu không thì lỗi `CROSSSLOT`",
+          "en": "Multi-key commands, `MULTI`/`EXEC` and Lua only run when all keys share a slot, otherwise `CROSSSLOT`"
+        },
+        {
+          "vi": "Dùng hash tag: chỉ phần trong `{}` được băm, ví dụ `cart:{42}` và `cart:{42}:count` luôn cùng slot",
+          "en": "Use hash tags: only the part inside `{}` is hashed, so `cart:{42}` and `cart:{42}:count` share a slot"
+        },
+        {
+          "vi": "Đừng lạm dụng một hash tag chung cho mọi key, vì sẽ dồn dữ liệu và tải vào một node",
+          "en": "Don't put one shared hash tag on every key, since it piles data and load onto one node"
+        }
+      ],
+      "explanation": {
+        "vi": "Cluster băm từng key vào một trong 16384 slot, và mỗi slot thuộc về một master, nên một lệnh hay script chạm nhiều key chỉ thực thi được khi các key đó cùng slot. Hash tag cho phép bạn chủ động gom nhóm: Redis chỉ băm phần nằm trong cặp `{}` đầu tiên, nên mọi key của cùng giỏ hàng `{42}` sẽ nằm chung. Cần chọn tag theo đơn vị nghiệp vụ nhỏ (user, giỏ hàng), vì dùng chung một tag cho mọi thứ sẽ tạo hot node và phá mục đích chia tải của Cluster.",
+        "en": "Cluster hashes each key into one of 16384 slots, and each slot belongs to one master, so a command or script touching several keys can only run when they share a slot. Hash tags let you group keys deliberately: Redis hashes only the part inside the first `{}` pair, so every key of cart `{42}` lands together. Choose tags per small business unit (a user, a cart), because one tag for everything creates a hot node and defeats the point of sharding."
+      }
+    }
+  ]
+}

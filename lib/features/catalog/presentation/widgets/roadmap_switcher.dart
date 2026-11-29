@@ -20,8 +20,15 @@ String roadmapLabel(
   UserRoadmap roadmap,
   TrackOverview? overview, [
   Position? position,
+  Map<String, TrackOverview> tracks = const {},
 ]) {
   final levels = roadmap.levels.map((level) => level.label).join(' / ');
+  if (roadmap.isCustom) {
+    final names = [
+      for (final id in roadmap.trackIds) tracks[id]?.track.name.text ?? id,
+    ].join(' + ');
+    return '$names · $levels';
+  }
   final option = position?.optionById(roadmap.optionId ?? '');
   if (roadmap.isPosition && position != null && option != null) {
     return '${position.name.text} · ${option.name.text} · $levels';
@@ -156,6 +163,7 @@ class RoadmapSwitcher extends StatelessWidget {
                         active,
                         tracks[active.trackId],
                         positions[active.positionId],
+                        tracks,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -240,6 +248,7 @@ class _RoadmapSheet extends StatelessWidget {
                     roadmap,
                     tracks[roadmap.trackId],
                     positions[roadmap.positionId],
+                    tracks,
                   ),
                   style: AppText.sans(
                     14,

@@ -99,8 +99,9 @@ class AddPositionRoadmap {
   Future<UserRoadmap?> call(
     String positionId,
     String optionId,
-    QuestionLevel level,
-  ) async {
+    QuestionLevel level, {
+    List<String> addonIds = const [],
+  }) async {
     final positions = (await _catalogRepository.getPositions()).value;
     final position =
         positions?.where((position) => position.id == positionId).firstOrNull;
@@ -113,6 +114,7 @@ class AddPositionRoadmap {
       optionId: optionId,
       mainTrackId: mainTrackId,
       level: level,
+      addonIds: addonIds,
     );
   }
 }
@@ -126,6 +128,37 @@ class GetPositions {
   Future<Result<List<Position>>> call() => _repository.getPositions();
 }
 
+/// Replaces the add-on modules (Firebase, AWS…) of a roadmap.
+@injectable
+class SetRoadmapAddons {
+  final UserRoadmapsRepository _repository;
+
+  SetRoadmapAddons(this._repository);
+
+  Future<void> call(String roadmapId, List<String> addonIds) =>
+      _repository.setAddons(roadmapId, addonIds);
+}
+
+/// Adds a custom roadmap merging the picked tracks (one track without
+/// add-ons stays a language roadmap) and makes it active.
+@injectable
+class AddCustomRoadmap {
+  final UserRoadmapsRepository _repository;
+
+  AddCustomRoadmap(this._repository);
+
+  Future<UserRoadmap> call(
+    List<String> trackIds,
+    QuestionLevel level, {
+    List<String> addonIds = const [],
+  }) =>
+      _repository.addCustom(
+        trackIds: trackIds,
+        level: level,
+        addonIds: addonIds,
+      );
+}
+
 @injectable
 class GetPositionDetail {
   final CatalogRepository _repository;
@@ -133,9 +166,5 @@ class GetPositionDetail {
   GetPositionDetail(this._repository);
 
   Future<Result<PositionDetail>> call(UserRoadmap roadmap) =>
-      _repository.getPositionDetail(
-        roadmap.positionId!,
-        roadmap.optionId!,
-        roadmap.level,
-      );
+      _repository.getRoadmapDetail(roadmap);
 }

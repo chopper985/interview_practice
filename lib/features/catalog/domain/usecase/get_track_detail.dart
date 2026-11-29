@@ -17,10 +17,12 @@ class GetTrackDetail {
     String trackId, {
     QuestionLevel? maxLevel,
     String? positionId,
+    List<String>? topicIds,
   }) =>
       _repository.getTrackDetail(
         trackId,
         maxLevel: maxLevel,
         positionId: positionId,
+        topicIds: topicIds,
       );
 }

@@ -1,11 +1,11 @@
 // Package imports:
 import 'package:equatable/equatable.dart';
 
-/// Position the learner is preparing for.
-enum TargetRole { mobile, frontend, backend, fullstack }
+// Project imports:
+import 'package:interview_practice/features/profile/domain/entities/enums/index.dart';
 
-/// Experience, used to pick question levels and the header label.
-enum ExperienceLevel { student, fresher, junior, middle }
+// Existing imports of this file keep getting the enums.
+export 'package:interview_practice/features/profile/domain/entities/enums/index.dart';
 
 /// Everything the learner can edit. Personal fields are optional.
 class ProfileFields extends Equatable {

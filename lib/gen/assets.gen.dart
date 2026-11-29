@@ -9,16 +9,35 @@
 // ignore_for_file: type=lint
 // ignore_for_file: deprecated_member_use,directives_ordering,implicit_dynamic_list_literal,unnecessary_import
 
+// Flutter imports:
 import 'package:flutter/widgets.dart';
 
 class $AssetsContentGen {
   const $AssetsContentGen();
 
+  /// Directory path: assets/content/angular
+  $AssetsContentAngularGen get angular => const $AssetsContentAngularGen();
+
+  /// Directory path: assets/content/aws
+  $AssetsContentAwsGen get aws => const $AssetsContentAwsGen();
+
+  /// Directory path: assets/content/cicd
+  $AssetsContentCicdGen get cicd => const $AssetsContentCicdGen();
+
   /// Directory path: assets/content/dart
   $AssetsContentDartGen get dart => const $AssetsContentDartGen();
 
+  /// Directory path: assets/content/docker
+  $AssetsContentDockerGen get docker => const $AssetsContentDockerGen();
+
   /// Directory path: assets/content/dotnet
   $AssetsContentDotnetGen get dotnet => const $AssetsContentDotnetGen();
+
+  /// Directory path: assets/content/express
+  $AssetsContentExpressGen get express => const $AssetsContentExpressGen();
+
+  /// Directory path: assets/content/firebase
+  $AssetsContentFirebaseGen get firebase => const $AssetsContentFirebaseGen();
 
   /// Directory path: assets/content/flutter
   $AssetsContentFlutterGen get flutter => const $AssetsContentFlutterGen();
@@ -28,6 +47,9 @@ class $AssetsContentGen {
 
   /// Directory path: assets/content/go
   $AssetsContentGoGen get go => const $AssetsContentGoGen();
+
+  /// Directory path: assets/content/graphql
+  $AssetsContentGraphqlGen get graphql => const $AssetsContentGraphqlGen();
 
   /// Directory path: assets/content/http_api
   $AssetsContentHttpApiGen get httpApi => const $AssetsContentHttpApiGen();
@@ -42,6 +64,19 @@ class $AssetsContentGen {
   /// Directory path: assets/content/kotlin
   $AssetsContentKotlinGen get kotlin => const $AssetsContentKotlinGen();
 
+  /// Directory path: assets/content/maps
+  $AssetsContentMapsGen get maps => const $AssetsContentMapsGen();
+
+  /// Directory path: assets/content/message_queue
+  $AssetsContentMessageQueueGen get messageQueue =>
+      const $AssetsContentMessageQueueGen();
+
+  /// Directory path: assets/content/nestjs
+  $AssetsContentNestjsGen get nestjs => const $AssetsContentNestjsGen();
+
+  /// Directory path: assets/content/nextjs
+  $AssetsContentNextjsGen get nextjs => const $AssetsContentNextjsGen();
+
   /// Directory path: assets/content/nodejs
   $AssetsContentNodejsGen get nodejs => const $AssetsContentNodejsGen();
 
@@ -50,6 +85,9 @@ class $AssetsContentGen {
 
   /// File path: assets/content/positions.json
   String get positions => 'assets/content/positions.json';
+
+  /// Directory path: assets/content/push
+  $AssetsContentPushGen get push => const $AssetsContentPushGen();
 
   /// Directory path: assets/content/python
   $AssetsContentPythonGen get python => const $AssetsContentPythonGen();
@@ -60,6 +98,12 @@ class $AssetsContentGen {
 
   /// Directory path: assets/content/react_ts
   $AssetsContentReactTsGen get reactTs => const $AssetsContentReactTsGen();
+
+  /// Directory path: assets/content/realtime
+  $AssetsContentRealtimeGen get realtime => const $AssetsContentRealtimeGen();
+
+  /// Directory path: assets/content/redis
+  $AssetsContentRedisGen get redis => const $AssetsContentRedisGen();
 
   /// Directory path: assets/content/rust
   $AssetsContentRustGen get rust => const $AssetsContentRustGen();
@@ -79,6 +123,9 @@ class $AssetsContentGen {
   /// Directory path: assets/content/typescript
   $AssetsContentTypescriptGen get typescript =>
       const $AssetsContentTypescriptGen();
+
+  /// Directory path: assets/content/vue
+  $AssetsContentVueGen get vue => const $AssetsContentVueGen();
 
   /// List of all assets
   List<String> get values => [positions, tracks];
@@ -143,6 +190,45 @@ class $AssetsImagesGen {
   List<AssetGenImage> get values => [imgSplashScreen];
 }
 
+class $AssetsContentAngularGen {
+  const $AssetsContentAngularGen();
+
+  /// File path: assets/content/angular/questions.json
+  String get questions => 'assets/content/angular/questions.json';
+
+  /// File path: assets/content/angular/sets.json
+  String get sets => 'assets/content/angular/sets.json';
+
+  /// List of all assets
+  List<String> get values => [questions, sets];
+}
+
+class $AssetsContentAwsGen {
+  const $AssetsContentAwsGen();
+
+  /// File path: assets/content/aws/questions.json
+  String get questions => 'assets/content/aws/questions.json';
+
+  /// File path: assets/content/aws/sets.json
+  String get sets => 'assets/content/aws/sets.json';
+
+  /// List of all assets
+  List<String> get values => [questions, sets];
+}
+
+class $AssetsContentCicdGen {
+  const $AssetsContentCicdGen();
+
+  /// File path: assets/content/cicd/questions.json
+  String get questions => 'assets/content/cicd/questions.json';
+
+  /// File path: assets/content/cicd/sets.json
+  String get sets => 'assets/content/cicd/sets.json';
+
+  /// List of all assets
+  List<String> get values => [questions, sets];
+}
+
 class $AssetsContentDartGen {
   const $AssetsContentDartGen();
 
@@ -156,6 +242,19 @@ class $AssetsContentDartGen {
   List<String> get values => [questions, sets];
 }
 
+class $AssetsContentDockerGen {
+  const $AssetsContentDockerGen();
+
+  /// File path: assets/content/docker/questions.json
+  String get questions => 'assets/content/docker/questions.json';
+
+  /// File path: assets/content/docker/sets.json
+  String get sets => 'assets/content/docker/sets.json';
+
+  /// List of all assets
+  List<String> get values => [questions, sets];
+}
+
 class $AssetsContentDotnetGen {
   const $AssetsContentDotnetGen();
 
@@ -164,6 +263,32 @@ class $AssetsContentDotnetGen {
 
   /// File path: assets/content/dotnet/sets.json
   String get sets => 'assets/content/dotnet/sets.json';
+
+  /// List of all assets
+  List<String> get values => [questions, sets];
+}
+
+class $AssetsContentExpressGen {
+  const $AssetsContentExpressGen();
+
+  /// File path: assets/content/express/questions.json
+  String get questions => 'assets/content/express/questions.json';
+
+  /// File path: assets/content/express/sets.json
+  String get sets => 'assets/content/express/sets.json';
+
+  /// List of all assets
+  List<String> get values => [questions, sets];
+}
+
+class $AssetsContentFirebaseGen {
+  const $AssetsContentFirebaseGen();
+
+  /// File path: assets/content/firebase/questions.json
+  String get questions => 'assets/content/firebase/questions.json';
+
+  /// File path: assets/content/firebase/sets.json
+  String get sets => 'assets/content/firebase/sets.json';
 
   /// List of all assets
   List<String> get values => [questions, sets];
@@ -203,6 +328,19 @@ class $AssetsContentGoGen {
 
   /// File path: assets/content/go/sets.json
   String get sets => 'assets/content/go/sets.json';
+
+  /// List of all assets
+  List<String> get values => [questions, sets];
+}
+
+class $AssetsContentGraphqlGen {
+  const $AssetsContentGraphqlGen();
+
+  /// File path: assets/content/graphql/questions.json
+  String get questions => 'assets/content/graphql/questions.json';
+
+  /// File path: assets/content/graphql/sets.json
+  String get sets => 'assets/content/graphql/sets.json';
 
   /// List of all assets
   List<String> get values => [questions, sets];
@@ -260,6 +398,58 @@ class $AssetsContentKotlinGen {
   List<String> get values => [questions, sets];
 }
 
+class $AssetsContentMapsGen {
+  const $AssetsContentMapsGen();
+
+  /// File path: assets/content/maps/questions.json
+  String get questions => 'assets/content/maps/questions.json';
+
+  /// File path: assets/content/maps/sets.json
+  String get sets => 'assets/content/maps/sets.json';
+
+  /// List of all assets
+  List<String> get values => [questions, sets];
+}
+
+class $AssetsContentMessageQueueGen {
+  const $AssetsContentMessageQueueGen();
+
+  /// File path: assets/content/message_queue/questions.json
+  String get questions => 'assets/content/message_queue/questions.json';
+
+  /// File path: assets/content/message_queue/sets.json
+  String get sets => 'assets/content/message_queue/sets.json';
+
+  /// List of all assets
+  List<String> get values => [questions, sets];
+}
+
+class $AssetsContentNestjsGen {
+  const $AssetsContentNestjsGen();
+
+  /// File path: assets/content/nestjs/questions.json
+  String get questions => 'assets/content/nestjs/questions.json';
+
+  /// File path: assets/content/nestjs/sets.json
+  String get sets => 'assets/content/nestjs/sets.json';
+
+  /// List of all assets
+  List<String> get values => [questions, sets];
+}
+
+class $AssetsContentNextjsGen {
+  const $AssetsContentNextjsGen();
+
+  /// File path: assets/content/nextjs/questions.json
+  String get questions => 'assets/content/nextjs/questions.json';
+
+  /// File path: assets/content/nextjs/sets.json
+  String get sets => 'assets/content/nextjs/sets.json';
+
+  /// List of all assets
+  List<String> get values => [questions, sets];
+}
+
 class $AssetsContentNodejsGen {
   const $AssetsContentNodejsGen();
 
@@ -281,6 +471,19 @@ class $AssetsContentPhpGen {
 
   /// File path: assets/content/php/sets.json
   String get sets => 'assets/content/php/sets.json';
+
+  /// List of all assets
+  List<String> get values => [questions, sets];
+}
+
+class $AssetsContentPushGen {
+  const $AssetsContentPushGen();
+
+  /// File path: assets/content/push/questions.json
+  String get questions => 'assets/content/push/questions.json';
+
+  /// File path: assets/content/push/sets.json
+  String get sets => 'assets/content/push/sets.json';
 
   /// List of all assets
   List<String> get values => [questions, sets];
@@ -320,6 +523,32 @@ class $AssetsContentReactTsGen {
 
   /// File path: assets/content/react_ts/sets.json
   String get sets => 'assets/content/react_ts/sets.json';
+
+  /// List of all assets
+  List<String> get values => [questions, sets];
+}
+
+class $AssetsContentRealtimeGen {
+  const $AssetsContentRealtimeGen();
+
+  /// File path: assets/content/realtime/questions.json
+  String get questions => 'assets/content/realtime/questions.json';
+
+  /// File path: assets/content/realtime/sets.json
+  String get sets => 'assets/content/realtime/sets.json';
+
+  /// List of all assets
+  List<String> get values => [questions, sets];
+}
+
+class $AssetsContentRedisGen {
+  const $AssetsContentRedisGen();
+
+  /// File path: assets/content/redis/questions.json
+  String get questions => 'assets/content/redis/questions.json';
+
+  /// File path: assets/content/redis/sets.json
+  String get sets => 'assets/content/redis/sets.json';
 
   /// List of all assets
   List<String> get values => [questions, sets];
@@ -385,6 +614,19 @@ class $AssetsContentTypescriptGen {
 
   /// File path: assets/content/typescript/sets.json
   String get sets => 'assets/content/typescript/sets.json';
+
+  /// List of all assets
+  List<String> get values => [questions, sets];
+}
+
+class $AssetsContentVueGen {
+  const $AssetsContentVueGen();
+
+  /// File path: assets/content/vue/questions.json
+  String get questions => 'assets/content/vue/questions.json';
+
+  /// File path: assets/content/vue/sets.json
+  String get sets => 'assets/content/vue/sets.json';
 
   /// List of all assets
   List<String> get values => [questions, sets];

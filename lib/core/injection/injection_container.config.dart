@@ -10,15 +10,40 @@
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 
+// Package imports:
 import 'package:get_it/get_it.dart' as _i174;
 import 'package:injectable/injectable.dart' as _i526;
 
-import '../../features/auth/data/repositories/auth_repository_impl.dart'
-    as _i153;
+// Project imports:
 import '../../features/auth/domain/repositories/auth_repository.dart' as _i787;
 import '../../features/auth/domain/usecase/account_usecases.dart' as _i509;
 import '../../features/auth/presentation/cubit/auth_cubit.dart' as _i117;
 import '../../features/auth/presentation/cubit/sign_in_cubit.dart' as _i329;
+import '../../features/catalog/domain/usecase/get_explore_data.dart' as _i4;
+import '../../features/catalog/domain/usecase/get_track_detail.dart' as _i875;
+import '../../features/catalog/domain/usecase/saved_tracks.dart' as _i385;
+import '../../features/catalog/domain/usecase/user_roadmaps.dart' as _i301;
+import '../../features/catalog/presentation/cubit/explore_cubit.dart' as _i979;
+import '../../features/catalog/presentation/cubit/roadmaps_cubit.dart' as _i152;
+import '../../features/content/domain/usecase/load_catalog.dart' as _i750;
+import '../../features/practice/domain/usecase/get_practice_hub.dart' as _i1037;
+import '../../features/practice/domain/usecase/practice_usecases.dart' as _i673;
+import '../../features/practice/presentation/cubit/result_cubit.dart' as _i36;
+import '../../features/premium/domain/usecase/practice_access.dart' as _i486;
+import '../../features/premium/domain/usecase/premium_usecases.dart' as _i785;
+import '../../features/premium/presentation/cubit/paywall_cubit.dart' as _i231;
+import '../../features/premium/presentation/cubit/quota_cubit.dart' as _i272;
+import '../../features/profile/domain/usecase/profile_usecases.dart' as _i852;
+import '../../features/profile/presentation/cubit/profile_cubit.dart' as _i37;
+import '../../features/sync/domain/usecase/learner_sync.dart' as _i1036;
+import '../../features/theme/presentation/cubit/theme_cubit.dart' as _i5;
+import '../analytics/app_analytics.dart' as _i1033;
+import '../helpers/app_clock.dart' as _i472;
+import '../utils/datasources/base_repository.dart' as _i961;
+import '../utils/dio_api/dio_configuration.dart' as _i721;
+
+import '../../features/auth/data/repositories/auth_repository_impl.dart'
+    as _i153;
 import '../../features/catalog/data/datasources/mock_dashboard_datasource.dart'
     as _i641;
 import '../../features/catalog/data/datasources/saved_tracks_local_datasource.dart'
@@ -37,18 +62,12 @@ import '../../features/catalog/domain/repositories/saved_tracks_repository.dart'
     as _i452;
 import '../../features/catalog/domain/repositories/user_roadmaps_repository.dart'
     as _i409;
-import '../../features/catalog/domain/usecase/get_explore_data.dart' as _i4;
 import '../../features/catalog/domain/usecase/get_role_technologies.dart'
     as _i59;
-import '../../features/catalog/domain/usecase/get_track_detail.dart' as _i875;
-import '../../features/catalog/domain/usecase/saved_tracks.dart' as _i385;
-import '../../features/catalog/domain/usecase/user_roadmaps.dart' as _i301;
-import '../../features/catalog/presentation/cubit/explore_cubit.dart' as _i979;
 import '../../features/catalog/presentation/cubit/position_detail_cubit.dart'
     as _i1012;
 import '../../features/catalog/presentation/cubit/roadmap_picker_cubit.dart'
     as _i966;
-import '../../features/catalog/presentation/cubit/roadmaps_cubit.dart' as _i152;
 import '../../features/catalog/presentation/cubit/track_detail_cubit.dart'
     as _i805;
 import '../../features/content/data/datasources/content_asset_datasource.dart'
@@ -57,7 +76,6 @@ import '../../features/content/data/repositories/content_repository_impl.dart'
     as _i463;
 import '../../features/content/domain/repositories/content_repository.dart'
     as _i1027;
-import '../../features/content/domain/usecase/load_catalog.dart' as _i750;
 import '../../features/practice/data/datasources/practice_local_datasource.dart'
     as _i264;
 import '../../features/practice/data/repositories/practice_repository_impl.dart'
@@ -68,13 +86,10 @@ import '../../features/practice/domain/repositories/practice_repository.dart'
     as _i980;
 import '../../features/practice/domain/usecase/find_completed_result.dart'
     as _i414;
-import '../../features/practice/domain/usecase/get_practice_hub.dart' as _i1037;
-import '../../features/practice/domain/usecase/practice_usecases.dart' as _i673;
 import '../../features/practice/presentation/cubit/practice_cubit.dart'
     as _i411;
 import '../../features/practice/presentation/cubit/practice_hub_cubit.dart'
     as _i269;
-import '../../features/practice/presentation/cubit/result_cubit.dart' as _i36;
 import '../../features/premium/data/datasources/usage_local_datasource.dart'
     as _i49;
 import '../../features/premium/data/repositories/revenuecat_purchase_repository.dart'
@@ -85,10 +100,6 @@ import '../../features/premium/domain/repositories/purchase_repository.dart'
     as _i158;
 import '../../features/premium/domain/repositories/usage_repository.dart'
     as _i599;
-import '../../features/premium/domain/usecase/practice_access.dart' as _i486;
-import '../../features/premium/domain/usecase/premium_usecases.dart' as _i785;
-import '../../features/premium/presentation/cubit/paywall_cubit.dart' as _i231;
-import '../../features/premium/presentation/cubit/quota_cubit.dart' as _i272;
 import '../../features/profile/data/datasources/avatar_local_datasource.dart'
     as _i544;
 import '../../features/profile/data/datasources/profile_local_datasource.dart'
@@ -97,22 +108,14 @@ import '../../features/profile/data/repositories/profile_repository_impl.dart'
     as _i334;
 import '../../features/profile/domain/repositories/profile_repository.dart'
     as _i894;
-import '../../features/profile/domain/usecase/profile_usecases.dart' as _i852;
 import '../../features/profile/presentation/cubit/edit_profile_cubit.dart'
     as _i990;
 import '../../features/profile/presentation/cubit/onboarding_cubit.dart'
     as _i934;
-import '../../features/profile/presentation/cubit/profile_cubit.dart' as _i37;
 import '../../features/sync/data/repositories/firestore_sync_repository.dart'
     as _i978;
 import '../../features/sync/domain/repositories/cloud_sync_repository.dart'
     as _i576;
-import '../../features/sync/domain/usecase/learner_sync.dart' as _i1036;
-import '../../features/theme/presentation/cubit/theme_cubit.dart' as _i5;
-import '../analytics/app_analytics.dart' as _i1033;
-import '../helpers/app_clock.dart' as _i472;
-import '../utils/datasources/base_repository.dart' as _i961;
-import '../utils/dio_api/dio_configuration.dart' as _i721;
 
 // initializes the registration of main-scope dependencies inside of GetIt
 _i174.GetIt $initGetIt(
@@ -182,6 +185,10 @@ _i174.GetIt $initGetIt(
       () => _i301.SelectUserRoadmap(gh<_i409.UserRoadmapsRepository>()));
   gh.factory<_i301.RemoveUserRoadmap>(
       () => _i301.RemoveUserRoadmap(gh<_i409.UserRoadmapsRepository>()));
+  gh.factory<_i301.SetRoadmapAddons>(
+      () => _i301.SetRoadmapAddons(gh<_i409.UserRoadmapsRepository>()));
+  gh.factory<_i301.AddCustomRoadmap>(
+      () => _i301.AddCustomRoadmap(gh<_i409.UserRoadmapsRepository>()));
   gh.lazySingleton<_i785.PurchaseIdentity>(() => _i785.PurchaseIdentity(
         gh<_i787.AuthRepository>(),
         gh<_i158.PurchaseRepository>(),
@@ -348,15 +355,20 @@ _i174.GetIt $initGetIt(
         gh<_i4.GetTracks>(),
         analytics: gh<_i1033.AppAnalytics>(),
       ));
+  gh.factory<_i1012.PositionDetailCubit>(() => _i1012.PositionDetailCubit(
+        gh<_i301.GetPositionDetail>(),
+        gh<_i301.SetRoadmapAddons>(),
+        gh<_i4.WatchProgress>(),
+      ));
   gh.factory<_i966.RoadmapPickerCubit>(() => _i966.RoadmapPickerCubit(
         gh<_i4.GetTracks>(),
         gh<_i385.GetSavedTrackIds>(),
         gh<_i301.GetUserRoadmaps>(),
         gh<_i301.SuggestRoadmapLevel>(),
         gh<_i852.GetProfile>(),
-        gh<_i301.AddUserRoadmap>(),
         gh<_i301.GetPositions>(),
         gh<_i301.AddPositionRoadmap>(),
+        gh<_i301.AddCustomRoadmap>(),
       ));
   gh.factory<_i509.ResetProgressEverywhere>(() => _i509.ResetProgressEverywhere(
         gh<_i980.PracticeRepository>(),
@@ -372,10 +384,6 @@ _i174.GetIt $initGetIt(
         gh<_i385.ToggleSavedTrack>(),
         gh<_i4.WatchProgress>(),
         analytics: gh<_i1033.AppAnalytics>(),
-      ));
-  gh.factory<_i1012.PositionDetailCubit>(() => _i1012.PositionDetailCubit(
-        gh<_i301.GetPositionDetail>(),
-        gh<_i4.WatchProgress>(),
       ));
   gh.factory<_i36.ResultCubit>(
       () => _i36.ResultCubit(gh<_i673.GetPracticeResult>()));

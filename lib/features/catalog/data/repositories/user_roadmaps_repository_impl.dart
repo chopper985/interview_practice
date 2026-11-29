@@ -45,6 +45,7 @@ class UserRoadmapsRepositoryImpl implements UserRoadmapsRepository {
     required String optionId,
     required String mainTrackId,
     required QuestionLevel level,
+    List<String> addonIds = const [],
   }) =>
       _addOrReuse(
         UserRoadmap(
@@ -53,15 +54,60 @@ class UserRoadmapsRepositoryImpl implements UserRoadmapsRepository {
           addedAt: _clock.now(),
           positionId: positionId,
           optionId: optionId,
+          addonIds: addonIds,
         ),
       );
+
+  @override
+  Future<UserRoadmap> addCustom({
+    required List<String> trackIds,
+    required QuestionLevel level,
+    List<String> addonIds = const [],
+  }) {
+    final unique = trackIds.toSet().toList();
+    // One track without add-ons is a plain language roadmap.
+    if (unique.length == 1 && addonIds.isEmpty)
+      return add(unique.single, level);
+    return _addOrReuse(
+      UserRoadmap(
+        trackId: unique.first,
+        level: level,
+        addedAt: _clock.now(),
+        trackIds: unique,
+        addonIds: addonIds,
+      ),
+    );
+  }
+
+  @override
+  Future<void> setAddons(String roadmapId, List<String> addonIds) async {
+    final data = _local.read();
+    await _save(
+      [
+        for (final roadmap in data.roadmaps)
+          roadmap.id == roadmapId
+              ? roadmap.copyWith(addonIds: addonIds.toSet().toList())
+              : roadmap,
+      ],
+      data.activeId,
+    );
+  }
 
   /// Moves an existing roadmap with the same id to the top instead of
   /// adding a duplicate, and makes it active.
   Future<UserRoadmap> _addOrReuse(UserRoadmap candidate) async {
     final id = candidate.id;
     final current = _local.read().roadmaps;
-    final roadmap = current.where((r) => r.id == id).firstOrNull ?? candidate;
+    final existing = current.where((r) => r.id == id).firstOrNull;
+    // Re-adding keeps the roadmap but takes the newly chosen add-ons.
+    final roadmap = existing == null
+        ? candidate
+        : candidate.addonIds.isEmpty
+            ? existing
+            : existing.copyWith(
+                addonIds:
+                    {...existing.addonIds, ...candidate.addonIds}.toList(),
+              );
     await _save([roadmap, ...current.where((r) => r.id != id)], id);
     return roadmap;
   }

@@ -18,7 +18,18 @@ abstract class UserRoadmapsRepository {
     required String optionId,
     required String mainTrackId,
     required QuestionLevel level,
+    List<String> addonIds = const [],
   });
+
+  /// Same for a custom roadmap merging [trackIds] (the first is its icon).
+  Future<UserRoadmap> addCustom({
+    required List<String> trackIds,
+    required QuestionLevel level,
+    List<String> addonIds = const [],
+  });
+
+  /// Replaces the add-on modules of a roadmap.
+  Future<void> setAddons(String roadmapId, List<String> addonIds);
 
   /// Makes it active and moves it to the top of [roadmaps].
   Future<void> select(String roadmapId);

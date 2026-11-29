@@ -114,8 +114,7 @@ void main() {
     expect(role.shared.map((t) => t.track.id), ['sql']);
   });
 
-  test('a position roadmap marks every track of its option as added',
-      () async {
+  test('a position roadmap marks every track of its option as added', () async {
     final graph = await TestGraph.create(data: positionData());
     await AddPositionRoadmap(graph.roadmaps, graph.catalog)(
       'backend',
@@ -137,6 +136,102 @@ void main() {
     expect(state.roadmapTrackIds, {'dart', 'sql'});
     expect(state.myTracks.map((t) => t.track.id), ['dart', 'sql']);
     await cubit.close();
+  });
+
+  group('ready-made and custom roadmaps', () {
+    /// positionData + a Firebase add-on, the Back-end option keeping no dart
+    /// topic and suggesting Firebase.
+    Map<String, String> withAddon() {
+      final data = positionData();
+      final tracks = jsonDecode(data['tracks.json']!) as Map<String, dynamic>;
+      (tracks['tracks'] as List).add({
+        'id': 'firebase',
+        'name': {'vi': 'Firebase'},
+        'order': 9,
+        'available': true,
+        'category': 'addon',
+        'topics': [
+          {
+            'id': 'auth',
+            'name': {'vi': 'Auth'},
+          },
+        ],
+      });
+      final positions =
+          jsonDecode(data['positions.json']!) as Map<String, dynamic>;
+      final option = ((positions['positions'] as List).first['options'] as List)
+          .first as Map<String, dynamic>;
+      option['topics'] = {'dart': <String>[]};
+      option['addons'] = ['firebase'];
+      return {
+        ...data,
+        'tracks.json': jsonEncode(tracks),
+        'positions.json': jsonEncode(positions),
+        'firebase/questions.json': jsonEncode({
+          'questions': [
+            choiceQuestion(id: 'firebase.f1')
+              ..['trackId'] = 'firebase'
+              ..['topicId'] = 'auth',
+          ],
+        }),
+        'firebase/sets.json': jsonEncode({
+          'sets': [
+            set(id: 'firebase.set1', questionIds: ['firebase.f1'])
+              ..['trackId'] = 'firebase',
+          ],
+        }),
+      };
+    }
+
+    test('content with add-ons and topic filters is valid', () async {
+      final parsed = await const ContentParser().parse(readerOf(withAddon()));
+      expect(parsed.issues, isEmpty);
+      expect(const ValidateContent()(parsed.catalog), isEmpty);
+    });
+
+    test('a ready-made roadmap keeps only its topics and lists add-ons',
+        () async {
+      final graph = await TestGraph.create(data: withAddon());
+      final roadmap = (await AddPositionRoadmap(graph.roadmaps, graph.catalog)(
+        'backend',
+        'dart',
+        QuestionLevel.junior,
+        addonIds: ['firebase'],
+      ))!;
+      final detail = (await graph.catalog.getRoadmapDetail(roadmap)).value!;
+      final dart = detail.tracks.firstWhere((t) => t.track.id == 'dart');
+      expect(dart.topicIds, isEmpty, reason: 'the option keeps no dart topic');
+      expect(dart.total, 0);
+      expect(detail.mockQuestionIds, isNot(contains('dart.q1')));
+      expect(detail.addons.map((t) => t.track.id), ['firebase']);
+      expect(detail.suggestedAddonIds, {'firebase'});
+      expect(detail.availableAddons.map((t) => t.id), ['firebase']);
+    });
+
+    test('a custom roadmap merges its tracks, without a mock test', () async {
+      final graph = await TestGraph.create(data: withAddon());
+      final roadmap = await graph.roadmaps.addCustom(
+        trackIds: ['sql', 'dart'],
+        level: QuestionLevel.junior,
+      );
+      final detail = (await graph.catalog.getRoadmapDetail(roadmap)).value!;
+      expect(detail.isCustom, isTrue);
+      expect(detail.coreTracks.map((t) => t.track.id), ['sql', 'dart']);
+      expect(detail.mockQuestionIds, isEmpty);
+      expect(detail.option.name.resolve('vi'), 'SQL + Dart');
+
+      final cubit = PositionDetailCubit(
+        GetPositionDetail(graph.catalog),
+        SetRoadmapAddons(graph.roadmaps),
+        WatchProgress(graph.catalog),
+      );
+      await cubit.load(roadmap);
+      await cubit.setAddons(['firebase']);
+      final loaded = (cubit.state as PositionDetailLoaded).detail;
+      expect(loaded.addons.map((t) => t.track.id), ['firebase']);
+      expect(graph.roadmaps.active?.addonIds, ['firebase']);
+      await cubit.close();
+    });
   });
 
   group('topic roles', () {
@@ -290,6 +385,7 @@ void main() {
       ))!;
       final cubit = PositionDetailCubit(
         GetPositionDetail(graph.catalog),
+        SetRoadmapAddons(graph.roadmaps),
         WatchProgress(graph.catalog),
       );
       await cubit.load(roadmap);
@@ -330,9 +426,9 @@ void main() {
         GetUserRoadmaps(graph.roadmaps),
         SuggestRoadmapLevel(graph.profiles),
         GetProfile(graph.profiles),
-        AddUserRoadmap(graph.roadmaps),
         GetPositions(graph.catalog),
         AddPositionRoadmap(graph.roadmaps, graph.catalog),
+        AddCustomRoadmap(graph.roadmaps),
       );
       await cubit.load();
       cubit.selectMode(RoadmapPickerMode.position);

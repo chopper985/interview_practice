@@ -20,11 +20,15 @@ part 'position_detail_state.dart';
 @injectable
 class PositionDetailCubit extends Cubit<PositionDetailState> {
   final GetPositionDetail _getPositionDetail;
+  final SetRoadmapAddons _setRoadmapAddons;
   late final StreamSubscription<void> _subscription;
   UserRoadmap? _roadmap;
 
-  PositionDetailCubit(this._getPositionDetail, WatchProgress watchProgress)
-      : super(const PositionDetailLoading()) {
+  PositionDetailCubit(
+    this._getPositionDetail,
+    this._setRoadmapAddons,
+    WatchProgress watchProgress,
+  ) : super(const PositionDetailLoading()) {
     _subscription = watchProgress().listen((_) => _reload());
   }
 
@@ -44,6 +48,15 @@ class PositionDetailCubit extends Cubit<PositionDetailState> {
           ? const PositionDetailNotFound()
           : PositionDetailLoaded(detail),
     );
+  }
+
+  /// Replaces the roadmap's add-on modules and reloads.
+  Future<void> setAddons(List<String> addonIds) async {
+    final roadmap = _roadmap;
+    if (roadmap == null) return;
+    _roadmap = roadmap.copyWith(addonIds: addonIds);
+    await _setRoadmapAddons(roadmap.id, addonIds);
+    await _reload();
   }
 
   /// Random questions of every track for one mock test, `null` to take the

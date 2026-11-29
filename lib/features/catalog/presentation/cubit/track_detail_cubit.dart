@@ -47,6 +47,7 @@ class TrackDetailCubit extends Cubit<TrackDetailState> {
       current.detail.track.id,
       maxLevel: _maxLevel,
       positionId: _positionId,
+      topicIds: _topicIds,
     ))
         .value;
     final latest = state;
@@ -75,6 +76,7 @@ class TrackDetailCubit extends Cubit<TrackDetailState> {
 
   QuestionLevel? _maxLevel;
   String? _positionId;
+  List<String>? _topicIds;
 
   /// [positionId] shows only the topics meant for that position (a track
   /// opened from a position roadmap).
@@ -82,14 +84,17 @@ class TrackDetailCubit extends Cubit<TrackDetailState> {
     String trackId, {
     QuestionLevel? maxLevel,
     String? positionId,
+    List<String>? topicIds,
   }) async {
     _maxLevel = maxLevel;
     _positionId = positionId;
+    _topicIds = topicIds;
     emit(const TrackDetailLoading());
     final result = await _getTrackDetail(
       trackId,
       maxLevel: maxLevel,
       positionId: positionId,
+      topicIds: topicIds,
     );
     final detail = result.value;
     if (detail != null) {

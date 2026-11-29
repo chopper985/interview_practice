@@ -17,7 +17,6 @@ import 'package:interview_practice/features/catalog/domain/usecase/get_track_det
 import 'package:interview_practice/features/catalog/domain/usecase/user_roadmaps.dart';
 import 'package:interview_practice/features/content/domain/entities/content_failure.dart';
 import 'package:interview_practice/features/content/domain/entities/content_issue.dart';
-import 'package:interview_practice/features/profile/domain/entities/learner_profile.dart';
 import 'package:interview_practice/features/profile/domain/usecase/profile_usecases.dart';
 
 part 'explore_state.dart';
@@ -97,12 +96,7 @@ class ExploreCubit extends Cubit<ExploreState> {
 
   /// The learner's target role from the profile, else the first position.
   String? _defaultRoleId(List<RoleTechnologies> roles) {
-    final wanted = switch (_getProfile()?.role) {
-      TargetRole.mobile => 'mobile',
-      TargetRole.frontend => 'frontend',
-      TargetRole.backend || TargetRole.fullstack => 'backend',
-      null => null,
-    };
+    final wanted = _getProfile()?.role.positionId;
     for (final role in roles) {
       if (role.position.id == wanted) return wanted;
     }
@@ -124,9 +118,12 @@ class ExploreCubit extends Cubit<ExploreState> {
       final option = position?.optionById(roadmap.optionId ?? '');
       if (position != null && option != null) {
         ids.addAll(position.trackIdsFor(option));
+      } else if (roadmap.isCustom) {
+        ids.addAll(roadmap.trackIds);
       } else {
         ids.add(roadmap.trackId);
       }
+      ids.addAll(roadmap.addonIds);
     }
     return ids.toList();
   }
@@ -157,10 +154,9 @@ class ExploreCubit extends Cubit<ExploreState> {
     final byId = {for (final overview in tracks) overview.track.id: overview};
     final roadmapIds = _roadmapTrackIds(roles);
     final mine = [
-      for (final id
-          in roadmapIds.isNotEmpty
-              ? roadmapIds
-              : _getProfile()?.techStack ?? const <String>[])
+      for (final id in roadmapIds.isNotEmpty
+          ? roadmapIds
+          : _getProfile()?.techStack ?? const <String>[])
         if (byId[id] case final overview?) overview,
     ];
     return mine.isNotEmpty

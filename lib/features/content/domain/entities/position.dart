@@ -12,14 +12,27 @@ class PositionOption extends Equatable {
   /// Main tracks of this option; may be empty (e.g. manual testing).
   final List<String> trackIds;
 
+  /// Topics kept per track for this ready-made roadmap (only what is
+  /// usually asked for the role); a track not listed keeps every topic.
+  final Map<String, List<String>> topics;
+
+  /// Add-on modules suggested for this stack (Firebase for Flutter…).
+  final List<String> addons;
+
   const PositionOption({
     required this.id,
     required this.name,
     required this.trackIds,
+    this.topics = const {},
+    this.addons = const [],
   });
 
+  /// Whether [topicId] of [trackId] is part of this roadmap.
+  bool keepsTopic(String trackId, String topicId) =>
+      topics[trackId]?.contains(topicId) ?? true;
+
   @override
-  List<Object?> get props => [id, name, trackIds];
+  List<Object?> get props => [id, name, trackIds, topics, addons];
 }
 
 /// A job position (Mobile, Front-end, Back-end, Tester): the learner picks

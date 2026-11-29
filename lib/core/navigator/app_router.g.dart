@@ -179,6 +179,7 @@ mixin $TrackRoadmapRoute on GoRouteData {
         trackId: state.pathParameters['trackId']!,
         level: state.uri.queryParameters['level'],
         role: state.uri.queryParameters['role'],
+        topics: state.uri.queryParameters['topics'],
       );
 
   TrackRoadmapRoute get _self => this as TrackRoadmapRoute;
@@ -189,6 +190,7 @@ mixin $TrackRoadmapRoute on GoRouteData {
         queryParams: {
           if (_self.level != null) 'level': _self.level,
           if (_self.role != null) 'role': _self.role,
+          if (_self.topics != null) 'topics': _self.topics,
         },
       );
 

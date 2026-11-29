@@ -7,6 +7,9 @@ import 'package:interview_practice/features/content/domain/entities/question.dar
 /// Semantic checks on parsed content. Pure Dart so `tool/validate_content.dart`
 /// runs the exact same rules as the app.
 class ValidateContent {
+  /// Track category of add-on modules (Firebase, Docker…).
+  static const String addonCategory = 'addon';
+
   const ValidateContent();
 
   List<ContentIssue> call(ContentCatalog catalog) {
@@ -188,6 +191,33 @@ class ValidateContent {
         }
         _checkText(option.name, '$path.${option.id}', issues);
         referenced.addAll(option.trackIds);
+        // Topic filters name existing topics; add-ons are add-on tracks.
+        for (final MapEntry(key: trackId, value: topicIds)
+            in option.topics.entries) {
+          final track = catalog.trackById(trackId);
+          for (final topicId in topicIds) {
+            if (track?.topicById(topicId) == null) {
+              issues.add(
+                _issue(
+                  ContentIssueCode.missingReference,
+                  '$path.${option.id}',
+                  '$trackId.$topicId',
+                ),
+              );
+            }
+          }
+        }
+        for (final addonId in option.addons) {
+          if (catalog.trackById(addonId)?.category != addonCategory) {
+            issues.add(
+              _issue(
+                ContentIssueCode.missingReference,
+                '$path.${option.id}',
+                addonId,
+              ),
+            );
+          }
+        }
       }
       for (final trackId in referenced.toSet()) {
         if (catalog.trackById(trackId)?.isAvailable != true) {

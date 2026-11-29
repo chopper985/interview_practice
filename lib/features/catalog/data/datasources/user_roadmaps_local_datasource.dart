@@ -58,6 +58,8 @@ class UserRoadmapsJson {
               'addedAt': roadmap.addedAt.toUtc().millisecondsSinceEpoch,
               if (roadmap.positionId != null) 'positionId': roadmap.positionId,
               if (roadmap.optionId != null) 'optionId': roadmap.optionId,
+              if (roadmap.trackIds.isNotEmpty) 'trackIds': roadmap.trackIds,
+              if (roadmap.addonIds.isNotEmpty) 'addonIds': roadmap.addonIds,
             },
         ],
       };
@@ -80,6 +82,8 @@ class UserRoadmapsJson {
           ).toLocal(),
           positionId: item['positionId'] as String?,
           optionId: item['optionId'] as String?,
+          trackIds: List<String>.from(item['trackIds'] as List? ?? const []),
+          addonIds: List<String>.from(item['addonIds'] as List? ?? const []),
         ),
       );
     }

@@ -136,6 +136,7 @@ class ContentCatalog extends Equatable {
           for (final trackId in trackIds)
             for (final question in questions)
               if (question.trackId == trackId &&
+                  option.keepsTopic(trackId, question.topicId) &&
                   (trackById(trackId)
                           ?.topicById(question.topicId)
                           ?.appliesTo(position.id) ??

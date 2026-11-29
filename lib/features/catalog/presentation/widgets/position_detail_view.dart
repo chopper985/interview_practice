@@ -12,6 +12,7 @@ import 'package:interview_practice/core/utils/widgets/app_badge.dart';
 import 'package:interview_practice/core/utils/widgets/app_progress_bar.dart';
 import 'package:interview_practice/features/catalog/domain/entities/position_detail.dart';
 import 'package:interview_practice/features/catalog/presentation/cubit/position_detail_cubit.dart';
+import 'package:interview_practice/features/catalog/presentation/widgets/addon_picker_sheet.dart';
 import 'package:interview_practice/features/catalog/presentation/widgets/position_icon_box.dart';
 import 'package:interview_practice/features/catalog/presentation/widgets/track_icon_box.dart';
 import 'package:interview_practice/features/catalog/presentation/widgets/track_style.dart';
@@ -87,12 +88,48 @@ class _Body extends StatelessWidget {
                 style: AppText.sans(18, height: 28, weight: FontWeight.w600),
               ),
               SizedBox(height: 12.dsp),
-              for (final track in detail.tracks)
+              for (final track in detail.coreTracks)
                 _TrackRow(
                   progress: track,
                   level: detail.level,
-                  positionId: detail.position.id,
+                  positionId: detail.isCustom ? null : detail.position.id,
                 ),
+              SizedBox(height: 16.dsp),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      Strings.addonsTitle.i18n,
+                      style:
+                          AppText.sans(18, height: 28, weight: FontWeight.w600),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: detail.availableAddons.isEmpty
+                        ? null
+                        : () => _editAddons(context, detail),
+                    icon: Icon(Icons.add, size: 18.dsp),
+                    label: Text(
+                      Strings.addonsEdit.i18n,
+                      style: AppText.sans(13, weight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+              if (detail.addons.isEmpty)
+                Padding(
+                  padding: EdgeInsets.only(bottom: 8.dsp),
+                  child: Text(
+                    Strings.addonsEmpty.i18n,
+                    style: AppText.sans(
+                      13,
+                      height: 18,
+                      color: AppPalette.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              for (final track in detail.addons)
+                _TrackRow(progress: track, level: detail.level),
             ],
           ),
         ),
@@ -123,14 +160,19 @@ class _Hero extends StatelessWidget {
         children: [
           Row(
             children: [
-              PositionIconBox(positionId: detail.position.id, size: 48),
+              if (detail.isCustom)
+                TrackIconBox(trackId: detail.option.trackIds.first, size: 48)
+              else
+                PositionIconBox(positionId: detail.position.id, size: 48),
               SizedBox(width: 12.dsp),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      detail.position.name.text,
+                      detail.isCustom
+                          ? Strings.customRoadmap.i18n
+                          : detail.position.name.text,
                       style: AppText.sans(
                         20,
                         height: 28,
@@ -261,12 +303,14 @@ class _MockCard extends StatelessWidget {
 class _TrackRow extends StatelessWidget {
   final PositionTrackProgress progress;
   final QuestionLevel level;
-  final String positionId;
+
+  /// Position whose topics apply, `null` for custom roadmaps and add-ons.
+  final String? positionId;
 
   const _TrackRow({
     required this.progress,
     required this.level,
-    required this.positionId,
+    this.positionId,
   });
 
   @override
@@ -288,6 +332,7 @@ class _TrackRow extends StatelessWidget {
             trackId: track.id,
             level: level.name,
             role: positionId,
+            topics: progress.topicIds?.join(','),
           ).push<void>(context),
           child: Padding(
             padding: EdgeInsets.all(12.dsp),
@@ -315,16 +360,22 @@ class _TrackRow extends StatelessWidget {
                           ),
                           SizedBox(width: 6.dsp),
                           AppBadge(
-                            label: (progress.isMain
-                                    ? Strings.positionMain
-                                    : Strings.positionCore)
+                            label: (progress.isAddon
+                                    ? Strings.addonBadge
+                                    : progress.isMain
+                                        ? Strings.positionMain
+                                        : Strings.positionCore)
                                 .i18n,
-                            background: progress.isMain
-                                ? AppPalette.primaryContainer
-                                : AppPalette.surfaceHigh,
-                            foreground: progress.isMain
-                                ? AppPalette.primary
-                                : AppPalette.onSurfaceVariant,
+                            background: progress.isAddon
+                                ? AppPalette.purpleContainer
+                                : progress.isMain
+                                    ? AppPalette.primaryContainer
+                                    : AppPalette.surfaceHigh,
+                            foreground: progress.isAddon
+                                ? AppPalette.purple
+                                : progress.isMain
+                                    ? AppPalette.primary
+                                    : AppPalette.onSurfaceVariant,
                           ),
                         ],
                       ),
@@ -359,4 +410,20 @@ class _TrackRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Picks the add-on modules of the roadmap (suggested ones flagged).
+Future<void> _editAddons(BuildContext context, PositionDetail detail) async {
+  final cubit = context.read<PositionDetailCubit>();
+  final selected = await showModalBottomSheet<Set<String>>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: AppPalette.surfaceContainer,
+    builder: (context) => AddonPickerSheet(
+      addons: detail.availableAddons,
+      suggested: detail.suggestedAddonIds,
+      initial: {for (final addon in detail.addons) addon.track.id},
+    ),
+  );
+  if (selected != null) await cubit.setAddons(selected.toList());
 }

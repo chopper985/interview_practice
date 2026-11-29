@@ -258,7 +258,15 @@ class TrackRoadmapRoute extends GoRouteData with $TrackRoadmapRoute {
   /// Position id: only the topics meant for it (opened from a position).
   final String? role;
 
-  const TrackRoadmapRoute({required this.trackId, this.level, this.role});
+  /// Comma-separated topic ids kept by a ready-made roadmap; all when null.
+  final String? topics;
+
+  const TrackRoadmapRoute({
+    required this.trackId,
+    this.level,
+    this.role,
+    this.topics,
+  });
 
   @override
   Widget build(BuildContext context, GoRouterState state) {
@@ -266,7 +274,12 @@ class TrackRoadmapRoute extends GoRouteData with $TrackRoadmapRoute {
         QuestionLevel.values.where((value) => value.name == level).firstOrNull;
     return BlocProvider(
       create: (_) => getIt<TrackDetailCubit>()
-        ..load(trackId, maxLevel: maxLevel, positionId: role),
+        ..load(
+          trackId,
+          maxLevel: maxLevel,
+          positionId: role,
+          topicIds: topics?.split(','),
+        ),
       child: const TrackRoadmapScreen(),
     );
   }

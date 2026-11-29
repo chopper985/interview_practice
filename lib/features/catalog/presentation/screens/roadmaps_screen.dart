@@ -42,6 +42,7 @@ class RoadmapsScreen extends StatelessWidget {
                         active,
                         state.tracks[active.trackId],
                         state.positions[active.positionId],
+                        state.tracks,
                       ),
                   },
                 ),
@@ -84,7 +85,7 @@ class _Content extends StatelessWidget {
       onAdd: () => const RoadmapPickerRoute().push<void>(context),
     );
     // A new cubit per roadmap, so switching reloads the detail.
-    if (active.isPosition) {
+    if (active.isBundle) {
       return BlocProvider(
         key: ValueKey(active.id),
         create: (_) => getIt<PositionDetailCubit>()..load(active),

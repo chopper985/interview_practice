@@ -1,0 +1,1328 @@
+{
+  "questions": [
+    {
+      "id": "firebase.auth.001",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "auth",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "ID token mà Firebase Auth cấp cho client có thời hạn bao lâu và ai làm mới nó?",
+        "en": "How long is a Firebase Auth ID token valid, and who refreshes it?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Khoảng 1 giờ; SDK tự dùng refresh token để lấy token mới",
+            "en": "About 1 hour; the SDK uses the refresh token to get a new one"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "30 ngày; người dùng phải đăng nhập lại khi token hết hạn để lấy token mới",
+            "en": "30 days; users must sign in again when it expires to obtain a new token"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Không bao giờ hết hạn cho tới khi người dùng chủ động bấm đăng xuất khỏi app",
+            "en": "It never expires until the user explicitly taps sign out in the app"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "5 phút; backend phải gọi API của Google để gia hạn cho từng request",
+            "en": "5 minutes; the backend must call a Google API to extend it per request"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "ID token là JWT có hạn khoảng 1 giờ. Client SDK giữ refresh token sống lâu và tự đổi lấy ID token mới khi cần, nên `getIdToken()` luôn trả token còn hạn. Refresh token chỉ mất hiệu lực khi người dùng bị xoá, bị vô hiệu hoá, đổi mật khẩu/email quan trọng hoặc bị `revokeRefreshTokens`. Vì token sống tới 1 giờ, việc thu hồi quyền không có hiệu lực tức thì nếu backend không kiểm tra thêm.",
+        "en": "The ID token is a JWT valid for about 1 hour. The client SDK keeps a long-lived refresh token and exchanges it for a new ID token when needed, so `getIdToken()` always returns a valid one. The refresh token only stops working when the user is deleted or disabled, changes important credentials, or is hit by `revokeRefreshTokens`. Because an ID token lives up to an hour, revoking access is not instant unless the backend checks more."
+      }
+    },
+    {
+      "id": "firebase.auth.002",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "auth",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Người dùng đã dùng app ở chế độ ẩn danh (anonymous) và có dữ liệu gắn với `uid`. Giờ họ đăng ký bằng Google. Làm sao giữ được dữ liệu?",
+        "en": "A user has been using the app anonymously, with data tied to their `uid`. Now they sign up with Google. How do you keep their data?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Gọi `signInWithPopup` bằng Google rồi xoá user ẩn danh; Firebase tự chuyển dữ liệu sang `uid` mới",
+            "en": "Call `signInWithPopup` with Google and delete the anonymous user; Firebase moves the data to the new `uid`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Liên kết credential Google vào user ẩn danh (`linkWithCredential`) để giữ nguyên `uid`",
+            "en": "Link the Google credential to the anonymous user (`linkWithCredential`) to keep the `uid`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Không làm được: user ẩn danh luôn bị xoá khi app khởi động lại nên dữ liệu đã mất",
+            "en": "Impossible: anonymous users are always deleted on app restart, so the data is already gone"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Gọi `updateProfile` để đổi `displayName` thành email Google là đủ",
+            "en": "Calling `updateProfile` to set `displayName` to the Google email is enough"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "User ẩn danh là một tài khoản thật có `uid` riêng. Khi người dùng nâng cấp, nên link credential mới vào chính user đó để `uid` không đổi và mọi dữ liệu, rules dựa trên `uid` vẫn đúng. Nếu đăng nhập thẳng bằng Google, bạn có một `uid` khác và phải tự migrate dữ liệu; nếu tài khoản Google đó đã tồn tại, việc link sẽ báo lỗi `credential-already-in-use` và app cần xử lý merge.",
+        "en": "An anonymous user is a real account with its own `uid`. When the user upgrades, link the new credential to that same user so the `uid` stays the same and all data and `uid`-based rules keep working. Signing in directly with Google gives a different `uid` and you must migrate data yourself; if that Google account already exists, linking fails with `credential-already-in-use` and the app has to handle a merge."
+      }
+    },
+    {
+      "id": "firebase.auth.003",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "auth",
+      "level": "fresher",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Backend riêng (Node.js/Go...) cần biết request đến từ người dùng Firebase nào. Trình bày cách làm đúng.",
+        "en": "Your own backend (Node.js/Go...) must know which Firebase user a request comes from. Describe the correct approach."
+      },
+      "keyPoints": [
+        {
+          "vi": "Client lấy ID token bằng `getIdToken()` và gửi trong header `Authorization: Bearer <token>`",
+          "en": "The client gets an ID token with `getIdToken()` and sends it in `Authorization: Bearer <token>`"
+        },
+        {
+          "vi": "Backend xác minh bằng Admin SDK `verifyIdToken` (chữ ký, `exp`, `aud`, `iss`)",
+          "en": "The backend verifies it with the Admin SDK's `verifyIdToken` (signature, `exp`, `aud`, `iss`)"
+        },
+        {
+          "vi": "Dùng `uid` trong token đã giải mã, không tin `uid` client gửi trong body hay query",
+          "en": "Use the `uid` from the decoded token; never trust a `uid` sent in the body or query"
+        },
+        {
+          "vi": "Khi cần chặn ngay user bị khoá: `verifyIdToken(token, true)` để kiểm tra revoke/disabled",
+          "en": "To block banned users immediately: `verifyIdToken(token, true)` to check revocation/disabled state"
+        }
+      ],
+      "explanation": {
+        "vi": "ID token là JWT do Google ký, nên backend chỉ cần Admin SDK (hoặc thư viện JWT với public key của Google) để xác minh mà không gọi mạng mỗi lần. Sau khi xác minh, `uid` và custom claims trong token là nguồn tin cậy để phân quyền. Lỗi hay gặp là client gửi `uid` trong body và backend tin luôn, cho phép giả mạo bất kỳ ai. Tham số `checkRevoked` tốn thêm một lần gọi tới Auth nên chỉ dùng cho thao tác nhạy cảm.",
+        "en": "An ID token is a Google-signed JWT, so the backend only needs the Admin SDK (or a JWT library with Google's public keys) to verify it without a network call each time. After verification, the `uid` and custom claims in the token are the trusted source for authorisation. A common mistake is the client sending a `uid` in the body and the backend trusting it, allowing anyone to impersonate anyone. `checkRevoked` adds a call to Auth, so use it for sensitive operations."
+      }
+    },
+    {
+      "id": "firebase.auth.004",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "auth",
+      "level": "fresher",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Web app luôn hiện màn hình đăng nhập mỗi khi tải lại trang, dù người dùng đã đăng nhập trước đó. Lỗi nằm ở đâu?",
+        "en": "The web app always shows the login screen after a page reload, even though the user signed in before. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "import { initializeApp } from 'firebase/app';\nimport { getAuth } from 'firebase/auth';\n\nconst app = initializeApp(firebaseConfig);\nconst auth = getAuth(app);\n\nif (auth.currentUser) {\n  showHome(auth.currentUser);\n} else {\n  showLogin();\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thiếu `await` trước `getAuth(app)` nên đối tượng `auth` chưa khởi tạo",
+            "en": "It lacks `await` before `getAuth(app)`, so `auth` is not initialised yet"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Firebase Auth trên web mặc định không lưu phiên, phải tự lưu token vào `localStorage`",
+            "en": "Firebase Auth on the web keeps no session by default; you must store the token in `localStorage`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đọc `auth.currentUser` ngay khi khởi động, lúc phiên chưa được khôi phục nên vẫn là `null`",
+            "en": "It reads `auth.currentUser` at startup, before the session is restored, so it is still `null`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Phải gọi `signOut()` trước để xoá phiên cũ rồi mới kiểm tra",
+            "en": "It must call `signOut()` first to clear the old session before checking"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Khi trang tải, SDK cần một chút thời gian để đọc phiên đã lưu (IndexedDB) và làm mới token, trong lúc đó `currentUser` vẫn là `null`. Cách đúng là chờ `onAuthStateChanged` (hoặc `auth.authStateReady()`) rồi mới quyết định điều hướng, kèm một màn hình loading. Trên web, persistence mặc định đã là lưu cục bộ nên không cần tự lưu token; `getAuth` là hàm đồng bộ.",
+        "en": "When the page loads, the SDK needs a moment to read the saved session (IndexedDB) and refresh the token, and during that time `currentUser` is still `null`. The right approach is to wait for `onAuthStateChanged` (or `auth.authStateReady()`) before deciding where to navigate, showing a loading screen meanwhile. On the web, persistence is local by default, so there is no need to store tokens yourself; `getAuth` is synchronous."
+      }
+    },
+    {
+      "id": "firebase.auth.005",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "auth",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Backend vừa gọi `setCustomUserClaims(uid, { admin: true })`, nhưng rules vẫn từ chối người dùng đó với `request.auth.token.admin`. Vì sao?",
+        "en": "The backend just called `setCustomUserClaims(uid, { admin: true })`, but rules still reject that user on `request.auth.token.admin`. Why?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Custom claims chỉ dùng được trong Cloud Functions, Security Rules hoàn toàn không đọc được chúng",
+            "en": "Custom claims only work inside Cloud Functions; Security Rules cannot read them at all"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Phải lưu thêm claim vào Firestore ở `users/{uid}` thì rules mới thấy",
+            "en": "The claim must also be saved in Firestore at `users/{uid}` for rules to see it"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Giá trị claim kiểu boolean không hợp lệ, phải là chuỗi `'true'`",
+            "en": "Boolean claim values are invalid; it must be the string `'true'`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Claim chỉ có trong ID token mới; client phải chờ refresh hoặc gọi `getIdToken(true)`",
+            "en": "Claims only reach a new ID token; the client must wait or call `getIdToken(true)`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Custom claims được nhúng vào ID token, nên token cũ (còn hạn tới 1 giờ) chưa có claim mới. Client cần gọi `getIdToken(true)` để ép lấy token mới, thường sau khi backend báo đã cập nhật (ví dụ qua một document Firestore mà client lắng nghe). Claims phù hợp cho vai trò ít thay đổi và giới hạn 1000 byte, không dùng để chứa dữ liệu hồ sơ.",
+        "en": "Custom claims are embedded in the ID token, so the existing token (valid up to an hour) does not have the new claim yet. The client must call `getIdToken(true)` to force a new token, usually after the backend signals the update (for example via a Firestore document the client listens to). Claims suit roles that rarely change and are capped at 1000 bytes; they are not for profile data."
+      }
+    },
+    {
+      "id": "firebase.auth.006",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "auth",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Sau khi admin khoá tài khoản bằng `updateUser(uid, { disabled: true })`, người dùng đó vẫn gọi API backend thành công thêm gần một giờ. Sửa thế nào?",
+        "en": "After an admin disables an account with `updateUser(uid, { disabled: true })`, that user can still call the backend API for almost an hour. How do you fix it?"
+      },
+      "code": {
+        "language": "typescript",
+        "source": "import { getAuth } from 'firebase-admin/auth';\n\nexport async function requireUser(req, res, next) {\n  const token = req.headers.authorization?.split('Bearer ')[1];\n  if (!token) return res.status(401).end();\n  try {\n    const decoded = await getAuth().verifyIdToken(token);\n    req.uid = decoded.uid;\n    next();\n  } catch {\n    res.status(401).end();\n  }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đổi sang `verifyIdToken(token.trim())` vì token có khoảng trắng nên chưa được xác minh đúng",
+            "en": "Switch to `verifyIdToken(token.trim())` because whitespace in the token breaks verification"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Phải giải mã token bằng `JSON.parse(atob(...))` thay vì dùng Admin SDK để đọc trạng thái mới nhất",
+            "en": "Decode the token with `JSON.parse(atob(...))` instead of the Admin SDK to read the latest state"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Gọi `verifyIdToken(token, true)` để kiểm tra cả trạng thái disabled/revoked",
+            "en": "Call `verifyIdToken(token, true)` so disabled/revoked state is checked too"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Middleware phải chạy sau route handler thay vì trước nó",
+            "en": "The middleware must run after the route handler instead of before it"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`verifyIdToken(token)` chỉ kiểm tra chữ ký và hạn, nên token cấp trước khi bị khoá vẫn hợp lệ tới khi hết 1 giờ. Truyền `checkRevoked = true` làm Admin SDK tra thêm user: nếu bị disabled sẽ ném `auth/user-disabled`, nếu token cấp trước `revokeRefreshTokens` sẽ ném `auth/id-token-revoked`. Việc này tốn thêm một lượt gọi, nên có thể chỉ bật cho route nhạy cảm hoặc cache ngắn; tự giải mã JWT mà không xác minh chữ ký là lỗ hổng nghiêm trọng.",
+        "en": "`verifyIdToken(token)` only checks signature and expiry, so a token issued before the ban stays valid until its hour is up. Passing `checkRevoked = true` makes the Admin SDK look up the user: a disabled user throws `auth/user-disabled`, and a token issued before `revokeRefreshTokens` throws `auth/id-token-revoked`. It costs an extra call, so you might enable it only on sensitive routes or cache briefly; decoding the JWT without verifying the signature is a serious vulnerability."
+      }
+    },
+    {
+      "id": "firebase.auth.007",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "auth",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Người dùng đăng nhập bằng Facebook thì gặp lỗi `auth/account-exists-with-different-credential`. Giải thích nguyên nhân và cách xử lý.",
+        "en": "A user signing in with Facebook gets `auth/account-exists-with-different-credential`. Explain the cause and how to handle it."
+      },
+      "keyPoints": [
+        {
+          "vi": "Project bật \"một tài khoản cho mỗi email\" và email đó đã đăng ký bằng provider khác (Google, mật khẩu...)",
+          "en": "The project uses \"one account per email\" and that email is already registered with another provider (Google, password...)"
+        },
+        {
+          "vi": "Lỗi trả về pending credential (lấy qua `FacebookAuthProvider.credentialFromError`) cần giữ lại",
+          "en": "The error carries a pending credential (via `FacebookAuthProvider.credentialFromError`) that you keep"
+        },
+        {
+          "vi": "Yêu cầu người dùng đăng nhập bằng provider cũ, rồi `linkWithCredential` pending credential vào tài khoản đó",
+          "en": "Ask the user to sign in with the existing provider, then `linkWithCredential` the pending credential"
+        },
+        {
+          "vi": "Email enumeration protection (mặc định ở project mới) khiến `fetchSignInMethodsForEmail` không còn đáng tin, nên UI phải hỏi người dùng",
+          "en": "Email enumeration protection (default on new projects) makes `fetchSignInMethodsForEmail` unreliable, so the UI should ask the user"
+        }
+      ],
+      "explanation": {
+        "vi": "Với cấu hình mặc định, một email chỉ gắn với một tài khoản, nên đăng nhập bằng provider mới cho email đã có sẽ bị từ chối. Luồng đúng là giữ credential đang chờ, cho người dùng đăng nhập bằng cách cũ rồi link để từ đó họ dùng được cả hai. Trước đây app gọi `fetchSignInMethodsForEmail` để gợi ý provider, nhưng khi bật email enumeration protection hàm này trả về rỗng, nên cần UI chung chung kiểu \"Bạn từng đăng nhập bằng cách nào?\".",
+        "en": "With the default setting, an email maps to a single account, so signing in with a new provider for an existing email is rejected. The right flow is to keep the pending credential, let the user sign in the old way, then link it so both methods work from then on. Apps used to call `fetchSignInMethodsForEmail` to suggest the provider, but with email enumeration protection enabled it returns nothing, so the UI should ask generically, e.g. \"How did you sign in before?\"."
+      }
+    },
+    {
+      "id": "firebase.auth.008",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "auth",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Ứng dụng SaaS nhiều tổ chức (multi-tenant) cần phân quyền theo vai trò. So sánh lưu vai trò trong custom claims và trong Firestore, và đề xuất thiết kế.",
+        "en": "A multi-tenant SaaS app needs role-based access. Compare storing roles in custom claims versus Firestore, and propose a design."
+      },
+      "keyPoints": [
+        {
+          "vi": "Custom claims: có sẵn trong token, rules/backends đọc miễn phí; nhưng giới hạn 1000 byte và chậm cập nhật (tới khi token refresh)",
+          "en": "Custom claims: present in the token and free to read in rules/backends, but capped at 1000 bytes and slow to update (until token refresh)"
+        },
+        {
+          "vi": "Firestore (ví dụ `orgs/{orgId}/members/{uid}`): linh hoạt, cập nhật tức thì, nhưng mỗi `get()` trong rules bị tính phí đọc và có giới hạn số lần gọi",
+          "en": "Firestore (e.g. `orgs/{orgId}/members/{uid}`): flexible and immediate, but each `get()` in rules is a billed read with call limits"
+        },
+        {
+          "vi": "Hybrid: claims cho vai trò toàn cục ít đổi (`admin`, `orgId` chính), Firestore cho vai trò chi tiết theo tổ chức",
+          "en": "Hybrid: claims for rarely-changing global roles (`admin`, primary `orgId`), Firestore for fine-grained per-org roles"
+        },
+        {
+          "vi": "Chỉ backend/Admin SDK được ghi vai trò; rules chặn client tự sửa membership",
+          "en": "Only the backend/Admin SDK writes roles; rules stop clients from editing membership"
+        },
+        {
+          "vi": "Khi hạ quyền gấp: cập nhật nguồn dữ liệu, `revokeRefreshTokens` và báo client refresh token",
+          "en": "For urgent downgrades: update the source of truth, `revokeRefreshTokens`, and tell clients to refresh tokens"
+        }
+      ],
+      "explanation": {
+        "vi": "Không có lựa chọn tuyệt đối: claims nhanh và rẻ nhưng nhỏ và trễ, Firestore linh hoạt nhưng tốn đọc và làm rules phức tạp hơn. Một người dùng thuộc nhiều tổ chức với vai trò khác nhau sẽ nhanh chóng vượt 1000 byte nếu nhét hết vào claims. Thiết kế phổ biến là claims cho thông tin thô, membership chi tiết trong Firestore, mọi thay đổi vai trò đi qua Cloud Function có audit log, và có bộ test rules cho từng vai trò.",
+        "en": "There is no absolute answer: claims are fast and cheap but small and delayed, while Firestore is flexible but costs reads and complicates rules. A user in several organisations with different roles quickly exceeds 1000 bytes if everything goes into claims. A common design uses claims for coarse information, detailed membership in Firestore, routes every role change through a Cloud Function with an audit log, and keeps a rules test suite per role."
+      }
+    },
+    {
+      "id": "firebase.firestore.001",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "firestore",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn xoá document `users/u1`, document này có subcollection `orders`. Điều gì xảy ra với các document trong `orders`?",
+        "en": "You delete the document `users/u1`, which has an `orders` subcollection. What happens to the documents in `orders`?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chúng vẫn tồn tại và vẫn đọc được qua đường dẫn đầy đủ",
+            "en": "They still exist and can be read by their full path"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chúng bị xoá theo cùng lúc vì Firestore xoá dây chuyền như khoá ngoại SQL",
+            "en": "They are deleted at the same time because Firestore cascades like SQL foreign keys"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thao tác xoá bị từ chối cho tới khi subcollection được xoá hết trước",
+            "en": "The delete is rejected until the subcollection has been emptied first"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chúng được chuyển lên làm collection cấp gốc tên `orders`",
+            "en": "They are moved up into a root-level collection named `orders`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Trong Firestore, document và subcollection độc lập: xoá document cha không xoá subcollection, các document con vẫn còn (console hiển thị cha ở dạng nghiêng). Muốn xoá hết phải xoá đệ quy, ví dụ bằng `firebase firestore:delete --recursive`, `recursiveDelete` của Admin SDK hoặc extension Delete User Data. Đây là nguồn rác dữ liệu và chi phí lưu trữ hay bị quên.",
+        "en": "In Firestore, a document and its subcollections are independent: deleting the parent does not delete subcollections, and the child documents remain (the console shows the parent in italics). To remove everything you must delete recursively, e.g. with `firebase firestore:delete --recursive`, the Admin SDK's `recursiveDelete`, or the Delete User Data extension. This is an often-forgotten source of orphaned data and storage cost."
+      }
+    },
+    {
+      "id": "firebase.firestore.002",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "firestore",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Màn hình gắn `onSnapshot` vào một query trả về 100 document. Sau đó có 1 document thay đổi. Tổng cộng bạn bị tính bao nhiêu lượt đọc?",
+        "en": "A screen attaches `onSnapshot` to a query that returns 100 documents. Then 1 document changes. How many reads are you billed in total?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "200 lượt vì listener đọc lại toàn bộ query khi có thay đổi",
+            "en": "200 reads, because the listener re-reads the whole query on change"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "1 lượt vì listener chỉ tính phí theo số lần query",
+            "en": "1 read, because listeners are billed per query"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "100 lượt; các thay đổi sau đó qua listener là miễn phí",
+            "en": "100 reads; later changes through a listener are free"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "101 lượt: 100 cho kết quả ban đầu và 1 cho document thay đổi",
+            "en": "101 reads: 100 for the initial result and 1 for the changed doc"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Listener bị tính phí cho mọi document trong kết quả ban đầu, sau đó chỉ tính cho document được thêm hoặc thay đổi. Lưu ý: nếu listener bị ngắt hơn 30 phút (ví dụ app ở nền), lần nối lại sẽ bị tính như một query mới hoàn toàn. Query không trả về document nào vẫn tính tối thiểu một lượt đọc.",
+        "en": "A listener is billed for every document in the initial result, then only for documents that are added or changed. Note that if the listener is disconnected for more than 30 minutes (e.g. the app is in the background), reconnecting is billed like a brand-new query. A query that returns no documents is still billed one read minimum."
+      }
+    },
+    {
+      "id": "firebase.firestore.003",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "firestore",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Hoá đơn Firestore tháng này tăng gấp 10 lần dù lượng người dùng gần như không đổi. Bạn điều tra và giảm chi phí thế nào?",
+        "en": "This month's Firestore bill is 10x higher although the user count barely changed. How do you investigate and reduce the cost?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Xem metric theo loại thao tác (Usage, Key Visualizer, Query Insights) để tìm query/màn hình đọc nhiều nhất",
+          "en": "Check usage per operation (Usage tab, Key Visualizer, Query Insights) to find the heaviest queries/screens"
+        },
+        {
+          "vi": "Tìm listener không được huỷ hoặc gắn lại liên tục (ví dụ trong `build`/`useEffect` sai dependency), và listener nối lại sau hơn 30 phút",
+          "en": "Look for listeners never unsubscribed or re-attached repeatedly (e.g. in `build`/`useEffect` with wrong deps), and listeners resuming after 30+ minutes"
+        },
+        {
+          "vi": "Query không có `limit`, phân trang bằng `offset` (vẫn tính phí phần bị bỏ qua)",
+          "en": "Queries without `limit` and `offset` pagination (skipped documents are still billed)"
+        },
+        {
+          "vi": "Thay việc đọc cả collection để đếm/tổng bằng aggregation `count()`/`sum()` hoặc document tóm tắt được Function cập nhật",
+          "en": "Replace reading whole collections to count/sum with `count()`/`sum()` aggregations or summary documents updated by Functions"
+        },
+        {
+          "vi": "Đặt budget alert, cache phía client hoặc CDN cho dữ liệu ít đổi (bundles), và giám sát chi phí theo release",
+          "en": "Set budget alerts, cache rarely-changing data on the client or a CDN (bundles), and monitor cost per release"
+        }
+      ],
+      "explanation": {
+        "vi": "Chi phí Firestore tỉ lệ với số document đọc/ghi, nên một bug nhỏ ở client có thể nhân hoá đơn lên nhiều lần mà không cần thêm người dùng. Nguyên nhân hay gặp nhất là listener bị tạo lại mỗi lần rebuild, hoặc màn hình dashboard đọc toàn bộ collection để tính số liệu. Cách xử lý là đo trước, sửa vòng đời listener, giới hạn và phân trang bằng cursor, dùng aggregation query hoặc denormalize số liệu tổng hợp. Đặt cảnh báo ngân sách để phát hiện sớm ở lần sau.",
+        "en": "Firestore cost scales with documents read and written, so a small client bug can multiply the bill without any new users. The most common causes are listeners re-created on every rebuild, or a dashboard reading a whole collection to compute numbers. The fix is to measure first, correct listener lifecycles, limit and paginate with cursors, and use aggregation queries or denormalised summary data. Set budget alerts to catch it earlier next time."
+      }
+    },
+    {
+      "id": "firebase.firestore.004",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "firestore",
+      "level": "fresher",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Khi nào dùng `get()` một lần và khi nào dùng realtime listener (`onSnapshot`/`snapshots()`) trong Firestore? Cần lưu ý gì khi dùng listener?",
+        "en": "When do you use a one-time `get()` versus a realtime listener (`onSnapshot`/`snapshots()`) in Firestore? What should you watch for with listeners?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`get()` cho dữ liệu cần một lần (form, chi tiết ít đổi); listener cho dữ liệu cần cập nhật tức thì (chat, trạng thái đơn)",
+          "en": "`get()` for one-off data (forms, rarely-changing details); listeners for data that must update live (chat, order status)"
+        },
+        {
+          "vi": "Phải huỷ listener (`unsubscribe()`/`cancel()`) khi màn hình đóng để tránh rò rỉ và đọc thừa",
+          "en": "Unsubscribe (`unsubscribe()`/`cancel()`) when the screen closes to avoid leaks and extra reads"
+        },
+        {
+          "vi": "Listener phát ngay từ cache cục bộ trước, `metadata.fromCache`/`hasPendingWrites` cho biết nguồn và ghi đang chờ",
+          "en": "Listeners fire from the local cache first; `metadata.fromCache`/`hasPendingWrites` tell the source and pending writes"
+        },
+        {
+          "vi": "Chi phí: lần đầu tính mọi document, sau đó chỉ tính document thay đổi",
+          "en": "Cost: the first snapshot bills every document, then only changed ones"
+        }
+      ],
+      "explanation": {
+        "vi": "Listener giữ kết nối và đẩy thay đổi về client, rất tiện cho UI realtime và hoạt động cả khi offline nhờ cache cục bộ. Đổi lại, nếu quên huỷ khi rời màn hình, listener vẫn chạy ngầm, tốn pin và lượt đọc. Ghi cục bộ được phản ánh ngay lên listener với `hasPendingWrites = true` trước khi server xác nhận, nên UI có thể hiển thị trạng thái \"đang gửi\".",
+        "en": "A listener keeps a connection open and pushes changes to the client, which is great for realtime UIs and works offline thanks to the local cache. The flip side is that if you forget to unsubscribe when leaving a screen, it keeps running in the background, costing battery and reads. Local writes show up in listeners immediately with `hasPendingWrites = true` before the server confirms, so the UI can show a \"sending\" state."
+      }
+    },
+    {
+      "id": "firebase.firestore.005",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "firestore",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Query `where('status', '==', 'open').orderBy('createdAt', 'desc')` báo lỗi `FAILED_PRECONDITION: The query requires an index`. Cách xử lý đúng?",
+        "en": "The query `where('status', '==', 'open').orderBy('createdAt', 'desc')` fails with `FAILED_PRECONDITION: The query requires an index`. What is the right fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Bỏ `orderBy` và sắp xếp phía client, vì Firestore không hỗ trợ lọc kết hợp sắp xếp trên field khác",
+            "en": "Drop `orderBy` and sort on the client, because Firestore cannot combine a filter and a sort on different fields"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tạo composite index qua link trong lỗi, rồi lưu vào `firestore.indexes.json`",
+            "en": "Create the composite index from the error link and save it in `firestore.indexes.json`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Bật chế độ \"auto index\" trong console để Firestore tự tạo index cho mọi query",
+            "en": "Enable \"auto index\" in the console so Firestore creates indexes for every query"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đổi `==` thành `in` vì toán tử `in` không cần index",
+            "en": "Change `==` to `in` because `in` needs no index"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Firestore tự tạo index một field, nhưng query lọc trên một field và sắp xếp trên field khác cần composite index. Thông báo lỗi kèm link tạo sẵn index; nên đưa định nghĩa đó vào `firestore.indexes.json` và deploy bằng Firebase CLI để các môi trường giống nhau. Sắp xếp phía client chỉ đúng khi đã tải hết dữ liệu, không dùng được với `limit` và phân trang.",
+        "en": "Firestore creates single-field indexes automatically, but a query that filters on one field and sorts on another needs a composite index. The error message includes a link that pre-fills it; put that definition in `firestore.indexes.json` and deploy it with the Firebase CLI so all environments match. Client-side sorting is only correct when you have loaded everything, which breaks with `limit` and pagination."
+      }
+    },
+    {
+      "id": "firebase.firestore.006",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "firestore",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Nút \"thích\" dưới đây thỉnh thoảng làm mất lượt thích khi nhiều người bấm cùng lúc. Lỗi và cách sửa là gì?",
+        "en": "The \"like\" button below sometimes loses likes when many people tap at once. What is the bug and the fix?"
+      },
+      "code": {
+        "language": "dart",
+        "source": "Future<void> like(String postId) async {\n  final ref = FirebaseFirestore.instance.collection('posts').doc(postId);\n  final doc = await ref.get();\n  final likes = doc.data()!['likes'] as int;\n  await ref.update({'likes': likes + 1});\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`update` không dùng được cho số nguyên, phải dùng `set` kèm `SetOptions(merge: true)`",
+            "en": "`update` does not work for integers; it must use `set` with `SetOptions(merge: true)`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Đọc rồi ghi không nguyên tử nên các lượt ghi đè nhau; dùng `FieldValue.increment(1)`",
+            "en": "Read-then-write is not atomic, so updates overwrite each other; use `FieldValue.increment(1)`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thiếu `await` trước `ref.get()` nên `doc.data()` luôn trả về `null`",
+            "en": "It lacks `await` before `ref.get()`, so `doc.data()` is always `null`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Phải ép kiểu `likes` sang `double` vì Firestore lưu mọi số ở dạng số thực",
+            "en": "`likes` must be cast to `double` because Firestore stores every number as a float"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Hai client cùng đọc `likes = 10`, cùng ghi `11`, nên mất một lượt: đây là lost update kinh điển. `FieldValue.increment(1)` được server áp dụng nguyên tử nên không cần đọc trước và vẫn hoạt động offline. Nếu cần kiểm tra điều kiện trước khi ghi thì dùng transaction; với bộ đếm rất nóng (nhiều lượt ghi mỗi giây lên một document) thì dùng distributed counter chia ra nhiều shard.",
+        "en": "Two clients both read `likes = 10` and both write `11`, so one like is lost: the classic lost update. `FieldValue.increment(1)` is applied atomically on the server, needs no prior read, and works offline. If you must check a condition before writing, use a transaction; for very hot counters (many writes per second to one document), use a distributed counter split across shards."
+      }
+    },
+    {
+      "id": "firebase.firestore.007",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "firestore",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Danh sách sản phẩm cần phân trang 20 mục mỗi lần cuộn. Cách làm nào phù hợp với Firestore?",
+        "en": "A product list needs pagination of 20 items per scroll. Which approach fits Firestore?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Dùng `offset(page * 20)` vì Firestore không tính phí các document bị bỏ qua khi phân trang",
+            "en": "Use `offset(page * 20)` because Firestore does not bill the skipped documents when paging"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tải toàn bộ collection một lần rồi cắt mảng phía client cho từng trang hiển thị",
+            "en": "Load the whole collection once and slice the array on the client for each page shown"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Lưu số trang vào mỗi document và query `where('page', '==', n)` cho từng trang",
+            "en": "Store a page number in every document and query `where('page', '==', n)` per page"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Dùng cursor: `orderBy` + `limit(20)` + `startAfter(lastDoc)`",
+            "en": "Use cursors: `orderBy` + `limit(20)` + `startAfter(lastDoc)`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Firestore phân trang bằng query cursor: giữ snapshot cuối của trang trước và truyền vào `startAfter`, kết hợp với `orderBy` ổn định (thêm field phụ như ID để tránh trùng giá trị). `offset` chỉ có ở server SDK và bạn vẫn bị tính phí cho các document bị bỏ qua, nên càng về sau càng đắt và chậm. Lưu số trang vào document sẽ vỡ ngay khi có dữ liệu thêm hoặc xoá.",
+        "en": "Firestore paginates with query cursors: keep the last snapshot of the previous page and pass it to `startAfter`, combined with a stable `orderBy` (add a tiebreaker field such as the ID). `offset` only exists in server SDKs and you are still billed for skipped documents, so later pages get slower and more expensive. Storing page numbers in documents breaks as soon as data is added or removed."
+      }
+    },
+    {
+      "id": "firebase.firestore.008",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "firestore",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Thiết kế mô hình dữ liệu Firestore cho ứng dụng chat nhóm (danh sách cuộc trò chuyện, tin nhắn, số tin chưa đọc). Nêu các đánh đổi chính.",
+        "en": "Design a Firestore data model for a group chat app (conversation list, messages, unread counts). Explain the main trade-offs."
+      },
+      "keyPoints": [
+        {
+          "vi": "`chats/{chatId}` chứa metadata + `memberIds`; tin nhắn ở subcollection `chats/{chatId}/messages` để không chạm giới hạn 1 MiB mỗi document",
+          "en": "`chats/{chatId}` holds metadata + `memberIds`; messages live in `chats/{chatId}/messages` to stay under the 1 MiB per-document limit"
+        },
+        {
+          "vi": "Danh sách chat: query `where('memberIds', 'array-contains', uid).orderBy('lastMessageAt')` với denormalize `lastMessage` vào document chat",
+          "en": "Conversation list: query `where('memberIds', 'array-contains', uid).orderBy('lastMessageAt')` with `lastMessage` denormalised into the chat doc"
+        },
+        {
+          "vi": "Số chưa đọc theo người: `chats/{chatId}/members/{uid}` lưu `lastReadAt`/`unread`, cập nhật bằng Function hoặc `increment`",
+          "en": "Per-user unread: `chats/{chatId}/members/{uid}` stores `lastReadAt`/`unread`, updated by a Function or `increment`"
+        },
+        {
+          "vi": "Cẩn thận hotspot: một document chat bị ghi liên tục ở nhóm lớn; nhóm rất lớn cần cách đếm khác (shard, tính khi mở)",
+          "en": "Beware hotspots: a chat doc written constantly in big groups; very large groups need another counting approach (shards, compute on open)"
+        },
+        {
+          "vi": "Rules kiểm tra `request.auth.uid in resource.data.memberIds` và query phải được ràng buộc tương ứng",
+          "en": "Rules check `request.auth.uid in resource.data.memberIds`, and queries must be constrained to match"
+        }
+      ],
+      "explanation": {
+        "vi": "Firestore không có join, nên mô hình được thiết kế theo màn hình: danh sách chat cần đọc một query duy nhất, vì vậy tin nhắn cuối và thời gian được denormalize vào document chat. Tin nhắn để ở subcollection để phân trang bằng cursor và không làm phình document cha. Mỗi tin mới làm phát sinh thêm các lượt ghi (cập nhật `lastMessage`, unread của từng thành viên), nên với nhóm hàng nghìn người cần đổi chiến lược để tránh fan-out ghi và giới hạn tốc độ ghi trên một document.",
+        "en": "Firestore has no joins, so the model follows the screens: the conversation list must be a single query, so the last message and its timestamp are denormalised into the chat document. Messages live in a subcollection so they can be paginated with cursors without bloating the parent. Each new message triggers extra writes (updating `lastMessage`, every member's unread count), so groups with thousands of members need another strategy to avoid write fan-out and per-document write-rate limits."
+      }
+    },
+    {
+      "id": "firebase.rules_functions.001",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "rules_functions",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "App được phát hành với rules tạo ở \"test mode\" (`allow read, write: if request.time < timestamp.date(...)`). Rủi ro là gì?",
+        "en": "An app ships with rules created in \"test mode\" (`allow read, write: if request.time < timestamp.date(...)`). What is the risk?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Ai có config project đều đọc/ghi được mọi dữ liệu tới ngày đó, rồi app ngừng chạy",
+            "en": "Anyone with the project config can read/write everything until then; then the app breaks"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chỉ người dùng đã đăng nhập mới đọc ghi được, nên dữ liệu vẫn an toàn trước người lạ",
+            "en": "Only signed-in users can read and write, so the data stays safe from strangers on the internet"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Không có rủi ro vì API key của Firebase được giấu trong file cấu hình của app",
+            "en": "There is no risk because the Firebase API key is hidden in the app's config file"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Rules test mode chỉ áp dụng trên emulator, production luôn chặn hết",
+            "en": "Test-mode rules only apply in the emulator; production always denies"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Rules test mode cho phép mọi request, không cần đăng nhập, cho tới ngày hết hạn. Config Firebase (API key, project ID) nằm công khai trong app nên ai cũng có thể dùng SDK đọc, sửa hoặc xoá toàn bộ database. Khi tới ngày hết hạn, mọi request bị từ chối và app ngừng chạy. Phải viết rules theo `request.auth` và cấu trúc dữ liệu trước khi phát hành, kèm test rules.",
+        "en": "Test-mode rules allow every request, with no sign-in required, until the expiry date. The Firebase config (API key, project ID) ships publicly in the app, so anyone can use the SDK to read, modify or delete the whole database. On the expiry date every request is denied and the app stops working. Write rules based on `request.auth` and your data structure before launch, with rules tests."
+      }
+    },
+    {
+      "id": "firebase.rules_functions.002",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "rules_functions",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Cloud Function dùng Admin SDK ghi vào Firestore. Phát biểu nào đúng về Security Rules trong trường hợp này?",
+        "en": "A Cloud Function writes to Firestore with the Admin SDK. Which statement about Security Rules is correct here?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Rules vẫn áp dụng và Function chạy với quyền của người dùng đã gọi nó",
+            "en": "Rules still apply, and the Function runs with the permissions of the calling user"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Rules chỉ chặn thao tác xoá từ Admin SDK, còn đọc và ghi thì vẫn được phép",
+            "en": "Rules only block deletes from the Admin SDK; reads and writes are still allowed"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Admin SDK bỏ qua rules, nên Function phải tự kiểm tra quyền và dữ liệu",
+            "en": "The Admin SDK bypasses rules, so the Function must validate permissions and data itself"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Phải thêm `allow write: if request.auth.admin` thì Function mới ghi được dữ liệu",
+            "en": "You must add `allow write: if request.auth.admin` for the Function to write data"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Security Rules chỉ áp dụng cho client SDK (web, mobile). Admin SDK chạy với service account có quyền IAM đầy đủ nên bỏ qua hoàn toàn rules. Vì vậy, callable function hoặc HTTP function nhận dữ liệu từ client phải tự xác thực (`request.auth` trong callable), kiểm tra quyền và validate input, nếu không nó trở thành cửa sau vượt qua mọi rules.",
+        "en": "Security Rules only apply to the client SDKs (web, mobile). The Admin SDK runs as a service account with full IAM privileges and bypasses rules entirely. A callable or HTTP function that accepts client data must therefore authenticate (`request.auth` in callables), check permissions and validate input itself, otherwise it becomes a back door around every rule."
+      }
+    },
+    {
+      "id": "firebase.rules_functions.003",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "rules_functions",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Rules: `match /notes/{id} { allow read: if resource.data.ownerId == request.auth.uid; }`. Client gọi `getDocs(collection(db, 'notes'))` không có `where`. Kết quả là gì?",
+        "en": "Rules: `match /notes/{id} { allow read: if resource.data.ownerId == request.auth.uid; }`. The client calls `getDocs(collection(db, 'notes'))` with no `where`. What happens?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Query thành công và chỉ trả về các note mà người dùng hiện tại sở hữu",
+            "en": "The query succeeds and returns only the notes the current user owns"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Query trả về mọi note nhưng các field nhạy cảm sẽ bị ẩn đi",
+            "en": "The query returns every note but hides the sensitive fields"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Query trả về kết quả rỗng mà không báo lỗi gì",
+            "en": "The query returns an empty result without any error"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Cả query bị từ chối với `permission-denied`",
+            "en": "The whole query is rejected with `permission-denied`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Rules không phải bộ lọc: Firestore kiểm tra xem query có thể trả về document nào vi phạm rules không, và nếu có thì từ chối toàn bộ query. Client phải thêm `where('ownerId', '==', uid)` khớp với điều kiện trong rules thì query mới được chấp nhận. Rules cũng không ẩn field: quyền đọc là cho cả document, dữ liệu nhạy cảm nên tách ra document khác.",
+        "en": "Rules are not filters: Firestore checks whether the query could return any document that violates the rules, and if so it rejects the entire query. The client must add `where('ownerId', '==', uid)` matching the rule's condition for the query to be accepted. Rules cannot hide fields either: read access covers the whole document, so sensitive data should live in a separate document."
+      }
+    },
+    {
+      "id": "firebase.rules_functions.004",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "rules_functions",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Function dưới đây thỉnh thoảng không gửi email biên nhận, log không có lỗi nào. Vấn đề là gì?",
+        "en": "The function below sometimes never sends the receipt email, and the logs show no error. What is the problem?"
+      },
+      "code": {
+        "language": "typescript",
+        "source": "import { onDocumentCreated } from 'firebase-functions/v2/firestore';\n\nexport const onOrderCreated = onDocumentCreated('orders/{orderId}', (event) => {\n  const order = event.data?.data();\n  if (!order) return;\n  sendReceiptEmail(order.email, order.total);\n});"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`onDocumentCreated` chỉ chạy khi document được cập nhật, không chạy lúc tạo mới",
+            "en": "`onDocumentCreated` only runs when a document is updated, not when it is created"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Không `await`/`return` promise gửi email nên Function có thể kết thúc trước khi gửi",
+            "en": "It never `await`s/`return`s the email promise, so the Function may end before sending"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`event.data` luôn là `undefined` với Firestore trigger thế hệ 2",
+            "en": "`event.data` is always `undefined` for 2nd-gen Firestore triggers"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Function phải được khai báo là callable thì mới dùng được dịch vụ email bên ngoài như SendGrid",
+            "en": "The function must be declared as a callable to use an external email service such as SendGrid"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Cloud Functions coi việc handler trả về (hoặc promise được trả về resolve) là lúc công việc kết thúc; sau đó instance có thể bị giảm CPU hoặc dừng, nên promise không được chờ có thể không bao giờ hoàn tất. Sửa bằng `await sendReceiptEmail(order)` trong handler `async` hoặc `return` promise. Vì trigger có thể chạy lại (at-least-once), việc gửi email cũng nên idempotent, ví dụ đánh dấu `receiptSentAt` trong transaction.",
+        "en": "Cloud Functions treats the handler returning (or its returned promise resolving) as the end of the work; afterwards the instance may be CPU-throttled or stopped, so an unawaited promise may never complete. Fix it with `await sendReceiptEmail(order)` in an `async` handler, or `return` the promise. Since triggers may run more than once (at-least-once), sending the email should also be idempotent, e.g. by marking `receiptSentAt` in a transaction."
+      }
+    },
+    {
+      "id": "firebase.rules_functions.005",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "rules_functions",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn kiểm thử Firestore Security Rules như thế nào trước khi deploy?",
+        "en": "How do you test Firestore Security Rules before deploying?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Chạy Firestore Emulator (Firebase Emulator Suite) cục bộ, không đụng dữ liệu thật",
+          "en": "Run the Firestore Emulator (Firebase Emulator Suite) locally, without touching real data"
+        },
+        {
+          "vi": "Dùng `@firebase/rules-unit-testing`: `initializeTestEnvironment`, `authenticatedContext`/`unauthenticatedContext`",
+          "en": "Use `@firebase/rules-unit-testing`: `initializeTestEnvironment`, `authenticatedContext`/`unauthenticatedContext`"
+        },
+        {
+          "vi": "Viết test cho cả trường hợp được phép và bị chặn bằng `assertSucceeds`/`assertFails`",
+          "en": "Write tests for both allowed and denied cases with `assertSucceeds`/`assertFails`"
+        },
+        {
+          "vi": "Seed dữ liệu bằng `withSecurityRulesDisabled` và chạy test trong CI trước khi `firebase deploy --only firestore:rules`",
+          "en": "Seed data with `withSecurityRulesDisabled` and run the tests in CI before `firebase deploy --only firestore:rules`"
+        }
+      ],
+      "explanation": {
+        "vi": "Rules là code bảo mật nên cần test tự động như code khác. Emulator chạy đúng engine rules, còn thư viện `@firebase/rules-unit-testing` cho phép giả lập từng loại người dùng (chưa đăng nhập, chủ sở hữu, admin với custom claims). Quan trọng nhất là test các trường hợp phải bị từ chối, vì lỗi rules thường là cho phép quá rộng. Rules Playground trong console chỉ tiện để thử nhanh từng request, không thay được bộ test.",
+        "en": "Rules are security code, so they need automated tests like any other code. The emulator runs the real rules engine, and `@firebase/rules-unit-testing` lets you simulate each kind of user (signed out, owner, admin with custom claims). The most important tests are the ones that must be denied, because rules bugs are usually about allowing too much. The console's Rules Playground is handy for trying single requests but does not replace a test suite."
+      }
+    },
+    {
+      "id": "firebase.rules_functions.006",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "rules_functions",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Cloud Function trigger Firestore cộng điểm thưởng khi có đơn hàng mới, nhưng thỉnh thoảng một đơn được cộng hai lần. Giải thích và thiết kế lại cho idempotent.",
+        "en": "A Firestore-triggered Cloud Function adds reward points for each new order, but occasionally one order is credited twice. Explain and redesign it to be idempotent."
+      },
+      "keyPoints": [
+        {
+          "vi": "Trigger sự kiện đảm bảo at-least-once: cùng một sự kiện có thể được gửi nhiều lần, nhất là khi bật retry",
+          "en": "Event triggers are at-least-once: the same event can be delivered more than once, especially with retries enabled"
+        },
+        {
+          "vi": "Dùng `event.id` (hoặc `orderId`) làm khoá idempotency, lưu vào collection `processedEvents`",
+          "en": "Use `event.id` (or `orderId`) as the idempotency key, stored in a `processedEvents` collection"
+        },
+        {
+          "vi": "Trong một transaction: kiểm tra khoá đã tồn tại chưa, nếu chưa thì vừa tạo khoá vừa cộng điểm",
+          "en": "In a single transaction: check whether the key exists, and if not create it and add the points together"
+        },
+        {
+          "vi": "Tránh vòng lặp vô hạn khi Function ghi lại vào chính document/collection đang trigger nó",
+          "en": "Avoid infinite loops when the Function writes back to the document/collection that triggers it"
+        },
+        {
+          "vi": "Side effect bên ngoài (email, thanh toán) cần idempotency key của nhà cung cấp hoặc trạng thái đánh dấu",
+          "en": "External side effects (email, payments) need the provider's idempotency key or a status marker"
+        }
+      ],
+      "explanation": {
+        "vi": "Hạ tầng sự kiện có thể gửi lại cùng một sự kiện, và nếu bật `retry` thì mỗi lỗi tạm thời cũng làm handler chạy lại từ đầu. Vì vậy handler phải cho ra cùng kết quả khi chạy nhiều lần. Cách chuẩn là ghi một marker theo `event.id` và cộng điểm trong cùng transaction: lần chạy thứ hai thấy marker và thoát. Ngoài ra, Function ghi vào chính collection kích hoạt nó cần điều kiện dừng rõ ràng để không tự gọi lại vô hạn.",
+        "en": "The event infrastructure may redeliver the same event, and with `retry` enabled every transient failure also re-runs the handler from the start. So the handler must produce the same result when run multiple times. The standard approach is to write a marker keyed by `event.id` and add the points in the same transaction: a second run sees the marker and exits. Also, a Function that writes to the collection that triggers it needs a clear stop condition to avoid invoking itself forever."
+      }
+    },
+    {
+      "id": "firebase.rules_functions.007",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "rules_functions",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Viết rules cho collection `users/{uid}` sao cho người dùng sửa được hồ sơ của mình nhưng không tự nâng quyền hay ghi dữ liệu bẩn. Trình bày các kỹ thuật và giới hạn của rules.",
+        "en": "Write rules for `users/{uid}` so users can edit their own profile but cannot escalate privileges or write bad data. Describe the techniques and the limits of rules."
+      },
+      "keyPoints": [
+        {
+          "vi": "Chỉ chủ sở hữu: `request.auth.uid == uid`; tách quyền `create`/`update`/`delete` thay vì gộp `write`",
+          "en": "Owner only: `request.auth.uid == uid`; split `create`/`update`/`delete` instead of a blanket `write`"
+        },
+        {
+          "vi": "Giới hạn field được sửa: `request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'avatar'])`",
+          "en": "Restrict editable fields: `request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'avatar'])`"
+        },
+        {
+          "vi": "Validate kiểu và độ dài (`is string`, `size() <= 50`), dùng `request.time` cho timestamp thay vì tin client",
+          "en": "Validate types and lengths (`is string`, `size() <= 50`), and use `request.time` for timestamps instead of trusting the client"
+        },
+        {
+          "vi": "Field nhạy cảm như `role` chỉ đổi qua Admin SDK/Function, hoặc để ở document riêng client không ghi được",
+          "en": "Sensitive fields such as `role` change only through the Admin SDK/Functions, or live in a separate doc clients cannot write"
+        },
+        {
+          "vi": "Giới hạn: `get()`/`exists()` tính phí đọc và tối đa 10 lần mỗi request (20 với batch/transaction); logic phức tạp nên chuyển sang Function",
+          "en": "Limits: `get()`/`exists()` are billed reads, at most 10 per request (20 for batches/transactions); move complex logic into Functions"
+        }
+      ],
+      "explanation": {
+        "vi": "Lỗi phổ biến nhất là `allow write: if request.auth.uid == uid`, cho phép người dùng tự thêm `role: 'admin'` vào hồ sơ của mình. Dùng `diff().affectedKeys().hasOnly(...)` để chỉ cho sửa các field được phép, kèm kiểm tra kiểu, độ dài và giá trị hợp lệ. Rules chạy trên mọi request nên cần đơn giản; mỗi `get()` tốn một lượt đọc và có giới hạn số lần gọi. Khi quy tắc cần dữ liệu từ nhiều nơi hoặc nghiệp vụ phức tạp, chuyển thao tác đó sang callable Function và khoá đường ghi trực tiếp từ client.",
+        "en": "The most common mistake is `allow write: if request.auth.uid == uid`, which lets users add `role: 'admin'` to their own profile. Use `diff().affectedKeys().hasOnly(...)` to allow only specific fields, plus checks on types, lengths and valid values. Rules run on every request, so keep them simple; each `get()` costs a read and the number of calls is limited. When a rule needs data from many places or complex business logic, move that operation into a callable Function and block direct client writes."
+      }
+    },
+    {
+      "id": "firebase.services.001",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "services",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn đổi một giá trị trong Remote Config trên console, nhưng app (đang dùng `fetchAndActivate`) vẫn hiển thị giá trị cũ suốt nhiều giờ. Lý do có khả năng nhất?",
+        "en": "You change a Remote Config value in the console, but the app (using `fetchAndActivate`) shows the old value for hours. What is the most likely reason?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Remote Config chỉ cập nhật khi người dùng cài lại app hoặc xoá toàn bộ dữ liệu ứng dụng",
+            "en": "Remote Config only updates when users reinstall the app or clear all app data"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Thay đổi trên console cần Google duyệt thủ công trước khi được phát hành tới người dùng",
+            "en": "Console changes need manual review by Google before they are released to users"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Giá trị được cache theo `minimumFetchInterval`, mặc định 12 giờ",
+            "en": "Values are cached per `minimumFetchInterval`, which defaults to 12 hours"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "App phải gọi `getAll()` hai lần liên tiếp thì giá trị mới có hiệu lực",
+            "en": "The app must call `getAll()` twice in a row for new values to take effect"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Remote Config SDK cache giá trị đã fetch và không fetch lại trước khi hết `minimumFetchInterval` (mặc định 12 giờ ở production). Khi phát triển có thể giảm interval, còn ở production nếu cần cập nhật nhanh thì dùng realtime Remote Config (`onConfigUpdated`) rồi `activate()`. Ngoài ra cần đặt giá trị mặc định trong app để lần mở đầu tiên không phụ thuộc mạng.",
+        "en": "The Remote Config SDK caches fetched values and will not fetch again before `minimumFetchInterval` passes (12 hours by default in production). During development you can lower the interval; in production, when you need fast updates, use realtime Remote Config (`onConfigUpdated`) and then `activate()`. Also set in-app defaults so the first launch does not depend on the network."
+      }
+    },
+    {
+      "id": "firebase.services.002",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "services",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn cố ý làm app crash để thử Crashlytics nhưng console không có báo cáo nào ngay sau đó. Điều gì có khả năng nhất?",
+        "en": "You crash the app on purpose to test Crashlytics, but no report appears in the console right after. What is most likely?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Báo cáo crash được gửi ở lần mở app kế tiếp, nên cần mở lại app",
+            "en": "Crash reports are sent on the next app launch, so you need to reopen the app"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Crashlytics chỉ ghi nhận crash của app đã phát hành trên store chính thức",
+            "en": "Crashlytics only records crashes from apps published on the official store"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Crashlytics chỉ báo cáo khi cùng một lỗi xảy ra ít nhất 100 lần trong ngày",
+            "en": "Crashlytics only reports an error after it happens at least 100 times a day"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Phải bật thêm Google Analytics 4 BigQuery export thì crash mới được gửi lên",
+            "en": "You must enable the Google Analytics 4 BigQuery export before crashes are sent"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Khi crash, process chết nên Crashlytics lưu báo cáo xuống đĩa và gửi lên ở lần khởi động tiếp theo; vì vậy phải mở lại app (và không chạy kèm debugger trên iOS) mới thấy. Với Flutter cần nối `FlutterError.onError` và `PlatformDispatcher.instance.onError` vào Crashlytics để bắt lỗi Dart, kể cả lỗi bất đồng bộ. Để stack trace đọc được còn phải upload dSYM (iOS) hoặc mapping/symbols khi dùng obfuscation.",
+        "en": "When the app crashes the process dies, so Crashlytics saves the report to disk and uploads it on the next launch; you must reopen the app (without the debugger attached on iOS) to see it. In Flutter, wire `FlutterError.onError` and `PlatformDispatcher.instance.onError` to Crashlytics to capture Dart errors, including async ones. For readable stack traces you also need to upload dSYMs (iOS) or mapping/symbol files when using obfuscation."
+      }
+    },
+    {
+      "id": "firebase.services.003",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "services",
+      "level": "fresher",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Sự kiện dưới đây không bao giờ xuất hiện trong DebugView hay báo cáo Analytics. Nguyên nhân là gì?",
+        "en": "The event below never shows up in DebugView or the Analytics reports. What is the cause?"
+      },
+      "code": {
+        "language": "dart",
+        "source": "await FirebaseAnalytics.instance.logEvent(\n  name: 'add-to-cart',\n  parameters: {\n    'item_id': product.id,\n    'price': 9.99,\n  },\n);"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Tên `add-to-cart` có dấu gạch ngang, không hợp lệ",
+            "en": "The name `add-to-cart` contains hyphens, which is invalid"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Analytics chỉ ghi nhận sự kiện khi app đang chạy ở chế độ release",
+            "en": "Analytics only records events when the app runs in release mode"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Tham số `price` phải là chuỗi chứ không được là số thực",
+            "en": "The `price` parameter must be a string, not a double"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`logEvent` phải được gọi trước `Firebase.initializeApp()`",
+            "en": "`logEvent` must be called before `Firebase.initializeApp()`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Tên sự kiện Analytics chỉ gồm chữ, số và dấu gạch dưới, bắt đầu bằng chữ cái, tối đa 40 ký tự, và không dùng tiền tố dành riêng như `firebase_`, `google_`, `ga_`. Tên không hợp lệ bị SDK từ chối nên sự kiện không được ghi nhận; nên dùng `add_to_cart`, vốn là sự kiện gợi ý có sẵn (`logAddToCart`). Tham số kiểu số là hợp lệ, và DebugView hoạt động với bản debug khi bật debug mode.",
+        "en": "Analytics event names may only contain letters, digits and underscores, must start with a letter, are limited to 40 characters, and cannot use reserved prefixes such as `firebase_`, `google_` or `ga_`. The SDK rejects invalid names, so the event is never recorded; use `add_to_cart`, which is a built-in recommended event (`logAddToCart`). Numeric parameters are fine, and DebugView works with debug builds once debug mode is enabled."
+      }
+    },
+    {
+      "id": "firebase.services.004",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "services",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Phát biểu nào đúng về Firebase App Check?",
+        "en": "Which statement about Firebase App Check is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Nó thay thế Security Rules vì chỉ app hợp lệ mới gửi được request tới Firebase",
+            "en": "It replaces Security Rules because only genuine apps can send requests to Firebase"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Nó tự động bật enforcement cho mọi dịch vụ ngay khi thêm SDK vào app",
+            "en": "It enforces every service automatically as soon as the SDK is added"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Nó chứng thực request đến từ app thật, không thay cho Auth hay rules",
+            "en": "It attests requests come from your genuine app; it does not replace Auth or rules"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Nó xác thực từng người dùng nên có thể bỏ Firebase Auth đi",
+            "en": "It authenticates each user, so Firebase Auth can be dropped"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "App Check gắn token chứng thực từ nhà cung cấp (Play Integrity trên Android, App Attest/DeviceCheck trên iOS, reCAPTCHA Enterprise trên web) vào request, giúp chặn script và app giả lạm dụng tài nguyên. Nó trả lời câu hỏi \"app nào đang gọi\", còn Auth và rules trả lời \"ai đang gọi và được làm gì\". Nên theo dõi metric trước rồi mới bật enforcement từng dịch vụ, và dùng debug provider cho emulator/CI.",
+        "en": "App Check attaches an attestation token from a provider (Play Integrity on Android, App Attest/DeviceCheck on iOS, reCAPTCHA Enterprise on the web) to requests, helping block scripts and fake apps from abusing your resources. It answers \"which app is calling\", while Auth and rules answer \"who is calling and what they may do\". Watch the metrics first, then turn on enforcement per service, and use the debug provider for emulators and CI."
+      }
+    },
+    {
+      "id": "firebase.services.005",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "services",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Rules của Cloud Storage chỉ cho chủ sở hữu đọc ảnh, nhưng app lại lưu và chia sẻ URL từ `getDownloadURL()`. Người khác có xem được ảnh qua URL đó không?",
+        "en": "Cloud Storage rules only let the owner read an image, but the app stores and shares the URL from `getDownloadURL()`. Can others view the image via that URL?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Không: mỗi lần mở URL, Storage kiểm tra rules với người đang xem",
+            "en": "No: each time the URL is opened, Storage checks the rules against the viewer"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Có: URL có token truy cập, không qua rules cho tới khi token bị thu hồi",
+            "en": "Yes: the URL carries an access token and skips rules until the token is revoked"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Không: download URL tự hết hạn sau 1 giờ giống như ID token của Firebase Auth",
+            "en": "No: download URLs expire after 1 hour, just like Firebase Auth ID tokens"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Có, nhưng chỉ khi người xem cũng đã đăng nhập vào cùng một project Firebase",
+            "en": "Yes, but only if the viewer is also signed in to the same Firebase project"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Download URL chứa token khó đoán và cho phép bất kỳ ai có URL tải file mà không qua Security Rules; nó không tự hết hạn và chỉ mất hiệu lực khi bạn thu hồi token (trong console hoặc qua Admin SDK). Với file riêng tư, client nên tải qua SDK (`getBytes`/`getBlob`) để rules được áp dụng, hoặc backend tạo signed URL có thời hạn ngắn. Lưu download URL vào Firestore công khai là lỗi rò rỉ dữ liệu khá phổ biến.",
+        "en": "A download URL contains an unguessable token and lets anyone with the URL fetch the file without Security Rules; it does not expire and only stops working when you revoke the token (in the console or via the Admin SDK). For private files, clients should download through the SDK (`getBytes`/`getBlob`) so rules apply, or a backend should issue short-lived signed URLs. Storing download URLs in public Firestore documents is a fairly common data leak."
+      }
+    },
+    {
+      "id": "firebase.services.006",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "services",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một bạn đề xuất đưa API key của dịch vụ thanh toán vào Remote Config để \"không nằm trong file cài đặt\". Đánh giá nào đúng?",
+        "en": "A teammate proposes putting the payment provider's secret API key in Remote Config so it is \"not in the app binary\". Which assessment is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "An toàn vì Remote Config mã hoá đầu cuối và chỉ app đã ký mới giải mã được giá trị",
+            "en": "Safe, because Remote Config is end-to-end encrypted and only the signed app can decrypt values"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "An toàn nếu đặt điều kiện chỉ phát giá trị cho người dùng đã đăng nhập vào app",
+            "en": "Safe as long as a condition only serves the value to users who are signed in"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "An toàn nếu đổi tên tham số thành một chuỗi ngẫu nhiên khó đoán",
+            "en": "Safe if the parameter is renamed to a random, hard-to-guess string"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Không an toàn: giá trị được tải về thiết bị nên ai cũng đọc được",
+            "en": "Unsafe: the values are downloaded to the device, so anyone can read them"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Remote Config dành cho cấu hình và feature flag, không dành cho bí mật: giá trị được tải về và lưu trên thiết bị, có thể đọc bằng proxy hoặc trên máy đã root/jailbreak. Khoá bí mật của dịch vụ thanh toán phải nằm ở backend hoặc Cloud Functions (ví dụ trong Secret Manager), còn client chỉ gọi qua function có kiểm tra quyền. Remote Config rất hợp với rollout theo phần trăm, kill switch và A/B testing.",
+        "en": "Remote Config is for configuration and feature flags, not secrets: values are downloaded and stored on the device, and can be read through a proxy or on rooted/jailbroken devices. A payment provider's secret key must live on the backend or in Cloud Functions (e.g. in Secret Manager), with the client calling a permission-checked function. Remote Config is great for percentage rollouts, kill switches and A/B tests."
+      }
+    },
+    {
+      "id": "firebase.services.007",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "services",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn phụ trách phát hành một tính năng thanh toán mới trên mobile. Dùng các dịch vụ Firebase thế nào để phát hành an toàn và phát hiện sự cố nhanh?",
+        "en": "You own the release of a new mobile payment feature. How do you use Firebase services to release safely and detect problems fast?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Bọc tính năng bằng feature flag Remote Config, rollout theo phần trăm và có kill switch tắt từ xa",
+          "en": "Wrap the feature in a Remote Config flag, roll out by percentage, and keep a remote kill switch"
+        },
+        {
+          "vi": "Crashlytics: velocity alert, custom key (flag, bước thanh toán), `recordError` cho lỗi non-fatal, upload symbols/dSYM",
+          "en": "Crashlytics: velocity alerts, custom keys (flag, payment step), `recordError` for non-fatals, symbols/dSYM upload"
+        },
+        {
+          "vi": "Analytics: funnel các bước thanh toán, so sánh nhóm bật/tắt flag (A/B Testing) và tỉ lệ thành công",
+          "en": "Analytics: a payment-step funnel, comparing flag on/off groups (A/B Testing) and success rates"
+        },
+        {
+          "vi": "Performance Monitoring: trace thời gian các request thanh toán và màn hình chậm",
+          "en": "Performance Monitoring: traces for payment request latency and slow screens"
+        },
+        {
+          "vi": "Kết hợp staged rollout trên store; quy trình rollback rõ ràng khi chỉ số vượt ngưỡng",
+          "en": "Combine with staged store rollouts and a clear rollback process when metrics cross thresholds"
+        }
+      ],
+      "explanation": {
+        "vi": "Mobile không rollback tức thì được vì người dùng không cập nhật ngay, nên feature flag là công cụ chính để tắt tính năng lỗi mà không cần phát hành lại. Crashlytics với custom key cho biết crash có liên quan tới flag hay bước nào, và alert khi một lỗi tăng đột biến. Analytics và Performance Monitoring đo tác động tới tỉ lệ thanh toán thành công và độ trễ. Cần định nghĩa trước ngưỡng dừng rollout và ai có quyền bật kill switch.",
+        "en": "Mobile releases cannot be rolled back instantly because users do not update right away, so feature flags are the main tool for turning off a broken feature without a new release. Crashlytics custom keys show whether crashes relate to the flag or a specific step, and alerts fire when an issue spikes. Analytics and Performance Monitoring measure the impact on payment success rate and latency. Define the rollout stop thresholds and who may flip the kill switch in advance."
+      }
+    }
+  ]
+}

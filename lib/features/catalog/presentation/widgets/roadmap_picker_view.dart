@@ -100,13 +100,40 @@ class _Body extends StatelessWidget {
                       ..._positionPart(context, cubit)
                     else ...[
                       FieldLabel(Strings.pickerLanguage.i18n, required: true),
+                      Text(
+                        state.selectedTrackIds.isEmpty
+                            ? Strings.pickerCustomHint.i18n
+                            : Strings.pickerCustomPicked.i18n.fill([
+                                state.selectedTrackIds
+                                    .map(
+                                      (id) =>
+                                          state.tracks
+                                              .where((t) => t.track.id == id)
+                                              .firstOrNull
+                                              ?.track
+                                              .name
+                                              .text ??
+                                          id,
+                                    )
+                                    .join(' + '),
+                              ]),
+                        style: AppText.sans(
+                          12,
+                          height: 16,
+                          color: state.selectedTrackIds.isEmpty
+                              ? AppPalette.onSurfaceVariant
+                              : AppPalette.primary,
+                        ),
+                      ),
+                      SizedBox(height: 8.dsp),
                       _SearchField(
                         initial: state.query,
                         onChanged: cubit.search,
                       ),
                       SizedBox(height: 12.dsp),
                       RoadmapCategoryPills(
-                        totalCount: state.tracks.length,
+                        totalCount:
+                            state.tracks.where((t) => !t.track.isAddon).length,
                         selected: state.category,
                         onSelect: cubit.selectCategory,
                       ),
@@ -135,7 +162,8 @@ class _Body extends StatelessWidget {
                             if (state.savedTrackIds.contains(overview.track.id))
                               '★ ${Strings.roadmapsSaved.i18n}',
                           ].join(' · '),
-                          selected: state.selectedTrackId == overview.track.id,
+                          selected: state.selectedTrackIds
+                              .contains(overview.track.id),
                           leading: Opacity(
                             opacity: overview.track.isAvailable ? 1 : 0.4,
                             child: TrackIconBox(trackId: overview.track.id),
@@ -156,6 +184,44 @@ class _Body extends StatelessWidget {
                         ),
                         SizedBox(height: 8.dsp),
                       ],
+                    ],
+                    if (state.addons.isNotEmpty) ...[
+                      SizedBox(height: 16.dsp),
+                      FieldLabel(Strings.addonsTitle.i18n),
+                      Text(
+                        Strings.addonsHint.i18n,
+                        style: AppText.sans(
+                          12,
+                          height: 16,
+                          color: AppPalette.onSurfaceVariant,
+                        ),
+                      ),
+                      SizedBox(height: 8.dsp),
+                      Wrap(
+                        spacing: 8.dsp,
+                        runSpacing: 8.dsp,
+                        children: [
+                          for (final addon in [
+                            ...state.addons.where(
+                              (a) =>
+                                  state.suggestedAddonIds.contains(a.track.id),
+                            ),
+                            ...state.addons.where(
+                              (a) =>
+                                  !state.suggestedAddonIds.contains(a.track.id),
+                            ),
+                          ])
+                            SelectChip(
+                              label: state.suggestedAddonIds
+                                      .contains(addon.track.id)
+                                  ? '★ ${addon.track.name.text}'
+                                  : addon.track.name.text,
+                              selected: state.selectedAddonIds
+                                  .contains(addon.track.id),
+                              onTap: () => cubit.toggleAddon(addon.track.id),
+                            ),
+                        ],
+                      ),
                     ],
                     SizedBox(height: 16.dsp),
                     FieldLabel(Strings.pickerLevel.i18n, required: true),
@@ -506,8 +572,8 @@ class _ModeSwitch extends StatelessWidget {
       child: Row(
         children: [
           for (final (value, label) in [
-            (RoadmapPickerMode.language, Strings.pickerModeLanguage),
             (RoadmapPickerMode.position, Strings.pickerModePosition),
+            (RoadmapPickerMode.language, Strings.pickerModeLanguage),
           ])
             Expanded(
               child: Semantics(

@@ -75,6 +75,10 @@ class Track extends Equatable {
 
   bool get isFramework => languages.isNotEmpty;
 
+  /// An add-on module (CV skill such as Firebase or Docker) that is added to
+  /// a roadmap rather than followed on its own.
+  bool get isAddon => category == 'addon';
+
   Topic? topicById(String topicId) {
     for (final topic in topics) {
       if (topic.id == topicId) return topic;
