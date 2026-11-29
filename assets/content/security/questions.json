@@ -1,0 +1,1321 @@
+{
+  "questions": [
+    {
+      "id": "security.owasp.001",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "owasp",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong OWASP Top 10 bản 2021 (và vẫn giữ nguyên ở bản 2025), nhóm rủi ro nào đứng hạng #1?",
+        "en": "In the OWASP Top 10 2021 (and still in the 2025 edition), which risk category is ranked #1?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Broken Access Control: user làm được việc hoặc xem được dữ liệu vượt quá quyền của mình",
+            "en": "Broken Access Control: users can do or see things beyond their permissions"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Injection, vì SQL injection vẫn là lỗ hổng phổ biến nhất trong mọi khảo sát từ trước tới nay",
+            "en": "Injection, because SQL injection remains the most common flaw in every survey"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Cross-Site Scripting (XSS), một nhóm riêng",
+            "en": "Cross-Site Scripting (XSS), as its own category"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Cryptographic Failures do dùng thuật toán mã hoá yếu",
+            "en": "Cryptographic Failures caused by weak algorithms"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Từ bản 2021, Broken Access Control vươn lên #1 vì gần như mọi ứng dụng được kiểm thử đều có một dạng lỗi phân quyền (IDOR, thiếu kiểm tra quyền ở API, đổi role qua request...). Bản 2025 vẫn giữ nó ở #1 và gộp luôn SSRF vào nhóm này. Injection tụt xuống (#3 năm 2021, #5 năm 2025), còn XSS đã được gộp vào Injection từ 2021 chứ không còn là nhóm riêng.",
+        "en": "Since 2021, Broken Access Control has been #1 because almost every tested application had some access-control flaw (IDOR, missing permission checks on APIs, changing roles via the request...). The 2025 edition keeps it at #1 and also folds SSRF into it. Injection dropped (#3 in 2021, #5 in 2025), and XSS has been part of Injection since 2021 rather than its own category."
+      }
+    },
+    {
+      "id": "security.owasp.002",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "owasp",
+      "level": "fresher",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Endpoint tải file đính kèm dưới đây có lỗ hổng gì?",
+        "en": "What vulnerability does this attachment download endpoint have?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "const path = require('path');\n\napp.get('/files', requireLogin, (req, res) => {\n  const filePath = path.join(__dirname, 'uploads', req.query.name);\n  res.sendFile(filePath);\n});\n\n// GET /files?name=../../etc/passwd"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "SQL injection, vì `req.query.name` chưa được escape trước khi ghép vào câu truy vấn",
+            "en": "SQL injection, since `req.query.name` is not escaped before being concatenated into a query"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Không có lỗi: `path.join` luôn giữ đường dẫn kết quả nằm bên trong `__dirname`",
+            "en": "No bug: `path.join` always keeps the resulting path inside `__dirname`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Path traversal: `../` trong `name` thoát khỏi thư mục `uploads`",
+            "en": "Path traversal: `../` in `name` escapes the `uploads` folder"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "CSRF, vì đây là request `GET` không kèm CSRF token trong header",
+            "en": "CSRF, because it is a `GET` request with no CSRF token in its headers"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`path.join('/app', 'uploads', '../../etc/passwd')` cho ra `/etc/passwd`, nên bất kỳ user đã đăng nhập nào cũng đọc được file cấu hình, mã nguồn hay `.env` của server. Đây là lỗi thuộc A01 Broken Access Control. Cách sửa: không nhận đường dẫn từ client mà nhận ID rồi tra tên file trong DB; nếu buộc phải nhận tên, dùng `path.basename` hoặc `path.resolve` rồi kiểm tra kết quả vẫn bắt đầu bằng thư mục gốc (Express còn có option `root` của `res.sendFile`).",
+        "en": "`path.join('/app', 'uploads', '../../etc/passwd')` yields `/etc/passwd`, so any logged-in user can read the server's config files, source code or `.env`. This falls under A01 Broken Access Control. Fix: do not accept paths from the client; accept an ID and look the filename up in the DB. If you must accept a name, use `path.basename` or `path.resolve` and check the result still starts with the base directory (Express also offers the `root` option of `res.sendFile`)."
+      }
+    },
+    {
+      "id": "security.owasp.003",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "owasp",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Tính năng \"xem trước link\" cho phép user gửi một URL bất kỳ, server sẽ tự tải trang đó để lấy tiêu đề và ảnh. Rủi ro bảo mật chính cần lo là gì?",
+        "en": "A \"link preview\" feature lets users submit any URL, and the server fetches that page to read its title and image. What is the main security risk?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Clickjacking, vì trang xem trước có thể bị trang khác nhúng vào trong một `iframe` ẩn",
+            "en": "Clickjacking, since the preview page can be embedded by another site in a hidden `iframe`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "SSRF: server bị lợi dụng để gọi vào địa chỉ nội bộ như `169.254.169.254`",
+            "en": "SSRF: the server is abused to call internal addresses like `169.254.169.254`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "CSRF, vì server tự gửi request thay mặt cho user mà không hỏi lại user đó trước",
+            "en": "CSRF, because the server sends requests on the user's behalf without asking them first"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Brute force, vì user có thể gửi rất nhiều URL",
+            "en": "Brute force, because users can submit many URLs"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Server-Side Request Forgery xảy ra khi server gửi request tới URL do user kiểm soát. Server thường nằm trong mạng nội bộ, nên kẻ tấn công dùng nó để chạm tới dịch vụ không public: endpoint metadata của cloud (lấy credential IAM), Redis, admin panel, hay quét port nội bộ. OWASP 2021 để SSRF thành nhóm A10 riêng, bản 2025 gộp vào Broken Access Control. Phòng chống: allowlist domain/scheme, chặn dải IP private/link-local sau khi resolve DNS, không tự follow redirect.",
+        "en": "Server-Side Request Forgery happens when the server sends a request to a URL the user controls. The server usually sits inside the internal network, so attackers use it to reach non-public services: the cloud metadata endpoint (to steal IAM credentials), Redis, admin panels, or to scan internal ports. OWASP 2021 made SSRF its own category (A10); 2025 folds it into Broken Access Control. Defences: allowlist domains/schemes, block private/link-local IP ranges after DNS resolution, and do not follow redirects blindly."
+      }
+    },
+    {
+      "id": "security.owasp.004",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "owasp",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Đồng nghiệp nói \"mình đã dùng placeholder `?` rồi nên không thể bị SQL injection\". Đoạn code sau có an toàn không?",
+        "en": "A colleague says \"I already use the `?` placeholder, so SQL injection is impossible\". Is this code safe?"
+      },
+      "code": {
+        "language": "python",
+        "source": "def list_users(db, keyword, sort):\n    # sort lấy từ query string: ?sort=name\n    sql = f\"SELECT id, name FROM users WHERE name LIKE ? ORDER BY {sort}\"\n    return db.execute(sql, (f\"%{keyword}%\",)).fetchall()\n\n# ?sort=(CASE WHEN substr((SELECT password_hash FROM users\n#        WHERE name='admin'),1,1)='s' THEN id ELSE -id END)"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "An toàn, vì một placeholder `?` sẽ bảo vệ toàn bộ câu SQL",
+            "en": "Safe, because one `?` placeholder protects the whole SQL statement"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Không an toàn; sửa bằng cách truyền `sort` qua placeholder: `ORDER BY ?`",
+            "en": "Unsafe; fix it by binding `sort` as a placeholder too: `ORDER BY ?`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chỉ nguy hiểm khi `sort` chứa dấu `;`, nên chặn ký tự `;` là đủ",
+            "en": "Only dangerous if `sort` contains `;`, so blocking `;` is enough"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Không: `sort` nối thẳng vào SQL nên vẫn bị injection; cần allowlist tên cột hợp lệ",
+            "en": "No: `sort` is concatenated into the SQL, so it is still injectable; allowlist valid column names"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Placeholder chỉ bảo vệ đúng giá trị được bind; phần `ORDER BY {sort}` vẫn là chuỗi nối tay. Payload trong ví dụ không cần dấu `;`: thứ tự kết quả đổi theo ký tự đầu của hash admin, nên kẻ tấn công dò dần từng ký tự (boolean-based blind injection). Tên cột/hướng sắp xếp không bind được: `ORDER BY ?` chỉ sắp theo một hằng chuỗi và không có tác dụng. Cách đúng là map tham số qua allowlist, ví dụ `{\"name\": \"name\", \"newest\": \"created_at DESC\"}`, giá trị lạ thì dùng mặc định.",
+        "en": "Placeholders only protect the values that are actually bound; `ORDER BY {sort}` is still hand-built. The example payload needs no `;`: the row order flips depending on the first character of the admin hash, so the attacker recovers it character by character (boolean-based blind injection). Column names and sort directions cannot be bound: `ORDER BY ?` just sorts by a constant string and does nothing. The right fix is mapping the parameter through an allowlist, e.g. `{\"name\": \"name\", \"newest\": \"created_at DESC\"}`, with a default for unknown values."
+      }
+    },
+    {
+      "id": "security.owasp.005",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "owasp",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Template engine của bạn tự escape HTML (`<` thành `&lt;`...). Trang hồ sơ render `<a href=\"{{ user.website }}\">Website</a>`. Payload nào vẫn gây XSS?",
+        "en": "Your template engine auto-escapes HTML (`<` becomes `&lt;`...). The profile page renders `<a href=\"{{ user.website }}\">Website</a>`. Which payload still causes XSS?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`<script>alert(1)</script>`, vì thẻ script luôn chạy trong thuộc tính `href`",
+            "en": "`<script>alert(1)</script>`, since script tags always run inside an `href` attribute"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`javascript:alert(document.cookie)`",
+            "en": "`javascript:alert(document.cookie)`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`https://evil.io`, vì mọi link trỏ ra domain bên ngoài đều là XSS",
+            "en": "`https://evil.io`, because every link pointing to an external domain is XSS"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Không payload nào, auto-escape đã chặn XSS ở mọi vị trí",
+            "en": "None: auto-escaping blocks XSS in every context"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Escape HTML chỉ ngăn thoát ra khỏi thuộc tính hoặc chèn thẻ mới; chuỗi `javascript:...` không chứa ký tự đặc biệt nào nên đi qua nguyên vẹn và trình duyệt thực thi khi click. XSS phụ thuộc ngữ cảnh: nội dung HTML, thuộc tính, URL, JavaScript, CSS mỗi chỗ cần cách encode/validate riêng. Với URL do user nhập, hãy parse và chỉ chấp nhận scheme `http:`/`https:`, kèm thêm Content-Security-Policy làm lớp phòng thủ thứ hai.",
+        "en": "HTML escaping only prevents breaking out of the attribute or injecting new tags; `javascript:...` contains no special characters, so it passes through untouched and the browser runs it on click. XSS is context-dependent: HTML body, attributes, URLs, JavaScript and CSS each need their own encoding/validation. For user-supplied URLs, parse them and accept only `http:`/`https:` schemes, plus a Content-Security-Policy as a second layer."
+      }
+    },
+    {
+      "id": "security.owasp.006",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "owasp",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Để \"tiết kiệm DB\", server lưu giỏ hàng trong cookie dạng `base64(pickle.dumps(cart))` và đọc lại bằng `pickle.loads`. Vấn đề nghiêm trọng nhất là gì?",
+        "en": "To \"save DB load\", the server stores the cart in a cookie as `base64(pickle.dumps(cart))` and reads it back with `pickle.loads`. What is the most serious problem?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Insecure deserialization: cookie độc hại khiến server chạy code tuỳ ý",
+            "en": "Insecure deserialization: a crafted cookie can run arbitrary code on the server"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Cookie bị giới hạn khoảng 4 KB nên giỏ hàng nhiều sản phẩm sẽ bị cắt mất và lỗi khi đọc",
+            "en": "Cookies are capped at about 4 KB, so carts with many items get truncated and fail to load"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "User đọc được nội dung giỏ hàng của chính họ",
+            "en": "Users can read the contents of their own cart"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Base64 làm dữ liệu dài thêm khoảng 33%, tốn băng thông ở từng request một",
+            "en": "Base64 makes the payload about 33% larger, wasting bandwidth on every single request"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`pickle` có thể dựng object bất kỳ, và qua `__reduce__` kẻ tấn công khiến quá trình deserialize gọi `os.system(...)`, tức là RCE. Tài liệu Python ghi rõ: chỉ unpickle dữ liệu bạn tin tưởng. Đây thuộc A08 Software and Data Integrity Failures (Java `ObjectInputStream`, PHP `unserialize` cũng tương tự). Hãy dùng định dạng chỉ chứa dữ liệu như JSON, và nếu phải để state ở client thì ký bằng HMAC để phát hiện bị sửa.",
+        "en": "`pickle` can construct arbitrary objects, and via `__reduce__` an attacker can make deserialization call `os.system(...)`, i.e. RCE. The Python docs are explicit: only unpickle data you trust. This is A08 Software and Data Integrity Failures (Java `ObjectInputStream` and PHP `unserialize` are similar). Use a data-only format such as JSON, and if state must live on the client, sign it with an HMAC to detect tampering."
+      }
+    },
+    {
+      "id": "security.owasp.007",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "owasp",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn phải làm tính năng webhook: khách hàng nhập URL, hệ thống sẽ POST sự kiện tới đó. Hãy thiết kế các lớp phòng thủ chống SSRF.",
+        "en": "You must build a webhook feature: customers enter a URL and the system POSTs events to it. Design the layers of defence against SSRF."
+      },
+      "keyPoints": [
+        {
+          "vi": "Chỉ cho `https`, resolve DNS rồi chặn IP private, loopback, link-local (`169.254.0.0/16`), IPv6 tương ứng",
+          "en": "Allow only `https`, resolve DNS and block private, loopback and link-local (`169.254.0.0/16`) IPs, including IPv6 equivalents"
+        },
+        {
+          "vi": "Kiểm tra IP ở thời điểm kết nối (pin IP đã resolve) để chống DNS rebinding; không tự follow redirect",
+          "en": "Check the IP at connect time (pin the resolved IP) to defeat DNS rebinding; do not follow redirects automatically"
+        },
+        {
+          "vi": "Gửi qua egress proxy hoặc worker ở mạng tách biệt, không có quyền vào mạng nội bộ",
+          "en": "Send through an egress proxy or workers in an isolated network with no access to internal services"
+        },
+        {
+          "vi": "Giảm thiệt hại: IMDSv2 trên AWS, timeout, giới hạn kích thước response, không trả body về cho user",
+          "en": "Limit blast radius: IMDSv2 on AWS, timeouts, response size limits, never echo the body back to the user"
+        }
+      ],
+      "explanation": {
+        "vi": "Kiểm tra chuỗi URL bằng regex là không đủ: `http://2130706433/`, `http://[::1]`, domain trỏ về `127.0.0.1` hay redirect 302 sang địa chỉ nội bộ đều vượt qua được. Câu trả lời tốt kết hợp validate ở tầng ứng dụng (scheme, port, IP sau khi resolve, kiểm tra lại khi kết nối) với cô lập ở tầng mạng (egress proxy, network policy) để dù có lọt thì request cũng không tới được hạ tầng nội bộ.",
+        "en": "Checking the URL string with a regex is not enough: `http://2130706433/`, `http://[::1]`, a domain resolving to `127.0.0.1` or a 302 redirect to an internal address all get through. A good answer combines application-level checks (scheme, port, IP after resolution, re-checked at connect time) with network-level isolation (egress proxy, network policies), so that even if something slips through, the request cannot reach internal infrastructure."
+      }
+    },
+    {
+      "id": "security.owasp.008",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "owasp",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn phụ trách một SaaS multi-tenant với hàng trăm endpoint. Pentest liên tục phát hiện lỗi user tenant A xem được dữ liệu tenant B. Bạn sẽ thay đổi kiến trúc phân quyền thế nào để loại bỏ cả lớp lỗi này?",
+        "en": "You own a multi-tenant SaaS with hundreds of endpoints. Pentests keep finding tenant A users seeing tenant B data. How would you change the authorization architecture to eliminate this whole class of bugs?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Deny by default: lấy `tenantId` từ token đã xác thực, không bao giờ từ body/query",
+          "en": "Deny by default: take `tenantId` from the verified token, never from the body/query"
+        },
+        {
+          "vi": "Ép lọc tenant ở tầng dữ liệu: repository/ORM scope bắt buộc hoặc Row-Level Security của PostgreSQL",
+          "en": "Enforce tenant filtering at the data layer: mandatory repository/ORM scopes or PostgreSQL Row-Level Security"
+        },
+        {
+          "vi": "Tập trung logic quyền vào một policy layer (RBAC/ABAC, OPA, Cedar) thay vì `if` rải rác",
+          "en": "Centralize permission logic in a policy layer (RBAC/ABAC, OPA, Cedar) instead of scattered `if`s"
+        },
+        {
+          "vi": "Test tự động cross-tenant cho mọi endpoint trong CI, cộng audit log và alert khi truy cập bất thường",
+          "en": "Automated cross-tenant tests for every endpoint in CI, plus audit logs and alerts on unusual access"
+        }
+      ],
+      "explanation": {
+        "vi": "Sửa từng endpoint chỉ là chữa triệu chứng; ở quy mô lớn sẽ luôn có endpoint mới quên kiểm tra. Ý chính là biến \"quên kiểm tra\" thành \"không thể truy vấn sai\": tenant context đi từ token xuống DB và được áp dụng tự động (RLS với `SET app.tenant_id`, hoặc base repository không cho query thiếu tenant). Kết hợp policy tập trung để review được, và bộ test đóng vai user tenant khác gọi mọi route. Ứng viên senior cũng nên nhắc tới chi phí: hiệu năng của RLS, migration dữ liệu cũ, và tài khoản support/admin cần cơ chế truy cập có audit.",
+        "en": "Fixing endpoints one by one treats symptoms; at scale some new endpoint will always miss the check. The core idea is turning \"forgot to check\" into \"cannot query wrongly\": tenant context flows from the token down to the DB and is applied automatically (RLS with `SET app.tenant_id`, or a base repository that refuses tenant-less queries). Combine that with a central, reviewable policy layer and a test suite that acts as another tenant against every route. A senior candidate should also mention costs: RLS performance, migrating legacy data, and audited access paths for support/admin accounts."
+      }
+    },
+    {
+      "id": "security.auth.001",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "auth",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Phương án đăng nhập nào thực sự là xác thực đa yếu tố (MFA)?",
+        "en": "Which login scheme is genuinely multi-factor authentication (MFA)?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Mật khẩu cộng câu hỏi bí mật \"Tên trường tiểu học của bạn là gì?\"",
+            "en": "A password plus the security question \"What was your primary school's name?\""
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Hai mật khẩu khác nhau nhập liên tiếp nhau",
+            "en": "Two different passwords entered one after the other"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Mật khẩu dài trên 16 ký tự, có chữ hoa và ký tự đặc biệt",
+            "en": "A password over 16 characters with uppercase letters and symbols"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Mật khẩu cộng mã 6 số từ ứng dụng authenticator (TOTP) trên điện thoại",
+            "en": "A password plus a 6-digit code from an authenticator (TOTP) app on the phone"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "MFA đòi hỏi các yếu tố thuộc nhóm khác nhau: thứ bạn biết (mật khẩu), thứ bạn có (điện thoại, security key), thứ thuộc về bạn (vân tay). Câu hỏi bí mật hay mật khẩu thứ hai vẫn là \"thứ bạn biết\", nên một vụ lộ dữ liệu hoặc phishing có thể lấy được cả hai. TOTP tốt hơn SMS OTP (dễ bị SIM swap), và passkey/FIDO2 còn chống được phishing.",
+        "en": "MFA requires factors from different groups: something you know (password), something you have (phone, security key), something you are (fingerprint). A security question or second password is still \"something you know\", so one breach or phishing page can capture both. TOTP is better than SMS OTP (vulnerable to SIM swaps), and passkeys/FIDO2 also resist phishing."
+      }
+    },
+    {
+      "id": "security.auth.002",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "auth",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Log đăng nhập cho thấy hàng nghìn lần thử từ nhiều IP, mỗi lần là một cặp email/mật khẩu khác nhau, nhiều cặp trùng với dữ liệu bị lộ từ một website khác. Đây là kiểu tấn công gì?",
+        "en": "Login logs show thousands of attempts from many IPs, each with a different email/password pair, many matching a leak from another website. What attack is this?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Brute force một tài khoản bằng cách thử lần lượt mọi tổ hợp ký tự có thể có của mật khẩu",
+            "en": "Brute-forcing one account by trying every possible character combination in turn"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Session hijacking, vì kẻ tấn công đã có cookie của nạn nhân",
+            "en": "Session hijacking, since the attacker already has the victims' cookies"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Credential stuffing: thử lại cặp tài khoản bị lộ vì người dùng dùng chung mật khẩu",
+            "en": "Credential stuffing: replaying leaked pairs because users reuse passwords"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "SQL injection vào form đăng nhập",
+            "en": "SQL injection into the login form"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Credential stuffing tận dụng việc dùng lại mật khẩu: kẻ tấn công lấy danh sách lộ từ nơi khác và thử tự động, rải qua nhiều IP để né rate limit theo IP. Khác với brute force (đoán nhiều mật khẩu cho một tài khoản) và password spraying (một vài mật khẩu phổ biến cho nhiều tài khoản). Phòng chống: MFA, kiểm tra mật khẩu đã bị lộ (Have I Been Pwned), phát hiện bot, rate limit theo tài khoản và theo thiết bị.",
+        "en": "Credential stuffing exploits password reuse: attackers take leaked lists from elsewhere and try them automatically, spread over many IPs to dodge per-IP rate limits. It differs from brute force (many passwords for one account) and password spraying (a few common passwords across many accounts). Defences: MFA, breached-password checks (Have I Been Pwned), bot detection, and rate limiting per account and per device."
+      }
+    },
+    {
+      "id": "security.auth.003",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "auth",
+      "level": "fresher",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Vì sao form đăng nhập nên trả về chung một thông báo \"Email hoặc mật khẩu không đúng\" thay vì \"Email không tồn tại\"? Còn những chỗ nào khác dễ lộ thông tin tương tự?",
+        "en": "Why should a login form return one generic \"Invalid email or password\" message rather than \"Email not found\"? Where else can the same information leak?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Thông báo khác nhau cho phép dò xem email nào có tài khoản (user enumeration)",
+          "en": "Different messages let attackers discover which emails have accounts (user enumeration)"
+        },
+        {
+          "vi": "Danh sách email hợp lệ giúp credential stuffing, phishing nhắm mục tiêu hiệu quả hơn",
+          "en": "A list of valid emails makes credential stuffing and targeted phishing more effective"
+        },
+        {
+          "vi": "Form quên mật khẩu, đăng ký, và cả HTTP status cũng có thể lộ thông tin",
+          "en": "Forgot-password and sign-up forms, and even HTTP status codes, can leak the same thing"
+        },
+        {
+          "vi": "Thời gian phản hồi khác nhau (có/không chạy hash) cũng làm lộ; nên xử lý thời gian tương đương",
+          "en": "Response timing (hashing vs not hashing) leaks too; keep the work roughly constant"
+        }
+      ],
+      "explanation": {
+        "vi": "Biết một email có tài khoản là bước đầu của nhiều cuộc tấn công. Ngoài thông báo lỗi đăng nhập, hãy để form quên mật khẩu luôn trả lời \"Nếu email tồn tại, chúng tôi đã gửi link\", và tránh trường hợp email không tồn tại thì trả ngay còn email đúng thì tốn 200 ms cho bcrypt. Ở một số sản phẩm (đăng ký bắt buộc báo email đã dùng), cần đánh đổi UX và bù bằng rate limit, CAPTCHA.",
+        "en": "Knowing that an email has an account is the first step of many attacks. Beyond the login message, make forgot-password always answer \"If the email exists, we sent a link\", and avoid returning instantly for unknown emails while known ones spend 200 ms in bcrypt. Some products (sign-up must say the email is taken) need a UX trade-off, compensated with rate limits and CAPTCHA."
+      }
+    },
+    {
+      "id": "security.auth.004",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "auth",
+      "level": "junior",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Đoạn code dùng `bcryptjs`. Hai dòng `console.log` in ra gì?",
+        "en": "The code uses `bcryptjs`. What do the two `console.log` lines print?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "const bcrypt = require('bcryptjs');\n\nconst hash = bcrypt.hashSync('a'.repeat(72) + '123', 10);\n\nconsole.log(bcrypt.compareSync('a'.repeat(72) + 'XYZ', hash));\nconsole.log(bcrypt.compareSync('a'.repeat(71) + 'XYZ', hash));"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`true` rồi `false`",
+            "en": "`true` then `false`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`false` rồi `false`",
+            "en": "`false` then `false`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`true` rồi `true`",
+            "en": "`true` then `true`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Ném lỗi vì mật khẩu dài quá 72 ký tự",
+            "en": "An error, since the password exceeds 72 characters"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "bcrypt chỉ dùng 72 byte đầu của mật khẩu và bỏ qua phần còn lại, nên chuỗi 72 chữ `a` + bất kỳ hậu tố nào đều khớp. Dòng thứ hai khác ở byte thứ 72 nên `false`. Rủi ro thực tế: mật khẩu là passphrase dài hoặc khi ghép `userId + password` trước khi hash. Cách xử lý: giới hạn độ dài đầu vào, hoặc dùng Argon2id (được OWASP khuyến nghị hàng đầu); lưu ý pre-hash bằng SHA-256 phải encode base64 để tránh byte `\\0`.",
+        "en": "bcrypt only uses the first 72 bytes of the password and ignores the rest, so 72 `a`s plus any suffix match. The second line differs at byte 72, so it is `false`. Real-world risk: long passphrases, or prefixing `userId + password` before hashing. Remedies: cap input length, or use Argon2id (OWASP's first recommendation); if you pre-hash with SHA-256, base64-encode it to avoid `\\0` bytes."
+      }
+    },
+    {
+      "id": "security.auth.005",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "auth",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Hệ thống đang chuyển từ HS256 sang RS256 nên viết hàm verify tự chế hỗ trợ cả hai. Public key được công khai tại `/.well-known/jwks.json`. Lỗ hổng là gì?",
+        "en": "The system is migrating from HS256 to RS256, so a hand-written verifier supports both. The public key is published at `/.well-known/jwks.json`. What is the vulnerability?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "const PUBLIC_KEY = fs.readFileSync('jwt_public.pem');\nconst b64 = (s) => Buffer.from(s, 'base64url').toString();\n\nfunction verifyToken(token) {\n  const [h, p, s] = token.split('.');\n  const { alg } = JSON.parse(b64(h));\n  const data = `${h}.${p}`;\n  const ok = alg === 'HS256' // token cũ\n    ? crypto.createHmac('sha256', PUBLIC_KEY).update(data).digest('base64url') === s\n    : crypto.verify('sha256', Buffer.from(data), PUBLIC_KEY, Buffer.from(s, 'base64url'));\n  if (!ok) throw new Error('bad signature');\n  return JSON.parse(b64(p));\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "RS256 yếu hơn HS256 nên không nên dùng trong giai đoạn chuyển đổi",
+            "en": "RS256 is weaker than HS256, so it should not be used during the migration"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Algorithm confusion: ai cũng ký HS256 bằng public key được, nên tự tạo token `role: admin`",
+            "en": "Algorithm confusion: anyone can sign HS256 with the public key and mint a `role: admin` token"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Lỗi duy nhất là thiếu kiểm tra `exp`; chữ ký thì đã được kiểm tra đúng",
+            "en": "The only bug is the missing `exp` check; the signature is verified correctly"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`Buffer.from(s, 'base64url')` không giải mã được header JWT nên mọi token hợp lệ đều bị từ chối",
+            "en": "`Buffer.from(s, 'base64url')` cannot decode a JWT header, so every valid token, old or new, is rejected"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Hàm để header do kẻ tấn công kiểm soát chọn thuật toán. Public key ai cũng tải được, nên kẻ tấn công đặt `alg: HS256`, tính HMAC với chính nội dung PEM đó và token được chấp nhận (đã chạy thử: trả về `{ sub: '1', role: 'admin' }`). Ngoài ra code còn thiếu kiểm tra `exp`, `iss`, `aud` và so sánh chữ ký không constant-time. Cách sửa: cố định thuật toán theo từng key (ví dụ `jwt.verify(token, key, { algorithms: ['RS256'] })`), dùng secret riêng cho token HS256 cũ; `jsonwebtoken` v9 cũng từ chối dùng public key RSA cho HS256.",
+        "en": "The function lets the attacker-controlled header choose the algorithm. Anyone can download the public key, so the attacker sets `alg: HS256`, computes an HMAC with that very PEM text, and the token is accepted (verified by running it: it returns `{ sub: '1', role: 'admin' }`). The code also skips `exp`, `iss` and `aud` checks and does not compare signatures in constant time. Fix: pin the algorithm per key (e.g. `jwt.verify(token, key, { algorithms: ['RS256'] })`) and use a separate secret for legacy HS256 tokens; `jsonwebtoken` v9 also refuses an RSA public key for HS256."
+      }
+    },
+    {
+      "id": "security.auth.006",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "auth",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Sau khi user đăng nhập thành công, server vẫn giữ nguyên session ID đã cấp cho trình duyệt từ trước khi đăng nhập. Điều này mở ra tấn công nào và sửa ra sao?",
+        "en": "After a successful login, the server keeps the same session ID the browser had before logging in. Which attack does this enable, and what is the fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Credential stuffing; thêm CAPTCHA vào form đăng nhập là đủ để chặn kiểu tấn công này",
+            "en": "Credential stuffing; adding a CAPTCHA to the login form is enough to stop it"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Không có rủi ro gì, vì session ID là chuỗi ngẫu nhiên đủ dài nên kẻ tấn công không đoán được",
+            "en": "No risk, because a long random session ID cannot be guessed by an attacker"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Clickjacking; thêm response header `X-Frame-Options: DENY` vào mọi trang của site",
+            "en": "Clickjacking; add the `X-Frame-Options: DENY` response header to every page"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Session fixation; cấp ID mới khi đăng nhập (`req.session.regenerate()`)",
+            "en": "Session fixation; issue a new ID at login (`req.session.regenerate()`)"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Trong session fixation, kẻ tấn công lấy trước một session ID hợp lệ (chưa đăng nhập) rồi gài nó vào trình duyệt nạn nhân (qua link, subdomain bị chiếm, XSS). Khi nạn nhân đăng nhập, ID đó trở thành phiên đã xác thực mà kẻ tấn công cũng đang giữ. Luôn tạo session ID mới khi thay đổi mức đặc quyền (đăng nhập, nâng quyền) và huỷ ID cũ. Độ ngẫu nhiên của ID không giúp gì vì kẻ tấn công không cần đoán.",
+        "en": "In session fixation, the attacker obtains a valid (unauthenticated) session ID and plants it in the victim's browser (via a link, a taken-over subdomain, XSS). When the victim logs in, that ID becomes an authenticated session the attacker also holds. Always issue a new session ID when the privilege level changes (login, elevation) and destroy the old one. ID randomness does not help, because the attacker never needs to guess."
+      }
+    },
+    {
+      "id": "security.auth.007",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "auth",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn làm \"Đăng nhập bằng Google\" (OIDC, Authorization Code flow) cho web app có backend. Khi nhận callback và ID token, backend phải kiểm tra những gì trước khi tạo phiên?",
+        "en": "You implement \"Sign in with Google\" (OIDC, Authorization Code flow) for a web app with a backend. When the callback and ID token arrive, what must the backend check before creating a session?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`state` khớp giá trị đã lưu trong phiên (chống CSRF ở callback), đổi `code` ở backend",
+          "en": "`state` matches the value stored in the session (callback CSRF), and the `code` is exchanged on the backend"
+        },
+        {
+          "vi": "Chữ ký ID token theo JWKS của issuer, với thuật toán được cố định",
+          "en": "The ID token signature against the issuer's JWKS, with a pinned algorithm"
+        },
+        {
+          "vi": "Claim `iss`, `aud` bằng client ID của mình, `exp`, và `nonce` khớp request",
+          "en": "The `iss` claim, `aud` equal to your client ID, `exp`, and a `nonce` matching the request"
+        },
+        {
+          "vi": "Liên kết tài khoản bằng `sub` (+ `iss`), không chỉ bằng email; chỉ tin email khi `email_verified`",
+          "en": "Link accounts by `sub` (+ `iss`), not by email alone; trust the email only when `email_verified`"
+        }
+      ],
+      "explanation": {
+        "vi": "Lỗi hay gặp: không kiểm tra `aud` nên token cấp cho app khác vẫn đăng nhập được vào app của bạn, hoặc gộp tài khoản theo email từ một provider không xác minh email dẫn tới chiếm tài khoản. `state` chống việc kẻ tấn công gài code của họ vào trình duyệt nạn nhân, còn `nonce` chống replay ID token. Tốt nhất dùng thư viện OIDC đã được kiểm chứng thay vì tự parse token.",
+        "en": "Common bugs: skipping the `aud` check, so a token issued to another app can log into yours, or merging accounts by email from a provider that does not verify emails, enabling account takeover. `state` stops attackers from planting their own code in the victim's browser, and `nonce` prevents ID token replay. Prefer a well-tested OIDC library over parsing tokens yourself."
+      }
+    },
+    {
+      "id": "security.auth.008",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "auth",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Sau một đợt phishing lấy được cả mật khẩu lẫn mã OTP của nhân viên, công ty muốn triển khai passkey (WebAuthn/FIDO2). Hãy trình bày vì sao passkey chống được phishing và các điểm cần thiết kế khi rollout.",
+        "en": "After a phishing wave captured both employees' passwords and OTP codes, the company wants to roll out passkeys (WebAuthn/FIDO2). Explain why passkeys resist phishing and what you must design for the rollout."
+      },
+      "keyPoints": [
+        {
+          "vi": "Khoá riêng nằm trên thiết bị; chữ ký gắn với origin nên trang giả không dùng được",
+          "en": "The private key stays on the device; signatures are bound to the origin, so a fake site cannot use them"
+        },
+        {
+          "vi": "Server chỉ lưu public key nên lộ DB không lộ thông tin đăng nhập; không còn mã để nhập nhầm chỗ",
+          "en": "The server stores only public keys, so a DB leak exposes no credentials; there is no code to type into the wrong site"
+        },
+        {
+          "vi": "Khôi phục tài khoản là mắt xích yếu nhất: nhiều passkey/thiết bị dự phòng, quy trình xác minh danh tính",
+          "en": "Account recovery is the weakest link: multiple passkeys/backup devices and an identity-verification process"
+        },
+        {
+          "vi": "Rollout dần: song song phương thức cũ, step-up auth cho thao tác nhạy cảm, theo dõi tỉ lệ dùng rồi tắt OTP",
+          "en": "Roll out gradually: run alongside old methods, step-up auth for sensitive actions, track adoption, then retire OTP"
+        }
+      ],
+      "explanation": {
+        "vi": "OTP chống được việc đoán mật khẩu nhưng không chống được phishing thời gian thực, vì kẻ tấn công chỉ cần chuyển tiếp mã sang trang thật. Với WebAuthn, trình duyệt đưa origin vào dữ liệu được ký, nên `g00gle-login.com` không thể xin chữ ký hợp lệ cho domain thật. Câu trả lời senior cần bàn đến phần khó: thiết bị mất, passkey đồng bộ (iCloud/Google) so với khoá gắn phần cứng, nhân viên dùng máy chung, và đảm bảo kẻ tấn công không thể đơn giản gọi helpdesk để \"reset\" sang phương thức yếu hơn.",
+        "en": "OTP stops password guessing but not real-time phishing, because the attacker simply relays the code to the real site. With WebAuthn, the browser puts the origin into the signed data, so `g00gle-login.com` cannot obtain a valid signature for the real domain. A senior answer covers the hard parts: lost devices, synced passkeys (iCloud/Google) versus hardware-bound keys, shared workstations, and making sure an attacker cannot simply call the helpdesk to \"reset\" to a weaker method."
+      }
+    },
+    {
+      "id": "security.data_protection.001",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "data_protection",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Công ty bật mã hoá ổ đĩa cho database (encryption at rest, ví dụ TDE hoặc EBS encryption). Biện pháp này bảo vệ trước tình huống nào?",
+        "en": "The company enables disk encryption for the database (encryption at rest, e.g. TDE or EBS encryption). Which situation does this protect against?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Kẻ tấn công khai thác SQL injection để đọc bảng `users` qua ứng dụng",
+            "en": "An attacker exploiting SQL injection to read the `users` table through the app"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Nhân viên có tài khoản DB hợp lệ export toàn bộ dữ liệu khách hàng ra file CSV",
+            "en": "An employee with a valid DB account exporting all customer data to a CSV file"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Ổ đĩa, snapshot hoặc file backup bị lấy cắp và đọc trên một máy khác",
+            "en": "A disk, snapshot or backup file being stolen and read on another machine"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Dữ liệu bị nghe lén trên đường truyền giữa app và DB",
+            "en": "Data being sniffed on the wire between the app and the DB"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Mã hoá ở tầng lưu trữ giải mã trong suốt cho bất kỳ ai truy cập qua DB engine, nên SQL injection hay người có quyền vẫn đọc được dữ liệu rõ. Nó chỉ bảo vệ dữ liệu khi phương tiện lưu trữ rời khỏi tầm kiểm soát (ổ cứng thải bỏ, snapshot bị chia sẻ nhầm). Dữ liệu trên đường truyền cần TLS; dữ liệu cực nhạy cảm (số CMND, số thẻ) cần thêm mã hoá ở tầng ứng dụng hoặc tokenization.",
+        "en": "Storage-level encryption decrypts transparently for anyone going through the DB engine, so SQL injection or privileged users still read plaintext. It only protects data when the storage medium leaves your control (disposed disks, a mistakenly shared snapshot). Data in transit needs TLS; highly sensitive fields (national IDs, card numbers) need application-level encryption or tokenization on top."
+      }
+    },
+    {
+      "id": "security.data_protection.002",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "data_protection",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một dev lỡ commit file `.env` chứa AWS access key lên repo GitHub public. 10 phút sau họ xoá file trong commit kế tiếp. Việc quan trọng nhất cần làm ngay là gì?",
+        "en": "A developer accidentally commits a `.env` file with an AWS access key to a public GitHub repo. Ten minutes later they delete it in the next commit. What is the most important thing to do now?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thu hồi và tạo key mới ngay, rồi kiểm tra log CloudTrail xem key đã bị dùng chưa",
+            "en": "Revoke the key and issue a new one immediately, then check CloudTrail for any use of it"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Không cần làm gì thêm vì commit mới đã xoá file khỏi repo rồi",
+            "en": "Nothing more, since the new commit already removed the file"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chuyển repo sang private là đủ an toàn",
+            "en": "Making the repo private is safe enough"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Viết lại lịch sử bằng `git filter-repo`, sau đó tiếp tục dùng key cũ",
+            "en": "Rewrite history with `git filter-repo`, then keep using the old key"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Secret vẫn nằm trong lịch sử git, và bot quét GitHub public thường tìm thấy key AWS chỉ trong vài phút, nên phải coi key đã bị lộ. Thu hồi/xoay vòng key là bước bắt buộc; dọn lịch sử chỉ là việc phụ. Để phòng ngừa: thêm `.env` vào `.gitignore`, bật secret scanning/push protection, cài pre-commit hook như gitleaks, và ưu tiên credential tạm thời (IAM role, OIDC trong CI) thay cho access key dài hạn.",
+        "en": "The secret is still in git history, and bots scanning public GitHub often find AWS keys within minutes, so treat the key as compromised. Revoking/rotating the key is mandatory; cleaning history is secondary. To prevent it: add `.env` to `.gitignore`, enable secret scanning/push protection, use a pre-commit hook such as gitleaks, and prefer short-lived credentials (IAM roles, OIDC in CI) over long-lived access keys."
+      }
+    },
+    {
+      "id": "security.data_protection.003",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "data_protection",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Khi ghi log cho API đăng nhập và thanh toán, cách làm nào đúng?",
+        "en": "When logging for the login and payment APIs, which practice is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Log toàn bộ request body để dễ debug, vì log chỉ team nội bộ đọc",
+            "en": "Log the full request body for easy debugging, since only the internal team reads logs"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Không ghi log gì cả, để không dữ liệu cá nhân nào có thể rò rỉ qua log",
+            "en": "Log nothing at all, so that no personal data can ever leak through the logs"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Log mật khẩu đã được mã hoá Base64 để vẫn tra cứu được khi cần",
+            "en": "Log passwords encoded in Base64 so they can still be looked up when needed"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Log ID và kết quả; bỏ mật khẩu, token, che số thẻ",
+            "en": "Log IDs and outcomes; drop passwords and tokens, mask card numbers"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Log thường được gửi qua nhiều hệ thống (ELK, Datadog, file backup) với quyền truy cập rộng hơn DB, nên dữ liệu nhạy cảm trong log là một nguồn rò rỉ phổ biến. Hãy log đủ để điều tra (ai, khi nào, kết quả, request ID) nhưng loại bỏ hoặc che các trường nhạy cảm, tốt nhất bằng redaction tự động ở logger. Không log gì cả cũng sai: OWASP có hẳn nhóm Security Logging and Monitoring Failures. Base64 không phải mã hoá.",
+        "en": "Logs flow through many systems (ELK, Datadog, file backups) with broader access than the DB, so sensitive data in logs is a common leak. Log enough to investigate (who, when, outcome, request ID) but drop or mask sensitive fields, ideally with automatic redaction in the logger. Logging nothing is also wrong: OWASP has a whole Security Logging and Monitoring Failures category. Base64 is not encryption."
+      }
+    },
+    {
+      "id": "security.data_protection.004",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "data_protection",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Hàm sau mã hoá số điện thoại khách hàng trước khi lưu vào DB. Vấn đề là gì?",
+        "en": "This function encrypts customer phone numbers before saving them to the DB. What is the problem?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "const crypto = require('crypto');\nconst KEY = Buffer.from(process.env.PHONE_KEY, 'hex'); // 32 bytes\nconst IV = Buffer.alloc(12, 0);\n\nfunction encryptPhone(phone) {\n  const c = crypto.createCipheriv('aes-256-gcm', KEY, IV);\n  const ct = Buffer.concat([c.update(phone, 'utf8'), c.final()]);\n  return Buffer.concat([ct, c.getAuthTag()]).toString('base64');\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "AES-256 đã lỗi thời, nên dùng thuật toán DES vì nhanh hơn",
+            "en": "AES-256 is outdated; use DES because it is faster"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "IV (nonce) cố định: số giống nhau ra ciphertext giống nhau, và tái dùng nonce GCM làm hỏng cả bảo mật lẫn xác thực",
+            "en": "A fixed IV (nonce): equal numbers give equal ciphertexts, and reusing a GCM nonce breaks both secrecy and authenticity"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Không lỗi, vì auth tag của GCM đã đảm bảo an toàn dù IV trùng",
+            "en": "No bug, because the GCM auth tag keeps it safe even with a repeated IV"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Lỗi là trả về base64; ciphertext phải lưu dạng hex mới an toàn",
+            "en": "The bug is returning base64; ciphertexts must be stored as hex to be secure"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Với IV cố định, `encryptPhone('0912345678')` luôn ra cùng một chuỗi (đã chạy thử), nên ai xem DB cũng biết hai khách dùng chung số, thậm chí dò ngược bằng cách mã hoá thử. Tệ hơn, GCM là chế độ stream: hai bản rõ dùng chung key và nonce cho phép XOR ra quan hệ giữa chúng và giả mạo được auth tag. Hãy sinh `crypto.randomBytes(12)` cho mỗi lần mã hoá và lưu IV kèm ciphertext. Nếu cần tìm kiếm theo số điện thoại, lưu thêm một cột HMAC (blind index) thay vì dùng IV cố định.",
+        "en": "With a fixed IV, `encryptPhone('0912345678')` always yields the same string (verified by running it), so anyone viewing the DB sees which customers share a number and can even test guesses by encrypting them. Worse, GCM is a stream mode: two plaintexts under the same key and nonce leak their XOR and let attackers forge auth tags. Generate `crypto.randomBytes(12)` per encryption and store the IV with the ciphertext. If you must search by phone number, add a separate HMAC column (blind index) instead of a fixed IV."
+      }
+    },
+    {
+      "id": "security.data_protection.005",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "data_protection",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Với envelope encryption dùng KMS (AWS KMS, GCP KMS...), thứ gì được lưu cạnh dữ liệu đã mã hoá?",
+        "en": "With envelope encryption via a KMS (AWS KMS, GCP KMS...), what is stored next to the encrypted data?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Master key của KMS ở dạng rõ, để giải mã nhanh không cần gọi mạng",
+            "en": "The KMS master key in plaintext, for fast decryption without a network call"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Data key ở dạng rõ, vì ciphertext đã đủ để bảo vệ dữ liệu",
+            "en": "The plaintext data key, since the ciphertext already protects the data"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Data key (DEK) đã được mã hoá bởi master key (KEK) nằm trong KMS",
+            "en": "The data key (DEK) encrypted under the master key (KEK) held in the KMS"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Không lưu gì; KMS tự lưu toàn bộ dữ liệu đã mã hoá của bạn",
+            "en": "Nothing; the KMS stores all your encrypted data itself"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Envelope encryption: ứng dụng xin KMS một data key, dùng bản rõ của nó để mã hoá dữ liệu cục bộ rồi xoá khỏi bộ nhớ, chỉ lưu bản DEK đã được KEK mã hoá cạnh dữ liệu. Khi đọc, gửi DEK đã mã hoá cho KMS giải mã (có kiểm soát quyền IAM và audit log). Master key không bao giờ rời KMS, việc xoay vòng KEK không cần mã hoá lại toàn bộ dữ liệu, và dữ liệu lớn không phải gửi qua KMS (vốn giới hạn vài KB mỗi request).",
+        "en": "Envelope encryption: the app asks the KMS for a data key, uses its plaintext to encrypt data locally and wipes it from memory, storing only the KEK-encrypted DEK next to the data. To read, it sends the encrypted DEK to the KMS for decryption (with IAM checks and audit logs). The master key never leaves the KMS, rotating the KEK does not require re-encrypting all data, and large payloads never travel to the KMS (which caps requests at a few KB)."
+      }
+    },
+    {
+      "id": "security.data_protection.006",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "data_protection",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "App mobile cần gọi một API bên thứ ba có secret key (ví dụ API thanh toán hoặc AI). Vì sao không thể giấu key đó trong app, kể cả khi đã obfuscate, và bạn sẽ làm gì thay thế?",
+        "en": "A mobile app must call a third-party API that uses a secret key (e.g. a payment or AI API). Why can't you hide that key inside the app, even with obfuscation, and what would you do instead?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Mọi thứ trong APK/IPA đều trích xuất được bằng decompile hoặc chặn traffic khi app chạy",
+          "en": "Anything inside an APK/IPA can be extracted by decompiling or intercepting traffic at runtime"
+        },
+        {
+          "vi": "Obfuscation, `--dart-define`, file `.env` đóng gói chỉ làm chậm, không ngăn được",
+          "en": "Obfuscation, `--dart-define` and bundled `.env` files only slow attackers down"
+        },
+        {
+          "vi": "Đặt key ở backend riêng làm proxy; app xác thực với backend bằng token của user",
+          "en": "Keep the key on your own backend acting as a proxy; the app authenticates to it with the user's token"
+        },
+        {
+          "vi": "Backend áp quota, rate limit theo user; có thể thêm App Attest/Play Integrity để giảm lạm dụng",
+          "en": "The backend enforces per-user quotas and rate limits; App Attest/Play Integrity can further reduce abuse"
+        }
+      ],
+      "explanation": {
+        "vi": "Ứng dụng client chạy trên thiết bị của người khác, nên không có chỗ nào thực sự bí mật: `strings`, jadx, Frida hay một proxy MITM với certificate tự cài đều lấy được key. Key lộ nghĩa là người khác dùng hạn mức (và hoá đơn) của bạn. Chỉ những key được thiết kế để public (Firebase config, Maps key giới hạn theo package/SHA-1) mới nên nằm trong app; mọi secret thật phải ở server.",
+        "en": "A client app runs on someone else's device, so nothing is truly secret: `strings`, jadx, Frida or a MITM proxy with a self-installed certificate will all extract the key. A leaked key means others spend your quota (and bill). Only keys designed to be public (Firebase config, Maps keys restricted by package/SHA-1) belong in the app; every real secret must live on the server."
+      }
+    },
+    {
+      "id": "security.data_protection.007",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "data_protection",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Theo GDPR (và Nghị định 13/2023/NĐ-CP ở Việt Nam), user yêu cầu xoá dữ liệu cá nhân. Dữ liệu của họ nằm trong DB chính, các service khác, log, backup và hệ thống analytics. Bạn thiết kế việc xoá thế nào?",
+        "en": "Under GDPR (and Vietnam's Decree 13/2023/ND-CP), a user requests deletion of their personal data. Their data lives in the main DB, other services, logs, backups and the analytics system. How do you design deletion?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Lập bản đồ dữ liệu cá nhân (data inventory) để biết dữ liệu nằm ở đâu, mục đích gì",
+          "en": "Keep a personal-data inventory showing where each piece lives and why"
+        },
+        {
+          "vi": "Phát sự kiện xoá để mọi service tự xoá hoặc ẩn danh hoá, có theo dõi hoàn thành",
+          "en": "Publish a deletion event so every service deletes or anonymizes, with completion tracking"
+        },
+        {
+          "vi": "Backup bất biến: crypto-shredding (xoá key mã hoá theo user) hoặc để hết hạn theo retention",
+          "en": "Immutable backups: crypto-shredding (delete per-user encryption keys) or let them expire per retention"
+        },
+        {
+          "vi": "Giữ lại phần luật bắt buộc (hoá đơn, kế toán); log và analytics dùng ID giả danh, không chứa PII",
+          "en": "Retain what the law requires (invoices, accounting); logs and analytics use pseudonymous IDs, not PII"
+        }
+      ],
+      "explanation": {
+        "vi": "Khó nhất không phải câu lệnh `DELETE` mà là biết hết các bản sao. Câu trả lời tốt bắt đầu bằng data minimization (không thu thập thì không phải xoá), dùng pseudonymization để log/analytics không cần xoá, crypto-shredding cho backup không sửa được, và một quy trình có SLA (GDPR yêu cầu phản hồi trong khoảng 1 tháng). Đồng thời phân biệt dữ liệu phải giữ theo luật và ghi lại bằng chứng đã xử lý yêu cầu.",
+        "en": "The hard part is not the `DELETE` statement but knowing every copy. A good answer starts with data minimization (data you never collect needs no deletion), uses pseudonymization so logs/analytics need no deletion, crypto-shredding for backups that cannot be edited, and a process with an SLA (GDPR expects a response within about a month). It also separates data that must be kept by law and records evidence that the request was handled."
+      }
+    },
+    {
+      "id": "security.secure_dev.001",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "secure_dev",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "API nhận trường `country` (mã quốc gia) từ client. Cách validate nào an toàn nhất?",
+        "en": "An API receives a `country` field (country code) from the client. Which validation approach is safest?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Denylist: chặn các ký tự nguy hiểm như `<`, `>`, `'` và từ khoá `SELECT`",
+            "en": "Denylist: block dangerous characters such as `<`, `>`, `'` and the keyword `SELECT`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Allowlist: chỉ nhận mã nằm trong danh sách ISO 3166, còn lại trả `400`",
+            "en": "Allowlist: accept only codes in the ISO 3166 list, otherwise return `400`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chỉ validate ở app mobile, và để server tin tưởng dữ liệu đã được kiểm tra từ trước",
+            "en": "Validate only in the mobile app, and let the server trust data that has already been checked"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Không cần validate nếu đã dùng HTTPS",
+            "en": "No validation is needed when using HTTPS"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Với trường có tập giá trị biết trước, allowlist là cách chặt nhất: mọi thứ không nằm trong danh sách đều bị từ chối, kể cả những payload bạn chưa nghĩ tới. Denylist luôn có cách lách (encode khác, viết hoa thường, ký tự Unicode tương tự). Validate đầu vào giảm bề mặt tấn công nhưng không thay thế được output encoding và parameterized query ở đúng chỗ.",
+        "en": "For a field with a known set of values, an allowlist is the strictest option: anything not on the list is rejected, including payloads you never thought of. Denylists can always be bypassed (other encodings, case changes, look-alike Unicode). Input validation shrinks the attack surface but does not replace output encoding and parameterized queries where they belong."
+      }
+    },
+    {
+      "id": "security.secure_dev.002",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "secure_dev",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Header `Content-Security-Policy: script-src 'self'` mang lại lợi ích bảo mật gì?",
+        "en": "What security benefit does the header `Content-Security-Policy: script-src 'self'` provide?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Mã hoá toàn bộ file JavaScript trên đường truyền",
+            "en": "It encrypts all JavaScript files in transit"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Ngăn server nhận request từ origin khác (thay cho CORS)",
+            "en": "It stops the server from receiving cross-origin requests (replacing CORS)"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Bắt trình duyệt luôn dùng HTTPS cho domain và mọi subdomain trong một năm, kể cả khi user gõ `http://`",
+            "en": "It forces the browser to use HTTPS for the domain and all subdomains for a year, even when users type `http://`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Trình duyệt chỉ chạy script tải từ chính origin, chặn inline script, giảm hậu quả của XSS",
+            "en": "The browser runs only scripts from the same origin and blocks inline scripts, limiting XSS damage"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "CSP là lớp phòng thủ thứ hai cho XSS: dù kẻ tấn công chèn được `<script>alert(1)</script>` hay `onerror=...`, trình duyệt sẽ không chạy vì policy không cho inline script và nguồn lạ. CSP không thay thế việc escape output. Nên triển khai trước ở chế độ `Content-Security-Policy-Report-Only` để thu thập vi phạm, và dùng nonce/hash cho script inline cần thiết. Bắt dùng HTTPS là việc của HSTS, còn CORS là chuyện khác hẳn.",
+        "en": "CSP is a second line of defence against XSS: even if an attacker injects `<script>alert(1)</script>` or `onerror=...`, the browser will not run it because the policy forbids inline scripts and unknown sources. CSP does not replace output escaping. Roll it out first as `Content-Security-Policy-Report-Only` to collect violations, and use nonces/hashes for inline scripts you really need. Forcing HTTPS is HSTS's job, and CORS is something else entirely."
+      }
+    },
+    {
+      "id": "security.secure_dev.003",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "secure_dev",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn muốn phát hiện tự động các thư viện bên thứ ba (kể cả dependency gián tiếp) đang dính CVE đã công bố. Loại công cụ nào phù hợp?",
+        "en": "You want to automatically detect third-party libraries (including transitive dependencies) with published CVEs. Which kind of tool fits?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "SCA, ví dụ Dependabot hoặc `npm audit`",
+            "en": "SCA, e.g. Dependabot or `npm audit`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "SAST: phân tích mã nguồn do team tự viết để tìm pattern nguy hiểm",
+            "en": "SAST: analyzing your team's own source code for dangerous patterns"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "DAST: chạy scanner tấn công thử vào ứng dụng đang chạy",
+            "en": "DAST: running an attack scanner against the live application"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "WAF đặt trước ứng dụng để lọc request độc hại",
+            "en": "A WAF in front of the app to filter malicious requests"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "SCA đọc manifest/lockfile, dựng cây dependency rồi đối chiếu với cơ sở dữ liệu lỗ hổng (GitHub Advisory, OSV, NVD). Đây là phần lớn mã trong một ứng dụng hiện đại, nên OWASP có hẳn nhóm Vulnerable and Outdated Components (2021), mở rộng thành Software Supply Chain Failures ở bản 2025. SAST và DAST bổ trợ cho nhau với mã của bạn; WAF chỉ là lớp chặn tạm, không sửa được thư viện lỗi.",
+        "en": "SCA reads manifests/lockfiles, builds the dependency tree and matches it against vulnerability databases (GitHub Advisory, OSV, NVD). That is most of the code in a modern app, which is why OWASP has Vulnerable and Outdated Components (2021), broadened to Software Supply Chain Failures in 2025. SAST and DAST complement each other for your own code; a WAF is only a stopgap and does not fix a vulnerable library."
+      }
+    },
+    {
+      "id": "security.secure_dev.004",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "secure_dev",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Sau khi deploy, chỉ vài request với tên hiển thị khoảng 30 ký tự đã làm CPU server Node.js lên 100% và mọi request khác bị treo. Nguyên nhân là gì?",
+        "en": "After a deploy, a few requests with display names around 30 characters push the Node.js server to 100% CPU and every other request hangs. What is the cause?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "// Tên hiển thị: các từ cách nhau bởi một dấu cách\nconst NAME_RE = /^(\\w+\\s?)*$/;\n\napp.post('/profile', (req, res) => {\n  if (!NAME_RE.test(req.body.displayName)) {\n    return res.status(400).json({ error: 'invalid name' });\n  }\n  // ...\n});\n\n// displayName = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaa!'"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`\\w` không khớp ký tự tiếng Việt nên regex lặp vô hạn",
+            "en": "`\\w` does not match Vietnamese letters, so the regex loops forever"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`req.body` chưa được parse nên `test` nhận `undefined` và treo",
+            "en": "`req.body` is not parsed, so `test` receives `undefined` and hangs"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "ReDoS: nhóm lồng `(\\w+\\s?)*` gây backtracking theo hàm mũ khi chuỗi không khớp, chặn event loop",
+            "en": "ReDoS: the nested `(\\w+\\s?)*` group backtracks exponentially on non-matching input, blocking the event loop"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Cờ `g` bị thiếu nên regex phải quét lại chuỗi nhiều lần",
+            "en": "The `g` flag is missing, so the regex rescans the string many times"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Với chuỗi toàn chữ kết thúc bằng `!`, engine thử mọi cách chia các chữ `a` giữa những lần lặp `\\w+` trước khi kết luận không khớp: đã chạy thử, 22 ký tự mất ~0,2 giây, 28 ký tự ~1,7 giây, mỗi ký tự thêm vào gần như nhân đôi. Node.js chạy regex trên event loop nên một request làm treo cả server. Sửa: viết regex không mơ hồ như `/^\\w+(?: \\w+)*$/`, giới hạn độ dài trước khi match, hoặc dùng engine tuyến tính (RE2). Đây là lý do SAST/linter có rule riêng cho regex.",
+        "en": "For an all-letter string ending in `!`, the engine tries every way of splitting the `a`s between `\\w+` iterations before concluding there is no match: when run, 22 characters took ~0.2 s and 28 took ~1.7 s, roughly doubling per extra character. Node.js runs regexes on the event loop, so one request freezes the whole server. Fix: write an unambiguous regex such as `/^\\w+(?: \\w+)*$/`, cap the length before matching, or use a linear-time engine (RE2). This is why SAST tools/linters have dedicated regex rules."
+      }
+    },
+    {
+      "id": "security.secure_dev.005",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "secure_dev",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong buổi threat modeling theo STRIDE, nhóm nêu rủi ro: \"Khách hàng chối là chưa từng đặt đơn hàng đó và hệ thống không có bằng chứng nào.\" Rủi ro này thuộc nhóm nào?",
+        "en": "In a STRIDE threat-modeling session, the team lists: \"A customer denies ever placing that order and the system has no evidence.\" Which category is this?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Spoofing (giả mạo danh tính) của kẻ tấn công",
+            "en": "Spoofing of an attacker's identity"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tampering (sửa đổi dữ liệu): kẻ tấn công đã xoá đơn hàng khỏi database mà không hề để lại dấu vết nào",
+            "en": "Tampering: an attacker deleted the order from the database without leaving any trace behind"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Denial of Service (từ chối dịch vụ)",
+            "en": "Denial of Service"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Repudiation (chối bỏ); giảm thiểu bằng audit log khó sửa xoá, gắn với danh tính đã xác thực",
+            "en": "Repudiation; mitigate with tamper-resistant audit logs tied to authenticated identities"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "STRIDE gồm Spoofing, Tampering, Repudiation, Information disclosure, Denial of service, Elevation of privilege; mỗi loại ứng với một thuộc tính an toàn cần bảo vệ. Repudiation tương ứng non-repudiation: cần bằng chứng ai đã làm gì, khi nào, thông qua audit log append-only, có timestamp, kèm danh tính đã xác thực (và chữ ký số cho giao dịch giá trị cao). Đừng nhầm với Denial of Service chỉ vì từ \"denies\".",
+        "en": "STRIDE stands for Spoofing, Tampering, Repudiation, Information disclosure, Denial of service and Elevation of privilege; each maps to a security property to protect. Repudiation maps to non-repudiation: you need evidence of who did what and when, via append-only, timestamped audit logs tied to authenticated identities (and digital signatures for high-value transactions). Do not confuse it with Denial of Service just because of the word \"denies\"."
+      }
+    },
+    {
+      "id": "security.secure_dev.006",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "secure_dev",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Hãy giải thích nguyên tắc least privilege và áp dụng cụ thể cho một web app gồm: tài khoản database, quyền IAM trên cloud, và container chạy app.",
+        "en": "Explain the principle of least privilege and apply it concretely to a web app's database account, cloud IAM permissions and the container running the app."
+      },
+      "keyPoints": [
+        {
+          "vi": "Mỗi thành phần chỉ có đúng quyền cần cho việc của nó, để khi bị chiếm thì thiệt hại nhỏ nhất",
+          "en": "Each component gets exactly the permissions its job needs, so a compromise causes minimal damage"
+        },
+        {
+          "vi": "DB: app dùng user chỉ có `SELECT/INSERT/UPDATE` trên bảng cần thiết, không phải owner hay superuser; migration dùng user riêng",
+          "en": "DB: the app user has only `SELECT/INSERT/UPDATE` on needed tables, not owner or superuser; migrations use a separate user"
+        },
+        {
+          "vi": "IAM: policy giới hạn action và resource cụ thể (một bucket), không `*`; dùng role tạm thời thay key dài hạn",
+          "en": "IAM: policies scoped to specific actions and resources (one bucket), no `*`; temporary roles instead of long-lived keys"
+        },
+        {
+          "vi": "Container: chạy user non-root, filesystem read-only, bỏ capability thừa, network policy hạn chế",
+          "en": "Containers: non-root user, read-only filesystem, dropped capabilities, restrictive network policies"
+        }
+      ],
+      "explanation": {
+        "vi": "Least privilege không ngăn được lỗ hổng nhưng quyết định hậu quả: SQL injection với user DB chỉ đọc bảng `products` khác xa với user là superuser có thể `DROP DATABASE` hay chạy `COPY ... PROGRAM`. Câu trả lời tốt đưa ví dụ cụ thể cho từng tầng và nhắc tới việc rà soát định kỳ, vì quyền thường bị \"nới thêm cho chạy được\" rồi không ai thu lại.",
+        "en": "Least privilege does not prevent vulnerabilities but decides their impact: SQL injection with a DB user that can only read `products` is very different from a superuser that can `DROP DATABASE` or run `COPY ... PROGRAM`. A good answer gives concrete examples per layer and mentions periodic reviews, since permissions often get \"loosened to make it work\" and never tightened again."
+      }
+    },
+    {
+      "id": "security.secure_dev.007",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "secure_dev",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Sau các vụ như backdoor trong xz-utils (2024) và worm Shai-Hulud lây qua package npm (2025), bạn được giao làm cứng chuỗi cung ứng phần mềm cho các dự án Node.js của công ty. Bạn sẽ làm gì?",
+        "en": "After incidents such as the xz-utils backdoor (2024) and the Shai-Hulud worm spreading through npm packages (2025), you are asked to harden the software supply chain for the company's Node.js projects. What would you do?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Commit lockfile, cài bằng `npm ci`, pin version; cân nhắc độ trễ trước khi nhận bản phát hành mới",
+          "en": "Commit lockfiles, install with `npm ci`, pin versions; consider a cooldown before adopting new releases"
+        },
+        {
+          "vi": "Hạn chế install script (`--ignore-scripts` hoặc allowlist), dùng registry nội bộ/proxy có kiểm duyệt",
+          "en": "Restrict install scripts (`--ignore-scripts` or an allowlist), use a vetted internal registry/proxy"
+        },
+        {
+          "vi": "CI dùng credential tạm thời, quyền tối thiểu; bật 2FA và trusted publishing khi phát hành package",
+          "en": "CI uses short-lived, least-privilege credentials; enable 2FA and trusted publishing when releasing packages"
+        },
+        {
+          "vi": "SCA liên tục, SBOM để biết mình đang dùng gì, kiểm tra provenance/chữ ký, và giảm số dependency",
+          "en": "Continuous SCA, an SBOM to know what you ship, provenance/signature checks, and fewer dependencies"
+        }
+      ],
+      "explanation": {
+        "vi": "Các vụ này cho thấy mối nguy không chỉ là CVE đã biết mà là code độc được phát hành bằng tài khoản maintainer hợp lệ, thường chạy qua `postinstall` để đánh cắp token trên máy dev và CI. Vì vậy cần kết hợp: cố định và kiểm soát cái gì được cài, giảm quyền của môi trường build để token bị lộ không lan rộng, và khả năng truy vết nhanh \"dự án nào đang dùng bản bị nhiễm\" nhờ SBOM. OWASP 2025 nâng nhóm này thành A03 Software Supply Chain Failures.",
+        "en": "These incidents show the threat is not just known CVEs but malicious code published with legitimate maintainer accounts, often running via `postinstall` to steal tokens from developer machines and CI. So combine: pin and control what gets installed, reduce build-environment privileges so leaked tokens do not spread, and quickly answer \"which projects use the infected version\" with SBOMs. OWASP 2025 elevates this to A03 Software Supply Chain Failures."
+      }
+    }
+  ]
+}

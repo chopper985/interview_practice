@@ -3257,6 +3257,890 @@
         "vi": "Ở quy mô nhiều team, vấn đề lớn nhất thường là ranh giới phụ thuộc chứ không phải một kỹ thuật tối ưu riêng lẻ. Tổ chức theo feature, lazy loading theo ranh giới đó và có luật kiểm tra tự động giúp hiệu năng không bị xói mòn dần. Câu trả lời senior nên nói tới trade-off như monorepo với micro-frontend, và cách đo, giữ ngân sách hiệu năng trong CI.",
         "en": "At multi-team scale the biggest problem is usually dependency boundaries rather than any single optimisation. Organising by feature, lazy loading along those boundaries and automated rules keep performance from eroding over time. A senior answer covers trade-offs such as monorepo vs micro-frontends and how to measure and enforce performance budgets in CI."
       }
+    },
+    {
+      "id": "angular.components.010",
+      "contentVersion": 1,
+      "trackId": "angular",
+      "topicId": "components",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn muốn gắn cùng hành vi tooltip và focus ring cho nhiều component (`ButtonComponent`, `ChipComponent`...) mà không dùng kế thừa và không bắt người dùng tự thêm directive vào từng thẻ. Cách nào phù hợp nhất?",
+        "en": "You want the same tooltip and focus-ring behaviour on many components (`ButtonComponent`, `ChipComponent`...) without inheritance and without making consumers add a directive to every tag. What fits best?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Tạo `BaseInteractiveComponent` chứa logic chung rồi cho từng component `extends` lớp đó",
+            "en": "Create a `BaseInteractiveComponent` with the shared logic and have every component `extends` it"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Khai báo `hostDirectives` trong `@Component`, liệt kê các `inputs`/`outputs` cần lộ ra",
+            "en": "Declare `hostDirectives` in `@Component`, listing the `inputs`/`outputs` to expose"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đăng ký directive trong `providers` của component để Angular tự áp lên thẻ host",
+            "en": "Register the directive in the component `providers` so Angular applies it to the host"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Dùng `@HostListener` copy sang từng component vì directive không thể áp lên component",
+            "en": "Copy `@HostListener`s into each component, since directives cannot be applied to components"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`hostDirectives` (directive composition API) áp các directive standalone lên phần tử host của component ngay trong khai báo, nên người dùng chỉ viết `<app-button>`. Input/output của directive mặc định bị ẩn; bạn chọn lộ ra bằng `inputs: ['tooltipText']`, có thể đổi tên. Cách này là composition nên tránh chuỗi kế thừa cứng nhắc, và mỗi directive vẫn được test riêng. `providers` chỉ đăng ký service cho DI, không áp directive lên template.",
+        "en": "`hostDirectives` (the directive composition API) applies standalone directives to the component host element right in its declaration, so consumers just write `<app-button>`. The directive inputs/outputs are hidden by default; you opt in with `inputs: ['tooltipText']`, optionally renaming them. It is composition, so you avoid rigid inheritance chains and each directive is still tested on its own. `providers` only registers services for DI; it does not apply directives to the template."
+      }
+    },
+    {
+      "id": "angular.components.011",
+      "contentVersion": 1,
+      "trackId": "angular",
+      "topicId": "components",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Công ty muốn xây design system Angular dùng chung cho 10 ứng dụng. Bạn thiết kế thư viện component (API, theming, accessibility, phát hành phiên bản) thế nào?",
+        "en": "The company wants a shared Angular design system for 10 applications. How would you design the component library (API, theming, accessibility, releases)?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Tách lớp headless (hành vi, a11y) và lớp giao diện; mở rộng bằng content projection, không thêm input vô hạn",
+          "en": "Separate a headless layer (behaviour, a11y) from the styled layer; extend via content projection, not endless inputs"
+        },
+        {
+          "vi": "Theming bằng CSS custom properties/design token; không phụ thuộc `ViewEncapsulation.None` hay `::ng-deep`",
+          "en": "Theme with CSS custom properties/design tokens; do not rely on `ViewEncapsulation.None` or `::ng-deep`"
+        },
+        {
+          "vi": "Accessibility là yêu cầu bắt buộc: bàn phím, ARIA, focus; dựa trên Angular CDK",
+          "en": "Accessibility is mandatory: keyboard, ARIA, focus; build on the Angular CDK"
+        },
+        {
+          "vi": "Component standalone, `OnPush`, signal input; tree-shakable và có entry point phụ",
+          "en": "Standalone, `OnPush`, signal-input components; tree-shakable with secondary entry points"
+        },
+        {
+          "vi": "Semver nghiêm ngặt, changelog, deprecation trước khi xoá, kèm schematic migration và Storybook/visual test",
+          "en": "Strict semver, changelog, deprecate before removing, ship migration schematics plus Storybook/visual tests"
+        }
+      ],
+      "explanation": {
+        "vi": "Thư viện dùng chung sống lâu hơn từng ứng dụng nên API phải ổn định và dễ mở rộng: tách phần hành vi/accessibility (headless, dựa trên CDK) khỏi phần giao diện, và cho tuỳ biến bằng content projection thay vì thêm input cho mọi trường hợp. Theming qua CSS custom properties/design token giúp mỗi app đổi thương hiệu mà không phá encapsulation. Component standalone, `OnPush` và secondary entry point giúp app chỉ kéo phần mình dùng. Về quy trình, dùng semver nghiêm ngặt, đánh dấu deprecated trước khi xoá, cung cấp `ng update` schematic, và chặn hồi quy bằng Storybook cùng visual/a11y test trong CI.",
+        "en": "A shared library outlives any single app, so its API must be stable and extensible: separate behaviour/accessibility (headless, built on the CDK) from visuals, and allow customisation through content projection instead of an input for every case. Theming through CSS custom properties/design tokens lets each app rebrand without breaking encapsulation. Standalone, `OnPush` components and secondary entry points mean apps only pull what they use. Process-wise, use strict semver, deprecate before removing, ship `ng update` schematics, and catch regressions with Storybook plus visual/a11y tests in CI."
+      }
+    },
+    {
+      "id": "angular.components.012",
+      "contentVersion": 1,
+      "trackId": "angular",
+      "topicId": "components",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Ở chế độ development, trang sau báo lỗi `NG0100: ExpressionChangedAfterItHasBeenCheckedError`. Nguyên nhân là gì?",
+        "en": "In development mode the page below throws `NG0100: ExpressionChangedAfterItHasBeenCheckedError`. What is the cause?"
+      },
+      "code": {
+        "language": "typescript",
+        "source": "@Component({\n  selector: 'app-order-page',\n  imports: [OrderSummaryComponent],\n  template: `\n    <h2>{{ title }}</h2>\n    <app-order-summary #summary />\n  `,\n})\nexport class OrderPageComponent implements AfterViewInit {\n  @ViewChild('summary') summary!: OrderSummaryComponent;\n  title = 'Order';\n\n  ngAfterViewInit() {\n    this.title = `Order (${this.summary.itemCount} items)`;\n  }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`@ViewChild` trỏ tới component phải thêm `read: ElementRef` thì mới đọc được `itemCount`",
+            "en": "`@ViewChild` on a component needs `read: ElementRef` before `itemCount` can be read"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Compiler không cho dùng template literal bên trong lifecycle hook của component",
+            "en": "The compiler does not allow template literals inside a component lifecycle hook"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`ngAfterViewInit` chạy trước khi `OrderSummaryComponent` được tạo nên `summary` là `undefined`",
+            "en": "`ngAfterViewInit` runs before `OrderSummaryComponent` exists, so `summary` is `undefined`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`title` bị đổi sau khi binding đã được kiểm tra trong cùng lượt change detection",
+            "en": "`title` changes after its binding was checked in the same change detection pass"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Angular kiểm tra view cha (gồm `{{ title }}`) trước, sau đó mới gọi `ngAfterViewInit`. Gán lại `title` ở đây làm giá trị khác với lần vừa render, nên ở dev mode lượt kiểm tra thứ hai phát hiện và ném `NG0100`; ở production lỗi không hiện nhưng UI có thể hiển thị giá trị cũ. Cách sửa đúng là để dữ liệu chảy một chiều: tính `title` từ cùng nguồn dữ liệu mà con dùng (service, signal `computed`) hoặc nhận qua `output()`, thay vì đọc ngược từ view con. Query `summary` đã có giá trị trong `ngAfterViewInit` nên không phải `undefined`.",
+        "en": "Angular checks the parent view (including `{{ title }}`) first and only then calls `ngAfterViewInit`. Reassigning `title` there makes it differ from what was just rendered, so in dev mode the verification pass detects it and throws `NG0100`; in production there is no error but the UI may show a stale value. The proper fix is one-way data flow: derive `title` from the same source the child uses (a service, a `computed` signal) or receive it via an `output()`, instead of reading back from the child view. The `summary` query is already set in `ngAfterViewInit`, so it is not `undefined`."
+      }
+    },
+    {
+      "id": "angular.di.010",
+      "contentVersion": 1,
+      "trackId": "angular",
+      "topicId": "di",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Code cũ inject `ConsoleLogger`, code mới inject token trừu tượng `AppLogger`. Bạn muốn cả hai nhận **cùng một instance** (dùng chung bộ đếm log). Provider nào đúng?",
+        "en": "Legacy code injects `ConsoleLogger`, new code injects the abstract token `AppLogger`. You want both to get **the same instance** (sharing a log counter). Which provider is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`{ provide: AppLogger, useExisting: ConsoleLogger }`",
+            "en": "`{ provide: AppLogger, useExisting: ConsoleLogger }`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`{ provide: AppLogger, useClass: ConsoleLogger }`",
+            "en": "`{ provide: AppLogger, useClass: ConsoleLogger }`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`{ provide: AppLogger, useValue: new ConsoleLogger() }` đặt cạnh `ConsoleLogger` trong `providers`",
+            "en": "`{ provide: AppLogger, useValue: new ConsoleLogger() }` next to `ConsoleLogger` in `providers`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`{ provide: AppLogger, useFactory: () => new ConsoleLogger() }` để Angular tự cache theo class",
+            "en": "`{ provide: AppLogger, useFactory: () => new ConsoleLogger() }` so Angular caches it per class"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`useExisting` tạo một alias: khi ai đó xin `AppLogger`, injector trả về đúng instance đang được cung cấp cho token `ConsoleLogger`. `useClass` bảo injector tạo một instance **mới** của `ConsoleLogger` riêng cho token `AppLogger`, nên có hai bộ đếm. `useValue` hay `useFactory` với `new` cũng tạo object khác với instance mà token `ConsoleLogger` trả về. Mẫu alias này hay dùng khi chuyển dần code cũ sang token trừu tượng.",
+        "en": "`useExisting` creates an alias: when someone asks for `AppLogger`, the injector returns exactly the instance provided for the `ConsoleLogger` token. `useClass` tells the injector to create a **new** `ConsoleLogger` instance just for `AppLogger`, giving two counters. `useValue` or a `useFactory` with `new` also produce an object different from the one the `ConsoleLogger` token returns. This alias pattern is common when gradually migrating legacy code to an abstract token."
+      }
+    },
+    {
+      "id": "angular.di.011",
+      "contentVersion": 1,
+      "trackId": "angular",
+      "topicId": "di",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "DevOps yêu cầu \"build một lần, deploy nhiều môi trường\": cùng một bundle chạy ở staging và production với `apiUrl` khác nhau. Cách cấu hình nào đáp ứng?",
+        "en": "DevOps requires \"build once, deploy many\": the same bundle runs in staging and production with different `apiUrl`s. Which configuration approach satisfies this?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Tạo `environment.staging.ts` và `environment.prod.ts`, chọn bằng `fileReplacements` trong `angular.json`",
+            "en": "Create `environment.staging.ts` and `environment.prod.ts`, selected via `fileReplacements` in `angular.json`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Đọc `process.env.API_URL` trong service vì server đã đặt biến môi trường lúc deploy",
+            "en": "Read `process.env.API_URL` in a service, since the server sets environment variables at deploy time"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Mỗi môi trường phục vụ `/config.json`, tải trước khi bootstrap rồi cung cấp qua `InjectionToken`",
+            "en": "Each environment serves a `/config.json`, loaded before bootstrap and provided via an `InjectionToken`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Cho interceptor tự đoán `apiUrl` từ `window.location.hostname` bằng một bảng `if/else`",
+            "en": "Let an interceptor guess `apiUrl` from `window.location.hostname` with an `if/else` table"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`fileReplacements` thay file lúc build, nên mỗi môi trường cần một bundle riêng, trái với yêu cầu. Trong trình duyệt không có `process.env`; biến môi trường của server không tự lọt vào JavaScript phía client. Cách chuẩn là mỗi môi trường phục vụ một `config.json` khác nhau, app tải nó trước khi bootstrap (`fetch` rồi `bootstrapApplication` với `{ provide: APP_CONFIG, useValue }`) hoặc trong `provideAppInitializer`, rồi mọi service inject token này. Đoán theo hostname gắn cứng danh sách môi trường vào code và phải build lại khi thêm môi trường.",
+        "en": "`fileReplacements` swaps files at build time, so every environment needs its own bundle, which breaks the requirement. There is no `process.env` in the browser; server environment variables do not leak into client JavaScript. The standard approach is for each environment to serve its own `config.json`, which the app loads before bootstrapping (`fetch`, then `bootstrapApplication` with `{ provide: APP_CONFIG, useValue }`) or in `provideAppInitializer`, and every service injects that token. Guessing from the hostname hard-codes the environment list and needs a rebuild whenever one is added."
+      }
+    },
+    {
+      "id": "angular.di.012",
+      "contentVersion": 1,
+      "trackId": "angular",
+      "topicId": "di",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "`CheckoutService` inject `HttpClient`, `PaymentGateway` và `Router`. Bạn thiết kế và viết unit test cho nó thế nào để test nhanh, không gọi mạng thật?",
+        "en": "`CheckoutService` injects `HttpClient`, `PaymentGateway` and `Router`. How would you design and unit-test it so tests are fast and never hit the real network?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Phụ thuộc vào abstraction/`InjectionToken` cho dịch vụ bên ngoài như `PaymentGateway`",
+          "en": "Depend on abstractions/`InjectionToken`s for external services such as `PaymentGateway`"
+        },
+        {
+          "vi": "Trong `TestBed` thay bằng fake qua `{ provide: PaymentGateway, useValue: fake }`",
+          "en": "In `TestBed` swap in fakes via `{ provide: PaymentGateway, useValue: fake }`"
+        },
+        {
+          "vi": "HTTP: `provideHttpClient()` + `provideHttpClientTesting()`, kiểm tra bằng `HttpTestingController` và `verify()`",
+          "en": "HTTP: `provideHttpClient()` + `provideHttpClientTesting()`, assert with `HttpTestingController` and `verify()`"
+        },
+        {
+          "vi": "Code dùng `inject()` ngoài constructor thì bọc bằng `TestBed.runInInjectionContext`",
+          "en": "For code calling `inject()` outside a constructor, wrap it in `TestBed.runInInjectionContext`"
+        },
+        {
+          "vi": "Test hành vi qua API công khai, không spy vào chi tiết nội bộ",
+          "en": "Test behaviour through the public API, not by spying on internals"
+        }
+      ],
+      "explanation": {
+        "vi": "DI là điểm nối để thay thế phụ thuộc trong test, nên hãy để service phụ thuộc vào abstraction (abstract class hoặc `InjectionToken`) thay vì tự `new` hay gọi SDK toàn cục. Trong `TestBed.configureTestingModule`, cung cấp fake bằng `useValue`/`useClass`; với HTTP dùng `provideHttpClientTesting()` để `HttpTestingController` bắt request, trả dữ liệu giả bằng `flush()` và kiểm tra không còn request thừa bằng `verify()`. Hàm dùng `inject()` ngoài constructor (guard, resolver dạng function) được test qua `TestBed.runInInjectionContext`. Kiểm tra kết quả quan sát được (giá trị trả về, request gửi đi, điều hướng) thay vì chi tiết cài đặt giúp test không vỡ khi refactor.",
+        "en": "DI is the seam for swapping dependencies in tests, so make the service depend on abstractions (an abstract class or `InjectionToken`) instead of calling `new` or global SDKs. In `TestBed.configureTestingModule`, provide fakes with `useValue`/`useClass`; for HTTP use `provideHttpClientTesting()` so `HttpTestingController` captures requests, answers them with `flush()` and checks for leftovers with `verify()`. Functions that call `inject()` outside a constructor (functional guards, resolvers) are tested via `TestBed.runInInjectionContext`. Asserting observable outcomes (return values, requests sent, navigation) rather than implementation details keeps tests stable during refactors."
+      }
+    },
+    {
+      "id": "angular.signals.010",
+      "contentVersion": 1,
+      "trackId": "angular",
+      "topicId": "signals",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một dropdown có `options` là input signal. Khi danh sách `options` đổi, ô đang chọn phải về phần tử đầu, nhưng người dùng vẫn chọn tay được. Cách nào gọn và đúng nhất?",
+        "en": "A dropdown has `options` as an input signal. When the `options` list changes, the selection must reset to the first item, but the user can still pick manually. What is the cleanest correct approach?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`selected = computed(() => this.options()[0])` rồi gọi `selected.set(item)` khi người dùng chọn",
+            "en": "`selected = computed(() => this.options()[0])`, then call `selected.set(item)` when the user picks"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Dùng `effect()` theo dõi `options` và gọi `selected.set(...)` bên trong",
+            "en": "Use an `effect()` that watches `options` and calls `selected.set(...)` inside"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Dùng `ngOnChanges` để gán lại và chuyển component sang `ChangeDetectionStrategy.Default`",
+            "en": "Reassign it in `ngOnChanges` and switch the component to `ChangeDetectionStrategy.Default`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`selected = linkedSignal(() => this.options()[0])`: ghi được và tự tính lại khi `options` đổi",
+            "en": "`selected = linkedSignal(() => this.options()[0])`: writable and recomputed when `options` changes"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`linkedSignal` là signal ghi được nhưng giá trị bị \"reset\" theo một nguồn: mỗi khi `options` đổi, nó tính lại từ hàm, còn giữa các lần đó bạn vẫn `set`/`update` được. Dạng object `{ source, computation: (opts, prev) => ... }` còn cho giữ lựa chọn cũ nếu nó vẫn có trong danh sách mới. `computed` là chỉ đọc nên không có `set`. Dùng `effect()` để đồng bộ signal này sang signal khác vẫn chạy được nhưng là anti-pattern: thêm một lượt cập nhật trễ và luồng dữ liệu khó theo dõi.",
+        "en": "`linkedSignal` is a writable signal whose value \"resets\" from a source: whenever `options` changes it recomputes from the function, and in between you can still `set`/`update` it. The object form `{ source, computation: (opts, prev) => ... }` even lets you keep the previous choice if it is still in the new list. `computed` is read-only, so it has no `set`. Using an `effect()` to sync one signal into another works but is an anti-pattern: it adds a delayed extra update and makes data flow harder to follow."
+      }
+    },
+    {
+      "id": "angular.signals.011",
+      "contentVersion": 1,
+      "trackId": "angular",
+      "topicId": "signals",
+      "level": "senior",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Đoạn code sau in ra gì, theo thứ tự?",
+        "en": "What does the following code print, in order?"
+      },
+      "code": {
+        "language": "typescript",
+        "source": "import { signal, computed } from '@angular/core';\n\nconst price = signal(10);\nconst tax = computed(() => price() * 0.1);\nconst total = computed(() => {\n  console.log('total');\n  return price() + tax();\n});\n\nconsole.log(total());\nprice.set(20);\nprice.set(30);\nconsole.log(total());\nprice.set(30);\nconsole.log(total());"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`total`, `11`, `total`, `33`, `33`",
+            "en": "`total`, `11`, `total`, `33`, `33`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`total`, `11`, `total`, `total`, `33`, `total`, `33`",
+            "en": "`total`, `11`, `total`, `total`, `33`, `total`, `33`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`total`, `11`, `total`, `33`, `total`, `33`",
+            "en": "`total`, `11`, `total`, `33`, `total`, `33`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`total`, `11`, `total`, `total`, `33`, `33`",
+            "en": "`total`, `11`, `total`, `total`, `33`, `33`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Signal dùng mô hình push-pull: `set` chỉ đánh dấu các `computed` phụ thuộc là \"có thể bẩn\", còn việc tính lại chỉ xảy ra khi có ai đọc (lazy). Hai lần `set(20)` rồi `set(30)` không đọc gì ở giữa nên `total` chỉ tính lại một lần khi được đọc, ra `30 + 3 = 33`. Lần `set(30)` cuối cùng giữ nguyên giá trị theo `Object.is` nên không làm gì bẩn và `total` trả cache. Dù `total` phụ thuộc `price` qua hai đường (trực tiếp và qua `tax`), nó vẫn tính một lần với giá trị nhất quán, không bị glitch.",
+        "en": "Signals use a push-pull model: `set` only marks dependent `computed`s as \"maybe dirty\", and recomputation happens only when someone reads them (lazy). `set(20)` then `set(30)` with no read in between means `total` recomputes once when read, giving `30 + 3 = 33`. The final `set(30)` keeps the same value by `Object.is`, so nothing is dirtied and `total` returns its cache. Even though `total` depends on `price` along two paths (directly and via `tax`), it computes once with consistent values, without glitches."
+      }
+    },
+    {
+      "id": "angular.signals.012",
+      "contentVersion": 1,
+      "trackId": "angular",
+      "topicId": "signals",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Thiết kế một store giỏ hàng bằng signal trong service (`CartStore`) cho nhiều component dùng chung. Bạn tổ chức state, cập nhật và side effect thế nào?",
+        "en": "Design a signal-based cart store in a service (`CartStore`) shared by many components. How do you organise state, updates and side effects?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Signal ghi được để `private`, chỉ lộ ra bằng `asReadonly()`",
+          "en": "Keep writable signals `private` and expose them only via `asReadonly()`"
+        },
+        {
+          "vi": "Thay đổi qua method có tên nghiệp vụ (`addItem`, `remove`), luôn `update` bất biến",
+          "en": "Change state via domain-named methods (`addItem`, `remove`), always updating immutably"
+        },
+        {
+          "vi": "Dữ liệu dẫn xuất (tổng tiền, số lượng) bằng `computed`, không lưu trùng",
+          "en": "Derived data (total, count) as `computed`, never stored twice"
+        },
+        {
+          "vi": "`effect` chỉ cho side effect ra ngoài như lưu `localStorage`, không dùng để đồng bộ state",
+          "en": "`effect` only for outward side effects such as saving to `localStorage`, not to sync state"
+        },
+        {
+          "vi": "Gọi API async bằng `rxMethod`/RxJS hoặc `resource`; app lớn cân nhắc NgRx SignalStore",
+          "en": "Handle async API calls with RxJS/`rxMethod` or `resource`; consider NgRx SignalStore for big apps"
+        }
+      ],
+      "explanation": {
+        "vi": "Store tốt giữ một nguồn sự thật: `items` là signal `private` và component chỉ thấy bản `asReadonly()`, nên mọi thay đổi phải đi qua method như `addItem()` để dễ tìm và test. Cập nhật luôn tạo mảng/object mới vì signal so sánh bằng `Object.is`. Tổng tiền và số lượng là `computed`, tự memo và không bao giờ lệch với `items`. `effect` chỉ nên đẩy state ra ngoài (lưu `localStorage`, log); các tác vụ async như gọi API thì dùng RxJS, `resource()` hoặc `rxMethod` của NgRx SignalStore khi app lớn cần chuẩn hoá.",
+        "en": "A good store keeps a single source of truth: `items` is a `private` signal and components only see its `asReadonly()` view, so every change goes through methods like `addItem()`, which are easy to find and test. Updates always create new arrays/objects because signals compare with `Object.is`. Total and count are `computed`, memoised and never out of sync with `items`. `effect` should only push state outward (saving to `localStorage`, logging); async work such as API calls belongs in RxJS, `resource()` or NgRx SignalStore `rxMethod` when a large app needs a standard."
+      }
+    },
+    {
+      "id": "angular.rxjs.010",
+      "contentVersion": 1,
+      "trackId": "angular",
+      "topicId": "rxjs",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Ô tìm kiếm chạy tốt, nhưng sau lần đầu API trả lỗi 500 thì gõ thêm gì cũng không gửi request nữa. Lỗi nằm ở đâu?",
+        "en": "The search box works, but after the API returns a 500 once, typing no longer sends any request. Where is the bug?"
+      },
+      "code": {
+        "language": "typescript",
+        "source": "results$ = this.query.valueChanges.pipe(\n  debounceTime(300),\n  distinctUntilChanged(),\n  switchMap(q => this.api.search(q)),\n  catchError(() => of([])),\n);"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`debounceTime` phải đặt sau `switchMap`, nếu không request bị huỷ khi có lỗi",
+            "en": "`debounceTime` must come after `switchMap`, otherwise requests are cancelled on error"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`switchMap` tự huỷ subscription khi gặp lỗi HTTP, cần đổi sang `mergeMap`",
+            "en": "`switchMap` unsubscribes itself on an HTTP error; switch to `mergeMap`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`catchError` ở chuỗi ngoài thay stream bằng `of([])` đã complete; phải đặt `catchError` trong Observable con của `switchMap`",
+            "en": "The outer `catchError` replaces the stream with an already-completed `of([])`; put `catchError` inside the `switchMap` inner Observable"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`valueChanges` của `FormControl` tự complete khi `async` pipe nhận lỗi",
+            "en": "The `FormControl` `valueChanges` completes itself when the `async` pipe receives an error"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Lỗi từ request lan ra chuỗi ngoài; `catchError` ở đó thay toàn bộ stream bằng `of([])`, phát `[]` rồi complete, nên subscription với `valueChanges` cũng kết thúc và các lần gõ sau bị bỏ qua. Đặt `catchError` bên trong hàm của `switchMap` (`this.api.search(q).pipe(catchError(() => of([])))`) thì chỉ request lỗi được thay thế, còn stream tìm kiếm vẫn sống. Đổi sang `mergeMap` không giải quyết vấn đề, lại mất khả năng huỷ request cũ.",
+        "en": "The request error propagates to the outer chain; the `catchError` there replaces the whole stream with `of([])`, which emits `[]` and completes, so the subscription to `valueChanges` ends and later keystrokes are ignored. Putting `catchError` inside the `switchMap` projection (`this.api.search(q).pipe(catchError(() => of([])))`) replaces only the failed request while the search stream stays alive. Switching to `mergeMap` does not fix it and loses cancellation of stale requests."
+      }
+    },
+    {
+      "id": "angular.rxjs.011",
+      "contentVersion": 1,
+      "trackId": "angular",
+      "topicId": "rxjs",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Dashboard giao dịch nhận giá real-time qua WebSocket, nhiều widget cùng dùng một kênh. Bạn thiết kế lớp stream RxJS thế nào để ổn định khi mạng chập chờn và không rò rỉ kết nối?",
+        "en": "A trading dashboard receives real-time prices over WebSocket, and many widgets share one channel. How would you design the RxJS stream layer to stay robust on flaky networks without leaking connections?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Một kết nối dùng chung: `webSocket()` + `share()`/`shareReplay({ bufferSize: 1, refCount: true })`",
+          "en": "One shared connection: `webSocket()` + `share()`/`shareReplay({ bufferSize: 1, refCount: true })`"
+        },
+        {
+          "vi": "Reconnect bằng `retry({ delay })` với exponential backoff và jitter, có giới hạn",
+          "en": "Reconnect with `retry({ delay })` using capped exponential backoff with jitter"
+        },
+        {
+          "vi": "Multiplex theo topic (`multiplex`), subscribe lại các topic sau khi kết nối lại",
+          "en": "Multiplex per topic (`multiplex`) and re-subscribe topics after reconnecting"
+        },
+        {
+          "vi": "Kiểm soát tốc độ cập nhật: `auditTime`/`sampleTime`, gom theo frame trước khi tới UI",
+          "en": "Throttle updates: `auditTime`/`sampleTime`, batch per frame before the UI"
+        },
+        {
+          "vi": "Đóng kết nối khi không còn subscriber, theo dõi trạng thái kết nối và heartbeat",
+          "en": "Close the socket when no subscribers remain; expose connection status and heartbeats"
+        }
+      ],
+      "explanation": {
+        "vi": "Mỗi widget tự mở socket sẽ nhân số kết nối, nên service nên tạo một `webSocket()` và chia sẻ bằng `share()` (hoặc `shareReplay` với `refCount: true` để giữ giá mới nhất và tự đóng khi không còn ai nghe). Khi mất mạng, `retry({ delay })` với backoff tăng dần và jitter giúp không dội server cùng lúc; sau khi nối lại cần gửi lại các lệnh subscribe topic, việc mà `multiplex` hỗ trợ. Giá có thể đến hàng trăm lần mỗi giây, nên hãy giảm tần suất bằng `auditTime` hoặc gom theo frame trước khi đẩy vào signal/UI. Cuối cùng, lộ trạng thái kết nối và heartbeat để UI báo \"dữ liệu cũ\" thay vì im lặng hiển thị giá sai.",
+        "en": "If every widget opens its own socket, connections multiply, so a service should create one `webSocket()` and share it with `share()` (or `shareReplay` with `refCount: true` to keep the latest price and close automatically when nobody listens). On network loss, `retry({ delay })` with growing backoff and jitter avoids hammering the server all at once; after reconnecting you must resend topic subscriptions, which `multiplex` helps with. Prices may arrive hundreds of times per second, so reduce the rate with `auditTime` or per-frame batching before pushing into signals/UI. Finally, expose connection status and heartbeats so the UI can flag \"stale data\" instead of silently showing wrong prices."
+      }
+    },
+    {
+      "id": "angular.rxjs.012",
+      "contentVersion": 1,
+      "trackId": "angular",
+      "topicId": "rxjs",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Đoạn code sau in ra gì, theo thứ tự?",
+        "en": "What does the following code print, in order?"
+      },
+      "code": {
+        "language": "typescript",
+        "source": "import { BehaviorSubject, Subject, combineLatest, forkJoin } from 'rxjs';\n\nconst user$ = new BehaviorSubject('an');\nconst theme$ = new Subject<string>();\n\ncombineLatest([user$, theme$]).subscribe(v => console.log('combine', v.join('-')));\nforkJoin([user$, theme$]).subscribe(v => console.log('fork', v.join('-')));\n\ntheme$.next('dark');\nuser$.next('binh');\ntheme$.next('light');\ntheme$.complete();"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`combine an-dark`, `combine binh-dark`, `combine binh-light`, `fork binh-light`",
+            "en": "`combine an-dark`, `combine binh-dark`, `combine binh-light`, `fork binh-light`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`combine an-dark`, `combine binh-dark`, `combine binh-light`",
+            "en": "`combine an-dark`, `combine binh-dark`, `combine binh-light`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`combine an-dark`, `combine binh-light`, `fork binh-light`",
+            "en": "`combine an-dark`, `combine binh-light`, `fork binh-light`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`combine binh-light`, `fork binh-light`",
+            "en": "`combine binh-light`, `fork binh-light`"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`combineLatest` chờ mỗi nguồn phát ít nhất một lần rồi phát tổ hợp mới nhất mỗi khi bất kỳ nguồn nào phát: `an-dark`, `binh-dark`, `binh-light`. `forkJoin` chỉ phát một lần khi **tất cả** nguồn complete; `theme$` complete nhưng `BehaviorSubject` `user$` thì không, nên `fork` không bao giờ được in. Đây là lỗi hay gặp khi dùng `forkJoin` với store hoặc `valueChanges`; với các nguồn sống lâu hãy dùng `combineLatest`, hoặc thêm `take(1)` nếu chỉ cần giá trị hiện tại.",
+        "en": "`combineLatest` waits until every source has emitted once, then emits the latest combination whenever any source emits: `an-dark`, `binh-dark`, `binh-light`. `forkJoin` emits once, only when **all** sources complete; `theme$` completes but the `BehaviorSubject` `user$` never does, so `fork` is never printed. This is a common bug when using `forkJoin` with stores or `valueChanges`; for long-lived sources use `combineLatest`, or add `take(1)` if you only need the current value."
+      }
+    },
+    {
+      "id": "angular.forms.010",
+      "contentVersion": 1,
+      "trackId": "angular",
+      "topicId": "forms",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Async validator `usernameTaken` gọi API kiểm tra trùng tên, nhưng Network tab cho thấy mỗi phím gõ là một request. Cách cải thiện nào đúng?",
+        "en": "The async validator `usernameTaken` calls an API to check for duplicates, but the Network tab shows a request per keystroke. Which improvement is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Trả về `timer(400).pipe(switchMap(() => api.check(value)))`: Angular huỷ lần kiểm tra trước khi giá trị đổi; thêm `updateOn: 'blur'` nếu hợp",
+            "en": "Return `timer(400).pipe(switchMap(() => api.check(value)))`: Angular cancels the previous check when the value changes; add `updateOn: 'blur'` if suitable"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Bọc validator bằng `debounceTime(400)` trên `valueChanges` bên trong validator",
+            "en": "Wrap the validator with `debounceTime(400)` on `valueChanges` inside the validator"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chuyển sang validator đồng bộ dùng `XMLHttpRequest` chế độ đồng bộ",
+            "en": "Turn it into a sync validator using synchronous `XMLHttpRequest`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đặt async validator vào `FormGroup` cha để nó chỉ chạy một lần khi submit",
+            "en": "Put the async validator on the parent `FormGroup` so it runs once on submit"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Mỗi khi giá trị đổi, Angular unsubscribe Observable của lần async validation trước rồi gọi validator mới. Vì vậy trả về `timer(400).pipe(switchMap(...))` hoạt động như debounce: các lần gõ nhanh bị huỷ trước khi timer kết thúc nên không gửi request. Async validator cũng chỉ chạy khi các validator đồng bộ đã pass, nên thêm `Validators.minLength` giúp lọc bớt; `updateOn: 'blur'` thì giảm hẳn số lần kiểm tra. Đặt `debounceTime` lên `valueChanges` bên trong validator không có tác dụng vì validator được gọi mới cho mỗi giá trị; XHR đồng bộ làm treo UI.",
+        "en": "Whenever the value changes, Angular unsubscribes from the previous async validation Observable and calls the validator again. So returning `timer(400).pipe(switchMap(...))` behaves like a debounce: fast keystrokes are cancelled before the timer fires, so no request is sent. Async validators also run only once the sync validators pass, so adding `Validators.minLength` filters more; `updateOn: 'blur'` cuts checks drastically. Putting `debounceTime` on `valueChanges` inside the validator does nothing because the validator is called afresh for each value; synchronous XHR freezes the UI."
+      }
+    },
+    {
+      "id": "angular.forms.011",
+      "contentVersion": 1,
+      "trackId": "angular",
+      "topicId": "forms",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Màn hình khai báo hồ sơ bảo hiểm có các trường do backend trả về dạng cấu hình (loại input, bắt buộc, điều kiện hiện/ẩn) và danh sách người phụ thuộc thêm/xoá được. Bạn xây form động này thế nào?",
+        "en": "An insurance claim screen has fields defined by backend configuration (input type, required, show/hide conditions) plus a list of dependants that can be added/removed. How would you build this dynamic form?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Map cấu hình sang `FormGroup`/`FormControl` bằng một factory, validator lấy từ registry theo tên",
+          "en": "Map the config to `FormGroup`/`FormControl` with a factory; resolve validators from a registry by name"
+        },
+        {
+          "vi": "Danh sách động bằng `FormArray` (`push`/`removeAt`), `@for` có `track` theo id ổn định",
+          "en": "Dynamic lists with `FormArray` (`push`/`removeAt`), `@for` tracked by a stable id"
+        },
+        {
+          "vi": "Trường ẩn theo điều kiện thì `disable()` để bỏ khỏi validation và `value`",
+          "en": "Conditionally hidden fields are `disable()`d so they leave validation and `value`"
+        },
+        {
+          "vi": "Typed forms: `FormRecord`/`FormArray<FormGroup<...>>` thay vì `any`",
+          "en": "Typed forms: `FormRecord`/`FormArray<FormGroup<...>>` instead of `any`"
+        },
+        {
+          "vi": "Component render theo loại trường, có fallback; server vẫn validate lại",
+          "en": "A renderer component per field type with a fallback; the server still re-validates"
+        }
+      ],
+      "explanation": {
+        "vi": "Form động nên tách cấu hình khỏi UI: một factory đọc cấu hình rồi tạo `FormControl` với validator tra từ registry (`required`, `pattern`, validator nghiệp vụ), còn template chỉ lặp qua cấu hình và chọn component render theo `type`. Danh sách người phụ thuộc là `FormArray<FormGroup<...>>`, thêm/xoá bằng `push`/`removeAt` và render bằng `@for` với `track` theo id để không mất trạng thái nhập. Trường bị ẩn theo điều kiện nên `disable()` thay vì chỉ ẩn bằng CSS, để không chặn validation và không lọt vào `value`. Dùng typed forms (`FormRecord` cho key động) giúp bắt lỗi lúc compile, và server vẫn phải validate lại vì cấu hình phía client có thể bị sửa.",
+        "en": "A dynamic form should separate configuration from UI: a factory reads the config and builds `FormControl`s with validators looked up from a registry (`required`, `pattern`, business validators), while the template just loops over the config and picks a renderer component by `type`. The dependants list is a `FormArray<FormGroup<...>>`, changed with `push`/`removeAt` and rendered with `@for` tracked by id so typed input is not lost. Conditionally hidden fields should be `disable()`d rather than hidden with CSS, so they do not block validation or leak into `value`. Typed forms (`FormRecord` for dynamic keys) catch mistakes at compile time, and the server must still re-validate because client-side config can be tampered with."
+      }
+    },
+    {
+      "id": "angular.routing.010",
+      "contentVersion": 1,
+      "trackId": "angular",
+      "topicId": "routing",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Người dùng đang sửa đơn hàng ở `EditOrderComponent` lỡ bấm menu sang trang khác và mất hết dữ liệu chưa lưu. Cách xử lý nào đầy đủ nhất?",
+        "en": "A user editing an order in `EditOrderComponent` accidentally clicks a menu link and loses all unsaved data. What is the most complete fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thêm `canActivate` vào mọi route khác để kiểm tra form của trang trước còn dirty hay không",
+            "en": "Add `canActivate` to every other route to check whether the previous page form is still dirty"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Lưu form vào `sessionStorage` trong `ngOnDestroy` là đủ, không cần hỏi người dùng",
+            "en": "Saving the form to `sessionStorage` in `ngOnDestroy` is enough; no need to ask the user"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`CanDeactivateFn<EditOrderComponent>` hỏi xác nhận khi `form.dirty`, kèm `beforeunload` cho lúc reload/đóng tab",
+            "en": "A `CanDeactivateFn<EditOrderComponent>` that confirms when `form.dirty`, plus `beforeunload` for reloads/closing the tab"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đặt `onSameUrlNavigation: 'reload'` để router giữ lại component",
+            "en": "Set `onSameUrlNavigation: 'reload'` so the router keeps the component"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`canDeactivate` chạy khi rời khỏi route hiện tại và nhận chính instance component, nên guard có thể đọc `component.form.dirty` rồi trả `true`/`false` hoặc một Observable/Promise từ dialog xác nhận. Guard chỉ bắt điều hướng trong app; reload, đóng tab hay gõ URL mới cần lắng nghe `beforeunload`. Dùng `canActivate` ở mọi route khác vừa rải logic khắp nơi vừa không biết trạng thái trang trước. `onSameUrlNavigation` chỉ ảnh hưởng điều hướng tới đúng URL hiện tại.",
+        "en": "`canDeactivate` runs when leaving the current route and receives the component instance, so the guard can read `component.form.dirty` and return `true`/`false` or an Observable/Promise from a confirm dialog. The guard only catches in-app navigation; reloads, closing the tab or typing a new URL need a `beforeunload` listener. Adding `canActivate` to every other route scatters the logic and still cannot see the previous page state. `onSameUrlNavigation` only affects navigating to the current URL."
+      }
+    },
+    {
+      "id": "angular.routing.011",
+      "contentVersion": 1,
+      "trackId": "angular",
+      "topicId": "routing",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Năm team cùng phát triển một portal Angular và muốn deploy độc lập. Có người đề xuất micro-frontend (Module Federation/Native Federation). Bạn đánh giá và quyết định thế nào?",
+        "en": "Five teams build one Angular portal and want independent deployments. Someone proposes micro-frontends (Module Federation/Native Federation). How do you evaluate and decide?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Xác định nhu cầu thật: deploy độc lập, nhịp release khác nhau hay chỉ là tách code",
+          "en": "Identify the real need: independent deploys, different release cadences, or just code separation"
+        },
+        {
+          "vi": "Phương án nhẹ trước: monorepo (Nx) + lazy route theo domain + module boundary lint",
+          "en": "Try the lighter option first: a monorepo (Nx) + per-domain lazy routes + module-boundary lint"
+        },
+        {
+          "vi": "Chi phí của federation: đồng bộ phiên bản Angular/shared dep, singleton, độ phức tạp build và test tích hợp",
+          "en": "Federation costs: aligning Angular/shared dependency versions, singletons, build complexity and integration testing"
+        },
+        {
+          "vi": "Nếu chọn: shell sở hữu routing/auth/design system, remote nạp qua `loadChildren` lúc runtime",
+          "en": "If chosen: the shell owns routing/auth/design system; remotes load via `loadChildren` at runtime"
+        },
+        {
+          "vi": "Hợp đồng rõ giữa shell và remote, có fallback khi remote lỗi, ghi lại bằng ADR",
+          "en": "Clear shell-remote contracts, a fallback when a remote fails, recorded in an ADR"
+        }
+      ],
+      "explanation": {
+        "vi": "Micro-frontend giải quyết bài toán tổ chức (team deploy độc lập) chứ không phải bài toán kỹ thuật, nên trước hết cần xác định team có thực sự cần release tách rời hay chỉ cần ranh giới code rõ. Phần lớn trường hợp, monorepo Nx với lazy route theo domain và lint ranh giới module là đủ, rẻ hơn nhiều. Federation đòi hỏi đồng bộ phiên bản Angular và các dependency dùng chung, giữ singleton (router, store), build/CI phức tạp hơn và cần test tích hợp giữa các phiên bản. Nếu chọn, shell nên sở hữu routing, auth và design system, remote được nạp bằng `loadChildren` lúc runtime, có hợp đồng giao tiếp rõ, fallback khi remote lỗi, và quyết định được ghi thành ADR.",
+        "en": "Micro-frontends solve an organisational problem (teams deploying independently), not a technical one, so first establish whether teams truly need separate releases or just clear code boundaries. In most cases an Nx monorepo with per-domain lazy routes and module-boundary lint is enough and far cheaper. Federation requires aligning Angular and shared dependency versions, keeping singletons (router, store), more complex build/CI and integration tests across versions. If you choose it, the shell should own routing, auth and the design system, remotes load via `loadChildren` at runtime, contracts are explicit, there is a fallback when a remote fails, and the decision is recorded in an ADR."
+      }
+    },
+    {
+      "id": "angular.http.009",
+      "contentVersion": 1,
+      "trackId": "angular",
+      "topicId": "http",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "`loadingInterceptor` bật spinner toàn màn hình cho mọi request. Riêng request polling thông báo mỗi 30 giây không được bật spinner. Cách sạch nhất là gì?",
+        "en": "`loadingInterceptor` shows a full-screen spinner for every request. The notification polling request every 30 seconds must not trigger it. What is the cleanest approach?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Kiểm tra `req.url.includes('/notifications')` trong interceptor",
+            "en": "Check `req.url.includes('/notifications')` inside the interceptor"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Thêm header `X-Skip-Loader` rồi để server bỏ qua header này",
+            "en": "Add an `X-Skip-Loader` header and let the server ignore it"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Tạo một `HttpClient` thứ hai bằng `new HttpClient()` không có interceptor",
+            "en": "Create a second `HttpClient` with `new HttpClient()` that has no interceptors"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Dùng `HttpContextToken` `SKIP_LOADER`, truyền qua `context` khi gọi",
+            "en": "Use an `HttpContextToken` `SKIP_LOADER` passed via `context`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`HttpContext` gắn metadata vào request mà chỉ client thấy: khai báo `new HttpContextToken<boolean>(() => false)`, khi gọi truyền `{ context: new HttpContext().set(SKIP_LOADER, true) }`, rồi interceptor đọc `req.context.get(SKIP_LOADER)`. Cách này tường minh tại nơi gọi, có kiểu, và không phụ thuộc URL. So khớp URL dễ vỡ khi đổi endpoint; header tuỳ biến bị gửi lên server và có thể gây lỗi CORS preflight. Tự `new HttpClient()` vừa khó vì cần `HttpHandler`, vừa bỏ qua cả các interceptor cần thiết như auth.",
+        "en": "`HttpContext` attaches client-only metadata to a request: declare `new HttpContextToken<boolean>(() => false)`, pass `{ context: new HttpContext().set(SKIP_LOADER, true) }` on the call, and have the interceptor read `req.context.get(SKIP_LOADER)`. It is explicit at the call site, typed and URL-independent. URL matching breaks when endpoints change; a custom header is sent to the server and can trigger CORS preflights. Calling `new HttpClient()` is awkward because it needs an `HttpHandler`, and it skips necessary interceptors such as auth too."
+      }
+    },
+    {
+      "id": "angular.http.010",
+      "contentVersion": 1,
+      "trackId": "angular",
+      "topicId": "http",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "App SSR dùng `provideClientHydration()`. Request `GET /api/products` không bị gọi lại sau hydration, nhưng `GET /api/me` (interceptor gắn header `Authorization`) vẫn bị gọi lại trên trình duyệt. Vì sao, và nên làm gì?",
+        "en": "An SSR app uses `provideClientHydration()`. `GET /api/products` is not re-requested after hydration, but `GET /api/me` (an interceptor adds an `Authorization` header) is fired again in the browser. Why, and what should you do?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Transfer cache chỉ hoạt động với `fetch`, cần bật `withFetch()` cho riêng request có token",
+            "en": "The transfer cache only works with `fetch`; enable `withFetch()` just for requests with a token"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Mặc định transfer cache bỏ qua request có `Authorization`",
+            "en": "By default the transfer cache skips `Authorization` requests"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Interceptor không chạy trên server nên request `/api/me` lúc SSR thất bại",
+            "en": "Interceptors do not run on the server, so the `/api/me` request fails during SSR"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`provideClientHydration` chỉ cache khi response nhỏ hơn 1 KB",
+            "en": "`provideClientHydration` only caches responses smaller than 1 KB"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Với `provideClientHydration()`, response của request `GET`/`HEAD` lúc render trên server được nhúng vào HTML và dùng lại khi hydrate. Mặc định Angular loại trừ request có header `Authorization` hoặc `Proxy-Authorization`, vì nhúng dữ liệu riêng của người dùng vào HTML là rủi ro nếu trang bị cache ở CDN hay proxy. Có thể bật bằng `withHttpTransferCacheOptions({ includeRequestsWithAuthHeaders: true })`, nhưng chỉ khi chắc chắn HTML đó không bị cache dùng chung. Interceptor vẫn chạy trên server bình thường.",
+        "en": "With `provideClientHydration()`, responses to `GET`/`HEAD` requests made during server rendering are embedded into the HTML and reused during hydration. By default Angular excludes requests with an `Authorization` or `Proxy-Authorization` header, because embedding a user's private data in HTML is risky if the page gets cached by a CDN or proxy. You can opt in with `withHttpTransferCacheOptions({ includeRequestsWithAuthHeaders: true })`, but only if you are sure that HTML is never stored in a shared cache. Interceptors still run on the server as usual."
+      }
+    },
+    {
+      "id": "angular.performance.009",
+      "contentVersion": 1,
+      "trackId": "angular",
+      "topicId": "performance",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bundle `main` của app vượt 1,5 MB và CI bắt đầu cảnh báo budget. Bạn phân tích và giảm kích thước bundle thế nào?",
+        "en": "The app `main` bundle exceeds 1.5 MB and CI starts warning about budgets. How would you analyse and shrink it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Phân tích bằng `ng build --stats-json`/`source-map-explorer` để biết thư viện nào chiếm chỗ",
+          "en": "Analyse with `ng build --stats-json`/`source-map-explorer` to see which libraries take space"
+        },
+        {
+          "vi": "Chuyển tính năng ít dùng sang lazy route/`@defer`, tránh import chúng từ route đầu",
+          "en": "Move rarely used features to lazy routes/`@defer`, and do not import them from the initial route"
+        },
+        {
+          "vi": "Thay thư viện nặng, không tree-shake được (moment, lodash toàn bộ) bằng bản ESM nhẹ",
+          "en": "Replace heavy non-tree-shakable libraries (moment, full lodash) with light ESM ones"
+        },
+        {
+          "vi": "Service `providedIn: 'root'` để tree-shake; tránh barrel file kéo cả thư viện",
+          "en": "Use `providedIn: 'root'` services so they tree-shake; avoid barrel files that pull whole libraries"
+        },
+        {
+          "vi": "Siết `budgets` trong `angular.json` để CI chặn hồi quy",
+          "en": "Tighten `budgets` in `angular.json` so CI blocks regressions"
+        }
+      ],
+      "explanation": {
+        "vi": "Đầu tiên đo chứ đừng đoán: `ng build --stats-json` hoặc `source-map-explorer` cho thấy module nào nằm trong `main` và vì sao. Thường thủ phạm là tính năng ít dùng bị import thẳng (nên chuyển sang lazy route hoặc `@defer`), hoặc thư viện không tree-shake được như `moment` với toàn bộ locale hay `import _ from 'lodash'`. Service dùng `providedIn: 'root'` chỉ vào bundle khi thật sự được inject, còn barrel file `index.ts` có thể kéo theo cả thư viện. Cuối cùng đặt `budgets` chặt trong `angular.json` để CI báo lỗi ngay khi có ai làm bundle phình trở lại.",
+        "en": "Measure first, do not guess: `ng build --stats-json` or `source-map-explorer` shows which modules end up in `main` and why. The usual culprits are rarely used features imported directly (move them to lazy routes or `@defer`) and non-tree-shakable libraries such as `moment` with every locale or `import _ from 'lodash'`. Services with `providedIn: 'root'` land in a bundle only when actually injected, while `index.ts` barrel files can drag in whole libraries. Finally set tight `budgets` in `angular.json` so CI fails as soon as someone bloats the bundle again."
+      }
+    },
+    {
+      "id": "angular.performance.010",
+      "contentVersion": 1,
+      "trackId": "angular",
+      "topicId": "performance",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Sau vài sprint, Core Web Vitals (LCP, INP) của app trên production tụt dần mà không ai để ý. Ở vai trò tech lead, bạn thiết lập quy trình đo và bảo vệ hiệu năng thế nào?",
+        "en": "Over several sprints the production Core Web Vitals (LCP, INP) slowly degraded without anyone noticing. As tech lead, how do you set up a process to measure and protect performance?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Đo người dùng thật (RUM) bằng `web-vitals`, theo dõi p75 theo trang và thiết bị",
+          "en": "Measure real users (RUM) with `web-vitals`, tracking p75 per page and device"
+        },
+        {
+          "vi": "Chặn hồi quy trong CI: `budgets` + Lighthouse CI trên các trang chính",
+          "en": "Block regressions in CI: `budgets` + Lighthouse CI on key pages"
+        },
+        {
+          "vi": "Đặt mục tiêu hiệu năng như yêu cầu sản phẩm, có người chịu trách nhiệm và dashboard",
+          "en": "Treat performance targets as product requirements, with owners and dashboards"
+        },
+        {
+          "vi": "Tối ưu theo dữ liệu: SSR/incremental hydration (`@defer (hydrate on ...)`), `NgOptimizedImage`, giảm long task",
+          "en": "Optimise from data: SSR/incremental hydration (`@defer (hydrate on ...)`), `NgOptimizedImage`, fewer long tasks"
+        },
+        {
+          "vi": "Profile bằng Chrome DevTools/Angular DevTools trước khi sửa, so sánh trước và sau",
+          "en": "Profile with Chrome DevTools/Angular DevTools before fixing, compare before and after"
+        }
+      ],
+      "explanation": {
+        "vi": "Hiệu năng tụt dần vì không ai đo liên tục, nên cần cả hai loại số liệu: lab (Lighthouse CI và `budgets` trong pipeline để chặn hồi quy ngay ở pull request) và field (RUM bằng thư viện `web-vitals`, theo dõi p75 theo trang và loại thiết bị, vì đó là điều Google và người dùng thực sự cảm nhận). Mục tiêu như \"LCP p75 < 2,5s\" nên được coi là yêu cầu sản phẩm, có dashboard và người chịu trách nhiệm. Khi số liệu chỉ ra vấn đề, mới chọn biện pháp phù hợp: SSR với incremental hydration bằng `@defer (hydrate on viewport)` cho LCP, chia nhỏ long task và giảm change detection cho INP, `NgOptimizedImage` cho ảnh. Mọi tối ưu nên được profile trước và sau để chứng minh hiệu quả.",
+        "en": "Performance decays when nobody measures continuously, so you need both kinds of data: lab (Lighthouse CI and `budgets` in the pipeline to block regressions at pull-request time) and field (RUM with the `web-vitals` library, tracking p75 per page and device class, since that is what Google and users actually experience). Targets like \"LCP p75 < 2.5s\" should be product requirements with dashboards and owners. Only when the data points to a problem do you pick the fix: SSR with incremental hydration via `@defer (hydrate on viewport)` for LCP, splitting long tasks and reducing change detection for INP, `NgOptimizedImage` for images. Every optimisation should be profiled before and after to prove its effect."
+      }
     }
   ]
 }

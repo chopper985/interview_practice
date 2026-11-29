@@ -1,0 +1,1328 @@
+{
+  "questions": [
+    {
+      "id": "kubernetes.workloads.001",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "workloads",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một bạn trong team deploy service lên production bằng cách `kubectl apply` một manifest `kind: Pod` trần. Vấn đề lớn nhất của cách này là gì?",
+        "en": "A teammate deploys a service to production by running `kubectl apply` on a bare `kind: Pod` manifest. What is the biggest problem with this?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Pod trần không được tạo lại khi bị xoá hay node chết; nên dùng Deployment để ReplicaSet giữ đủ số bản sao",
+            "en": "A bare Pod is not recreated if it is deleted or its node dies; use a Deployment so a ReplicaSet keeps the replica count"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Pod trần không thể mở port ra ngoài, chỉ Deployment mới được gắn Service",
+            "en": "A bare Pod cannot expose ports; only Deployments can be targeted by a Service"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Pod trần luôn chạy với quyền root nên bị admission controller chặn trên production",
+            "en": "A bare Pod always runs as root, so admission controllers block it in production"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Không có vấn đề gì, Pod trần và Deployment hành xử giống hệt nhau, Deployment chỉ là cú pháp ngắn gọn hơn",
+            "en": "No problem at all; a bare Pod and a Deployment behave the same, a Deployment is just shorter syntax"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Pod là đơn vị chạy nhỏ nhất nhưng tự nó không có cơ chế tự phục hồi: nếu Pod bị xoá, bị evict hay node chứa nó chết thì không ai tạo lại. Deployment quản lý một ReplicaSet, và ReplicaSet liên tục so sánh số Pod thực tế với `replicas` để tạo bù. Deployment còn cho rolling update và rollback. Service chọn Pod theo label nên vẫn trỏ được vào Pod trần, đó không phải vấn đề.",
+        "en": "A Pod is the smallest runnable unit, but it has no self-healing on its own: if it is deleted, evicted or its node dies, nothing recreates it. A Deployment manages a ReplicaSet, which keeps comparing the actual Pod count with `replicas` and creates replacements. Deployments also give you rolling updates and rollbacks. Services select Pods by label, so they can still target a bare Pod; that is not the issue."
+      }
+    },
+    {
+      "id": "kubernetes.workloads.002",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "workloads",
+      "level": "fresher",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Chạy các lệnh sau trên một cluster bình thường. Lệnh cuối cùng in ra gì (sau khi lệnh `delete` đã trả về)?",
+        "en": "Run the following commands on a healthy cluster. What does the last command print (after the `delete` command has returned)?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "kubectl create deployment web --image=nginx:1.27 --replicas=3\nkubectl get pods -l app=web -o name\n# pod/web-7c9d8f6b5-abcde  pod/web-7c9d8f6b5-fghij  pod/web-7c9d8f6b5-klmno\n\nkubectl delete pod web-7c9d8f6b5-abcde\nkubectl get pods -l app=web --no-headers | wc -l"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`2`",
+            "en": "`2`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`4`",
+            "en": "`4`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`3`",
+            "en": "`3`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Lỗi `NotFound` vì Pod đã bị xoá",
+            "en": "A `NotFound` error because the Pod was deleted"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`kubectl create deployment` gắn label `app=web` cho Pod. Khi một Pod bị xoá, ReplicaSet của Deployment phát hiện chỉ còn 2 Pod khớp selector và tạo ngay một Pod mới với tên khác (hậu tố ngẫu nhiên mới). `kubectl delete` mặc định chờ Pod cũ biến mất rồi mới trả về, nên lúc đếm vẫn thấy đúng 3 Pod. Đây là cơ chế reconcile: controller luôn kéo trạng thái thực tế về trạng thái mong muốn.",
+        "en": "`kubectl create deployment` labels the Pods `app=web`. When one Pod is deleted, the Deployment's ReplicaSet sees only 2 matching Pods and immediately creates a new one with a different name (a new random suffix). `kubectl delete` waits for the old Pod to be gone by default, so the count is exactly 3. This is reconciliation: controllers keep driving the actual state toward the desired state."
+      }
+    },
+    {
+      "id": "kubernetes.workloads.003",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "workloads",
+      "level": "fresher",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Giải thích mối quan hệ giữa Deployment, ReplicaSet và Pod. Khi bạn đổi image trong Deployment thì chuyện gì xảy ra?",
+        "en": "Explain how Deployments, ReplicaSets and Pods relate. What happens when you change the image in a Deployment?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Pod chạy container; ReplicaSet đảm bảo luôn có đúng `replicas` Pod khớp selector",
+          "en": "Pods run containers; a ReplicaSet makes sure exactly `replicas` Pods match its selector"
+        },
+        {
+          "vi": "Deployment quản lý ReplicaSet và thêm rolling update, rollback, lịch sử revision",
+          "en": "A Deployment manages ReplicaSets and adds rolling updates, rollbacks and revision history"
+        },
+        {
+          "vi": "Đổi Pod template (ví dụ image) tạo ReplicaSet mới; Deployment tăng dần RS mới và giảm RS cũ theo `maxSurge`/`maxUnavailable`",
+          "en": "Changing the Pod template (e.g. the image) creates a new ReplicaSet; the Deployment scales it up and the old one down per `maxSurge`/`maxUnavailable`"
+        },
+        {
+          "vi": "ReplicaSet cũ được giữ lại với 0 replica để `kubectl rollout undo` có thể quay về",
+          "en": "Old ReplicaSets are kept at 0 replicas so `kubectl rollout undo` can go back"
+        }
+      ],
+      "explanation": {
+        "vi": "Ba tầng này tách trách nhiệm: Pod là đơn vị chạy, ReplicaSet lo số lượng, Deployment lo phiên bản. Mỗi lần Pod template thay đổi, Deployment tạo ReplicaSet mới (tên có hash của template) và thực hiện rolling update giữa hai RS, chờ Pod mới Ready trước khi giảm Pod cũ. Các RS cũ được giữ theo `revisionHistoryLimit` để rollback nhanh. Đổi `replicas` thì không tạo RS mới, chỉ scale RS hiện tại. Bạn gần như không bao giờ phải tạo ReplicaSet bằng tay.",
+        "en": "The three layers split responsibilities: a Pod runs, a ReplicaSet keeps the count, a Deployment handles versions. Whenever the Pod template changes, the Deployment creates a new ReplicaSet (named with a template hash) and rolls between the two, waiting for new Pods to be Ready before scaling old ones down. Old ReplicaSets are kept per `revisionHistoryLimit` for quick rollbacks. Changing `replicas` does not create a new ReplicaSet; it only scales the current one. You almost never create ReplicaSets by hand."
+      }
+    },
+    {
+      "id": "kubernetes.workloads.004",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "workloads",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "`kubectl apply` manifest dưới đây bị API server từ chối. Nguyên nhân là gì?",
+        "en": "The API server rejects the `kubectl apply` of this manifest. Why?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "cat > web.yaml <<'EOF'\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\nspec:\n  replicas: 2\n  selector:\n    matchLabels:\n      app: web\n  template:\n    metadata:\n      labels:\n        app: web-frontend\n    spec:\n      containers:\n        - name: web\n          image: nginx:1.27\nEOF\n\nkubectl apply -f web.yaml"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thiếu `spec.template.spec.restartPolicy: Always`, Deployment bắt buộc phải khai báo trường này",
+            "en": "`spec.template.spec.restartPolicy: Always` is missing, and Deployments require it to be declared explicitly"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Selector `app: web` không khớp label `app: web-frontend` của Pod template",
+            "en": "The selector `app: web` does not match the template label `app: web-frontend`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Tên container `web` trùng với tên Deployment `web` nên bị từ chối",
+            "en": "The container name `web` clashes with the Deployment name `web`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`apiVersion` của Deployment phải là `v1` thay vì `apps/v1`",
+            "en": "A Deployment's `apiVersion` must be `v1` instead of `apps/v1`"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Với `apps/v1`, selector là bắt buộc và phải khớp label của Pod template, nếu không API server báo `selector does not match template labels`. Lý do: ReplicaSet đếm Pod theo selector, nên Pod nó tạo ra phải được chính selector đó chọn, nếu không nó sẽ tạo Pod vô hạn. `restartPolicy` mặc định là `Always` và Deployment chỉ chấp nhận giá trị đó, tên container trùng tên Deployment là hoàn toàn bình thường. Lưu ý selector của Deployment là immutable sau khi tạo.",
+        "en": "With `apps/v1`, the selector is required and must match the Pod template labels, otherwise the API server reports `selector does not match template labels`. The reason: a ReplicaSet counts Pods by selector, so the Pods it creates must be selected by it, or it would create Pods forever. `restartPolicy` defaults to `Always` (the only value a Deployment accepts), and a container named like its Deployment is perfectly fine. Note that a Deployment's selector is immutable after creation."
+      }
+    },
+    {
+      "id": "kubernetes.workloads.005",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "workloads",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn cần chạy một cụm 3 node Kafka/ZooKeeper trên Kubernetes, mỗi node cần tên ổn định và ổ đĩa riêng gắn cố định. Workload nào phù hợp nhất?",
+        "en": "You need to run a 3-node Kafka/ZooKeeper cluster on Kubernetes, where each node needs a stable name and its own persistent disk. Which workload fits best?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Deployment 3 replica dùng chung một PVC `ReadWriteOnce` cho cả ba Pod",
+            "en": "A 3-replica Deployment sharing one `ReadWriteOnce` PVC across all three Pods"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "DaemonSet, vì nó đảm bảo mỗi Pod có tên cố định theo tên node mà nó chạy trên đó",
+            "en": "A DaemonSet, because it guarantees each Pod a fixed name based on the node it runs on"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Job với `completions: 3` để mỗi node chạy đúng một lần",
+            "en": "A Job with `completions: 3` so each node runs exactly once"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "StatefulSet với headless Service và `volumeClaimTemplates`",
+            "en": "A StatefulSet with a headless Service and `volumeClaimTemplates`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "StatefulSet cho mỗi Pod một danh tính ổn định: tên có số thứ tự (`kafka-0`, `kafka-1`...), DNS riêng qua headless Service (`kafka-0.kafka.ns.svc`), và một PVC riêng từ `volumeClaimTemplates` được gắn lại đúng Pod đó khi nó bị tạo lại. Pod còn được khởi động và cập nhật theo thứ tự. Deployment coi các Pod là thay thế được cho nhau với tên ngẫu nhiên, một PVC `ReadWriteOnce` cũng không thể chia sẻ an toàn cho nhiều Pod ghi. DaemonSet dùng cho agent chạy trên mọi node, Job dùng cho tác vụ chạy xong rồi dừng.",
+        "en": "A StatefulSet gives each Pod a stable identity: an ordinal name (`kafka-0`, `kafka-1`...), its own DNS via a headless Service (`kafka-0.kafka.ns.svc`), and its own PVC from `volumeClaimTemplates` that is reattached to that same Pod when it is recreated. Pods are also started and updated in order. A Deployment treats Pods as interchangeable with random names, and a `ReadWriteOnce` PVC cannot be safely shared by several writing Pods. DaemonSets are for per-node agents, Jobs for run-to-completion tasks."
+      }
+    },
+    {
+      "id": "kubernetes.workloads.006",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "workloads",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một CronJob chạy báo cáo mỗi 5 phút, nhưng có lúc một lần chạy mất 10 phút và hai lần chạy chồng lên nhau làm sai dữ liệu. Cách đúng để không bao giờ chạy chồng là gì?",
+        "en": "A CronJob runs a report every 5 minutes, but sometimes a run takes 10 minutes and two runs overlap, corrupting data. What is the right way to never have overlapping runs?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đặt `parallelism: 1` trong `jobTemplate`, vì nó giới hạn số Job của CronJob được chạy cùng lúc",
+            "en": "Set `parallelism: 1` in the `jobTemplate`, since it limits how many of the CronJob's Jobs run at once"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Đặt `concurrencyPolicy: Forbid` cho CronJob",
+            "en": "Set `concurrencyPolicy: Forbid` on the CronJob"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đặt `restartPolicy: Never` cho Pod để lần chạy sau phải đợi lần trước kết thúc",
+            "en": "Set `restartPolicy: Never` on the Pod so the next run must wait for the previous one"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đặt `successfulJobsHistoryLimit: 0` để Job cũ bị xoá ngay khi Job mới bắt đầu",
+            "en": "Set `successfulJobsHistoryLimit: 0` so the old Job is deleted as soon as a new one starts"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`concurrencyPolicy` quyết định CronJob làm gì khi đến giờ mà Job trước chưa xong: `Allow` (mặc định) cho chạy chồng, `Forbid` bỏ qua lần chạy mới, `Replace` huỷ Job đang chạy và thay bằng Job mới. `parallelism` chỉ giới hạn số Pod chạy song song trong một Job, không liên quan giữa các Job. `restartPolicy` và history limit cũng không chặn được chồng lấn. Dù vậy, job vẫn nên idempotent vì CronJob không đảm bảo tuyệt đối exactly-once.",
+        "en": "`concurrencyPolicy` decides what a CronJob does when a run is due while the previous Job is still going: `Allow` (default) overlaps, `Forbid` skips the new run, `Replace` cancels the running Job and starts a new one. `parallelism` only caps parallel Pods within one Job, not across Jobs. `restartPolicy` and history limits do not prevent overlap either. The job should still be idempotent, because CronJobs do not strictly guarantee exactly-once runs."
+      }
+    },
+    {
+      "id": "kubernetes.workloads.007",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "workloads",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Team muốn tự chạy PostgreSQL trên Kubernetes thay vì dùng dịch vụ managed (RDS/Cloud SQL). Bạn sẽ triển khai thế nào và cần cân nhắc những gì trước khi đồng ý?",
+        "en": "The team wants to self-host PostgreSQL on Kubernetes instead of a managed service (RDS/Cloud SQL). How would you deploy it, and what would you weigh before agreeing?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Dùng StatefulSet (hoặc tốt hơn là operator như CloudNativePG/Zalando) với PVC riêng cho mỗi instance",
+          "en": "Use a StatefulSet (or better, an operator like CloudNativePG/Zalando) with a dedicated PVC per instance"
+        },
+        {
+          "vi": "Kubernetes chỉ restart Pod; replication, failover, backup/PITR và nâng cấp version phải do operator hoặc team tự lo",
+          "en": "Kubernetes only restarts Pods; replication, failover, backup/PITR and version upgrades are on the operator or the team"
+        },
+        {
+          "vi": "StorageClass phải hỗ trợ đúng nhu cầu: IOPS, `reclaimPolicy: Retain`, snapshot, ổ gắn theo zone",
+          "en": "The StorageClass must fit: IOPS, `reclaimPolicy: Retain`, snapshots, zone-bound disks"
+        },
+        {
+          "vi": "Dùng PodDisruptionBudget, anti-affinity và resource requests/limits để node drain hay noisy neighbor không làm sập DB",
+          "en": "Use a PodDisruptionBudget, anti-affinity and resource requests/limits so node drains or noisy neighbors don't take the DB down"
+        },
+        {
+          "vi": "So sánh chi phí vận hành và kỹ năng của team với managed service; nhiều khi managed rẻ hơn tính theo người",
+          "en": "Compare operational cost and team skills against a managed service; managed is often cheaper per engineer-hour"
+        }
+      ],
+      "explanation": {
+        "vi": "Câu trả lời tốt không chỉ nói 'dùng StatefulSet'. StatefulSet chỉ cho danh tính và ổ đĩa ổn định, còn những phần khó của database (replication, bầu primary, backup liên tục, restore, nâng cấp major version) nằm ngoài Kubernetes, nên thực tế người ta dùng operator. Cần chú ý storage (Retain để xoá nhầm PVC không mất dữ liệu, ổ gắn theo zone ảnh hưởng tới scheduling), PDB để `kubectl drain` không đá cả primary lẫn replica, và anti-affinity để các instance nằm trên node khác nhau. Cuối cùng là bài toán con người: nếu team không có kinh nghiệm vận hành DB, dịch vụ managed thường là lựa chọn an toàn hơn.",
+        "en": "A good answer goes beyond 'use a StatefulSet'. A StatefulSet only provides stable identity and disks; the hard parts of a database (replication, primary election, continuous backups, restores, major upgrades) live outside Kubernetes, which is why people use operators. Pay attention to storage (Retain so a deleted PVC does not lose data, zone-bound disks affecting scheduling), a PDB so `kubectl drain` does not evict both primary and replica, and anti-affinity so instances land on different nodes. Finally there is the people side: if the team lacks DB operations experience, a managed service is usually the safer choice."
+      }
+    },
+    {
+      "id": "kubernetes.workloads.008",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "workloads",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Mỗi lần rolling update, monitoring vẫn thấy vài trăm request lỗi 502/connection reset dù readiness probe đã cấu hình. Hãy phân tích nguyên nhân và cách đạt zero-downtime deploy thực sự.",
+        "en": "Every rolling update still shows a few hundred 502/connection-reset errors in monitoring even though a readiness probe is configured. Analyze the causes and how to get truly zero-downtime deploys."
+      },
+      "keyPoints": [
+        {
+          "vi": "Khi Pod bị xoá, việc gửi SIGTERM và gỡ Pod khỏi EndpointSlice diễn ra song song; kube-proxy/ingress cần thời gian mới cập nhật",
+          "en": "When a Pod is deleted, SIGTERM and its removal from EndpointSlices happen in parallel; kube-proxy/ingress need time to catch up"
+        },
+        {
+          "vi": "Thêm `preStop` sleep vài giây để chờ traffic ngừng đổ về trước khi app bắt đầu tắt",
+          "en": "Add a few seconds of `preStop` sleep so traffic stops arriving before the app starts shutting down"
+        },
+        {
+          "vi": "App phải xử lý SIGTERM: ngừng nhận kết nối mới, xử lý xong request đang chạy, đóng keep-alive; `terminationGracePeriodSeconds` đủ dài",
+          "en": "The app must handle SIGTERM: stop accepting, finish in-flight requests, close keep-alives; set a long enough `terminationGracePeriodSeconds`"
+        },
+        {
+          "vi": "Readiness phản ánh đúng khả năng phục vụ, kết hợp `maxUnavailable: 0`, `maxSurge` hợp lý và `minReadySeconds`",
+          "en": "Readiness must reflect real ability to serve, combined with `maxUnavailable: 0`, a sensible `maxSurge` and `minReadySeconds`"
+        },
+        {
+          "vi": "Đo bằng load test khi deploy và kiểm tra cả PID 1 trong container có nhận được tín hiệu (shell form, tini)",
+          "en": "Verify with a load test during deploys, and check that PID 1 in the container actually receives signals (shell form, tini)"
+        }
+      ],
+      "explanation": {
+        "vi": "Readiness chỉ giải quyết nửa đầu (Pod mới chỉ nhận traffic khi sẵn sàng). Lỗi thường đến từ nửa sau: khi Pod cũ bị xoá, kubelet gửi SIGTERM ngay trong khi endpoint controller, kube-proxy trên mọi node và ingress controller còn đang cập nhật, nên vài giây sau vẫn có request đổ vào một process đã đóng socket. Cách chuẩn là `preStop` sleep 5–15 giây, sau đó app graceful shutdown (drain request, đóng keep-alive) trong `terminationGracePeriodSeconds`. Hay gặp nữa là CMD dạng shell khiến app không nhận SIGTERM và bị SIGKILL sau grace period. Câu trả lời senior nêu được trình tự sự kiện và cách kiểm chứng bằng số liệu.",
+        "en": "Readiness only solves the first half (new Pods get traffic only when ready). Errors usually come from the second half: when an old Pod is deleted, the kubelet sends SIGTERM right away while the endpoint controller, kube-proxy on every node and the ingress controller are still updating, so requests keep arriving for a few seconds at a process that already closed its socket. The standard fix is a 5–15 second `preStop` sleep, then a graceful shutdown in the app (drain requests, close keep-alives) within `terminationGracePeriodSeconds`. Another common culprit is a shell-form CMD so the app never gets SIGTERM and is SIGKILLed after the grace period. A senior answer lays out the event sequence and how to verify it with data."
+      }
+    },
+    {
+      "id": "kubernetes.networking.001",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "networking",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn tạo một Service mà không khai báo `spec.type`. Service này có thể truy cập từ đâu?",
+        "en": "You create a Service without setting `spec.type`. Where can it be reached from?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chỉ từ bên trong cluster, vì mặc định là `ClusterIP`",
+            "en": "Only from inside the cluster, because the default is `ClusterIP`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Từ Internet, vì mặc định cloud provider tự cấp một LoadBalancer công khai",
+            "en": "From the Internet, because by default the cloud provider provisions a public LoadBalancer"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Từ IP của mọi node trên một port ngẫu nhiên trong dải 30000–32767",
+            "en": "From every node's IP on a random port in the 30000–32767 range"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Không từ đâu cả cho tới khi bạn tạo thêm một Ingress trỏ vào nó",
+            "en": "Nowhere until you also create an Ingress pointing at it"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`ClusterIP` là type mặc định: Service nhận một IP ảo và tên DNS chỉ dùng được bên trong cluster. `NodePort` mở thêm một port (mặc định 30000–32767) trên mọi node, `LoadBalancer` xây trên NodePort và yêu cầu cloud provider cấp load balancer bên ngoài. Ingress là lớp định tuyến HTTP phía trên Service, không phải điều kiện để Service hoạt động. Để thử nhanh một ClusterIP từ máy mình có thể dùng `kubectl port-forward`.",
+        "en": "`ClusterIP` is the default type: the Service gets a virtual IP and a DNS name usable only inside the cluster. `NodePort` additionally opens a port (30000–32767 by default) on every node, and `LoadBalancer` builds on NodePort and asks the cloud provider for an external load balancer. Ingress is an HTTP routing layer on top of Services, not a requirement for them to work. To quickly try a ClusterIP from your machine, use `kubectl port-forward`."
+      }
+    },
+    {
+      "id": "kubernetes.networking.002",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "networking",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Pod trong namespace `web` cần gọi Service `orders` ở namespace `shop` trên port 80. Địa chỉ nào dùng được?",
+        "en": "A Pod in namespace `web` needs to call the Service `orders` in namespace `shop` on port 80. Which address works?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`http://orders`, vì DNS của cluster tìm tên Service trong mọi namespace",
+            "en": "`http://orders`, because cluster DNS searches every namespace for the name"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`http://shop.orders.svc.cluster.local`",
+            "en": "`http://shop.orders.svc.cluster.local`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Không gọi được, Service chỉ truy cập được trong cùng namespace",
+            "en": "It can't; Services are only reachable within their own namespace"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`http://orders.shop.svc.cluster.local`",
+            "en": "`http://orders.shop.svc.cluster.local`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Tên DNS đầy đủ của Service có dạng `<service>.<namespace>.svc.<cluster-domain>`, cluster domain mặc định là `cluster.local`. Tên ngắn `orders` chỉ phân giải trong cùng namespace (nhờ search domain trong `/etc/resolv.conf` của Pod), còn `orders.shop` cũng chạy được nhờ search domain `svc.cluster.local`. Mặc định Service gọi được xuyên namespace; muốn chặn thì dùng NetworkPolicy.",
+        "en": "A Service's full DNS name is `<service>.<namespace>.svc.<cluster-domain>`, and the default cluster domain is `cluster.local`. The short name `orders` only resolves within the same namespace (thanks to the search domains in the Pod's `/etc/resolv.conf`), and `orders.shop` also works via the `svc.cluster.local` search domain. Services are reachable across namespaces by default; use a NetworkPolicy to restrict that."
+      }
+    },
+    {
+      "id": "kubernetes.networking.003",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "networking",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Tại sao các service trong cluster nên gọi nhau qua Service thay vì ghi cứng IP của Pod?",
+        "en": "Why should services in a cluster call each other through a Service instead of hard-coding Pod IPs?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "IP của Pod chỉ là IPv6 nên phần lớn thư viện HTTP không kết nối được",
+            "en": "Pod IPs are IPv6-only, so most HTTP libraries cannot connect to them"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Gọi thẳng IP Pod bị NetworkPolicy mặc định chặn",
+            "en": "Calling a Pod IP directly is blocked by the default NetworkPolicy"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "IP Pod đổi khi Pod tạo lại; Service cho IP/DNS ổn định và chia tải",
+            "en": "Pod IPs change on recreation; a Service gives a stable IP/DNS and load-balances"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Service tự động mã hoá TLS mọi kết nối giữa các Pod, còn gọi thẳng IP Pod thì dữ liệu đi dạng plaintext",
+            "en": "A Service automatically TLS-encrypts all Pod-to-Pod traffic, while calling a Pod IP directly sends data in plaintext"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Pod là tạm thời: khi rolling update, scale hay node lỗi, Pod mới có IP mới. Service gom các Pod theo label selector, giữ danh sách endpoint (EndpointSlice) luôn cập nhật và chỉ chứa Pod Ready, đồng thời cho một ClusterIP và tên DNS không đổi. Pod IP gọi thẳng được (mặc định không có NetworkPolicy chặn), và Service không tự mã hoá TLS; mã hoá giữa các service thường do service mesh (mTLS) đảm nhận.",
+        "en": "Pods are ephemeral: on rolling updates, scaling or node failures, new Pods get new IPs. A Service groups Pods by label selector, keeps an up-to-date endpoint list (EndpointSlices) containing only Ready Pods, and provides a stable ClusterIP and DNS name. Pod IPs can be called directly (nothing blocks it by default), and Services do not add TLS; service-to-service encryption usually comes from a service mesh (mTLS)."
+      }
+    },
+    {
+      "id": "kubernetes.networking.004",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "networking",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Pod `api` đang Running và Ready, container lắng nghe port 8080. Từ Pod khác, `curl http://api` báo `Connection refused`. Lỗi nằm ở đâu?",
+        "en": "The `api` Pods are Running and Ready, and the container listens on port 8080. From another Pod, `curl http://api` gets `Connection refused`. Where is the bug?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "cat > api.yaml <<'EOF'\napiVersion: v1\nkind: Service\nmetadata:\n  name: api\nspec:\n  selector:\n    app: api\n  ports:\n    - port: 80\n      targetPort: 80\n---\n# Deployment (rút gọn / trimmed)\n#   template.metadata.labels: { app: api }\n#   containers:\n#     - name: api\n#       image: example/api:1.4.0\n#       ports:\n#         - containerPort: 8080\nEOF\n\nkubectl apply -f api.yaml"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`targetPort` phải là `8080` (port container lắng nghe); `port: 80` là port của Service",
+            "en": "`targetPort` must be `8080` (the container's listening port); `port: 80` is the Service's port"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`containerPort: 8080` mở port trên container, nên thiếu nó thì không ai kết nối vào được",
+            "en": "`containerPort: 8080` opens the port on the container, so without it nobody can connect"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Service thiếu `type: NodePort` nên không nhận được traffic từ Pod khác trong cluster",
+            "en": "The Service lacks `type: NodePort`, so it can't receive traffic from other Pods in the cluster"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Selector phải là `name: api` vì Service so khớp theo `metadata.name` của Pod",
+            "en": "The selector must be `name: api` because Services match on the Pod's `metadata.name`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Service nhận traffic ở `port` (80) rồi chuyển tới `targetPort` trên Pod. Ở đây `targetPort: 80` nên kết nối tới cổng 80 của Pod, nơi không có process nào nghe, dẫn tới `Connection refused`. `containerPort` chủ yếu mang tính thông tin (và để đặt tên port), không 'mở' port; một app nghe 8080 vẫn nhận kết nối dù không khai báo. Selector so khớp label chứ không phải tên Pod. Mẹo: đặt tên port (`name: http`) và dùng `targetPort: http` để tránh lệch số.",
+        "en": "The Service receives traffic on `port` (80) and forwards it to `targetPort` on the Pod. Here `targetPort: 80` sends it to port 80 on the Pod, where nothing listens, hence `Connection refused`. `containerPort` is mostly informational (and lets you name the port); it does not 'open' anything, and an app on 8080 accepts connections without it. Selectors match labels, not Pod names. Tip: name the port (`name: http`) and use `targetPort: http` to avoid number mismatches."
+      }
+    },
+    {
+      "id": "kubernetes.networking.005",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "networking",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn `kubectl apply` một Ingress với rule cho `shop.example.com`, `kubectl get ingress` hiển thị bình thường nhưng cột ADDRESS trống và domain không vào được. Nguyên nhân phổ biến nhất là gì?",
+        "en": "You `kubectl apply` an Ingress with a rule for `shop.example.com`; `kubectl get ingress` lists it but the ADDRESS column is empty and the domain doesn't work. What is the most common cause?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Ingress chỉ hoạt động với Service type `LoadBalancer`, còn backend đang là ClusterIP",
+            "en": "Ingress only works with `LoadBalancer` Services, and the backend is a ClusterIP"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chưa cài Ingress controller, hoặc `ingressClassName` không khớp controller nào",
+            "en": "No Ingress controller is installed, or `ingressClassName` matches none"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Cần chờ khoảng 24 giờ để DNS nội bộ của cluster lan truyền rule mới",
+            "en": "You have to wait around 24 hours for the cluster's internal DNS to propagate the new rule"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Ingress phải nằm ở namespace `kube-system` thì kube-proxy mới đọc được",
+            "en": "The Ingress must live in `kube-system` for kube-proxy to read it"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Ingress chỉ là một object mô tả rule định tuyến HTTP; Kubernetes không kèm sẵn thành phần thực thi nó. Phải cài một Ingress controller (ingress-nginx, Traefik, controller của cloud...) để đọc rule và cấu hình proxy, khi đó cột ADDRESS mới có IP. Nếu có nhiều controller, `spec.ingressClassName` quyết định controller nào nhận. Backend của Ingress thường chính là Service ClusterIP, và Ingress đặt cùng namespace với Service nó trỏ tới. Ngày nay Gateway API là thế hệ kế tiếp của Ingress với mô hình tương tự.",
+        "en": "An Ingress is just an object describing HTTP routing rules; Kubernetes ships nothing that enforces it. You must install an Ingress controller (ingress-nginx, Traefik, a cloud controller...) that reads the rules and configures a proxy, and only then does ADDRESS get an IP. With several controllers, `spec.ingressClassName` decides which one handles it. Ingress backends are typically plain ClusterIP Services, and an Ingress lives in the same namespace as the Services it points to. The Gateway API is the successor to Ingress with a similar model."
+      }
+    },
+    {
+      "id": "kubernetes.networking.006",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "networking",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn cần public 10 service HTTP ra Internet. So sánh `NodePort`, `LoadBalancer` và Ingress, và bạn chọn cách nào?",
+        "en": "You need to expose 10 HTTP services to the Internet. Compare `NodePort`, `LoadBalancer` and Ingress, and which would you choose?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`NodePort` mở port cao trên mọi node, phải tự lo IP node thay đổi và load balancing phía trước, hợp cho thử nghiệm",
+          "en": "`NodePort` opens a high port on every node; you handle changing node IPs and front load balancing yourself; fine for experiments"
+        },
+        {
+          "vi": "`LoadBalancer` cho mỗi Service một LB của cloud: đơn giản, hỗ trợ cả TCP/UDP nhưng 10 service là 10 LB và 10 lần tiền",
+          "en": "`LoadBalancer` gives each Service its own cloud LB: simple, works for TCP/UDP, but 10 services mean 10 LBs and 10 bills"
+        },
+        {
+          "vi": "Ingress dùng một điểm vào (một LB) định tuyến theo host/path tới nhiều Service ClusterIP, tập trung TLS",
+          "en": "Ingress uses a single entry point (one LB) routing by host/path to many ClusterIP Services, with centralized TLS"
+        },
+        {
+          "vi": "Với 10 service HTTP, Ingress (hoặc Gateway API) là lựa chọn hợp lý; non-HTTP mới cần LoadBalancer riêng",
+          "en": "For 10 HTTP services, Ingress (or the Gateway API) is the sensible choice; non-HTTP traffic is where a dedicated LoadBalancer fits"
+        }
+      ],
+      "explanation": {
+        "vi": "Ba cách này xếp chồng lên nhau: LoadBalancer xây trên NodePort, còn Ingress controller thường được expose bằng một Service LoadBalancer. Với nhiều service HTTP, Ingress gom về một IP, một chỗ quản lý TLS (thường kết hợp cert-manager), định tuyến theo host/path, nên rẻ và dễ vận hành hơn nhiều so với 10 LB. NodePort hợp cho môi trường lab hay on-prem khi có LB ngoài cluster. Câu trả lời tốt nêu được chi phí và giới hạn L4/L7 của từng lựa chọn.",
+        "en": "These stack on each other: LoadBalancer builds on NodePort, and an Ingress controller is usually exposed through one LoadBalancer Service. With many HTTP services, Ingress consolidates them on one IP with one place to manage TLS (often via cert-manager) and host/path routing, which is far cheaper and simpler than 10 LBs. NodePort fits labs or on-prem setups with an external LB. A good answer covers the cost and L4/L7 limits of each option."
+      }
+    },
+    {
+      "id": "kubernetes.networking.007",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "networking",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một Service trả về timeout dù Deployment báo đủ replica. Mô tả quy trình bạn debug từng bước.",
+        "en": "A Service times out even though its Deployment reports all replicas available. Describe your step-by-step debugging process."
+      },
+      "keyPoints": [
+        {
+          "vi": "Kiểm tra endpoint: `kubectl get endpointslices -l kubernetes.io/service-name=<svc>`; rỗng thì selector hoặc readiness có vấn đề",
+          "en": "Check endpoints: `kubectl get endpointslices -l kubernetes.io/service-name=<svc>`; empty means a selector or readiness problem"
+        },
+        {
+          "vi": "So khớp selector của Service với label thật của Pod (`kubectl get pods --show-labels`) và `targetPort` với port app nghe",
+          "en": "Compare the Service selector with the real Pod labels (`kubectl get pods --show-labels`) and `targetPort` with the app's port"
+        },
+        {
+          "vi": "Gọi thẳng IP Pod rồi gọi qua Service từ một Pod debug (`kubectl run tmp --rm -it --image=busybox`) để khoanh vùng",
+          "en": "Call the Pod IP directly, then the Service, from a debug Pod (`kubectl run tmp --rm -it --image=busybox`) to narrow it down"
+        },
+        {
+          "vi": "Kiểm tra DNS (`nslookup <svc>`), NetworkPolicy chặn ingress/egress, và log của app",
+          "en": "Check DNS (`nslookup <svc>`), NetworkPolicies blocking ingress/egress, and the app's logs"
+        }
+      ],
+      "explanation": {
+        "vi": "Cách làm tốt là đi từ ngoài vào trong và loại trừ từng lớp. Endpoint rỗng gần như luôn là do selector không khớp label hoặc Pod chưa Ready. Có endpoint mà gọi IP Pod cũng lỗi thì là app hoặc `targetPort`; gọi IP Pod được mà qua Service lỗi thì nghi kube-proxy hoặc NetworkPolicy; lỗi chỉ khi gọi bằng tên thì là DNS. Timeout (thay vì refused) thường gợi ý NetworkPolicy hoặc firewall đang drop gói. Ứng viên tốt có trình tự rõ ràng và biết lệnh cụ thể cho mỗi bước.",
+        "en": "A good approach goes outside-in and rules out one layer at a time. Empty endpoints almost always mean the selector does not match the labels or the Pods are not Ready. If there are endpoints but the Pod IP also fails, it's the app or `targetPort`; if the Pod IP works but the Service fails, suspect kube-proxy or a NetworkPolicy; if only the name fails, it's DNS. A timeout (rather than a refusal) often hints at a NetworkPolicy or firewall dropping packets. A strong candidate has a clear order and knows the concrete command for each step."
+      }
+    },
+    {
+      "id": "kubernetes.networking.008",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "networking",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Service gRPC chạy 6 replica sau một Service ClusterIP thường, nhưng metrics cho thấy gần như toàn bộ traffic dồn vào 1–2 Pod. Giải thích nguyên nhân và các hướng khắc phục.",
+        "en": "A gRPC service runs 6 replicas behind a regular ClusterIP Service, but metrics show almost all traffic hitting 1–2 Pods. Explain why and the ways to fix it."
+      },
+      "keyPoints": [
+        {
+          "vi": "kube-proxy cân bằng ở L4 theo từng kết nối, không theo từng request",
+          "en": "kube-proxy balances at L4 per connection, not per request"
+        },
+        {
+          "vi": "gRPC dùng HTTP/2 với kết nối dài, multiplex mọi request trên một kết nối nên client bám vào vài Pod",
+          "en": "gRPC uses long-lived HTTP/2 connections that multiplex every request, so clients stick to a few Pods"
+        },
+        {
+          "vi": "Cách 1: headless Service (`clusterIP: None`) + client-side load balancing (`round_robin`) và refresh DNS/`MaxConnectionAge`",
+          "en": "Option 1: a headless Service (`clusterIP: None`) plus client-side load balancing (`round_robin`) with DNS refresh/`MaxConnectionAge`"
+        },
+        {
+          "vi": "Cách 2: proxy L7 hiểu HTTP/2 như service mesh (Istio/Linkerd) hoặc Envoy để cân bằng theo request",
+          "en": "Option 2: an HTTP/2-aware L7 proxy such as a service mesh (Istio/Linkerd) or Envoy to balance per request"
+        },
+        {
+          "vi": "Pod mới scale lên sẽ không nhận traffic nếu kết nối cũ không bao giờ đóng, nên HPA cũng kém hiệu quả",
+          "en": "Newly scaled Pods get no traffic if old connections never close, so HPA becomes ineffective too"
+        }
+      ],
+      "explanation": {
+        "vi": "ClusterIP được kube-proxy hiện thực bằng iptables/IPVS: việc chọn Pod chỉ xảy ra khi mở kết nối TCP. HTTP/1.1 với nhiều kết nối ngắn thì phân tán đều, nhưng gRPC mở một kết nối HTTP/2 rồi dùng mãi, nên mỗi client gắn chặt vào một Pod. Hướng xử lý: dùng headless Service để client nhận danh sách IP Pod và tự round-robin (kèm giới hạn tuổi kết nối để nhận Pod mới), hoặc đưa vào proxy L7 cân bằng từng request. Câu trả lời senior còn nhắc ảnh hưởng tới autoscaling và trade-off giữa độ phức tạp của mesh với logic phía client.",
+        "en": "kube-proxy implements ClusterIP with iptables/IPVS, so a Pod is chosen only when a TCP connection opens. HTTP/1.1 with many short connections spreads evenly, but gRPC opens one HTTP/2 connection and reuses it forever, pinning each client to one Pod. Fixes: a headless Service so clients get the Pod IPs and round-robin themselves (with a max connection age to pick up new Pods), or an L7 proxy that balances per request. A senior answer also mentions the impact on autoscaling and the trade-off between mesh complexity and client-side logic."
+      }
+    },
+    {
+      "id": "kubernetes.config_storage.001",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "config_storage",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Đồng nghiệp nói: 'Cứ để mật khẩu DB trong Secret là an toàn vì Secret đã được mã hoá'. Nhận định nào đúng?",
+        "en": "A colleague says: 'Putting the DB password in a Secret is safe because Secrets are encrypted.' Which statement is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đúng, Secret luôn được mã hoá AES bằng khoá riêng của từng namespace",
+            "en": "Correct, Secrets are always AES-256 encrypted with a dedicated key Kubernetes generates per namespace on creation"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Đúng, vì `kubectl get secret` không bao giờ hiển thị được giá trị gốc cho bất kỳ ai",
+            "en": "Correct, because `kubectl get secret` can never reveal the original value to anyone"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Sai, Secret và ConfigMap giống hệt nhau, Kubernetes không đối xử khác gì với Secret cả",
+            "en": "Wrong, Secrets and ConfigMaps are identical; Kubernetes treats Secrets no differently at all"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Mặc định dữ liệu Secret chỉ được base64; cần bật encryption at rest cho etcd và giới hạn RBAC",
+            "en": "By default Secret data is only base64-encoded; you need encryption at rest for etcd and tight RBAC"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Base64 chỉ là mã hoá ký tự, ai đọc được object Secret là giải ra ngay. Muốn an toàn cần bật encryption at rest (EncryptionConfiguration hoặc KMS của cloud), giới hạn quyền `get`/`list` Secret bằng RBAC, và lưu ý ai tạo được Pod trong namespace thì cũng mount được Secret. Secret vẫn khác ConfigMap ở vài điểm: có thể mã hoá at rest riêng, kubelet giữ trên tmpfs thay vì ghi đĩa, và tách quyền RBAC.",
+        "en": "Base64 is just an encoding; anyone who can read the Secret object decodes it instantly. To be safe, enable encryption at rest (EncryptionConfiguration or a cloud KMS), restrict `get`/`list` on Secrets via RBAC, and remember that anyone who can create Pods in a namespace can mount its Secrets. Secrets still differ from ConfigMaps in a few ways: they can be encrypted at rest separately, kubelets keep them on tmpfs instead of disk, and RBAC can be scoped separately."
+      }
+    },
+    {
+      "id": "kubernetes.config_storage.002",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "config_storage",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Container ghi file cache vào một volume `emptyDir`. Container bị crash và kubelet restart nó trong cùng Pod. File cache còn không?",
+        "en": "A container writes cache files to an `emptyDir` volume. The container crashes and the kubelet restarts it in the same Pod. Are the cache files still there?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Mất; `emptyDir` bị xoá sạch mỗi khi container restart",
+            "en": "No; an `emptyDir` is wiped every time the container restarts"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Còn, và vẫn còn cả khi Pod bị tạo lại trên node khác vì nó được đồng bộ qua etcd",
+            "en": "Yes, and it even survives the Pod being recreated on another node because it is synced through etcd"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Còn; `emptyDir` sống theo Pod, chỉ mất khi Pod bị xoá khỏi node",
+            "en": "Yes; it lasts as long as the Pod and dies only with the Pod"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Mất, trừ khi khai báo `medium: Memory` để dữ liệu được giữ trong RAM của node",
+            "en": "No, unless you set `medium: Memory` so the data is kept in the node's RAM"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`emptyDir` được tạo khi Pod được gán vào node và tồn tại suốt vòng đời Pod trên node đó; container restart không ảnh hưởng. Khi Pod bị xoá hoặc evict, dữ liệu mất vĩnh viễn, nên nó chỉ hợp cho cache, file tạm hay chia sẻ file giữa các container trong cùng Pod. `medium: Memory` dùng tmpfs (nhanh hơn, tính vào memory limit) chứ không làm dữ liệu bền hơn. Dữ liệu cần tồn tại qua việc tạo lại Pod phải dùng PersistentVolume.",
+        "en": "An `emptyDir` is created when the Pod is assigned to a node and lives for the Pod's lifetime there; container restarts do not affect it. When the Pod is deleted or evicted, the data is gone for good, so it suits caches, scratch files or sharing files between containers in a Pod. `medium: Memory` uses tmpfs (faster, counted against the memory limit) and does not make data more durable. Data that must survive Pod recreation needs a PersistentVolume."
+      }
+    },
+    {
+      "id": "kubernetes.config_storage.003",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "config_storage",
+      "level": "fresher",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Lệnh cuối cùng in ra gì?",
+        "en": "What does the last command print?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "kubectl create secret generic db --from-literal=password=s3cret\nkubectl get secret db -o jsonpath='{.data.password}'"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`s3cret`",
+            "en": "`s3cret`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`******`",
+            "en": "`******`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`czNjcmV0`",
+            "en": "`czNjcmV0`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chuỗi rỗng vì Secret bị ẩn với `kubectl get`",
+            "en": "An empty string because Secrets are hidden from `kubectl get`"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`kubectl create secret generic` lưu giá trị dưới dạng base64 trong trường `data`, và `jsonpath` in nguyên giá trị đó: `czNjcmV0` chính là base64 của `s3cret`. Muốn xem giá trị gốc chỉ cần thêm `| base64 -d`. Điều này cho thấy ai có quyền `get` Secret là đọc được mật khẩu, nên phải kiểm soát RBAC chặt.",
+        "en": "`kubectl create secret generic` stores values base64-encoded in the `data` field, and `jsonpath` prints that value as is: `czNjcmV0` is the base64 of `s3cret`. Appending `| base64 -d` reveals the original. It shows that anyone allowed to `get` Secrets can read the password, so RBAC must be tight."
+      }
+    },
+    {
+      "id": "kubernetes.config_storage.004",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "config_storage",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "App đọc cấu hình qua `envFrom: configMapRef`. Bạn sửa ConfigMap bằng `kubectl apply`. Các Pod đang chạy sẽ thế nào?",
+        "en": "An app reads its config via `envFrom: configMapRef`. You update the ConfigMap with `kubectl apply`. What happens to the running Pods?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Không thấy giá trị mới cho tới khi Pod được tạo lại, ví dụ `kubectl rollout restart`",
+            "en": "They don't see the new values until the Pods are recreated, e.g. with `kubectl rollout restart`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Biến môi trường được cập nhật trong khoảng một phút nhờ kubelet đồng bộ lại",
+            "en": "The environment variables refresh within about a minute as the kubelet resyncs"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Deployment tự động rolling update vì Pod template tham chiếu ConfigMap đã thay đổi",
+            "en": "The Deployment rolls out automatically because the Pod template references a changed ConfigMap"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Các Pod bị kubelet kill ngay lập tức và báo lỗi `CreateContainerConfigError`",
+            "en": "The kubelet kills the Pods immediately and reports `CreateContainerConfigError`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Biến môi trường được nạp một lần khi container khởi động, nên sửa ConfigMap không ảnh hưởng tới process đang chạy. Deployment cũng không tự rollout vì Pod template không đổi (chỉ chứa tên ConfigMap). Nếu mount ConfigMap thành volume (không dùng `subPath`) thì file sẽ được kubelet cập nhật sau một khoảng trễ, nhưng app vẫn phải tự đọc lại. Cách phổ biến là `kubectl rollout restart` hoặc gắn hash của config vào annotation của template (Helm/Kustomize làm sẵn).",
+        "en": "Environment variables are loaded once when the container starts, so editing the ConfigMap does not affect running processes. The Deployment does not roll out either, since the Pod template is unchanged (it only names the ConfigMap). If the ConfigMap is mounted as a volume (without `subPath`), the kubelet updates the files after a delay, but the app still has to re-read them. Common practice is `kubectl rollout restart` or putting a config hash in a template annotation (Helm/Kustomize do this)."
+      }
+    },
+    {
+      "id": "kubernetes.config_storage.005",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "config_storage",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một PVC xin `10Gi` `ReadWriteOnce` cứ ở trạng thái `Pending`, Pod dùng nó cũng không được schedule. Nguyên nhân nào hợp lý nhất?",
+        "en": "A PVC requesting `10Gi` `ReadWriteOnce` stays `Pending`, and the Pod using it is never scheduled. Which cause is most plausible?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "PVC phải được tạo sau Pod, tạo trước thì nó sẽ chờ mãi",
+            "en": "The PVC must be created after the Pod; creating it first makes it wait forever"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`ReadWriteOnce` nghĩa là PVC chỉ được bind đúng một lần duy nhất trong suốt vòng đời của cluster",
+            "en": "`ReadWriteOnce` means a PVC can only ever be bound once during the entire lifetime of the cluster"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Node chưa có đủ 10Gi RAM trống để cấp cho volume",
+            "en": "The node doesn't have 10Gi of free RAM to give the volume"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Không có PV khớp dung lượng/access mode và không có StorageClass mặc định để cấp động",
+            "en": "No PV matches the size/access mode and there's no default StorageClass to provision one"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "PVC chỉ chuyển sang `Bound` khi tìm được PV phù hợp (dung lượng ≥ yêu cầu, đúng access mode và `storageClassName`) hoặc khi StorageClass cấp phát động một PV mới. Hãy xem `kubectl describe pvc` để đọc event. Lưu ý StorageClass với `volumeBindingMode: WaitForFirstConsumer` sẽ cố ý để PVC Pending cho tới khi có Pod dùng nó, đó là bình thường. `ReadWriteOnce` nghĩa là gắn đọc-ghi từ một node tại một thời điểm, không liên quan RAM.",
+        "en": "A PVC only becomes `Bound` once a suitable PV exists (capacity ≥ request, matching access mode and `storageClassName`) or a StorageClass dynamically provisions one. Check `kubectl describe pvc` for events. Note that a StorageClass with `volumeBindingMode: WaitForFirstConsumer` deliberately keeps the PVC Pending until a Pod uses it, which is normal. `ReadWriteOnce` means mounted read-write by one node at a time and has nothing to do with RAM."
+      }
+    },
+    {
+      "id": "kubernetes.config_storage.006",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "config_storage",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Giải thích PersistentVolume, PersistentVolumeClaim và StorageClass. `reclaimPolicy` `Delete` và `Retain` khác nhau thế nào?",
+        "en": "Explain PersistentVolumes, PersistentVolumeClaims and StorageClasses. How do `reclaimPolicy` `Delete` and `Retain` differ?"
+      },
+      "keyPoints": [
+        {
+          "vi": "PV là tài nguyên lưu trữ thật của cluster (ổ cloud, NFS...), PVC là yêu cầu của app về dung lượng và access mode",
+          "en": "A PV is an actual storage resource in the cluster (cloud disk, NFS...); a PVC is an app's request for size and access mode"
+        },
+        {
+          "vi": "StorageClass mô tả loại ổ và provisioner để tạo PV động khi có PVC, không cần admin tạo PV trước",
+          "en": "A StorageClass describes the disk type and provisioner so PVs are created dynamically for PVCs, with no pre-created PVs"
+        },
+        {
+          "vi": "Pod chỉ tham chiếu PVC, nhờ vậy manifest của app không phụ thuộc hạ tầng lưu trữ cụ thể",
+          "en": "Pods only reference PVCs, so app manifests don't depend on the specific storage backend"
+        },
+        {
+          "vi": "`Delete` xoá cả ổ thật khi PVC bị xoá; `Retain` giữ ổ và dữ liệu để admin tự xử lý, an toàn cho dữ liệu quan trọng",
+          "en": "`Delete` removes the real disk when the PVC is deleted; `Retain` keeps the disk and data for an admin to handle, safer for important data"
+        }
+      ],
+      "explanation": {
+        "vi": "PV/PVC tách vai trò: người vận hành cung cấp lưu trữ, developer chỉ khai báo nhu cầu. Với cấp phát động, PVC trỏ tới StorageClass và provisioner (CSI driver) tạo ổ thật cùng PV tương ứng. StorageClass của cloud thường để `reclaimPolicy: Delete`, nghĩa là xoá nhầm PVC (hay xoá namespace) là mất dữ liệu, nên dữ liệu quan trọng nên dùng `Retain` cộng với snapshot/backup. Câu trả lời tốt nêu được luồng bind và rủi ro thực tế này.",
+        "en": "PV/PVC separate roles: operators provide storage, developers just declare needs. With dynamic provisioning, a PVC points to a StorageClass and its provisioner (CSI driver) creates the real disk and the matching PV. Cloud StorageClasses often default to `reclaimPolicy: Delete`, so deleting a PVC (or a namespace) by mistake destroys the data; important data should use `Retain` plus snapshots/backups. A good answer covers the binding flow and this practical risk."
+      }
+    },
+    {
+      "id": "kubernetes.config_storage.007",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "config_storage",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Team áp dụng GitOps (Argo CD/Flux), mọi manifest nằm trong Git. Bạn quản lý Secret thế nào để không lộ mật khẩu mà vẫn tự động hoá được?",
+        "en": "The team uses GitOps (Argo CD/Flux) with every manifest in Git. How do you manage Secrets so passwords aren't exposed while keeping things automated?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Không bao giờ commit Secret dạng thường; base64 trong Git coi như plaintext",
+          "en": "Never commit plain Secrets; base64 in Git is effectively plaintext"
+        },
+        {
+          "vi": "Mã hoá trong Git bằng Sealed Secrets hoặc SOPS (age/KMS), chỉ controller trong cluster giải mã được",
+          "en": "Encrypt in Git with Sealed Secrets or SOPS (age/KMS) so only the in-cluster controller can decrypt"
+        },
+        {
+          "vi": "Hoặc lưu ở secret manager (Vault, AWS Secrets Manager) và đồng bộ vào cluster bằng External Secrets Operator",
+          "en": "Or keep them in a secret manager (Vault, AWS Secrets Manager) and sync into the cluster with External Secrets Operator"
+        },
+        {
+          "vi": "Bật encryption at rest cho etcd, RBAC tối thiểu, và có quy trình xoay vòng secret không cần sửa code",
+          "en": "Enable etcd encryption at rest, least-privilege RBAC, and a rotation process that needs no code changes"
+        },
+        {
+          "vi": "Cân nhắc mount Secret dạng file thay vì env var để giảm rò rỉ qua log/crash dump",
+          "en": "Consider mounting Secrets as files instead of env vars to reduce leaks via logs/crash dumps"
+        }
+      ],
+      "explanation": {
+        "vi": "GitOps đòi hỏi Git là nguồn sự thật, nhưng Secret thì không được nằm trong Git ở dạng đọc được. Có hai nhóm giải pháp: mã hoá ngay trong Git (Sealed Secrets, SOPS) hoặc chỉ commit một tham chiếu và để operator kéo giá trị từ secret manager (External Secrets, Vault Agent/CSI). Nhóm thứ hai thuận tiện cho xoay vòng và audit tập trung. Ngoài ra vẫn phải bảo vệ phía cluster: encryption at rest, RBAC, hạn chế ai tạo được Pod. Ứng viên middle nên so sánh được trade-off chứ không chỉ kể tên công cụ.",
+        "en": "GitOps makes Git the source of truth, but Secrets must never sit in Git in readable form. There are two families of solutions: encrypt in Git (Sealed Secrets, SOPS), or commit only a reference and let an operator pull the value from a secret manager (External Secrets, Vault Agent/CSI). The second is better for rotation and central auditing. The cluster side still needs protection: encryption at rest, RBAC, limiting who can create Pods. A middle-level candidate should compare trade-offs, not just list tools."
+      }
+    },
+    {
+      "id": "kubernetes.operations.001",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "operations",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Readiness probe của một Pod bắt đầu fail liên tục (liveness vẫn ổn). Kubernetes làm gì?",
+        "en": "A Pod's readiness probe starts failing continuously (liveness is still fine). What does Kubernetes do?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Restart container sau `failureThreshold` lần fail liên tiếp",
+            "en": "Restarts the container after `failureThreshold` consecutive failures"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Gỡ Pod khỏi endpoint của Service, không restart container",
+            "en": "Removes the Pod from Service endpoints without restarting the container"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Xoá Pod để ReplicaSet tạo một Pod mới thay thế trên node khác",
+            "en": "Deletes the Pod so the ReplicaSet creates a replacement on another node"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Không làm gì; readiness chỉ được kiểm tra một lần lúc Pod khởi động",
+            "en": "Nothing; readiness is only checked once when the Pod starts"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Readiness trả lời câu hỏi 'Pod có nên nhận traffic không?' và được kiểm tra suốt vòng đời Pod: fail thì Pod bị đánh dấu NotReady và bị gỡ khỏi EndpointSlice, hết fail thì quay lại. Liveness trả lời 'process có bị treo không?', fail thì kubelet restart container. Startup probe tạm hoãn hai loại kia cho tới khi app khởi động xong. Nhầm lẫn hai loại này là nguyên nhân phổ biến của restart vô lý.",
+        "en": "Readiness answers 'should this Pod get traffic?' and is checked for the Pod's whole life: failing marks the Pod NotReady and removes it from EndpointSlices, recovering adds it back. Liveness answers 'is the process stuck?', and failing makes the kubelet restart the container. A startup probe holds off both until the app has started. Mixing the two up is a common cause of pointless restarts."
+      }
+    },
+    {
+      "id": "kubernetes.operations.002",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "operations",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Pod báo `CrashLoopBackOff`. Hai lệnh nào nên chạy đầu tiên để tìm nguyên nhân?",
+        "en": "A Pod shows `CrashLoopBackOff`. Which two commands should you run first to find the cause?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`kubectl delete pod <pod>` rồi `kubectl get pods -w` để xem Pod mới có tự hết lỗi không",
+            "en": "`kubectl delete pod <pod>`, then `kubectl get pods -w` to see whether the new Pod recovers"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`kubectl exec -it <pod> -- sh` để vào container xem file log bên trong",
+            "en": "`kubectl exec -it <pod> -- sh` to look at log files inside the container"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`kubectl top nodes` và `kubectl get nodes` vì lỗi này luôn do node thiếu tài nguyên",
+            "en": "`kubectl top nodes` and `kubectl get nodes`, because this error is always a node resource issue"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`kubectl logs <pod> --previous` và `kubectl describe pod <pod>`",
+            "en": "`kubectl logs <pod> --previous` and `kubectl describe pod <pod>`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`CrashLoopBackOff` nghĩa là container cứ khởi động rồi thoát, kubelet chờ lâu dần giữa các lần restart. `kubectl logs --previous` cho log của lần chạy vừa chết (log hiện tại thường rỗng), còn `describe` cho exit code, lý do (`OOMKilled`, `Error`), event probe fail hay lỗi mount. `exec` thường không dùng được vì container không sống đủ lâu. Xoá Pod chỉ che giấu vấn đề, Pod mới sẽ lặp lại lỗi.",
+        "en": "`CrashLoopBackOff` means the container keeps starting and exiting, and the kubelet waits longer between restarts. `kubectl logs --previous` shows the logs of the run that just died (current logs are often empty), while `describe` shows the exit code, the reason (`OOMKilled`, `Error`), failing probe events or mount errors. `exec` usually fails because the container doesn't stay up. Deleting the Pod only hides the problem; the new Pod will crash the same way."
+      }
+    },
+    {
+      "id": "kubernetes.operations.003",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "operations",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Container khai báo `requests.memory: 256Mi` và `limits.memory: 512Mi`. Nhận định nào đúng?",
+        "en": "A container declares `requests.memory: 256Mi` and `limits.memory: 512Mi`. Which statement is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Scheduler xếp Pod dựa trên 256Mi; vượt 512Mi thì container bị `OOMKilled`",
+            "en": "The scheduler places the Pod based on 256Mi; going over 512Mi gets the container `OOMKilled`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Container luôn được cấp cứng đúng 512Mi ngay khi khởi động, dùng hay không cũng giữ chỗ",
+            "en": "The container is always given exactly 512Mi at startup, reserved whether used or not"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Vượt 512Mi thì container chỉ bị chạy chậm lại (throttle) chứ không bị kill",
+            "en": "Going over 512Mi only slows the container down (throttling) instead of killing it"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Scheduler xếp Pod dựa trên 512Mi để chắc chắn node luôn đủ bộ nhớ",
+            "en": "The scheduler places the Pod based on 512Mi so the node always has enough memory"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`requests` là lượng tài nguyên scheduler dùng để chọn node và được đảm bảo; `limits` là trần. Bộ nhớ không thể 'throttle' nên vượt memory limit thì kernel kill process (`OOMKilled`). Ngược lại, CPU vượt limit chỉ bị throttle. Khi node thiếu bộ nhớ, Pod dùng vượt request dễ bị evict trước. Đặt request quá thấp so với thực tế khiến node bị overcommit.",
+        "en": "`requests` is what the scheduler uses to pick a node and is guaranteed; `limits` is the ceiling. Memory cannot be throttled, so exceeding the memory limit makes the kernel kill the process (`OOMKilled`). By contrast, CPU over its limit is only throttled. When a node runs low on memory, Pods using more than their request are evicted first. Setting requests far below real usage overcommits nodes."
+      }
+    },
+    {
+      "id": "kubernetes.operations.004",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "operations",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "App cần khoảng 90 giây để nạp cache trước khi `/healthz` trả 200. Sau khi deploy, Pod restart liên tục rồi vào `CrashLoopBackOff`. Lỗi nằm ở đâu?",
+        "en": "The app needs about 90 seconds to warm its cache before `/healthz` returns 200. After deploying, the Pod restarts repeatedly and ends up in `CrashLoopBackOff`. Where is the bug?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "cat > worker.yaml <<'EOF'\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: catalog\nspec:\n  replicas: 2\n  selector:\n    matchLabels: { app: catalog }\n  template:\n    metadata:\n      labels: { app: catalog }\n    spec:\n      containers:\n        - name: catalog\n          image: example/catalog:2.3.0\n          ports:\n            - containerPort: 8080\n          livenessProbe:\n            httpGet:\n              path: /healthz\n              port: 8080\n            periodSeconds: 10\n            failureThreshold: 3\nEOF\n\nkubectl apply -f worker.yaml"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thiếu readiness probe nên kubelet coi container là hỏng và restart nó",
+            "en": "There's no readiness probe, so the kubelet treats the container as broken and restarts it"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Liveness probe bắt đầu ngay và kill container sau ~30 giây; cần thêm `startupProbe` cho phép ≥ 90 giây",
+            "en": "The liveness probe starts immediately and kills the container after ~30s; add a `startupProbe` allowing ≥ 90s"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`periodSeconds` phải lớn hơn hoặc bằng `timeoutSeconds` nhân với `failureThreshold`, nếu không probe bị bỏ qua",
+            "en": "`periodSeconds` must be at least `timeoutSeconds` times `failureThreshold`, otherwise the kubelet silently ignores the probe"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`httpGet.port` phải là tên port (`http`) chứ không được là số",
+            "en": "`httpGet.port` must be a port name (`http`), not a number"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`initialDelaySeconds` mặc định là 0, nên liveness kiểm tra ngay từ đầu; sau 3 lần fail cách nhau 10 giây, kubelet kill container khi app còn đang khởi động, và vòng lặp lặp lại mãi. `startupProbe` (ví dụ `failureThreshold: 12`, `periodSeconds: 10`) tạm hoãn liveness/readiness cho tới khi app lên lần đầu, rồi liveness mới phản ứng nhanh. Thiếu readiness không gây restart, và port dạng số là hợp lệ. Liveness cũng không nên kiểm tra dependency như DB, nếu không DB chậm sẽ khiến mọi Pod bị restart.",
+        "en": "`initialDelaySeconds` defaults to 0, so liveness checks right away; after 3 failures 10 seconds apart, the kubelet kills the container while the app is still starting, and the loop repeats forever. A `startupProbe` (e.g. `failureThreshold: 12`, `periodSeconds: 10`) holds off liveness/readiness until the app first comes up, after which liveness can react quickly. A missing readiness probe causes no restarts, and numeric ports are valid. Liveness also shouldn't check dependencies like the DB, or a slow DB will restart every Pod."
+      }
+    },
+    {
+      "id": "kubernetes.operations.005",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "operations",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn tạo HPA theo CPU 70% cho Deployment `api`, nhưng `kubectl get hpa` hiển thị TARGETS là `<unknown>/70%` và không bao giờ scale. Nguyên nhân hay gặp nhất là gì?",
+        "en": "You create a CPU-based HPA at 70% for the `api` Deployment, but `kubectl get hpa` shows TARGETS as `<unknown>/70%` and it never scales. What is the most common cause?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "HPA chỉ hoạt động với StatefulSet, không hỗ trợ Deployment",
+            "en": "HPA only works with StatefulSets and doesn't support Deployments"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`maxReplicas` đang bằng `minReplicas` nên HPA không cần thu thập metric",
+            "en": "`maxReplicas` equals `minReplicas`, so the HPA doesn't need to collect any metrics"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thiếu metrics-server, hoặc container không khai báo `resources.requests.cpu`",
+            "en": "metrics-server is missing, or the containers don't set `resources.requests.cpu`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Cần chờ 24 giờ để HPA học xong mẫu tải trước khi đưa ra quyết định scale đầu tiên",
+            "en": "You must wait 24 hours for the HPA to learn the load pattern before its first scaling decision"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "HPA lấy CPU từ Metrics API (thường do metrics-server cung cấp) và tính utilization theo phần trăm của `requests.cpu`. Không có metrics-server, hoặc container thiếu request CPU, thì không tính được tỉ lệ và HPA hiển thị `<unknown>`. `kubectl describe hpa` sẽ cho event cụ thể. HPA hỗ trợ mọi workload có subresource `scale` như Deployment, StatefulSet.",
+        "en": "The HPA gets CPU from the Metrics API (usually served by metrics-server) and computes utilization as a percentage of `requests.cpu`. Without metrics-server, or with containers lacking a CPU request, the ratio can't be computed and the HPA shows `<unknown>`. `kubectl describe hpa` gives the specific events. HPA supports any workload with a `scale` subresource, like Deployments and StatefulSets."
+      }
+    },
+    {
+      "id": "kubernetes.operations.006",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "operations",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bản deploy mới làm tăng lỗi 500 ngay sau khi rollout. Bạn rollback thế nào và làm gì để lần sau rollback dễ và an toàn hơn?",
+        "en": "A new deploy causes a spike of 500 errors right after rollout. How do you roll back, and what would make future rollbacks easier and safer?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`kubectl rollout undo deployment/<name>` (hoặc `--to-revision`), theo dõi bằng `kubectl rollout status`",
+          "en": "`kubectl rollout undo deployment/<name>` (or `--to-revision`), watched with `kubectl rollout status`"
+        },
+        {
+          "vi": "`kubectl rollout history` xem revision; `revisionHistoryLimit` quyết định còn bao nhiêu bản để quay về",
+          "en": "`kubectl rollout history` lists revisions; `revisionHistoryLimit` decides how many you can go back to"
+        },
+        {
+          "vi": "Dùng image tag bất biến (version/SHA) thay vì `latest` để rollback thực sự về đúng bản cũ",
+          "en": "Use immutable image tags (version/SHA) instead of `latest` so a rollback really returns to the old build"
+        },
+        {
+          "vi": "Với GitOps thì rollback bằng revert commit, nếu không hệ thống sẽ đồng bộ lại bản lỗi",
+          "en": "With GitOps, roll back by reverting the commit, or the system will sync the bad version back"
+        },
+        {
+          "vi": "Migration DB phải tương thích ngược để bản cũ vẫn chạy được sau khi rollback",
+          "en": "DB migrations must be backward compatible so the old version still runs after a rollback"
+        }
+      ],
+      "explanation": {
+        "vi": "Rollback nhanh nhất là `kubectl rollout undo`, Deployment scale lại ReplicaSet cũ theo cơ chế rolling update. Nhưng rollback chỉ thực sự an toàn khi image cũ còn nguyên (tag bất biến), dữ liệu/schema vẫn tương thích với bản cũ, và công cụ GitOps không ghi đè lại. Câu trả lời tốt còn nhắc chủ động phòng ngừa: readiness probe chặn bản lỗi, `maxUnavailable: 0`, canary hoặc progressive delivery để phát hiện sớm.",
+        "en": "The fastest rollback is `kubectl rollout undo`; the Deployment scales the old ReplicaSet back up via a rolling update. But a rollback is only truly safe when the old image is still intact (immutable tags), data/schema remain compatible with the old version, and the GitOps tool doesn't overwrite it again. A good answer also covers prevention: readiness probes that stop bad builds, `maxUnavailable: 0`, canary or progressive delivery to catch issues early."
+      }
+    },
+    {
+      "id": "kubernetes.operations.007",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "operations",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn đặt `requests`/`limits` CPU và memory cho một service backend mới thế nào? Giải thích QoS class và các rủi ro khi đặt sai.",
+        "en": "How do you set CPU and memory `requests`/`limits` for a new backend service? Explain QoS classes and the risks of getting them wrong."
+      },
+      "keyPoints": [
+        {
+          "vi": "Dựa trên số liệu đo thật (Prometheus, `kubectl top`, load test, gợi ý của VPA) thay vì đoán",
+          "en": "Base them on measured data (Prometheus, `kubectl top`, load tests, VPA recommendations) rather than guesses"
+        },
+        {
+          "vi": "QoS: Guaranteed (request = limit cho mọi container), Burstable, BestEffort (không khai báo) bị evict đầu tiên",
+          "en": "QoS: Guaranteed (request = limit on every container), Burstable, and BestEffort (none set), which is evicted first"
+        },
+        {
+          "vi": "Memory: thường đặt limit bằng hoặc gần request để tránh OOMKilled bất ngờ và overcommit node",
+          "en": "Memory: usually set the limit equal or close to the request to avoid surprise OOMKills and node overcommit"
+        },
+        {
+          "vi": "CPU limit gây throttle (CFS) làm tăng latency; nhiều team chỉ đặt CPU request hoặc limit rộng rãi",
+          "en": "CPU limits cause CFS throttling that raises latency; many teams set only CPU requests or generous limits"
+        },
+        {
+          "vi": "Runtime phải biết giới hạn container (heap JVM theo `MaxRAMPercentage`, `GOMAXPROCS`, `--max-old-space-size` của Node)",
+          "en": "The runtime must respect container limits (JVM heap via `MaxRAMPercentage`, `GOMAXPROCS`, Node's `--max-old-space-size`)"
+        }
+      ],
+      "explanation": {
+        "vi": "Request quá thấp làm node bị nhồi quá tải và Pod dễ bị evict; quá cao thì lãng phí tiền và HPA tính utilization sai. Memory là tài nguyên không nén được nên limit phải sát thực tế và runtime phải cấu hình heap theo limit, nếu không app bị kill khi GC chưa kịp chạy. CPU là tài nguyên nén được: limit thấp không làm crash nhưng gây throttle khó phát hiện ở p99 latency. Ứng viên middle nên nói được về QoS class, thứ tự eviction và cách điều chỉnh dần dựa trên metric.",
+        "en": "Requests too low overpack nodes and make Pods easy to evict; too high wastes money and skews HPA utilization. Memory is incompressible, so the limit must track reality and the runtime must size its heap to the limit, or the app gets killed before GC can run. CPU is compressible: a low limit won't crash anything but causes throttling that is hard to spot outside p99 latency. A middle-level candidate should cover QoS classes, eviction order and iterating on the numbers with metrics."
+      }
+    }
+  ]
+}

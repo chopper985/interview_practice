@@ -5156,6 +5156,946 @@
         "vi": "Khi có nhiều instance sau load balancer, request liên tiếp của cùng một người dùng có thể vào instance khác nhau, và instance có thể bị tạo mới hoặc huỷ bất cứ lúc nào. Vì vậy không được giữ trạng thái quan trọng trong bộ nhớ hay ổ đĩa cục bộ. Session nên dùng JWT hoặc store dùng chung như Redis; file upload đưa lên object storage như S3; cache dùng Redis; job nền đưa vào hàng đợi (BullMQ, SQS) để worker nào cũng xử lý được. Nhờ vậy có thể thêm/bớt instance tự do mà không cần sticky session.",
         "en": "With many instances behind a load balancer, consecutive requests from one user may hit different instances, and instances can be created or destroyed at any time. So important state must not live in local memory or disk. Sessions should use JWTs or a shared store like Redis; uploads go to object storage like S3; cache lives in Redis; background jobs go into a queue (BullMQ, SQS) so any worker can process them. This lets you add or remove instances freely without sticky sessions."
       }
+    },
+    {
+      "id": "nodejs.event_loop.015",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "event_loop",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Đoạn code sau in ra gì, theo thứ tự?",
+        "en": "What does the following code print, in order?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "async function a() {\n  console.log('a1');\n  await null;\n  console.log('a2');\n  await null;\n  console.log('a3');\n}\n\nasync function b() {\n  console.log('b1');\n  await null;\n  console.log('b2');\n}\n\na();\nb();\nconsole.log('sync');"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`a1 a2 a3 b1 b2 sync`",
+            "en": "`a1 a2 a3 b1 b2 sync`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`a1 b1 sync a2 b2 a3`",
+            "en": "`a1 b1 sync a2 b2 a3`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`a1 b1 sync a2 a3 b2`",
+            "en": "`a1 b1 sync a2 a3 b2`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`sync a1 b1 a2 b2 a3`",
+            "en": "`sync a1 b1 a2 b2 a3`"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Phần thân async function chạy đồng bộ cho tới `await` đầu tiên, nên `a1` rồi `b1` in ngay, sau đó là `sync`. Mỗi `await` đưa phần còn lại vào microtask queue theo thứ tự xếp hàng: phần tiếp theo của `a` (in `a2`) chạy trước phần tiếp theo của `b` (in `b2`). Khi `a2` chạy xong, `a` lại `await` nên `a3` được xếp sau `b2`. Hai hàm async đan xen nhau ở từng `await` chứ không chạy hết hàm này rồi mới tới hàm kia.",
+        "en": "An async function body runs synchronously up to its first `await`, so `a1` and then `b1` print immediately, followed by `sync`. Each `await` queues the rest of the function as a microtask in order: the continuation of `a` (printing `a2`) runs before the continuation of `b` (printing `b2`). After `a2`, `a` awaits again, so `a3` is queued behind `b2`. Two async functions interleave at every `await` instead of one finishing before the other starts."
+      }
+    },
+    {
+      "id": "nodejs.event_loop.016",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "event_loop",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Sau khi nâng cấp từ Node.js 14 lên Node.js 20, một worker thỉnh thoảng bị tắt hẳn với log `Error: boom` từ một Promise bị reject mà không có `.catch()`. Vì sao trước đây nó vẫn chạy?",
+        "en": "After upgrading from Node.js 14 to Node.js 20, a worker occasionally exits entirely, logging `Error: boom` from a rejected Promise with no `.catch()`. Why did it keep running before?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Node.js 20 chạy microtask trên thread riêng nên lỗi trong Promise không còn bị nuốt mất",
+            "en": "Node.js 20 runs microtasks on a separate thread, so Promise errors are no longer swallowed"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Node.js 14 tự động retry Promise bị reject một lần trước khi bỏ qua lỗi đó",
+            "en": "Node.js 14 automatically retried a rejected Promise once before ignoring the error"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Do `async`/`await` trên Node.js 20 biến mọi lỗi thành `uncaughtException` đồng bộ",
+            "en": "On Node.js 20, `async`/`await` turns every error into a synchronous `uncaughtException`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Từ Node.js 15, mặc định `--unhandled-rejections=throw`: rejection không được xử lý sẽ làm crash process; trước đó chỉ in cảnh báo",
+            "en": "Since Node.js 15 the default is `--unhandled-rejections=throw`: an unhandled rejection crashes the process; before, it only printed a warning"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Từ Node.js 15, một Promise bị reject mà không có handler sẽ được ném ra như uncaught exception và mặc định làm process thoát; Node.js 14 chỉ in `UnhandledPromiseRejectionWarning`. Cách đúng là luôn `await` hoặc `.catch()` mọi Promise, kể cả các lời gọi \"fire-and-forget\". `process.on('unhandledRejection')` chỉ nên dùng để log rồi thoát có kiểm soát, vì trạng thái ứng dụng có thể đã không còn đáng tin.",
+        "en": "Since Node.js 15, a rejected Promise with no handler is raised as an uncaught exception and by default terminates the process; Node.js 14 only printed `UnhandledPromiseRejectionWarning`. The fix is to always `await` or `.catch()` every Promise, including \"fire-and-forget\" calls. `process.on('unhandledRejection')` should only log and then exit in a controlled way, because the app state may no longer be trustworthy."
+      }
+    },
+    {
+      "id": "nodejs.modules.014",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "modules",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Sau khi nâng thư viện `lib` lên major mới, dòng `require('lib/dist/utils')` ném `ERR_PACKAGE_PATH_NOT_EXPORTED` dù file `dist/utils.js` vẫn có trong `node_modules`. Nguyên nhân là gì?",
+        "en": "After bumping `lib` to a new major version, `require('lib/dist/utils')` throws `ERR_PACKAGE_PATH_NOT_EXPORTED` even though `dist/utils.js` still exists in `node_modules`. What is the cause?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`package.json` mới của `lib` có trường `exports`; chỉ subpath khai báo ở đó mới import được",
+            "en": "`lib`'s new `package.json` has an `exports` field; only subpaths listed there can be imported"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Lock file còn trỏ tới bản cũ, cần xoá `package-lock.json` rồi cài lại",
+            "en": "The lock file still points to the old version; delete `package-lock.json` and reinstall"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thư viện đã chuyển sang ESM nên `require` không thể nạp bất kỳ file nào của nó",
+            "en": "The library moved to ESM, so `require` can no longer load any of its files"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Node.js chặn import mọi file tên `utils` trong `node_modules` vì trùng tên với module lõi `node:util` của runtime",
+            "en": "Node.js blocks importing any file named `utils` inside `node_modules` because it clashes with the runtime's core `node:util` module"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Khi `package.json` có trường `exports`, nó trở thành \"public API\" của package: mọi subpath không được khai báo đều bị Node.js từ chối với `ERR_PACKAGE_PATH_NOT_EXPORTED`, dù file vẫn nằm trên đĩa. Đây là cách tác giả thư viện đóng gói nội bộ, nên việc thêm `exports` thường được coi là breaking change. Cách sửa là dùng entry point công khai (`require('lib')` hoặc subpath có trong `exports`) thay vì với tay vào `dist/`.",
+        "en": "Once `package.json` has an `exports` field it defines the package's public API: any subpath not listed is rejected by Node.js with `ERR_PACKAGE_PATH_NOT_EXPORTED`, even if the file is on disk. Library authors use this to encapsulate internals, which is why adding `exports` is usually treated as a breaking change. The fix is to use a public entry point (`require('lib')` or a subpath listed in `exports`) instead of reaching into `dist/`."
+      }
+    },
+    {
+      "id": "nodejs.modules.015",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "modules",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn phụ trách 30 service Node.js. Bạn quản lý dependency và rủi ro chuỗi cung ứng (supply chain) npm thế nào?",
+        "en": "You own 30 Node.js services. How do you manage dependencies and npm supply-chain risk?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Commit lock file, CI dùng `npm ci` để build tái lập được",
+          "en": "Commit lock files; CI uses `npm ci` for reproducible builds"
+        },
+        {
+          "vi": "Cập nhật tự động có kiểm soát (Renovate/Dependabot) kèm test, gom nhóm theo lịch",
+          "en": "Controlled automated updates (Renovate/Dependabot) with tests, grouped on a schedule"
+        },
+        {
+          "vi": "Quét lỗ hổng (`npm audit`, SCA) và chặn ở CI theo mức độ nghiêm trọng",
+          "en": "Vulnerability scanning (`npm audit`, SCA) gating CI by severity"
+        },
+        {
+          "vi": "Giảm bề mặt tấn công: hạn chế install scripts, registry nội bộ/proxy, kiểm tra package mới",
+          "en": "Reduce attack surface: restrict install scripts, internal registry/proxy, vet new packages"
+        },
+        {
+          "vi": "Chuẩn hoá phiên bản Node/dependency chung để không bị phân mảnh giữa các service",
+          "en": "Standardise Node and shared dependency versions to avoid drift between services"
+        }
+      ],
+      "explanation": {
+        "vi": "Lock file cùng `npm ci` đảm bảo mọi môi trường cài đúng cùng một cây dependency, tránh việc range `^` kéo về bản mới không mong muốn. Dùng Renovate/Dependabot để cập nhật thường xuyên theo lô nhỏ có test, thay vì để tụt hậu rồi nâng một lần rất rủi ro. Quét lỗ hổng trong CI và đặt ngưỡng chặn, nhưng cần đánh giá xem lỗ hổng có thực sự với tới được không. Các vụ tấn công kiểu package bị chiếm quyền thường chạy qua `postinstall`, nên cân nhắc `--ignore-scripts`, registry proxy nội bộ và quy trình duyệt package mới. Ở quy mô nhiều service, nên có template/phiên bản Node chung để việc vá lỗi đồng loạt khả thi.",
+        "en": "Lock files with `npm ci` ensure every environment installs exactly the same dependency tree, so a `^` range never pulls in an unexpected release. Use Renovate/Dependabot to update often in small tested batches instead of falling behind and doing one risky big upgrade. Scan for vulnerabilities in CI with a blocking threshold, but assess whether a vulnerability is actually reachable. Compromised-package attacks often run through `postinstall`, so consider `--ignore-scripts`, an internal registry proxy and a review process for new packages. At many-service scale, a shared template and Node version make fleet-wide patching feasible."
+      }
+    },
+    {
+      "id": "nodejs.async.015",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "async",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Script CLI dùng `withTimeout` gọi API nhanh (trả về sau 50 ms) nhưng vẫn treo khoảng 30 giây rồi mới thoát; trong server, mỗi request để lại một timer. Lỗi nằm ở đâu?",
+        "en": "A CLI script uses `withTimeout` on a fast API call (it resolves in 50 ms) but still hangs about 30 seconds before exiting; in the server, every request leaves a timer behind. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "function withTimeout(promise, ms) {\n  return Promise.race([\n    promise,\n    new Promise((_, reject) =>\n      setTimeout(() => reject(new Error('timeout')), ms)\n    ),\n  ]);\n}\n\nasync function fetchUser(id) {\n  const res = await fetch(`https://api.example.com/users/${id}`);\n  return res.json();\n}\n\nconst user = await withTimeout(fetchUser(42), 30_000);\nconsole.log(user.name);"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`Promise.race` luôn đợi cả hai Promise hoàn tất rồi mới trả về kết quả của Promise nhanh hơn",
+            "en": "`Promise.race` always waits for both Promises to settle before returning the faster one's result"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Phải dùng `Promise.all` thay cho `Promise.race` để lấy kết quả nhanh nhất",
+            "en": "`Promise.all` must be used instead of `Promise.race` to get the fastest result"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Timer không được `clearTimeout` nên giữ event loop sống, và request gốc không bị huỷ",
+            "en": "The timer is never cleared, keeping the event loop alive, and the request is never aborted"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`reject` bên trong `setTimeout` gây unhandled rejection, khiến process phải chờ cho tới khi lỗi được xử lý",
+            "en": "The `reject` inside `setTimeout` causes an unhandled rejection, so the process waits until the error is handled"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`Promise.race` resolve ngay khi `fetchUser` xong, nhưng `setTimeout` 30 giây vẫn còn đăng ký nên event loop chưa thể kết thúc, và trong server các timer tích tụ theo số request. Cách sửa: lưu id timer và `clearTimeout` trong `finally`, hoặc dùng `AbortSignal.timeout(ms)` truyền vào `fetch` để vừa có timeout vừa thực sự huỷ request. Lưu ý `Promise.race` chỉ bỏ qua kết quả của Promise chậm, nó không dừng công việc bên dưới.",
+        "en": "`Promise.race` resolves as soon as `fetchUser` finishes, but the 30-second `setTimeout` is still registered, so the event loop cannot exit, and in a server these timers pile up per request. Fix: keep the timer id and `clearTimeout` it in `finally`, or pass `AbortSignal.timeout(ms)` to `fetch` so you get a timeout and the request is really aborted. Note that `Promise.race` only ignores the slower Promise's result; it does not stop the underlying work."
+      }
+    },
+    {
+      "id": "nodejs.async.016",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "async",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một job cần gọi API đối tác cho 10.000 `userId`; đối tác cho phép tối đa khoảng 20 request đồng thời. Cách nào hợp lý nhất?",
+        "en": "A job must call a partner API for 10,000 `userId`s; the partner allows about 20 concurrent requests at most. Which approach is most reasonable?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Pool ~20 worker async lấy việc từ hàng đợi chung (hoặc `p-limit`), có retry/backoff",
+            "en": "A pool of ~20 async workers pulling from a shared queue (or `p-limit`), with retry/backoff"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`Promise.all(ids.map(callPartner))`, vì agent HTTP của Node.js tự giới hạn số kết nối đồng thời tới mỗi host",
+            "en": "`Promise.all(ids.map(callPartner))`, because Node.js's HTTP agent caps concurrent connections per host by itself"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Dùng vòng `for...of` với `await` từng request để tuyệt đối an toàn",
+            "en": "Use a `for...of` loop that awaits each request one by one to be completely safe"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chia thành 20 lô, mỗi lô 500 id, rồi gọi `Promise.all` lần lượt cho từng lô để tải dàn đều hơn",
+            "en": "Split into 20 batches of 500 ids and run `Promise.all` on each batch in turn to spread the load"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`Promise.all` trên 10.000 phần tử bắn tất cả request gần như cùng lúc, dễ bị đối tác trả 429, cạn socket hoặc bộ nhớ. `await` tuần tự an toàn nhưng chậm gấp khoảng 20 lần mức cho phép. Chia lô 500 vẫn vượt giới hạn trong mỗi lô, và lô kiểu này còn phải đợi request chậm nhất. Pool giới hạn đồng thời giữ đúng khoảng 20 request đang chạy, request xong thì lấy việc tiếp, kết hợp retry có backoff là cách cân bằng giữa throughput và giới hạn của đối tác.",
+        "en": "`Promise.all` over 10,000 items fires all requests almost at once, easily triggering 429s from the partner and exhausting sockets or memory. Awaiting sequentially is safe but about 20 times slower than allowed. Batches of 500 still exceed the limit inside each batch, and each batch waits for its slowest request. A concurrency-limited pool keeps about 20 requests in flight, picking up the next item as each finishes, and with retry/backoff it balances throughput against the partner's limits."
+      }
+    },
+    {
+      "id": "nodejs.async.017",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "async",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn muốn mọi dòng log trong một request đều có `requestId`/trace id mà không phải truyền tham số qua từng hàm. Bạn làm thế nào trong Node.js và cần lưu ý gì?",
+        "en": "You want every log line within a request to carry a `requestId`/trace id without threading a parameter through every function. How do you do it in Node.js and what should you watch out for?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Dùng `AsyncLocalStorage` (`node:async_hooks`), `run()` ở middleware đầu tiên",
+          "en": "Use `AsyncLocalStorage` (`node:async_hooks`), calling `run()` in the first middleware"
+        },
+        {
+          "vi": "Context đi theo chuỗi async (await, timer, callback) của request đó",
+          "en": "The context follows that request's async chain (await, timers, callbacks)"
+        },
+        {
+          "vi": "Logger (pino/winston) đọc store để tự gắn id; OpenTelemetry dùng cùng cơ chế",
+          "en": "The logger (pino/winston) reads the store to add the id; OpenTelemetry uses the same mechanism"
+        },
+        {
+          "vi": "Có thể mất context với thư viện tự quản lý queue/pool callback; cần kiểm tra",
+          "en": "Context can be lost with libraries that manage their own callback queues/pools; verify it"
+        },
+        {
+          "vi": "Không dùng biến global hay gán vào singleton vì các request chạy xen kẽ",
+          "en": "Never use a global or singleton field, because requests interleave"
+        }
+      ],
+      "explanation": {
+        "vi": "`AsyncLocalStorage` cho phép gắn một store vào chuỗi thao tác bất đồng bộ: gọi `als.run({ requestId }, next)` trong middleware, sau đó mọi code chạy tiếp từ đó (qua `await`, timer, callback) đều đọc được bằng `als.getStore()`. Logger có thể tự đọc store để thêm `requestId`, và OpenTelemetry cũng dựa trên cơ chế này để lan truyền trace. Biến global hay thuộc tính singleton là sai vì nhiều request xen kẽ trên cùng một thread sẽ ghi đè nhau. Một số thư viện cũ tự gom callback vào pool riêng có thể làm mất context, nên cần test hoặc bọc bằng `AsyncResource`; ngoài ra chi phí hiệu năng nhỏ nhưng nên đo.",
+        "en": "`AsyncLocalStorage` attaches a store to a chain of asynchronous operations: call `als.run({ requestId }, next)` in a middleware, and all code continuing from there (through `await`, timers, callbacks) can read it with `als.getStore()`. The logger can read the store to add `requestId` automatically, and OpenTelemetry relies on the same mechanism to propagate traces. A global or singleton field is wrong because many requests interleave on the same thread and overwrite each other. Some older libraries pool callbacks themselves and can lose the context, so test it or wrap with `AsyncResource`; the performance cost is small but worth measuring."
+      }
+    },
+    {
+      "id": "nodejs.express.015",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "express",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Team nâng cấp từ Express 4 lên Express 5. Thay đổi nào dưới đây là đúng với Express 5?",
+        "en": "The team upgrades from Express 4 to Express 5. Which of the following is a real Express 5 change?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Express 5 bỏ hẳn khái niệm middleware, mọi xử lý phải viết trực tiếp trong route handler",
+            "en": "Express 5 drops the middleware concept entirely; all logic must be written directly in route handlers"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`req.body` luôn được parse JSON sẵn mà không cần đăng ký `express.json()` như trước",
+            "en": "`req.body` is always parsed as JSON automatically, without registering `express.json()` as before"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Route handler bắt buộc phải trả về Promise, handler đồng bộ không còn được hỗ trợ nữa",
+            "en": "Route handlers are required to return a Promise; synchronous handlers are no longer supported"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Lỗi từ handler `async` bị reject được tự chuyển tới error middleware",
+            "en": "Rejected Promises from `async` handlers reach error middleware automatically"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Trong Express 4, lỗi ném ra từ handler `async` trở thành unhandled rejection và error middleware không chạy, nên phải bọc `try/catch` hoặc dùng `express-async-errors`. Express 5 tự bắt Promise bị reject và gọi `next(err)`. Express 5 vẫn giữ middleware, vẫn cần `express.json()` và vẫn hỗ trợ handler đồng bộ; các thay đổi khác cần để ý khi nâng cấp là cú pháp path (wildcard phải đặt tên) và `req.query` chỉ đọc.",
+        "en": "In Express 4, an error thrown from an `async` handler becomes an unhandled rejection and the error middleware never runs, so you need `try/catch` or `express-async-errors`. Express 5 catches rejected Promises and calls `next(err)` for you. Express 5 still has middleware, still needs `express.json()` and still supports synchronous handlers; other changes to watch when upgrading are the path syntax (wildcards must be named) and `req.query` becoming read-only."
+      }
+    },
+    {
+      "id": "nodejs.express.016",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "express",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "API Express chạy sau AWS ALB (idle timeout 60 giây). Log ALB thỉnh thoảng có `502 Bad Gateway` rải rác dù app không lỗi và CPU thấp. Nguyên nhân và cách sửa phổ biến nhất là gì?",
+        "en": "An Express API runs behind an AWS ALB (60-second idle timeout). ALB logs show sporadic `502 Bad Gateway` even though the app has no errors and CPU is low. What is the most common cause and fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "ALB không hỗ trợ keep-alive tới target; cần gửi header `Connection: close` cho mọi response để ALB mở kết nối mới mỗi lần",
+            "en": "The ALB does not support keep-alive to targets; send `Connection: close` on every response so it opens a new connection each time"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`keepAliveTimeout` mặc định của Node (5 giây) ngắn hơn idle timeout của ALB; đặt > 60 giây, `headersTimeout` lớn hơn nữa",
+            "en": "Node's default `keepAliveTimeout` (5 s) is shorter than the ALB idle timeout; set it above 60 s, `headersTimeout` higher"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Event loop bị chặn nên cần tăng `UV_THREADPOOL_SIZE` lên 64",
+            "en": "The event loop is blocked, so raise `UV_THREADPOOL_SIZE` to 64"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Express giới hạn 100 kết nối đồng thời; cần tăng `app.set('maxConnections')`",
+            "en": "Express limits concurrent connections to 100; raise `app.set('maxConnections')`"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "ALB giữ kết nối keep-alive tới target tối đa 60 giây, còn Node.js mặc định đóng socket rảnh sau 5 giây (`server.keepAliveTimeout`). Nếu ALB gửi request mới đúng lúc Node vừa đóng socket, ALB nhận lỗi kết nối và trả `502`. Quy tắc là timeout keep-alive của upstream (Node) phải dài hơn của proxy phía trước, ví dụ `server.keepAliveTimeout = 65_000` và `server.headersTimeout` lớn hơn giá trị đó. Express không có giới hạn 100 kết nối và thread pool của libuv không liên quan tới socket HTTP.",
+        "en": "The ALB keeps keep-alive connections to targets for up to 60 seconds, while Node.js closes idle sockets after 5 seconds by default (`server.keepAliveTimeout`). If the ALB sends a new request just as Node closes the socket, the ALB gets a connection error and returns `502`. The rule is that the upstream (Node) keep-alive timeout must be longer than the proxy in front, e.g. `server.keepAliveTimeout = 65_000` with `server.headersTimeout` above that. Express has no 100-connection limit, and the libuv thread pool is unrelated to HTTP sockets."
+      }
+    },
+    {
+      "id": "nodejs.rest_api.014",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "rest_api",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Mỗi endpoint trong API của team trả lỗi một kiểu khác nhau (`{ msg }`, `{ error }`, chuỗi text…). Bạn thiết kế định dạng lỗi chuẩn thế nào?",
+        "en": "Every endpoint in your team's API returns errors in a different shape (`{ msg }`, `{ error }`, plain text…). How do you design a standard error format?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Một schema thống nhất, ví dụ Problem Details (RFC 9457, `application/problem+json`)",
+          "en": "One consistent schema, e.g. Problem Details (RFC 9457, `application/problem+json`)"
+        },
+        {
+          "vi": "Mã lỗi ổn định cho máy đọc (`code`) tách khỏi `message` cho người đọc",
+          "en": "A stable machine-readable `code` separate from the human-readable `message`"
+        },
+        {
+          "vi": "Lỗi validation liệt kê từng field kèm lý do",
+          "en": "Validation errors list each field with its reason"
+        },
+        {
+          "vi": "Kèm `requestId`/trace id để đối chiếu log; không lộ stack trace hay SQL",
+          "en": "Include a `requestId`/trace id to match logs; never leak stack traces or SQL"
+        },
+        {
+          "vi": "Tập trung ở error middleware, status code đúng ngữ nghĩa HTTP",
+          "en": "Centralise it in error middleware with semantically correct status codes"
+        }
+      ],
+      "explanation": {
+        "vi": "Client cần một dạng lỗi duy nhất để xử lý chung, và Problem Details (RFC 9457) là chuẩn sẵn có với các trường `type`, `title`, `status`, `detail`. Nên thêm `code` ổn định (ví dụ `EMAIL_TAKEN`) để app phân nhánh logic thay vì so chuỗi `message`, vốn có thể đổi hoặc được dịch. Lỗi validation nên trả danh sách field để form hiển thị đúng chỗ. Gắn `requestId` giúp đối chiếu với log, trong khi stack trace và chi tiết DB chỉ nằm trong log nội bộ. Tất cả nên đi qua một error middleware trung tâm để không endpoint nào tự chế định dạng riêng.",
+        "en": "Clients need a single error shape to handle generically, and Problem Details (RFC 9457) is a ready-made standard with `type`, `title`, `status` and `detail`. Add a stable `code` (e.g. `EMAIL_TAKEN`) so apps branch on it rather than on `message`, which may change or be translated. Validation errors should return a list of fields so forms can show them in place. A `requestId` lets you correlate with logs, while stack traces and DB details stay in internal logs only. Everything should go through one central error middleware so no endpoint invents its own format."
+      }
+    },
+    {
+      "id": "nodejs.rest_api.015",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "rest_api",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Endpoint `POST /reports` phải xuất báo cáo mất khoảng 5 phút, vượt timeout của gateway và client. Bạn thiết kế API cho tác vụ dài này thế nào?",
+        "en": "The `POST /reports` endpoint must export a report taking about 5 minutes, longer than the gateway and client timeouts. How do you design the API for this long-running task?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Trả `202 Accepted` ngay kèm `Location` tới resource trạng thái job",
+          "en": "Return `202 Accepted` immediately with a `Location` pointing to a job status resource"
+        },
+        {
+          "vi": "Đưa việc vào hàng đợi (BullMQ/SQS) cho worker riêng xử lý, không chạy trong process API",
+          "en": "Push the work onto a queue (BullMQ/SQS) handled by separate workers, not in the API process"
+        },
+        {
+          "vi": "Client polling `GET /jobs/:id` (có `Retry-After`) hoặc nhận webhook/SSE khi xong",
+          "en": "The client polls `GET /jobs/:id` (with `Retry-After`) or gets a webhook/SSE on completion"
+        },
+        {
+          "vi": "Kết quả lưu ở object storage, trả URL ký sẵn có hạn",
+          "en": "Store the result in object storage and return a time-limited signed URL"
+        },
+        {
+          "vi": "Idempotency key, retry/giới hạn thời gian cho job; webhook ký HMAC và có retry",
+          "en": "Idempotency key, retries/time limits for jobs; HMAC-signed webhooks with retries"
+        }
+      ],
+      "explanation": {
+        "vi": "Giữ một HTTP request mở 5 phút rất mong manh: gateway cắt kết nối, client retry và có thể tạo job trùng. Mẫu chuẩn là trả `202 Accepted` cùng id job, đẩy việc vào queue để worker riêng xử lý, nhờ đó API vẫn nhẹ và có thể scale độc lập. Client theo dõi bằng polling resource trạng thái hoặc nhận webhook/SSE; kết quả lớn nên nằm ở object storage với signed URL có hạn. Dùng idempotency key cho `POST` để retry không tạo job mới, đặt giới hạn thời gian/retry cho job, và ký HMAC cho webhook để bên nhận xác minh nguồn gửi.",
+        "en": "Holding an HTTP request open for 5 minutes is fragile: gateways cut the connection, clients retry and may create duplicate jobs. The standard pattern returns `202 Accepted` with a job id and pushes the work to a queue handled by separate workers, so the API stays light and scales independently. The client tracks progress by polling a status resource or receiving a webhook/SSE; large results belong in object storage behind a time-limited signed URL. Use an idempotency key on the `POST` so retries do not create new jobs, set time limits/retries on jobs, and HMAC-sign webhooks so receivers can verify the sender."
+      }
+    },
+    {
+      "id": "nodejs.rest_api.016",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "rest_api",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "API của bạn giới hạn tốc độ và trả `429 Too Many Requests`. Cách thiết kế phía server và hành vi client nào là đúng nhất?",
+        "en": "Your API is rate-limited and returns `429 Too Many Requests`. Which server design and client behaviour is most correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Trả `500` để client hiểu đây là lỗi tạm thời phía server và retry ngay lập tức không cần chờ",
+            "en": "Return `500` so clients treat it as a temporary server fault and retry immediately without waiting"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Trả `403` vì client đã vượt quyền được cấp, client không nên retry",
+            "en": "Return `403` because the client exceeded its grant; clients should not retry"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Kèm `Retry-After`; client retry theo exponential backoff có jitter",
+            "en": "Include `Retry-After`; clients retry with exponential backoff and jitter"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đóng kết nối TCP ngay lập tức, không trả body để tiết kiệm tài nguyên cho server khi quá tải",
+            "en": "Drop the TCP connection right away without a body to save server resources under load"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`429` là mã chuẩn cho việc vượt giới hạn tốc độ; header `Retry-After` cho client biết khi nào thử lại, còn các header như `RateLimit-Remaining` giúp client tự điều tiết trước khi bị chặn. Client nên retry theo exponential backoff kèm jitter ngẫu nhiên, để hàng nghìn client không cùng retry một lúc và tạo đợt tải mới. `500` gây hiểu nhầm là lỗi server, `403` khiến client bỏ cuộc dù chỉ cần chờ, còn cắt kết nối làm client không biết chuyện gì đã xảy ra.",
+        "en": "`429` is the standard code for exceeding a rate limit; the `Retry-After` header tells clients when to try again, and headers such as `RateLimit-Remaining` let them throttle themselves before being blocked. Clients should retry with exponential backoff plus random jitter so thousands of clients do not retry at the same moment and cause a new spike. `500` wrongly suggests a server fault, `403` makes clients give up when they only needed to wait, and dropping the connection leaves clients guessing what happened."
+      }
+    },
+    {
+      "id": "nodejs.database.015",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "database",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Flash sale: handler chạy `SELECT stock FROM products WHERE id = $1`, nếu `stock > 0` thì `UPDATE products SET stock = stock - 1`. Dưới tải cao, kho bị bán vượt (stock âm). Cách sửa gọn và đúng nhất là gì?",
+        "en": "Flash sale: the handler runs `SELECT stock FROM products WHERE id = $1`, and if `stock > 0` it runs `UPDATE products SET stock = stock - 1`. Under heavy load, stock is oversold (goes negative). What is the simplest correct fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Bọc hai câu lệnh trong một transaction với isolation mặc định `READ COMMITTED` là đủ để ngăn race",
+            "en": "Wrapping both statements in a transaction with the default `READ COMMITTED` isolation is enough to stop the race"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Cache giá trị `stock` trong một biến của process Node để bước kiểm tra nhanh hơn và ít query hơn",
+            "en": "Cache `stock` in a Node process variable so the check is faster and needs fewer queries"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thêm index cho cột `stock` để câu `SELECT` chạy nhanh hơn và thu hẹp khoảng thời gian xảy ra race",
+            "en": "Add an index on the `stock` column so the `SELECT` runs faster and narrows the race window"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Một câu `UPDATE ... WHERE id = $1 AND stock > 0`, kiểm tra `rowCount`",
+            "en": "One `UPDATE ... WHERE id = $1 AND stock > 0`, then check `rowCount`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Đây là race condition kiểu check-then-act: hai request cùng đọc `stock = 1`, cùng thấy hợp lệ rồi cùng trừ. Transaction `READ COMMITTED` không ngăn được vì `SELECT` thường không khoá dòng. Gộp điều kiện vào chính câu `UPDATE` khiến DB kiểm tra và trừ một cách nguyên tử; `rowCount === 0` nghĩa là hết hàng. Các cách khác là `SELECT ... FOR UPDATE` hoặc isolation `SERIALIZABLE` kèm retry, còn cache trong process và index đều không giải quyết race.",
+        "en": "This is a check-then-act race: two requests both read `stock = 1`, both see it as valid and both decrement. A `READ COMMITTED` transaction does not prevent it because a plain `SELECT` takes no row lock. Folding the condition into the `UPDATE` makes the database check and decrement atomically; `rowCount === 0` means sold out. Alternatives are `SELECT ... FOR UPDATE` or `SERIALIZABLE` isolation with retries, while an in-process cache or an index does not fix the race."
+      }
+    },
+    {
+      "id": "nodejs.database.016",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "database",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn cần đổi tên cột `users.name` thành `full_name` trên bảng lớn trong khi API vẫn chạy nhiều instance và deploy kiểu rolling. Làm thế nào để không downtime?",
+        "en": "You need to rename the `users.name` column to `full_name` on a large table while the API runs many instances with rolling deploys. How do you do it with zero downtime?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Không `RENAME` một bước; dùng mẫu expand/contract qua nhiều lần deploy",
+          "en": "No one-step `RENAME`; use the expand/contract pattern across several deploys"
+        },
+        {
+          "vi": "Expand: thêm cột mới (nullable), code ghi cả hai cột",
+          "en": "Expand: add the new nullable column, and code writes both columns"
+        },
+        {
+          "vi": "Backfill dữ liệu cũ theo lô nhỏ để tránh khoá bảng lâu",
+          "en": "Backfill old rows in small batches to avoid long table locks"
+        },
+        {
+          "vi": "Chuyển đọc sang cột mới, sau đó ngừng ghi cột cũ",
+          "en": "Switch reads to the new column, then stop writing the old one"
+        },
+        {
+          "vi": "Contract: xoá cột cũ ở lần deploy sau khi chắc không còn code dùng nó",
+          "en": "Contract: drop the old column in a later deploy once no code uses it"
+        }
+      ],
+      "explanation": {
+        "vi": "Khi deploy rolling, bản code cũ và mới chạy song song, nên đổi tên cột trực tiếp làm bản cũ lỗi ngay lập tức. Mẫu expand/contract tách thay đổi thành các bước tương thích ngược: thêm cột mới và ghi cả hai, backfill theo lô để không khoá bảng lâu, chuyển phần đọc sang cột mới, rồi mới bỏ cột cũ ở một lần deploy sau. Mỗi bước đều có thể rollback code mà không làm hỏng dữ liệu. Với bảng lớn cũng cần để ý các thao tác DDL gây khoá, ví dụ tạo index nên dùng `CREATE INDEX CONCURRENTLY` trên PostgreSQL.",
+        "en": "During a rolling deploy old and new code run side by side, so renaming the column directly breaks the old version immediately. Expand/contract splits the change into backward-compatible steps: add the new column and write both, backfill in batches to avoid long locks, switch reads to the new column, and only drop the old column in a later deploy. Each step allows rolling back code without corrupting data. On large tables also watch for locking DDL; for example, create indexes with `CREATE INDEX CONCURRENTLY` on PostgreSQL."
+      }
+    },
+    {
+      "id": "nodejs.database.017",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "database",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Để giảm tải, mọi query đọc được chuyển sang read replica của PostgreSQL. Người dùng phàn nàn: vừa sửa hồ sơ xong, tải lại trang vẫn thấy dữ liệu cũ. Giải pháp phù hợp nhất là gì?",
+        "en": "To reduce load, all read queries were moved to a PostgreSQL read replica. Users complain that right after editing their profile, a page reload still shows the old data. What is the most suitable solution?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đảm bảo read-your-writes: đọc từ primary trong một khoảng ngắn sau khi user ghi (hoặc cho các đọc quan trọng), phần còn lại vẫn đọc replica",
+            "en": "Guarantee read-your-writes: read from the primary for a short window after a user writes (or for critical reads), and keep other reads on replicas"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chuyển replica sang replication đồng bộ cho mọi dữ liệu để hết lag hoàn toàn",
+            "en": "Make the replica fully synchronous for all data so lag disappears"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thêm cache Redis phía trước replica để dữ liệu mới được trả về nhanh hơn",
+            "en": "Put a Redis cache in front of the replica so fresh data is served faster"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Bỏ replica, scale dọc primary vì replica không dùng được cho web app",
+            "en": "Drop replicas and scale the primary vertically, since replicas do not work for web apps"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Replication bất đồng bộ luôn có độ trễ, nên đọc ngay sau khi ghi có thể chưa thấy dữ liệu mới. Read-your-writes giải quyết đúng chỗ: sau khi user ghi, các đọc của chính user đó (ví dụ trong vài giây, đánh dấu bằng cookie/session hoặc so LSN) đi về primary, còn đa số đọc khác vẫn dùng replica. Replication đồng bộ cho mọi thứ làm chậm mọi lần ghi và giảm độ sẵn sàng. Thêm cache phía trước replica chỉ thêm một tầng có thể cũ, còn bỏ replica thì mất khả năng scale đọc.",
+        "en": "Asynchronous replication always lags, so a read right after a write may not see the new data. Read-your-writes targets the problem: after a user writes, that user's own reads (e.g. for a few seconds, flagged via cookie/session or by comparing LSNs) go to the primary, while most other reads stay on replicas. Synchronous replication for everything slows every write and reduces availability. A cache in front of the replica just adds another possibly stale layer, and dropping replicas loses read scaling."
+      }
+    },
+    {
+      "id": "nodejs.security.015",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "security",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Endpoint `PATCH /settings` dùng hàm `merge` tự viết. Sau một request lạ có body `{\"__proto__\": {\"isAdmin\": true}}`, mọi user đều qua được `requireAdmin`. Lỗi nằm ở đâu?",
+        "en": "The `PATCH /settings` endpoint uses a hand-written `merge`. After an odd request with body `{\"__proto__\": {\"isAdmin\": true}}`, every user passes `requireAdmin`. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "function merge(target, source) {\n  for (const key in source) {\n    if (typeof source[key] === 'object' && source[key] !== null) {\n      if (!target[key]) target[key] = {};\n      merge(target[key], source[key]);\n    } else {\n      target[key] = source[key];\n    }\n  }\n  return target;\n}\n\napp.patch('/settings', express.json(), (req, res) => {\n  const settings = merge({}, req.body);\n  saveSettings(req.user.id, settings);\n  res.json(settings);\n});\n\nfunction requireAdmin(req, res, next) {\n  if (req.user.isAdmin === true) return next();\n  res.status(403).json({ error: 'Forbidden' });\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`JSON.parse` xử lý sai khoá `__proto__` nên trả về ngay một object đã có sẵn thuộc tính `isAdmin` ở cấp gốc",
+            "en": "`JSON.parse` mishandles the `__proto__` key and directly returns an object that already has an `isAdmin` property at the top level"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`merge` ghi key `__proto__` vào `Object.prototype` (prototype pollution); cần chặn key này và validate body",
+            "en": "`merge` writes the `__proto__` key into `Object.prototype` (prototype pollution); block it and validate the body"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`requireAdmin` nên dùng `==` thay cho `===` khi so sánh `isAdmin`",
+            "en": "`requireAdmin` should compare `isAdmin` with `==` instead of `===`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Vòng `for...in` bỏ qua mọi key có giá trị là object, nên `isAdmin` lồng bên trong không bao giờ được kiểm tra hay lọc",
+            "en": "The `for...in` loop skips every key whose value is an object, so the nested `isAdmin` is never checked or filtered"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`JSON.parse` tạo `__proto__` như một thuộc tính bình thường, nhưng khi `merge` đọc `target['__proto__']` trên object rỗng, nó nhận về chính `Object.prototype` rồi gán `isAdmin = true` vào đó. Từ đó mọi object, kể cả `req.user`, đều \"thừa kế\" `isAdmin`. Cách sửa: bỏ qua các key `__proto__`, `constructor`, `prototype`, chỉ merge các field cho phép sau khi validate bằng schema (zod/joi), hoặc dùng object `Object.create(null)`/`Map`.",
+        "en": "`JSON.parse` creates `__proto__` as an ordinary own property, but when `merge` reads `target['__proto__']` on an empty object it gets `Object.prototype` itself and assigns `isAdmin = true` there. From then on every object, including `req.user`, \"inherits\" `isAdmin`. Fix: skip the `__proto__`, `constructor` and `prototype` keys, merge only allowed fields after schema validation (zod/joi), or use `Object.create(null)` objects or a `Map`."
+      }
+    },
+    {
+      "id": "nodejs.security.016",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "security",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Tính năng \"xem trước link\": server nhận `url` từ người dùng rồi `fetch(url)` để lấy tiêu đề trang. Rủi ro bảo mật lớn nhất và cách giảm thiểu là gì?",
+        "en": "A \"link preview\" feature: the server takes a user-supplied `url` and calls `fetch(url)` to read the page title. What is the biggest security risk and how do you mitigate it?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "XSS, vì tiêu đề trang đích có thể chứa thẻ script độc hại; chỉ cần escape tiêu đề khi hiển thị lên giao diện là đủ an toàn",
+            "en": "XSS, since the target page title may contain a malicious script tag; escaping the title when rendering it in the UI is enough to be safe"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "CSRF, vì request được gửi từ server; cần thêm CSRF token vào form",
+            "en": "CSRF, because the request comes from the server; add a CSRF token to the form"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "SQL injection qua URL; cần dùng parameterized query khi lưu URL",
+            "en": "SQL injection via the URL; use parameterized queries when saving it"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "SSRF: server bị lợi dụng gọi vào mạng nội bộ/metadata cloud; chặn IP private sau khi resolve DNS, giới hạn redirect",
+            "en": "SSRF: the server is abused to reach internal networks/cloud metadata; block private IPs after DNS resolution, limit redirects"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Server Node thường nằm trong mạng nội bộ, nên `fetch` theo URL người dùng có thể bị lợi dụng để gọi `http://169.254.169.254/` (metadata cloud chứa credential) hoặc các service nội bộ không có auth: đó là SSRF. Cần resolve DNS rồi chặn dải IP private/loopback/link-local, kiểm tra lại sau mỗi redirect (hoặc tắt redirect), chỉ cho scheme `http`/`https`, đặt timeout và giới hạn kích thước response. Tốt hơn nữa là chạy fetcher ở mạng tách biệt; escape tiêu đề vẫn cần nhưng không giải quyết SSRF.",
+        "en": "A Node server usually sits inside a private network, so calling `fetch` on a user URL can be abused to reach `http://169.254.169.254/` (cloud metadata with credentials) or unauthenticated internal services: that is SSRF. Resolve DNS and block private/loopback/link-local ranges, re-check after every redirect (or disable redirects), allow only `http`/`https`, and set timeouts and response size limits. Better still, run the fetcher in an isolated network; escaping the title is still needed but does not address SSRF."
+      }
+    },
+    {
+      "id": "nodejs.security.017",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "security",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Hệ thống có 10 microservice cùng xác thực JWT do Auth Service phát hành. Bạn thiết kế việc ký, phân phối và xoay vòng (rotate) khoá thế nào?",
+        "en": "A system has 10 microservices that all verify JWTs issued by an Auth Service. How do you design signing, key distribution and key rotation?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Ký bất đối xứng (RS256/ES256/EdDSA): chỉ Auth Service giữ private key",
+          "en": "Asymmetric signing (RS256/ES256/EdDSA): only the Auth Service holds the private key"
+        },
+        {
+          "vi": "Công bố public key qua endpoint JWKS; service cache và chọn khoá theo `kid`",
+          "en": "Publish public keys via a JWKS endpoint; services cache them and pick by `kid`"
+        },
+        {
+          "vi": "Rotate: thêm khoá mới vào JWKS trước, ký bằng khoá mới, gỡ khoá cũ sau khi token cũ hết hạn",
+          "en": "Rotate: add the new key to JWKS first, sign with it, remove the old key after old tokens expire"
+        },
+        {
+          "vi": "Verify chặt: whitelist thuật toán, kiểm tra `iss`, `aud`, `exp`",
+          "en": "Strict verification: allow-list algorithms, check `iss`, `aud`, `exp`"
+        },
+        {
+          "vi": "Private key trong KMS/secret manager, không nằm trong repo hay biến môi trường dùng chung",
+          "en": "Private key in KMS/a secret manager, never in the repo or shared env vars"
+        }
+      ],
+      "explanation": {
+        "vi": "Nếu dùng HS256, cả 10 service phải giữ chung một secret và bất kỳ service nào bị lộ đều có thể giả mạo token. Ký bất đối xứng cho phép chỉ Auth Service ký, các service khác chỉ cần public key lấy từ JWKS và chọn đúng khoá theo `kid` trong header. Xoay vòng không downtime: công bố khoá mới trước để các service kịp cache, chuyển sang ký bằng khoá mới, rồi chỉ gỡ khoá cũ khi mọi token cũ đã hết hạn. Khi verify phải cố định thuật toán cho phép (tránh `alg: none` hay nhầm lẫn thuật toán) và kiểm tra `iss`/`aud`/`exp`; private key nên do KMS quản lý.",
+        "en": "With HS256 all 10 services would share one secret, and any compromised service could forge tokens. Asymmetric signing lets only the Auth Service sign, while the others just need public keys from JWKS, picking the right one by the `kid` header. Zero-downtime rotation: publish the new key first so services can cache it, switch signing to the new key, and remove the old key only after all old tokens have expired. Verification must pin the allowed algorithms (avoiding `alg: none` or algorithm confusion) and check `iss`/`aud`/`exp`; the private key should be managed by a KMS."
+      }
+    },
+    {
+      "id": "nodejs.scaling.015",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "scaling",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Một đồng nghiệp bọc vòng lặp nặng 100 ms trong `new Promise` để nó \"chạy bất đồng bộ\". Đoạn code sau in ra gì, theo thứ tự?",
+        "en": "A colleague wraps a 100 ms busy loop in `new Promise` so it \"runs asynchronously\". What does the code print, in order?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "const start = Date.now();\n\nsetTimeout(() => console.log('timer', Date.now() - start >= 100), 10);\n\nnew Promise((resolve) => {\n  const end = Date.now() + 100;\n  while (Date.now() < end) {}\n  resolve();\n}).then(() => console.log('done'));\n\nconsole.log('sync');"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`sync`, `done`, `timer true`",
+            "en": "`sync`, `done`, `timer true`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`sync`, `timer false`, `done`",
+            "en": "`sync`, `timer false`, `done`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`sync`, `done`, `timer false`",
+            "en": "`sync`, `done`, `timer false`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`timer true`, `sync`, `done`",
+            "en": "`timer true`, `sync`, `done`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Hàm executor của `new Promise` chạy đồng bộ ngay lúc tạo Promise, nên vòng lặp 100 ms chặn thread chính trước cả khi `sync` được in. Sau khi code đồng bộ xong, microtask `.then` chạy trước nên in `done`, rồi mới tới timer, lúc này đã trễ hơn 100 ms nên in `timer true`. Bọc CPU-bound trong Promise không làm nó bất đồng bộ; muốn không chặn event loop phải đưa sang `worker_threads` hoặc chia nhỏ công việc.",
+        "en": "The `new Promise` executor runs synchronously when the Promise is created, so the 100 ms loop blocks the main thread before `sync` is even printed. After the synchronous code, the `.then` microtask runs first and prints `done`, then the timer fires, already more than 100 ms late, printing `timer true`. Wrapping CPU-bound work in a Promise does not make it asynchronous; to avoid blocking the event loop, move it to `worker_threads` or split the work into chunks."
+      }
+    },
+    {
+      "id": "nodejs.scaling.016",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "scaling",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Ứng dụng chat dùng Socket.IO, scale từ 1 lên 4 instance sau load balancer. Người dùng ở instance A không nhận được tin nhắn gửi từ người ở instance B, và kết nối hay bị rớt khi đang handshake. Cần thay đổi gì?",
+        "en": "A chat app using Socket.IO scales from 1 to 4 instances behind a load balancer. Users on instance A do not receive messages sent by users on instance B, and connections often drop during the handshake. What must change?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Tăng `pingTimeout` và `pingInterval` của Socket.IO lên vài phút để kết nối ổn định hơn khi qua load balancer",
+            "en": "Raise Socket.IO's `pingTimeout` and `pingInterval` to several minutes so connections stay stable through the load balancer"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chuyển toàn bộ transport sang HTTP long polling thay cho WebSocket để load balancer định tuyến dễ hơn",
+            "en": "Switch every transport to HTTP long polling instead of WebSocket so the load balancer can route it more easily"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Sticky session ở load balancer + adapter Redis pub/sub giữa các instance",
+            "en": "Sticky sessions at the load balancer plus a Redis pub/sub adapter across instances"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Dùng module `cluster` trong mỗi instance để các worker chia sẻ chung một danh sách socket trong bộ nhớ",
+            "en": "Use the `cluster` module in each instance so workers share a single in-memory socket list"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Mỗi instance chỉ biết các socket kết nối vào chính nó, nên `io.to(room).emit()` trên B không tới được user ở A; adapter như `@socket.io/redis-adapter` dùng Redis pub/sub để chuyển sự kiện giữa các instance. Socket.IO bắt đầu bằng HTTP long polling rồi mới upgrade, nên các request của một phiên phải tới cùng instance; thiếu sticky session sẽ gây lỗi handshake. Tăng `pingTimeout` hay dùng `cluster` không giải quyết việc chia sẻ trạng thái, vì các worker cũng là process tách biệt.",
+        "en": "Each instance only knows the sockets connected to it, so `io.to(room).emit()` on B never reaches users on A; an adapter such as `@socket.io/redis-adapter` uses Redis pub/sub to relay events between instances. Socket.IO starts with HTTP long polling before upgrading, so all requests of a session must hit the same instance; without sticky sessions the handshake fails. Raising `pingTimeout` or using `cluster` does not share state, because workers are separate processes too."
+      }
+    },
+    {
+      "id": "nodejs.scaling.017",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "scaling",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn chạy API Node.js trên Kubernetes. Bạn chọn số process mỗi pod, giới hạn CPU/bộ nhớ và chỉ số autoscaling thế nào?",
+        "en": "You run a Node.js API on Kubernetes. How do you choose processes per pod, CPU/memory limits and the autoscaling metric?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Thường một process mỗi container, scale bằng số pod thay vì `cluster`/PM2 bên trong",
+          "en": "Usually one process per container; scale with pod count rather than `cluster`/PM2 inside"
+        },
+        {
+          "vi": "Request CPU khoảng 1 core; CPU limit thấp gây throttling làm tăng latency",
+          "en": "Request about 1 CPU core; low CPU limits cause throttling and latency spikes"
+        },
+        {
+          "vi": "Đặt `--max-old-space-size` thấp hơn memory limit để chừa chỗ cho off-heap",
+          "en": "Set `--max-old-space-size` below the memory limit to leave room for off-heap memory"
+        },
+        {
+          "vi": "Autoscale theo event loop utilization/latency hoặc RPS, không chỉ CPU trung bình",
+          "en": "Autoscale on event loop utilization/latency or RPS, not only average CPU"
+        },
+        {
+          "vi": "Readiness/liveness probe nhẹ, graceful shutdown khi nhận `SIGTERM`",
+          "en": "Lightweight readiness/liveness probes and graceful shutdown on `SIGTERM`"
+        }
+      ],
+      "explanation": {
+        "vi": "Kubernetes đã lo việc chạy nhiều bản và khởi động lại, nên một process mỗi container giúp metric, log và giới hạn tài nguyên rõ ràng hơn so với `cluster` bên trong pod. Vì JavaScript chạy trên một thread, request khoảng một core là hợp lý; CPU limit quá thấp gây throttling theo chu kỳ CFS, biểu hiện thành latency tăng vọt dù CPU trung bình thấp. Heap V8 nên được giới hạn bằng `--max-old-space-size` thấp hơn memory limit vì Buffer và native memory nằm ngoài heap, nếu không pod sẽ bị OOMKilled. Autoscale theo event loop utilization, latency hoặc RPS phản ánh tải thật tốt hơn CPU trung bình, kết hợp probe nhẹ và graceful shutdown để scale in/out không làm rớt request.",
+        "en": "Kubernetes already runs replicas and restarts them, so one process per container keeps metrics, logs and resource limits clearer than `cluster` inside the pod. Since JavaScript runs on one thread, requesting about one core is reasonable; a too-low CPU limit causes CFS throttling, showing up as latency spikes even when average CPU is low. Limit the V8 heap with `--max-old-space-size` below the memory limit because Buffers and native memory live off-heap, otherwise the pod gets OOMKilled. Autoscaling on event loop utilization, latency or RPS reflects real load better than average CPU, combined with lightweight probes and graceful shutdown so scaling in/out does not drop requests."
+      }
     }
   ]
 }

@@ -6102,6 +6102,533 @@
         "vi": "Clean Architecture là phương tiện chứ không phải mục tiêu: giá trị của nó là bảo vệ quy tắc nghiệp vụ, giúp thay đổi và test dễ dàng, còn mỗi tầng đều có chi phí bảo trì. Câu trả lời tốt không bác bỏ cũng không chấp nhận mù quáng; nó giữ những phần rẻ mà giá trị cao (dependency rule, ranh giới, DI) và hoãn phần nghi thức cho tới khi độ phức tạp đòi hỏi. Cho thấy cách đi tới quyết định chung của team cũng quan trọng ngang với quan điểm kỹ thuật.",
         "en": "Clean Architecture is a means, not a goal: its value lies in protecting business rules and making change and testing easier, and every layer has a maintenance cost. A strong answer neither rejects nor blindly accepts the proposal; it keeps the cheap, high-value parts (the dependency rule, boundaries, DI) and defers ceremony until complexity justifies it. Showing how you would reach a team decision matters as much as the technical opinion."
       }
+    },
+    {
+      "id": "kotlin.coroutines.016",
+      "contentVersion": 1,
+      "trackId": "kotlin",
+      "topicId": "coroutines",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Đoạn code sau in ra gì? (các dòng ngăn cách bởi ` | `)",
+        "en": "What does the following code print? (lines separated by ` | `)"
+      },
+      "code": {
+        "language": "kotlin",
+        "source": "fun main() = runBlocking {\n    val handler = CoroutineExceptionHandler { _, e -> println(\"handled ${e.message}\") }\n    val scope = CoroutineScope(SupervisorJob() + handler)\n\n    val a = scope.launch { delay(100); throw IllegalStateException(\"A\") }\n    val b = scope.launch { delay(200); println(\"B done\") }\n\n    joinAll(a, b)\n    println(\"active=${scope.isActive}\")\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`handled A | active=false`",
+            "en": "`handled A | active=false`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`handled A | B done | active=true`",
+            "en": "`handled A | B done | active=true`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`handled A | B done | active=false`",
+            "en": "`handled A | B done | active=false`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chương trình crash với `IllegalStateException: A`",
+            "en": "The program crashes with `IllegalStateException: A`"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Với `SupervisorJob`, lỗi của một con không lan lên cha và không hủy các con khác. Vì `a` là coroutine gốc được `launch` trong scope có `CoroutineExceptionHandler`, lỗi được handler xử lý và in `handled A`; `b` vẫn chạy xong và in `B done`, scope vẫn active. Nếu thay bằng `Job()` thường, lỗi của `a` sẽ hủy `b` và cả scope, kết quả là `handled A | active=false`. Đây là lý do `viewModelScope` dùng `SupervisorJob`: một tác vụ lỗi không làm chết mọi tác vụ khác của ViewModel.",
+        "en": "With a `SupervisorJob`, a child's failure does not propagate to the parent and does not cancel its siblings. Since `a` is a root coroutine `launch`ed in a scope with a `CoroutineExceptionHandler`, the handler processes the error and prints `handled A`; `b` still finishes and prints `B done`, and the scope stays active. With a plain `Job()`, `a`'s failure would cancel `b` and the whole scope, giving `handled A | active=false`. This is why `viewModelScope` uses a `SupervisorJob`: one failing task does not kill all the other work of the ViewModel."
+      }
+    },
+    {
+      "id": "kotlin.coroutines.017",
+      "contentVersion": 1,
+      "trackId": "kotlin",
+      "topicId": "coroutines",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Ô tìm kiếm phát `queries: Flow<String>`. Chuỗi toán tử nào đảm bảo chỉ kết quả của từ khóa mới nhất được hiển thị và lượt tìm cũ bị hủy?",
+        "en": "A search box emits `queries: Flow<String>`. Which operator chain ensures only the result of the latest query is shown and older searches are cancelled?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`queries.debounce(300).flatMapConcat { repo.search(it) }`",
+            "en": "`queries.debounce(300).flatMapConcat { repo.search(it) }`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`queries.debounce(300).flatMapMerge { repo.search(it) }`",
+            "en": "`queries.debounce(300).flatMapMerge { repo.search(it) }`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`queries.map { repo.searchOnce(it) }.distinctUntilChanged()`",
+            "en": "`queries.map { repo.searchOnce(it) }.distinctUntilChanged()`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`queries.debounce(300).distinctUntilChanged().flatMapLatest { repo.search(it) }`",
+            "en": "`queries.debounce(300).distinctUntilChanged().flatMapLatest { repo.search(it) }`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`flatMapLatest` hủy flow bên trong đang chạy ngay khi có giá trị mới từ upstream, nên kết quả của từ khóa cũ không bao giờ ghi đè từ khóa mới. `debounce` giảm số lần gọi khi người dùng đang gõ, còn `distinctUntilChanged` bỏ qua từ khóa trùng lặp. `flatMapConcat` xử lý tuần tự và phải chờ lượt cũ xong, `flatMapMerge` chạy song song nên kết quả cũ chậm có thể đến sau, còn `map` với hàm suspend vẫn chờ từng lượt mà không hủy.",
+        "en": "`flatMapLatest` cancels the running inner flow as soon as upstream emits a new value, so an old query's results never overwrite the new one. `debounce` cuts calls while the user is typing, and `distinctUntilChanged` skips duplicate queries. `flatMapConcat` processes sequentially and must wait for the old search, `flatMapMerge` runs concurrently so a slow old result may arrive later, and `map` with a suspend call waits for each search without cancelling."
+      }
+    },
+    {
+      "id": "kotlin.compose.016",
+      "contentVersion": 1,
+      "trackId": "kotlin",
+      "topicId": "compose",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Layout Inspector cho thấy `MessageList` recompose liên tục khi người dùng cuộn, dù nút \"lên đầu\" hiếm khi đổi trạng thái hiển thị. Lỗi nằm ở đâu?",
+        "en": "Layout Inspector shows `MessageList` recomposing constantly while the user scrolls, even though the \"scroll to top\" button rarely changes visibility. Where is the bug?"
+      },
+      "code": {
+        "language": "kotlin",
+        "source": "@Composable\nfun MessageList(messages: List<Message>) {\n    val listState = rememberLazyListState()\n    val showScrollToTop = listState.firstVisibleItemIndex > 0\n\n    Box {\n        LazyColumn(state = listState) {\n            items(messages, key = { it.id }) { MessageRow(it) }\n        }\n        if (showScrollToTop) ScrollToTopButton()\n    }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đọc `firstVisibleItemIndex` trực tiếp khi compose; hãy bọc bằng `remember { derivedStateOf { ... } }`",
+            "en": "`firstVisibleItemIndex` is read directly during composition; wrap it in `remember { derivedStateOf { ... } }`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`rememberLazyListState()` tạo state mới ở mỗi lần recompose, nên phải chuyển nó vào ViewModel để giữ ổn định",
+            "en": "`rememberLazyListState()` creates a new state on every recomposition, so it must move into the ViewModel to stay stable"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`key = { it.id }` buộc `LazyColumn` dựng lại mọi item mỗi lần cuộn; nên bỏ `key` để Compose tái sử dụng theo vị trí",
+            "en": "`key = { it.id }` forces `LazyColumn` to rebuild every item on each scroll; drop `key` so Compose reuses items by position"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`Box` không được chứa `LazyColumn`, phải dùng `Scaffold` với `floatingActionButton` để tránh đo lại liên tục",
+            "en": "A `Box` must not contain a `LazyColumn`; use a `Scaffold` with `floatingActionButton` to avoid constant re-measuring"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`firstVisibleItemIndex` là state thay đổi mỗi khi một item cuộn qua mép trên, và vì được đọc trực tiếp trong thân composable nên `MessageList` bị invalidate theo từng thay đổi đó. `remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }` chỉ thông báo khi kết quả boolean thực sự đổi, nên phần lớn thời gian cuộn không gây recompose. `rememberLazyListState()` vốn được giữ qua các lần recompose, và `key` giúp giữ đúng state của item chứ không làm cuộn chậm.",
+        "en": "`firstVisibleItemIndex` is state that changes every time an item scrolls past the top edge, and because it is read directly in the composable body, `MessageList` is invalidated on each change. `remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }` only notifies when the boolean result actually changes, so most scrolling causes no recomposition. `rememberLazyListState()` is already retained across recompositions, and `key` preserves item state correctly rather than slowing scrolling."
+      }
+    },
+    {
+      "id": "kotlin.lifecycle.014",
+      "contentVersion": 1,
+      "trackId": "kotlin",
+      "topicId": "lifecycle",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "ViewModel phát sự kiện điều hướng một lần bằng `MutableSharedFlow<UiEvent>()` (replay mặc định 0). Thỉnh thoảng sự kiện bị mất nếu được phát đúng lúc xoay màn hình hoặc khi app ở nền. Vì sao, và nên sửa thế nào?",
+        "en": "A ViewModel sends one-off navigation events through `MutableSharedFlow<UiEvent>()` (default replay 0). Sometimes an event is lost if it fires during a rotation or while the app is in the background. Why, and how should you fix it?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`SharedFlow` chỉ giữ được tối đa 64 sự kiện, nên khi bộ đệm đầy thì sự kiện mới tự động bị loại bỏ khỏi luồng ngay lập tức",
+            "en": "`SharedFlow` can hold at most 64 events, so new events are dropped automatically once the buffer fills up"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Phải gọi `tryEmit` thay cho `emit`, vì `emit` bị hủy khi Activity tạm dừng trong lúc xoay",
+            "en": "You must call `tryEmit` instead of `emit`, because `emit` is cancelled when the Activity pauses during rotation"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Không có collector thì giá trị bị bỏ; dùng `Channel(BUFFERED).receiveAsFlow()` hoặc mô hình hóa sự kiện thành state",
+            "en": "With no collector the value is dropped; use `Channel(BUFFERED).receiveAsFlow()` or model the event as state"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Collector chạy trên `Dispatchers.IO`, nên sự kiện đến trước khi UI kịp vẽ và bị Android chặn lại",
+            "en": "The collector runs on `Dispatchers.IO`, so the event arrives before the UI has drawn and Android blocks it"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`SharedFlow` không replay chỉ giao giá trị cho collector đang hoạt động; trong lúc xoay màn hình hoặc khi `repeatOnLifecycle` đã dừng collect ở nền, không có ai nghe nên `emit` hoàn tất và sự kiện biến mất. `Channel` có buffer giữ sự kiện cho tới khi có collector nhận, và mỗi sự kiện chỉ được nhận một lần. Hướng dẫn của Android còn khuyên mô hình hóa sự kiện thành một phần của UI state (ví dụ `navigateTo: Route?`) để UI xử lý rồi báo lại cho ViewModel xóa đi.",
+        "en": "A `SharedFlow` without replay only delivers values to active collectors; during rotation, or once `repeatOnLifecycle` has stopped collecting in the background, nobody is listening, so `emit` completes and the event vanishes. A buffered `Channel` holds events until a collector receives them, and each event is received only once. Android's guidance also recommends modeling events as part of the UI state (e.g. `navigateTo: Route?`) that the UI handles and then tells the ViewModel to clear."
+      }
+    },
+    {
+      "id": "kotlin.basics.015",
+      "contentVersion": 1,
+      "trackId": "kotlin",
+      "topicId": "basics",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Phát biểu nào đúng về `val config by lazy { loadConfig() }` khi không truyền tham số mode?",
+        "en": "Which statement about `val config by lazy { loadConfig() }` without a mode argument is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Mặc định là `SYNCHRONIZED`: dùng lock để khởi tạo đúng một lần; nếu chỉ một thread truy cập, `NONE` bỏ được lock",
+            "en": "The default is `SYNCHRONIZED`: a lock ensures one initialization; if only one thread accesses it, `NONE` skips the lock"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`loadConfig()` được chạy ngay khi object được khởi tạo, nhưng trên một thread nền để không chặn thread đang gọi nó",
+            "en": "`loadConfig()` runs as soon as the object is created, but on a background thread so it does not block the caller"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Mỗi thread truy cập `config` sẽ nhận một bản khởi tạo riêng, giống `ThreadLocal`, nên không cần đồng bộ",
+            "en": "Each thread accessing `config` gets its own initialized copy, like a `ThreadLocal`, so no synchronization is ever needed"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`by lazy` dùng được cho cả `var`, và gán giá trị mới sẽ khiến lambda được chạy lại ở lần đọc tiếp theo",
+            "en": "`by lazy` also works with `var`, and assigning a new value makes the lambda run again on the next read"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`lazy` mặc định dùng `LazyThreadSafetyMode.SYNCHRONIZED`: lần đọc đầu tiên chạy lambda dưới một lock, các lần sau trả về giá trị đã lưu, và mọi thread thấy cùng một giá trị. Lock có chi phí nhỏ, nên khi chắc chắn chỉ một thread truy cập (ví dụ chỉ trên main thread) có thể dùng `lazy(LazyThreadSafetyMode.NONE)`; `PUBLICATION` cho phép nhiều thread cùng chạy lambda nhưng chỉ giữ giá trị đầu tiên. `lazy` chỉ dùng cho `val`, và nếu lambda ném lỗi thì lần đọc sau sẽ thử lại.",
+        "en": "`lazy` defaults to `LazyThreadSafetyMode.SYNCHRONIZED`: the first read runs the lambda under a lock, later reads return the stored value, and every thread sees the same value. The lock has a small cost, so when you are sure only one thread accesses it (e.g. only the main thread) you can use `lazy(LazyThreadSafetyMode.NONE)`; `PUBLICATION` lets several threads run the lambda but keeps only the first value. `lazy` only works with `val`, and if the lambda throws, the next read tries again."
+      }
+    },
+    {
+      "id": "kotlin.platform.013",
+      "contentVersion": 1,
+      "trackId": "kotlin",
+      "topicId": "platform",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Play Console báo tỉ lệ ANR của app vượt ngưỡng. ANR là gì, bạn tìm nguyên nhân và khắc phục thế nào?",
+        "en": "Play Console reports that the app's ANR rate is above the threshold. What is an ANR, and how would you find the cause and fix it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "ANR xảy ra khi main thread bị chặn quá lâu (khoảng 5 giây với input), hoặc receiver/service quá thời gian",
+          "en": "An ANR happens when the main thread is blocked too long (about 5 seconds for input), or a receiver/service times out"
+        },
+        {
+          "vi": "Đọc stack trace ANR trong Android vitals, `ApplicationExitInfo` để thấy main thread đang chờ gì",
+          "en": "Read ANR stack traces in Android vitals and `ApplicationExitInfo` to see what the main thread was waiting on"
+        },
+        {
+          "vi": "Bật `StrictMode` ở debug để bắt I/O đĩa/mạng trên main thread",
+          "en": "Enable `StrictMode` in debug to catch disk/network I/O on the main thread"
+        },
+        {
+          "vi": "Nguyên nhân hay gặp: I/O, `SharedPreferences.commit`, tranh chấp lock, `runBlocking`, xử lý nặng trong `onReceive`",
+          "en": "Common causes: I/O, `SharedPreferences.commit`, lock contention, `runBlocking`, heavy work in `onReceive`"
+        },
+        {
+          "vi": "Chuyển việc nặng sang `Dispatchers.IO`/`Default` hoặc WorkManager, theo dõi lại sau khi phát hành",
+          "en": "Move heavy work to `Dispatchers.IO`/`Default` or WorkManager, and keep monitoring after release"
+        }
+      ],
+      "explanation": {
+        "vi": "ANR (Application Not Responding) xuất hiện khi main thread không xử lý kịp sự kiện input trong khoảng 5 giây, hoặc khi `BroadcastReceiver`/service chạy quá thời gian cho phép. Bước đầu là đọc stack trace trong Android vitals hoặc qua `ApplicationExitInfo` để biết main thread đang bị kẹt ở đâu, thường là I/O, chờ lock hay `runBlocking`. Ở bản debug, `StrictMode` giúp phát hiện sớm việc đọc ghi đĩa hoặc mạng trên main thread. Sau đó chuyển việc nặng sang coroutine với `Dispatchers.IO`/`Default` hoặc WorkManager, thay `commit()` bằng `apply()` hay DataStore, và theo dõi tỉ lệ ANR sau mỗi bản phát hành.",
+        "en": "An ANR (Application Not Responding) appears when the main thread fails to handle an input event within about 5 seconds, or when a `BroadcastReceiver`/service runs past its allowed time. Start by reading the stack traces in Android vitals or via `ApplicationExitInfo` to see where the main thread is stuck, typically I/O, waiting on a lock, or `runBlocking`. In debug builds, `StrictMode` catches disk or network access on the main thread early. Then move heavy work to coroutines on `Dispatchers.IO`/`Default` or to WorkManager, replace `commit()` with `apply()` or DataStore, and track the ANR rate after each release."
+      }
+    },
+    {
+      "id": "kotlin.architecture.014",
+      "contentVersion": 1,
+      "trackId": "kotlin",
+      "topicId": "architecture",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Màn hình tin tức cần cuộn vô hạn, xem được offline và không tải lại khi xoay màn hình. Bạn triển khai bằng Paging 3 kết hợp Room thế nào?",
+        "en": "A news screen needs infinite scrolling, offline viewing and no reload on rotation. How would you implement it with Paging 3 and Room?"
+      },
+      "keyPoints": [
+        {
+          "vi": "DAO trả `PagingSource<Int, Article>` từ Room, Room là nguồn dữ liệu duy nhất",
+          "en": "The DAO returns a Room `PagingSource<Int, Article>`; Room is the single source of truth"
+        },
+        {
+          "vi": "`RemoteMediator` tải trang từ API khi `REFRESH`/`APPEND` và ghi vào Room trong transaction",
+          "en": "A `RemoteMediator` loads pages from the API on `REFRESH`/`APPEND` and writes them to Room in a transaction"
+        },
+        {
+          "vi": "Lưu remote key (trang tiếp theo) trong bảng riêng để biết cần tải gì",
+          "en": "Store remote keys (the next page) in a separate table to know what to load next"
+        },
+        {
+          "vi": "`Pager(PagingConfig(pageSize = ...)).flow.cachedIn(viewModelScope)` để giữ dữ liệu qua xoay màn hình",
+          "en": "`Pager(PagingConfig(pageSize = ...)).flow.cachedIn(viewModelScope)` keeps data across rotation"
+        },
+        {
+          "vi": "UI dùng `collectAsLazyPagingItems()`/`PagingDataAdapter` và xử lý `LoadState` để hiện loading, lỗi, nút thử lại",
+          "en": "The UI uses `collectAsLazyPagingItems()`/`PagingDataAdapter` and handles `LoadState` for loading, errors and retry"
+        }
+      ],
+      "explanation": {
+        "vi": "Room đóng vai trò nguồn dữ liệu duy nhất: DAO trả `PagingSource`, nên danh sách luôn đọc từ database và xem được khi offline. `RemoteMediator` được Paging gọi khi cần làm mới hoặc khi người dùng cuộn gần cuối, tải trang tiếp theo từ API rồi ghi bài viết và remote key vào Room trong cùng một transaction, khiến `PagingSource` tự invalidate và phát dữ liệu mới. Trong ViewModel, `cachedIn(viewModelScope)` giữ các trang đã tải qua thay đổi cấu hình. UI đọc `LoadState` để hiển thị loading, lỗi và nút thử lại ở đầu hoặc cuối danh sách.",
+        "en": "Room is the single source of truth: the DAO returns a `PagingSource`, so the list always reads from the database and works offline. Paging calls the `RemoteMediator` when a refresh is needed or the user scrolls near the end; it loads the next page from the API and writes articles plus remote keys to Room in one transaction, which invalidates the `PagingSource` and emits new data. In the ViewModel, `cachedIn(viewModelScope)` keeps loaded pages across configuration changes. The UI reads `LoadState` to show loading, errors and a retry button at the top or bottom of the list."
+      }
+    },
+    {
+      "id": "kotlin.clean_architecture.011",
+      "contentVersion": 1,
+      "trackId": "kotlin",
+      "topicId": "clean_architecture",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Retrofit ném `HttpException`, `IOException`, còn Room có thể ném `SQLiteException`. Bạn thiết kế việc ánh xạ lỗi qua các tầng data, domain, presentation thế nào?",
+        "en": "Retrofit throws `HttpException` and `IOException`, and Room may throw `SQLiteException`. How would you design error mapping across the data, domain and presentation layers?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Repository bắt exception hạ tầng và ánh xạ sang lỗi domain (sealed `DomainError`: Network, Unauthorized, NotFound...)",
+          "en": "The repository catches infrastructure exceptions and maps them to domain errors (a sealed `DomainError`: Network, Unauthorized, NotFound...)"
+        },
+        {
+          "vi": "Domain không biết Retrofit/Room; trả `Result`/sealed outcome hoặc ném lỗi domain một cách nhất quán",
+          "en": "The domain knows nothing about Retrofit/Room; return a `Result`/sealed outcome or throw domain errors consistently"
+        },
+        {
+          "vi": "Không nuốt `CancellationException`: `runCatching` bắt cả nó nên phải ném lại",
+          "en": "Never swallow `CancellationException`: `runCatching` catches it too, so rethrow it"
+        },
+        {
+          "vi": "ViewModel ánh xạ lỗi domain sang thông điệp UI (string resource) và hành động như thử lại hoặc đăng nhập lại",
+          "en": "The ViewModel maps domain errors to UI messages (string resources) and actions such as retry or re-login"
+        },
+        {
+          "vi": "Log/báo crash tại một ranh giới, không log lặp lại ở mọi tầng",
+          "en": "Log/report crashes at one boundary instead of logging again at every layer"
+        }
+      ],
+      "explanation": {
+        "vi": "Exception của Retrofit hay Room là chi tiết hạ tầng, nên repository bắt chúng và chuyển sang một sealed `DomainError` có ý nghĩa nghiệp vụ, ví dụ HTTP 401 thành `Unauthorized`, `IOException` thành `Network`. Use case và ViewModel chỉ làm việc với lỗi domain, nên có thể đổi thư viện mạng mà không sửa tầng trên. Cẩn thận với `runCatching` trong hàm suspend vì nó bắt cả `CancellationException`, cần ném lại để không phá structured concurrency. ViewModel quyết định cách hiển thị (thông báo, nút thử lại, chuyển về màn đăng nhập), còn việc log nên đặt ở một ranh giới để tránh trùng lặp.",
+        "en": "Retrofit or Room exceptions are infrastructure details, so the repository catches them and converts them into a sealed `DomainError` with business meaning, e.g. HTTP 401 becomes `Unauthorized` and `IOException` becomes `Network`. Use cases and ViewModels only deal with domain errors, so the networking library can change without touching upper layers. Beware of `runCatching` in suspend functions, since it also catches `CancellationException`, which must be rethrown to keep structured concurrency intact. The ViewModel decides how to present it (a message, a retry button, redirecting to login), and logging belongs at one boundary to avoid duplicates."
+      }
+    },
+    {
+      "id": "kotlin.coroutines.018",
+      "contentVersion": 1,
+      "trackId": "kotlin",
+      "topicId": "coroutines",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong ViewModel: `val uiState = repo.observe().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)`. Vì sao các mẫu chính thức thường dùng con số 5 giây?",
+        "en": "In a ViewModel: `val uiState = repo.observe().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)`. Why do official samples usually use 5 seconds?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Flow chờ 5 giây rồi mới phát giá trị đầu tiên cho collector mới, tránh hiển thị dữ liệu chưa ổn định",
+            "en": "The flow waits 5 seconds before emitting its first value to a new collector, avoiding unstable data"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Upstream sống thêm 5 giây sau khi collector cuối rời đi, đủ qua xoay màn hình nhưng dừng ở nền",
+            "en": "Upstream lives 5 s after the last collector leaves: survives rotation, stops in background"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Sau 5 giây không có collector, `uiState.value` tự đặt lại về `UiState.Loading` để giải phóng bộ nhớ",
+            "en": "After 5 seconds without collectors, `uiState.value` resets to `UiState.Loading` to free memory"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Upstream được khởi động lại mỗi 5 giây để tự làm mới dữ liệu mà không cần gọi `refresh()`",
+            "en": "Upstream is restarted every 5 seconds to refresh data automatically without calling `refresh()`"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`WhileSubscribed(5_000)` dừng upstream sau khi không còn collector trong 5 giây. Khi xoay màn hình, collector cũ bị hủy và collector mới đến chỉ sau một khoảnh khắc, nên upstream (ví dụ query Room, listener vị trí) không bị khởi động lại. Khi người dùng đưa app xuống nền và `repeatOnLifecycle` ngừng collect quá 5 giây, upstream dừng để tiết kiệm tài nguyên. Mặc định giá trị cuối vẫn được giữ trong `StateFlow` (replay không hết hạn), nên quay lại sẽ thấy dữ liệu cũ ngay rồi mới cập nhật.",
+        "en": "`WhileSubscribed(5_000)` stops the upstream once there have been no collectors for 5 seconds. On rotation, the old collector is cancelled and the new one arrives a moment later, so the upstream (e.g. a Room query or a location listener) is not restarted. When the user backgrounds the app and `repeatOnLifecycle` stops collecting for more than 5 seconds, the upstream stops to save resources. By default the last value stays in the `StateFlow` (replay never expires), so on return the old data shows immediately before updating."
+      }
+    },
+    {
+      "id": "kotlin.oop.025",
+      "contentVersion": 1,
+      "trackId": "kotlin",
+      "topicId": "oop",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Với `@JvmInline value class Cents(val amount: Long)`, trường hợp nào khiến giá trị bị boxing (cấp phát object bọc) trên JVM?",
+        "en": "Given `@JvmInline value class Cents(val amount: Long)`, which cases cause the value to be boxed (a wrapper object allocated) on the JVM?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Không bao giờ: value class luôn được xóa thành `Long` ở mọi nơi, kể cả trong collection và generic",
+            "en": "Never: a value class is always erased to `Long` everywhere, including collections and generics"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Luôn luôn trên JVM, vì `@JvmInline` chỉ ảnh hưởng tới cách Java nhìn thấy class chứ không bỏ boxing",
+            "en": "Always on the JVM, because `@JvmInline` only affects how Java sees the class and does not remove boxing"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Khi dùng ở dạng nullable `Cents?`, làm đối số generic như `List<Cents>`, hoặc qua kiểu interface/`Any`",
+            "en": "When used as nullable `Cents?`, as a generic argument like `List<Cents>`, or through an interface/`Any` type"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chỉ khi truyền vào hàm `suspend`, vì continuation phải lưu mọi tham số dưới dạng object",
+            "en": "Only when passed into a `suspend` function, because the continuation must store every parameter as an object"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Ở chỗ dùng kiểu tĩnh `Cents`, trình biên dịch thay bằng `long` nguyên thủy nên không tốn cấp phát. Nhưng khi giá trị phải đóng vai một object, như `Cents?` (với kiểu nền nguyên thủy), đối số generic trong `List<Cents>` hay khi gán cho `Any`/interface mà nó implement, Kotlin phải tạo object bọc. Vì vậy value class rất hợp để tạo kiểu an toàn trong domain, nhưng với collection lớn hay đường nóng (hot path) cần đo đạc vì boxing vẫn có thể xảy ra. Tên hàm nhận value class còn bị mangling khi nhìn từ Java.",
+        "en": "Where the static type is `Cents`, the compiler substitutes a primitive `long`, so nothing is allocated. But when the value must act as an object, such as `Cents?` (with a primitive underlying type), a generic argument in `List<Cents>`, or assignment to `Any` or an interface it implements, Kotlin has to create a wrapper. Value classes are therefore great for type-safe domain types, but large collections or hot paths deserve measurement because boxing can still happen. Functions taking value classes also get mangled names when seen from Java."
+      }
+    },
+    {
+      "id": "kotlin.compose.017",
+      "contentVersion": 1,
+      "trackId": "kotlin",
+      "topicId": "compose",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn dẫn dắt việc xây design system bằng Jetpack Compose cho 6 team cùng dùng. Bạn thiết kế theme, API component và quy trình đảm bảo chất lượng thế nào?",
+        "en": "You lead building a Jetpack Compose design system shared by 6 teams. How would you design the theme, the component APIs and the quality process?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Token (màu, typography, spacing) qua `staticCompositionLocalOf` và một `AppTheme` bọc `MaterialTheme`",
+          "en": "Tokens (colors, typography, spacing) via `staticCompositionLocalOf` and an `AppTheme` wrapping `MaterialTheme`"
+        },
+        {
+          "vi": "Component stateless, state hoisting; tham số `modifier: Modifier = Modifier` là tham số tùy chọn đầu tiên",
+          "en": "Stateless components with hoisted state; `modifier: Modifier = Modifier` as the first optional parameter"
+        },
+        {
+          "vi": "Slot API (`content: @Composable () -> Unit`) cho linh hoạt thay vì hàng chục tham số boolean",
+          "en": "Slot APIs (`content: @Composable () -> Unit`) for flexibility instead of dozens of boolean flags"
+        },
+        {
+          "vi": "Tham số ổn định (immutable, `@Immutable`) để Compose skip được; kiểm tra bằng compiler report",
+          "en": "Stable parameters (immutable, `@Immutable`) so Compose can skip; verify with compiler reports"
+        },
+        {
+          "vi": "Preview, screenshot test (Paparazzi/Roborazzi), kiểm tra accessibility; module riêng có versioning và quy trình deprecate",
+          "en": "Previews, screenshot tests (Paparazzi/Roborazzi), accessibility checks; a separate module with versioning and deprecation"
+        }
+      ],
+      "explanation": {
+        "vi": "Nền tảng là bộ token thiết kế cung cấp qua `CompositionLocal`, dùng `staticCompositionLocalOf` vì giá trị ít đổi, và một `AppTheme` để team không đọc thẳng màu Material. Component nên stateless, nhận `modifier` làm tham số tùy chọn đầu tiên và dùng slot API cho phần nội dung thay vì nhiều cờ boolean, để API vẫn gọn khi nhu cầu tăng. Tham số nên bất biến để Compose skip được, kiểm tra bằng compiler report. Về quy trình, design system nằm ở module riêng có chủ sở hữu, kèm preview, screenshot test chạy trong CI, kiểm tra semantics và vùng chạm, và chính sách deprecate thay vì đổi API đột ngột.",
+        "en": "The foundation is a set of design tokens provided through `CompositionLocal`, using `staticCompositionLocalOf` since values rarely change, plus an `AppTheme` so teams never read Material colors directly. Components should be stateless, take `modifier` as the first optional parameter and use slot APIs for content instead of many boolean flags, keeping the API small as needs grow. Parameters should be immutable so Compose can skip, verified with compiler reports. Process-wise, the design system lives in its own owned module, with previews, screenshot tests in CI, semantics and touch-target checks, and a deprecation policy instead of abrupt API changes."
+      }
+    },
+    {
+      "id": "kotlin.platform.014",
+      "contentVersion": 1,
+      "trackId": "kotlin",
+      "topicId": "platform",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Cold start của app Android là 2,8 giây trên máy tầm trung và đang làm giảm tỉ lệ giữ chân người dùng. Bạn đo và giảm nó thế nào?",
+        "en": "The Android app's cold start is 2.8 seconds on mid-range devices and is hurting retention. How would you measure and reduce it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Đo bằng Macrobenchmark (`StartupTimingMetric`) trên bản release, theo dõi TTID và TTFD (`reportFullyDrawn`)",
+          "en": "Measure with Macrobenchmark (`StartupTimingMetric`) on release builds, tracking TTID and TTFD (`reportFullyDrawn`)"
+        },
+        {
+          "vi": "Tạo Baseline Profile (và Startup Profile) để ART biên dịch trước đường khởi động",
+          "en": "Generate a Baseline Profile (and a Startup Profile) so ART precompiles the startup path"
+        },
+        {
+          "vi": "Giảm việc trong `Application.onCreate`: khởi tạo SDK lười, App Startup thay vì nhiều `ContentProvider`, hoãn việc không cần",
+          "en": "Cut work in `Application.onCreate`: lazy SDK init, App Startup instead of many `ContentProvider`s, defer the non-essential"
+        },
+        {
+          "vi": "Dùng `Lazy`/`Provider` trong Hilt để không dựng cả đồ thị DI lúc khởi động; tránh I/O trên main thread",
+          "en": "Use `Lazy`/`Provider` in Hilt so the whole DI graph is not built at startup; avoid main-thread I/O"
+        },
+        {
+          "vi": "Bật R8, SplashScreen API, và theo dõi trong Android vitals/CI để chặn hồi quy",
+          "en": "Enable R8, use the SplashScreen API, and track in Android vitals/CI to catch regressions"
+        }
+      ],
+      "explanation": {
+        "vi": "Bắt đầu bằng việc đo đúng: Macrobenchmark chạy trên bản release, nhiều lần, ghi lại thời gian tới frame đầu (TTID) và tới khi nội dung hữu ích hiển thị (TTFD, báo bằng `reportFullyDrawn`). Baseline Profile thường giảm đáng kể thời gian khởi động vì ART không phải JIT các đường code nóng. Tiếp theo, rà `Application.onCreate` và các `ContentProvider` mà SDK tự đăng ký, chuyển sang khởi tạo lười hoặc chạy nền sau khi frame đầu hiển thị, và dùng `Lazy` cho dependency nặng. Cuối cùng đặt ngưỡng trong CI và theo dõi Android vitals để phát hiện khi có thay đổi làm chậm lại.",
+        "en": "Start by measuring properly: Macrobenchmark runs on release builds, many iterations, recording time to first frame (TTID) and to useful content (TTFD, reported with `reportFullyDrawn`). A Baseline Profile often cuts startup significantly because ART no longer has to JIT hot code paths. Next, audit `Application.onCreate` and the `ContentProvider`s that SDKs auto-register, moving them to lazy init or background work after the first frame, and use `Lazy` for heavy dependencies. Finally, set thresholds in CI and watch Android vitals to catch changes that slow it down again."
+      }
     }
   ]
 }

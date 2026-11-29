@@ -5145,6 +5145,890 @@
         "vi": "Exception như `DioException` là chi tiết của tầng data, nên được bắt trong repository và ánh xạ thành kiểu lỗi của domain, như `NetworkFailure` hay `UnauthorizedFailure`, thường bọc trong `Result`/`Either`. Nhờ vậy use case và Cubit không phụ thuộc vào thư viện HTTP và có thể xử lý lỗi một cách exhaustive. Cubit phát ra state lỗi, và UI quyết định hiển thị gì: thông báo thân thiện đã dịch, nút thử lại, hoặc điều hướng về đăng nhập với lỗi 401. Lỗi gốc vẫn nên được log để debug.",
         "en": "Exceptions like `DioException` are data-layer details, so they are caught in the repository and mapped into domain error types like `NetworkFailure` or `UnauthorizedFailure`, often wrapped in a `Result`/`Either`. This keeps use cases and Cubits independent of the HTTP library and lets them handle errors exhaustively. The Cubit emits an error state and the UI decides what to show: a friendly localized message, a retry button, or a redirect to login on a 401. The original error should still be logged for debugging."
       }
+    },
+    {
+      "id": "flutter.widget.016",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "widget",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một `InheritedWidget` tên `AppScope` chứa cả `user`, `theme` và `cart`. Mỗi khi `cart` đổi (vài giây một lần), mọi widget gọi `AppScope.of(context)` đều rebuild, kể cả những widget chỉ đọc `theme`. Cách nào giúp chỉ widget phụ thuộc vào trường thay đổi mới rebuild?",
+        "en": "An `InheritedWidget` named `AppScope` holds `user`, `theme` and `cart`. Whenever `cart` changes (every few seconds), every widget calling `AppScope.of(context)` rebuilds, including those that only read `theme`. Which approach makes only the widgets depending on the changed field rebuild?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Cho `updateShouldNotify` luôn trả về `false` để chặn việc rebuild lan xuống toàn bộ cây con bên dưới `AppScope`",
+            "en": "Make `updateShouldNotify` always return `false` so rebuilds stop propagating to the whole subtree below `AppScope`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Dùng `InheritedModel` theo aspect (ví dụ `'cart'`), hoặc tách thành các `InheritedWidget` nhỏ",
+            "en": "Use `InheritedModel` with aspects (e.g. `'cart'`), or split it into smaller `InheritedWidget`s"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đổi mọi chỗ sang `context.findAncestorWidgetOfExactType<AppScope>()` để đọc dữ liệu mà không rebuild",
+            "en": "Switch every call site to `context.findAncestorWidgetOfExactType<AppScope>()` to read the data without rebuilding"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Bọc từng widget phụ thuộc trong `RepaintBoundary` để cô lập chúng khỏi thay đổi của `cart`",
+            "en": "Wrap each dependent widget in a `RepaintBoundary` to isolate it from `cart` changes"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`InheritedWidget` chỉ có một tín hiệu `updateShouldNotify` nên mọi dependent đều bị đánh dấu rebuild khi nó trả `true`. `InheritedModel` cho phép mỗi widget đăng ký theo aspect qua `InheritedModel.inheritFrom(context, aspect: ...)`, và `updateShouldNotifyDependent` chỉ báo cho widget có aspect đã thay đổi; tách thành nhiều `InheritedWidget` nhỏ cũng đạt hiệu quả tương tự. Trả `false` luôn khiến UI không bao giờ cập nhật, `findAncestorWidgetOfExactType` không tạo dependency nên cũng không nhận thay đổi, còn `RepaintBoundary` chỉ giảm repaint chứ không ngăn rebuild.",
+        "en": "`InheritedWidget` has a single `updateShouldNotify` signal, so every dependent is marked for rebuild when it returns `true`. `InheritedModel` lets each widget register for an aspect via `InheritedModel.inheritFrom(context, aspect: ...)`, and `updateShouldNotifyDependent` notifies only widgets whose aspect changed; splitting into several smaller `InheritedWidget`s achieves the same effect. Always returning `false` means the UI never updates, `findAncestorWidgetOfExactType` creates no dependency so it never sees changes either, and `RepaintBoundary` only reduces repaints, it does not prevent rebuilds."
+      }
+    },
+    {
+      "id": "flutter.state.015",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "state",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Sau khi rời màn hình đơn hàng (`BlocProvider` đã đóng cubit), log báo `Bad state: Cannot emit new states after calling close` mỗi khi có đơn mới. Lỗi nằm ở đâu?",
+        "en": "After leaving the orders screen (the `BlocProvider` has closed the cubit), the log shows `Bad state: Cannot emit new states after calling close` whenever a new order arrives. Where is the bug?"
+      },
+      "code": {
+        "language": "dart",
+        "source": "class OrdersCubit extends Cubit<List<Order>> {\n  OrdersCubit(this._repo) : super(const []) {\n    _repo.watchOrders().listen(emit);\n  }\n\n  final OrderRepository _repo;\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Không được truyền tear-off `emit` vào `listen`; phải viết lambda `(orders) => emit(orders)` thì mới chạy đúng",
+            "en": "You cannot pass the `emit` tear-off to `listen`; it only works when written as the lambda `(orders) => emit(orders)`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Phải gọi `listen` trước `super(const [])` để cubit nhận dữ liệu ngay khi khởi tạo",
+            "en": "`listen` must be called before `super(const [])` so the cubit receives data right at construction"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`const []` là list không sửa được nên `emit` ném lỗi khi danh sách mới đến",
+            "en": "`const []` is an unmodifiable list, so `emit` throws when a new list arrives"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Subscription không bao giờ bị hủy: lưu `StreamSubscription` và `cancel()` nó trong `close()` được override",
+            "en": "The subscription is never cancelled: keep the `StreamSubscription` and `cancel()` it in an overridden `close()`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`listen` trả về một `StreamSubscription` nhưng code bỏ qua nó, nên khi `BlocProvider` gọi `close()` thì stream của repository vẫn tiếp tục gọi `emit` trên cubit đã đóng và ném `StateError`, đồng thời giữ cubit trong bộ nhớ. Cách sửa là lưu subscription vào field rồi override `close()` để `await _sub.cancel()` trước khi gọi `super.close()`. Truyền tear-off `emit` là hợp lệ, và `emit` thay thế cả state chứ không sửa list cũ nên `const []` không gây lỗi.",
+        "en": "`listen` returns a `StreamSubscription`, but the code drops it, so when `BlocProvider` calls `close()` the repository stream keeps calling `emit` on a closed cubit, throwing `StateError` and keeping the cubit alive in memory. The fix is to store the subscription in a field and override `close()` to `await _sub.cancel()` before calling `super.close()`. Passing the `emit` tear-off is valid, and `emit` replaces the whole state rather than mutating the old list, so `const []` is not a problem."
+      }
+    },
+    {
+      "id": "flutter.state.016",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "state",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Màn hình tìm kiếm gọi API sau mỗi lần gõ (đã debounce). Thỉnh thoảng kết quả của từ khóa cũ lại ghi đè lên kết quả của từ khóa mới nhất. Vì sao, và bạn xử lý thế nào với Bloc/Cubit?",
+        "en": "A search screen calls the API after each keystroke (already debounced). Sometimes results for an older query overwrite those of the newest query. Why does this happen, and how would you fix it with Bloc/Cubit?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Response về không theo thứ tự gửi, request cũ chậm có thể về sau request mới",
+          "en": "Responses do not arrive in request order; a slow old request can finish after a newer one"
+        },
+        {
+          "vi": "Với Bloc, dùng transformer `restartable()` của `bloc_concurrency` để hủy handler cũ khi có event mới",
+          "en": "With Bloc, use the `restartable()` transformer from `bloc_concurrency` so a new event cancels the previous handler"
+        },
+        {
+          "vi": "Với Cubit, gắn query/request id và bỏ qua response không còn khớp với query hiện tại",
+          "en": "With Cubit, tag each call with its query or request id and drop responses that no longer match the current query"
+        },
+        {
+          "vi": "Hủy HTTP thật sự (ví dụ `CancelToken` của dio) để tiết kiệm băng thông, không chỉ bỏ qua kết quả",
+          "en": "Really cancel the HTTP call (e.g. dio's `CancelToken`) to save bandwidth, not just ignore the result"
+        },
+        {
+          "vi": "Viết test với repository giả có độ trễ khác nhau để tái hiện race condition",
+          "en": "Write a test with a fake repository using different delays to reproduce the race"
+        }
+      ],
+      "explanation": {
+        "vi": "Debounce chỉ giảm số request chứ không đảm bảo thứ tự: nếu request cho `fl` chậm hơn request cho `flutter`, kết quả `fl` về sau sẽ ghi đè. Với `Bloc`, khai báo `on<QueryChanged>(_onQuery, transformer: restartable())` để handler cũ bị hủy khi event mới tới; với `Cubit`, lưu query hiện tại và chỉ `emit` khi response thuộc đúng query đó. Nên hủy request thật bằng `CancelToken` để tiết kiệm mạng, và tái hiện lỗi bằng test có repository giả trả kết quả với độ trễ khác nhau.",
+        "en": "Debouncing only reduces the number of requests; it does not guarantee ordering: if the request for `fl` is slower than the one for `flutter`, the late `fl` result overwrites the newer one. With `Bloc`, declare `on<QueryChanged>(_onQuery, transformer: restartable())` so the old handler is cancelled when a new event arrives; with `Cubit`, keep the current query and only `emit` when a response belongs to it. Also cancel the real request with a `CancelToken` to save network, and reproduce the bug with a test whose fake repository answers with different delays."
+      }
+    },
+    {
+      "id": "flutter.lifecycle.015",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "lifecycle",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Khi người dùng đổi mã chứng khoán, widget cha rebuild `PriceTicker(prices: repo.watch(symbol))`, nhưng widget vẫn hiển thị giá của mã cũ. Lỗi nằm ở đâu?",
+        "en": "When the user switches the stock symbol, the parent rebuilds `PriceTicker(prices: repo.watch(symbol))`, but the widget keeps showing prices of the old symbol. Where is the bug?"
+      },
+      "code": {
+        "language": "dart",
+        "source": "class _PriceTickerState extends State<PriceTicker> {\n  StreamSubscription<double>? _sub;\n  double? _last;\n\n  @override\n  void initState() {\n    super.initState();\n    _sub = widget.prices.listen((p) => setState(() => _last = p));\n  }\n\n  @override\n  void dispose() {\n    _sub?.cancel();\n    super.dispose();\n  }\n\n  @override\n  Widget build(BuildContext context) => Text('${_last ?? '-'}');\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thiếu `didUpdateWidget`: khi `oldWidget.prices != widget.prices` phải hủy subscription cũ và `listen` stream mới",
+            "en": "`didUpdateWidget` is missing: when `oldWidget.prices != widget.prices`, cancel the old subscription and `listen` to the new stream"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Không được gọi `setState` trong callback của `listen`, phải dùng `WidgetsBinding.instance.addPostFrameCallback` để cập nhật",
+            "en": "`setState` must not be called inside a `listen` callback; the update has to go through `WidgetsBinding.instance.addPostFrameCallback`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`_sub` phải khai báo là `late final` thì Flutter mới tự đăng ký lại khi widget đổi",
+            "en": "`_sub` must be declared `late final` so Flutter re-registers it automatically when the widget changes"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Trong `dispose` phải gọi `super.dispose()` trước rồi mới `cancel()` subscription",
+            "en": "In `dispose`, `super.dispose()` must be called first and only then `cancel()` the subscription"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Khi cha rebuild với cùng kiểu widget ở cùng vị trí, Flutter giữ nguyên `State` và chỉ gọi `didUpdateWidget(oldWidget)`, không gọi lại `initState`. Vì vậy subscription tạo trong `initState` vẫn nghe stream cũ. Cần override `didUpdateWidget`, so sánh `oldWidget.prices` với `widget.prices`, nếu khác thì `cancel()` subscription cũ rồi `listen` stream mới. Gọi `setState` trong callback của stream là hợp lệ, và thứ tự trong `dispose` của code này đã đúng.",
+        "en": "When the parent rebuilds with the same widget type at the same position, Flutter keeps the `State` and only calls `didUpdateWidget(oldWidget)`; it does not call `initState` again. So the subscription created in `initState` still listens to the old stream. Override `didUpdateWidget`, compare `oldWidget.prices` with `widget.prices`, and if they differ `cancel()` the old subscription and `listen` to the new stream. Calling `setState` in a stream callback is fine, and the order in this `dispose` is already correct."
+      }
+    },
+    {
+      "id": "flutter.lifecycle.016",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "lifecycle",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Ứng dụng đang ở foreground (`resumed`). Người dùng bấm Home để đưa app xuống nền (Flutter 3.13 trở lên). Những dòng nào được in ra?",
+        "en": "The app is in the foreground (`resumed`). The user presses Home to send the app to the background (Flutter 3.13 or later). Which lines are printed?"
+      },
+      "code": {
+        "language": "dart",
+        "source": "late final AppLifecycleListener _listener;\n\n@override\nvoid initState() {\n  super.initState();\n  _listener = AppLifecycleListener(\n    onInactive: () => print('inactive'),\n    onHide: () => print('hide'),\n    onPause: () => print('pause'),\n    onResume: () => print('resume'),\n  );\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`hide`, `inactive`, `pause`",
+            "en": "`hide`, `inactive`, `pause`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`inactive`, `pause`",
+            "en": "`inactive`, `pause`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`inactive`, `hide`, `pause`",
+            "en": "`inactive`, `hide`, `pause`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`inactive`, `hide`, `pause`, `resume`",
+            "en": "`inactive`, `hide`, `pause`, `resume`"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`AppLifecycleListener` đi qua từng trạng thái liền kề theo thứ tự `resumed` → `inactive` → `hidden` → `paused`, và gọi callback tương ứng cho mỗi bước chuyển. Vì vậy khi xuống nền sẽ in `inactive`, `hide`, rồi `pause`; khi quay lại sẽ đi ngược lại và gọi `onRestart`, `onShow`, `onResume`. Trạng thái `hidden` được thêm từ Flutter 3.13 để mọi nền tảng có chuỗi chuyển trạng thái giống nhau. Nhớ gọi `_listener.dispose()` trong `dispose()`.",
+        "en": "`AppLifecycleListener` walks through each adjacent state in the order `resumed` → `inactive` → `hidden` → `paused`, invoking the matching callback for each transition. So going to the background prints `inactive`, `hide`, then `pause`; coming back walks the reverse path and calls `onRestart`, `onShow`, `onResume`. The `hidden` state was added in Flutter 3.13 so every platform follows the same sequence of transitions. Remember to call `_listener.dispose()` in `dispose()`."
+      }
+    },
+    {
+      "id": "flutter.layout.015",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "layout",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong một `ListView`, mỗi dòng là `IntrinsicHeight(child: Row(children: [CardA(), CardB()]))` để hai thẻ cao bằng nhau. Khi có nhiều dòng, cuộn bị giật. Vì sao, và nên làm gì?",
+        "en": "In a `ListView`, each row is `IntrinsicHeight(child: Row(children: [CardA(), CardB()]))` so both cards get the same height. With many rows, scrolling janks. Why, and what should you do?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Nó thêm một lượt đo intrinsic cho mỗi dòng; hãy đặt chiều cao xác định và dùng `stretch`",
+            "en": "It adds an intrinsic measuring pass per row; give rows a fixed height and use `stretch`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`IntrinsicHeight` tắt cơ chế build lười của `ListView`, nên toàn bộ dòng được build ngay khi màn hình mở",
+            "en": "`IntrinsicHeight` disables the lazy building of `ListView`, so every row is built as soon as the screen opens"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`IntrinsicHeight` tự biến mỗi dòng thành một layer riêng, làm Raster thread quá tải khi cuộn nhanh",
+            "en": "`IntrinsicHeight` turns each row into its own compositing layer, overloading the Raster thread while scrolling"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`Row` không được nằm trong `ListView` nếu thiếu `shrinkWrap: true`, nên Flutter phải đo lại liên tục",
+            "en": "A `Row` must not be inside a `ListView` without `shrinkWrap: true`, so Flutter keeps re-measuring it"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`IntrinsicHeight` gọi `getMaxIntrinsicHeight` trên cây con trước khi layout thật, tức là thêm một lượt đo đầy đủ; khi lồng nhau chi phí có thể tăng theo cấp số. Trong danh sách dài, chi phí này lặp lại cho mọi dòng mới xuất hiện khi cuộn nên gây jank. Nếu thiết kế cho phép, hãy đặt chiều cao xác định (ví dụ `SizedBox(height: 120)`) rồi dùng `CrossAxisAlignment.stretch` để hai thẻ cao bằng nhau. `ListView.builder` vẫn build lười dù có `IntrinsicHeight`, và `Row` trong `ListView` không cần `shrinkWrap`.",
+        "en": "`IntrinsicHeight` calls `getMaxIntrinsicHeight` on its subtree before the real layout, adding a full extra measuring pass; when nested, the cost can grow exponentially. In a long list this cost repeats for every row that scrolls into view, causing jank. If the design allows it, give rows a known height (e.g. `SizedBox(height: 120)`) and use `CrossAxisAlignment.stretch` so both cards match. `ListView.builder` still builds lazily with `IntrinsicHeight`, and a `Row` inside a `ListView` does not need `shrinkWrap`."
+      }
+    },
+    {
+      "id": "flutter.layout.016",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "layout",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Màn hình sản phẩm cần: ảnh header co lại khi cuộn, thanh lọc dính trên cùng, một lưới sản phẩm nổi bật rồi một danh sách dài, tất cả trong một lần cuộn. Bạn dựng thế nào, và vì sao không lồng `ListView`/`GridView` với `shrinkWrap: true` trong `SingleChildScrollView`?",
+        "en": "A product screen needs a header image that collapses on scroll, a filter bar that sticks to the top, a grid of featured products and then a long list, all in a single scroll. How would you build it, and why not nest `ListView`/`GridView` with `shrinkWrap: true` inside a `SingleChildScrollView`?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Dùng `CustomScrollView` với danh sách sliver chung một viewport",
+          "en": "Use a `CustomScrollView` with a list of slivers sharing one viewport"
+        },
+        {
+          "vi": "`SliverAppBar` (`expandedHeight`, `flexibleSpace`) cho header co giãn",
+          "en": "`SliverAppBar` (`expandedHeight`, `flexibleSpace`) for the collapsing header"
+        },
+        {
+          "vi": "`SliverPersistentHeader(pinned: true)` cho thanh lọc dính",
+          "en": "`SliverPersistentHeader(pinned: true)` for the sticky filter bar"
+        },
+        {
+          "vi": "`SliverGrid`/`SliverList` với builder delegate vẫn build lười",
+          "en": "`SliverGrid`/`SliverList` with builder delegates still build lazily"
+        },
+        {
+          "vi": "`shrinkWrap` buộc layout toàn bộ phần tử, mất lazy loading và tốn bộ nhớ",
+          "en": "`shrinkWrap` forces laying out every item, losing lazy loading and wasting memory"
+        }
+      ],
+      "explanation": {
+        "vi": "Cách đúng là một `CustomScrollView` chứa các sliver: `SliverAppBar` cho ảnh co giãn, `SliverPersistentHeader` với `pinned: true` cho thanh lọc, rồi `SliverGrid` và `SliverList` dùng builder delegate. Mọi sliver chia sẻ một viewport và một scroll controller nên cuộn liền mạch và chỉ build phần đang hiển thị. Lồng `ListView` có `shrinkWrap: true` trong `SingleChildScrollView` buộc danh sách đo và build toàn bộ phần tử để biết chiều cao, mất hoàn toàn lợi ích lazy và rất tốn với danh sách dài. Widget đơn lẻ có thể bọc bằng `SliverToBoxAdapter`.",
+        "en": "The right approach is one `CustomScrollView` holding slivers: a `SliverAppBar` for the collapsing image, a `SliverPersistentHeader` with `pinned: true` for the filter bar, then a `SliverGrid` and a `SliverList` using builder delegates. All slivers share one viewport and one scroll controller, so scrolling is seamless and only the visible part is built. Nesting a `ListView` with `shrinkWrap: true` inside a `SingleChildScrollView` forces the list to measure and build every item to know its height, losing all laziness and being very costly for long lists. Single widgets can be wrapped in `SliverToBoxAdapter`."
+      }
+    },
+    {
+      "id": "flutter.form.014",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "form",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Form đăng ký cần báo \"Tên đăng nhập đã tồn tại\" bằng cách gọi API kiểm tra. `validator` của `TextFormField` không thể `await`. Bạn thiết kế việc kiểm tra bất đồng bộ này thế nào?",
+        "en": "A sign-up form must show \"Username already taken\" by calling a check API. A `TextFormField` `validator` cannot `await`. How would you design this asynchronous validation?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`validator` là đồng bộ, chỉ nên chứa rule cục bộ (rỗng, độ dài, ký tự)",
+          "en": "`validator` is synchronous and should only hold local rules (empty, length, characters)"
+        },
+        {
+          "vi": "Gọi API kiểm tra ngoài `validator`: `onChanged` có debounce hoặc khi submit, lưu kết quả trong state (Cubit)",
+          "en": "Run the check outside `validator`, from a debounced `onChanged` or on submit, and keep the result in state (a Cubit)"
+        },
+        {
+          "vi": "Hiển thị lỗi server qua `InputDecoration.errorText` (hoặc `forceErrorText`) kết hợp với lỗi đồng bộ",
+          "en": "Show the server error via `InputDecoration.errorText` (or `forceErrorText`) alongside the synchronous errors"
+        },
+        {
+          "vi": "Bỏ qua kết quả cũ khi người dùng đã gõ tiếp, và hiển thị trạng thái đang kiểm tra",
+          "en": "Ignore stale results once the user has typed further, and show a checking indicator"
+        },
+        {
+          "vi": "Server vẫn phải kiểm tra lại khi submit vì kết quả có thể đã cũ",
+          "en": "The server must still re-check on submit, because the earlier result may be outdated"
+        }
+      ],
+      "explanation": {
+        "vi": "`validator` chạy đồng bộ mỗi lần `validate()` nên chỉ đặt các rule cục bộ ở đó. Kiểm tra trùng tên được gọi riêng, ví dụ từ `onChanged` sau debounce, và lưu kết quả (`checking`, `taken`, `available`) trong Cubit của form; widget đọc state này để đặt `errorText` hoặc `forceErrorText` cho field. Cần bỏ qua response của chuỗi cũ và khóa nút submit khi đang kiểm tra. Cuối cùng, API đăng ký vẫn phải trả lỗi nếu tên đã bị lấy trong lúc chờ, và UI ánh xạ lỗi đó về đúng field.",
+        "en": "`validator` runs synchronously on every `validate()`, so only local rules belong there. The uniqueness check is called separately, e.g. from a debounced `onChanged`, and its result (`checking`, `taken`, `available`) lives in the form's Cubit; the widget reads that state to set the field's `errorText` or `forceErrorText`. Drop responses for outdated input and disable submit while a check is running. Finally, the sign-up API must still reject a name taken in the meantime, and the UI maps that error back to the right field."
+      }
+    },
+    {
+      "id": "flutter.form.015",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "form",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn làm form checkout 3 bước (địa chỉ, giao hàng, thanh toán). Người dùng có thể quay lại bước trước mà không mất dữ liệu đã nhập. Bạn tổ chức state và validation thế nào?",
+        "en": "You build a 3-step checkout form (address, shipping, payment). Users can go back to a previous step without losing what they typed. How would you organize state and validation?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Giữ dữ liệu form trong một state chung cho cả flow (Cubit scope theo flow), không nằm rải rác trong từng bước",
+          "en": "Keep the form data in one state for the whole flow (a Cubit scoped to the flow), not scattered across step widgets"
+        },
+        {
+          "vi": "Mỗi bước có `GlobalKey<FormState>` riêng, chỉ sang bước sau khi `validate()` thành công",
+          "en": "Each step has its own `GlobalKey<FormState>` and only moves on after `validate()` succeeds"
+        },
+        {
+          "vi": "Model nháp bất biến với `copyWith`, controller khởi tạo lại từ state khi quay về bước",
+          "en": "An immutable draft model with `copyWith`; controllers are re-seeded from state when returning to a step"
+        },
+        {
+          "vi": "Submit cuối kiểm tra lại toàn bộ model, xử lý loading/lỗi và chặn bấm hai lần",
+          "en": "The final submit re-validates the whole model, handles loading/errors and blocks double taps"
+        },
+        {
+          "vi": "Cubit dispose cùng flow để không rò dữ liệu sang lần checkout sau",
+          "en": "The Cubit is disposed with the flow so data does not leak into the next checkout"
+        }
+      ],
+      "explanation": {
+        "vi": "Nếu mỗi bước tự giữ state cục bộ, dữ liệu mất khi widget bị dispose lúc chuyển bước. Nên đặt một `CheckoutCubit` bao toàn bộ flow, chứa model nháp bất biến cập nhật bằng `copyWith`; mỗi bước có `GlobalKey<FormState>` riêng, gọi `validate()` rồi ghi dữ liệu vào Cubit trước khi sang bước sau. Khi quay lại, controller được khởi tạo từ state hiện có. Lúc submit, kiểm tra lại toàn bộ model, hiển thị loading, chặn bấm hai lần và đóng Cubit cùng flow.",
+        "en": "If each step keeps local state, data is lost when its widget is disposed on step changes. Put one `CheckoutCubit` around the whole flow holding an immutable draft updated with `copyWith`; each step has its own `GlobalKey<FormState>`, calls `validate()` and writes into the Cubit before moving on. When going back, controllers are seeded from the existing state. On submit, re-validate the whole model, show loading, block double taps, and close the Cubit together with the flow."
+      }
+    },
+    {
+      "id": "flutter.navigation.015",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "navigation",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Với `go_router`, hàm `redirect` đưa người chưa đăng nhập về `/login`. Khi người dùng bấm Đăng xuất ở `/profile`, trạng thái auth đã là signed-out nhưng màn hình vẫn ở `/profile` cho tới khi người dùng điều hướng sang trang khác. Thiếu gì?",
+        "en": "With `go_router`, the `redirect` function sends signed-out users to `/login`. When the user taps Log out on `/profile`, the auth state is signed-out but the screen stays on `/profile` until the user navigates elsewhere. What is missing?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Trong `redirect` phải gọi `context.go('/login')` thay vì trả về chuỗi đường dẫn",
+            "en": "Inside `redirect` you must call `context.go('/login')` instead of returning a path string"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Mỗi màn hình phải gọi `GoRouter.of(context).refresh()` trong `build` để cập nhật lại router",
+            "en": "Every screen must call `GoRouter.of(context).refresh()` in `build` to update the router"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`redirect` cấp router không chạy cho route con, phải chuyển sang `GoRoute.redirect` của `/profile`",
+            "en": "A router-level `redirect` does not run for nested routes; it must move into the `GoRoute.redirect` of `/profile`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Truyền `refreshListenable` theo dõi auth để router chạy lại `redirect`",
+            "en": "Pass a `refreshListenable` tracking auth so the router re-runs `redirect`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`redirect` chỉ được đánh giá khi có sự kiện điều hướng, nên router không tự biết trạng thái auth vừa đổi. Truyền `refreshListenable` vào `GoRouter` (một `ChangeNotifier` hoặc adapter từ stream auth) khiến router đánh giá lại `redirect` mỗi khi listenable thông báo, và người dùng được đưa về `/login` ngay. `redirect` phải trả về đường dẫn hoặc `null`, không gọi `context.go` bên trong; `redirect` cấp router chạy cho mọi route, kể cả route con.",
+        "en": "`redirect` is only evaluated on navigation events, so the router does not know the auth state just changed. Passing a `refreshListenable` to `GoRouter` (a `ChangeNotifier` or an adapter over the auth stream) makes the router re-evaluate `redirect` whenever the listenable notifies, sending the user to `/login` immediately. `redirect` should return a path or `null` rather than call `context.go`, and a router-level `redirect` runs for every route, including nested ones."
+      }
+    },
+    {
+      "id": "flutter.performance.014",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "performance",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một thẻ phức tạp mờ dần bằng `Opacity(opacity: _value)`, với `_value` được cập nhật qua `setState` ở mỗi tick của animation. Thay đổi nào hiệu quả nhất?",
+        "en": "A complex card fades using `Opacity(opacity: _value)`, where `_value` is updated through `setState` on every animation tick. Which change is the most efficient?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Giữ `setState` nhưng bọc thẻ trong `RepaintBoundary` để mỗi frame chỉ vẽ lại phần thẻ",
+            "en": "Keep `setState` but wrap the card in a `RepaintBoundary` so each frame only repaints the card"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Dùng `FadeTransition(opacity: _controller, child: card)`",
+            "en": "Use `FadeTransition(opacity: _controller, child: card)`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thay bằng `Visibility` và bật/tắt `visible` mỗi frame để bỏ qua việc vẽ thẻ khi mờ",
+            "en": "Replace it with `Visibility` and toggle `visible` every frame to skip painting the card while faded"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Áp `color.withValues(alpha: _value)` lên từng widget con để tránh tạo layer opacity",
+            "en": "Apply `color.withValues(alpha: _value)` to each child widget to avoid creating an opacity layer"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Gọi `setState` mỗi tick khiến toàn bộ subtree của thẻ rebuild khoảng 60 lần mỗi giây. `FadeTransition` lắng nghe trực tiếp `Animation<double>` và chỉ cập nhật giá trị opacity trên render object, nên thẻ (truyền qua `child`) không bị rebuild hay layout lại. `RepaintBoundary` không ngăn được rebuild, `Visibility` chỉ ẩn/hiện chứ không tạo hiệu ứng mờ dần, còn đổi màu từng con làm mọi widget con phải rebuild.",
+        "en": "Calling `setState` every tick rebuilds the card's whole subtree about 60 times per second. `FadeTransition` listens to the `Animation<double>` directly and only updates the opacity value on its render object, so the card (passed as `child`) is neither rebuilt nor laid out again. `RepaintBoundary` does not prevent rebuilds, `Visibility` only shows or hides rather than fading, and recoloring each child forces every child to rebuild."
+      }
+    },
+    {
+      "id": "flutter.performance.015",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "performance",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Animation xoay bị giật, DevTools cho thấy `ExpensiveChart.build` được gọi ở mỗi frame. Lỗi nằm ở đâu?",
+        "en": "The rotation animation janks, and DevTools shows `ExpensiveChart.build` being called on every frame. Where is the bug?"
+      },
+      "code": {
+        "language": "dart",
+        "source": "@override\nWidget build(BuildContext context) {\n  return AnimatedBuilder(\n    animation: _controller,\n    builder: (context, _) => Transform.rotate(\n      angle: _controller.value * 2 * pi,\n      child: ExpensiveChart(data: widget.data),\n    ),\n  );\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`Transform.rotate` gây layout lại mỗi frame, nên đổi sang `RotatedBox` để chỉ phải vẽ lại phần biểu đồ",
+            "en": "`Transform.rotate` relays out every frame; switch to `RotatedBox` so only the chart has to repaint"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Thiếu `_controller.repeat()` trong `build`, nên animation phải khởi động lại ở mỗi frame",
+            "en": "`_controller.repeat()` is missing from `build`, so the animation restarts on every frame"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Biểu đồ được tạo trong `builder`; hãy truyền nó qua tham số `child` của `AnimatedBuilder`",
+            "en": "The chart is created inside `builder`; pass it via the `child` parameter of `AnimatedBuilder`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Phải thay `AnimatedBuilder` bằng `addListener` kèm `setState` để Flutter gộp các frame lại với nhau",
+            "en": "`AnimatedBuilder` should be replaced with `addListener` plus `setState` so Flutter batches the frames together"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`builder` chạy lại mỗi khi animation đổi giá trị, nên `ExpensiveChart(...)` mới được tạo mỗi frame và vì không phải `const` nên nó bị rebuild. Truyền `child: ExpensiveChart(data: widget.data)` cho `AnimatedBuilder` rồi dùng tham số `child` trong `builder` giúp biểu đồ chỉ được build một lần, chỉ `Transform` thay đổi. Có thể dùng `RotationTransition(turns: _controller, child: ...)` cho gọn. `RotatedBox` chỉ xoay theo bội số 90 độ, còn `addListener` + `setState` còn rebuild nhiều hơn.",
+        "en": "`builder` runs again whenever the animation value changes, so a new `ExpensiveChart(...)` is created every frame and, not being `const`, it gets rebuilt. Passing `child: ExpensiveChart(data: widget.data)` to `AnimatedBuilder` and using the `child` argument inside `builder` builds the chart only once, while just the `Transform` changes. `RotationTransition(turns: _controller, child: ...)` is a tidier alternative. `RotatedBox` only rotates in quarter turns, and `addListener` plus `setState` rebuilds even more."
+      }
+    },
+    {
+      "id": "flutter.architecture.014",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "architecture",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Widget test gọi `await tester.pumpAndSettle();` trong lúc màn hình đang hiển thị `CircularProgressIndicator` của trạng thái loading, và test thất bại với `pumpAndSettle timed out`. Vì sao, và nên làm gì?",
+        "en": "A widget test calls `await tester.pumpAndSettle();` while the screen shows the loading state's `CircularProgressIndicator`, and the test fails with `pumpAndSettle timed out`. Why, and what should you do?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`pumpAndSettle` không chờ `Future`, nên phải bọc toàn bộ test trong `tester.runAsync` cho mọi trường hợp",
+            "en": "`pumpAndSettle` does not wait for `Future`s, so the whole test must always be wrapped in `tester.runAsync`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Màn hình có animation chỉ test được bằng `integration_test` trên thiết bị thật, không chạy được trong widget test",
+            "en": "Screens with animations can only be tested with `integration_test` on a real device, not in a widget test"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Widget test không dựng được widget Material nếu thiếu `MaterialApp` có `debugShowCheckedModeBanner: false`",
+            "en": "Widget tests cannot build Material widgets unless `MaterialApp` sets `debugShowCheckedModeBanner: false`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Spinner chạy mãi nên luôn có frame mới; hãy dùng `pump()` thay thế",
+            "en": "The spinner never stops scheduling frames; use `pump()` instead"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`pumpAndSettle` lặp `pump` cho tới khi không còn frame nào được lên lịch, nhưng `CircularProgressIndicator` không xác định chạy animation vô hạn nên điều kiện đó không bao giờ đạt và test hết thời gian chờ. Khi cần kiểm tra trạng thái loading, dùng `pump()` hoặc `pump(const Duration(milliseconds: 100))` rồi `expect`; sau đó cho repository giả hoàn thành để spinner biến mất rồi mới `pumpAndSettle`. Widget test hoàn toàn dựng được Material và animation trong môi trường test.",
+        "en": "`pumpAndSettle` keeps calling `pump` until no more frames are scheduled, but an indeterminate `CircularProgressIndicator` animates forever, so that never happens and the test times out. To assert the loading state, use `pump()` or `pump(const Duration(milliseconds: 100))` and then `expect`; afterwards let the fake repository complete so the spinner goes away, and only then `pumpAndSettle`. Widget tests can build Material widgets and animations in the test environment just fine."
+      }
+    },
+    {
+      "id": "flutter.widget.017",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "widget",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Khi nào bạn chọn viết một `RenderObject` tùy biến thay vì ghép widget có sẵn hoặc dùng `CustomPainter`? Cần chú ý những gì khi triển khai?",
+        "en": "When would you write a custom `RenderObject` instead of composing existing widgets or using a `CustomPainter`? What do you need to watch for when implementing it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Ưu tiên ghép widget; `CustomPainter` khi chỉ cần vẽ tùy biến trong kích thước có sẵn",
+          "en": "Prefer composition; use `CustomPainter` when you only need custom drawing within a given size"
+        },
+        {
+          "vi": "`RenderBox` riêng khi cần layout/định kích thước tùy biến, intrinsics hoặc hit test đặc biệt",
+          "en": "A custom `RenderBox` when you need custom layout or sizing, intrinsics, or special hit testing"
+        },
+        {
+          "vi": "Tôn trọng constraints trong `performLayout`, gán `size`, cài `paint` và `hitTestChildren`",
+          "en": "Respect constraints in `performLayout`, set `size`, implement `paint` and `hitTestChildren`"
+        },
+        {
+          "vi": "Setter chỉ gọi `markNeedsLayout`/`markNeedsPaint` khi giá trị đổi; widget cập nhật qua `updateRenderObject`",
+          "en": "Setters call `markNeedsLayout`/`markNeedsPaint` only when the value changes; the widget updates via `updateRenderObject`"
+        },
+        {
+          "vi": "Chi phí bảo trì cao, phải tự lo semantics/accessibility và test kỹ",
+          "en": "High maintenance cost; you must handle semantics/accessibility yourself and test thoroughly"
+        }
+      ],
+      "explanation": {
+        "vi": "Phần lớn UI nên được ghép từ widget có sẵn; `CustomPainter` đủ khi chỉ cần vẽ (biểu đồ, hình dạng) trong kích thước cha đưa xuống. Viết `RenderBox` riêng khi cần thuật toán layout mà widget có sẵn không làm được hoặc làm rất tốn, ví dụ layout tag tự xuống dòng có căn chỉnh đặc biệt, hay cần intrinsics và hit test riêng. Khi triển khai phải tôn trọng `BoxConstraints` trong `performLayout`, chỉ đánh dấu `markNeedsLayout`/`markNeedsPaint` khi thuộc tính thực sự đổi, và đồng bộ từ widget qua `createRenderObject`/`updateRenderObject`. Đổi lại, đội phải tự lo semantics và bảo trì code cấp thấp.",
+        "en": "Most UI should be composed from existing widgets; a `CustomPainter` is enough when you only draw (charts, shapes) within the size the parent provides. Write a custom `RenderBox` when you need a layout algorithm existing widgets cannot express or only very expensively, e.g. a wrapping tag layout with special alignment, or custom intrinsics and hit testing. When implementing it, respect `BoxConstraints` in `performLayout`, call `markNeedsLayout`/`markNeedsPaint` only when a property really changes, and sync from the widget via `createRenderObject`/`updateRenderObject`. In exchange, the team owns semantics and low-level code maintenance."
+      }
+    },
+    {
+      "id": "flutter.state.017",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "state",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn là tech lead của một app Flutter có khoảng 30 developer chia nhiều team. Mỗi team đang tự chọn cách quản lý state (Provider, Riverpod, Bloc, GetX...). Bạn chuẩn hóa thế nào?",
+        "en": "You are the tech lead of a Flutter app with about 30 developers across several teams. Each team picks its own state management (Provider, Riverpod, Bloc, GetX...). How would you standardize it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Chọn một hướng chính (ví dụ Bloc/Cubit) kèm convention, template và lint thay vì trộn nhiều thư viện",
+          "en": "Pick one primary approach (e.g. Bloc/Cubit) with conventions, templates and lints instead of mixing libraries"
+        },
+        {
+          "vi": "Phân loại state theo vòng đời: app-wide, theo feature/route, ephemeral trong widget",
+          "en": "Classify state by lifetime: app-wide, per feature/route, and ephemeral inside widgets"
+        },
+        {
+          "vi": "Bloc không phụ thuộc trực tiếp vào nhau; giao tiếp qua repository/stream hoặc domain event",
+          "en": "Blocs do not depend on each other directly; they communicate through repositories/streams or domain events"
+        },
+        {
+          "vi": "State bất biến, sealed class cho các trạng thái, test bằng `bloc_test`",
+          "en": "Immutable states, sealed classes for state variants, tested with `bloc_test`"
+        },
+        {
+          "vi": "Có lộ trình migrate dần và đo lường (BlocObserver, log) thay vì viết lại một lần",
+          "en": "Plan a gradual migration with observability (`BlocObserver`, logging) rather than a big-bang rewrite"
+        }
+      ],
+      "explanation": {
+        "vi": "Ở quy mô nhiều team, nhất quán quan trọng hơn chọn thư viện \"tốt nhất\": một hướng chính kèm template, lint và ví dụ mẫu giúp review và luân chuyển người dễ hơn. State cần được phân loại theo vòng đời: state toàn app (auth, cài đặt) cung cấp cao trên cây, state theo feature được tạo và đóng cùng route, còn state tạm thời giữ trong widget bằng `ValueNotifier`. Các bloc không nên gọi nhau trực tiếp mà cùng lắng nghe repository hoặc domain event để tránh phụ thuộc chéo. Việc chuyển đổi nên làm dần theo feature, có `BlocObserver` để log và đo lỗi.",
+        "en": "With many teams, consistency matters more than picking the \"best\" library: one primary approach with templates, lints and reference examples makes reviews and moving people between teams easier. State should be classified by lifetime: app-wide state (auth, settings) is provided high in the tree, feature state is created and closed with its route, and ephemeral state stays in widgets via `ValueNotifier`. Blocs should not call each other directly but listen to shared repositories or domain events to avoid cross-dependencies. Migrate gradually per feature, with a `BlocObserver` for logging and error tracking."
+      }
+    },
+    {
+      "id": "flutter.lifecycle.017",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "lifecycle",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trên Android, khi app ở nền lâu và bị hệ điều hành kill tiến trình, lúc người dùng quay lại thì app mở ở màn hình chính và form dài họ đang điền bị trống. Cách nào khôi phục đúng theo cơ chế của Flutter?",
+        "en": "On Android, when the app sits in the background long enough for the OS to kill its process, returning to it opens the home screen and the long form the user was filling is empty. Which approach restores it the Flutter way?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đặt `restorationScopeId` cho `MaterialApp`, dùng `RestorationMixin` với `RestorableTextEditingController` và `Navigator.restorablePush`",
+            "en": "Set a `restorationScopeId` on `MaterialApp`, use `RestorationMixin` with `RestorableTextEditingController` and `Navigator.restorablePush`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Lưu toàn bộ dữ liệu form vào `SharedPreferences` trong `dispose()` và đọc lại trong `initState()` của màn hình",
+            "en": "Save all form data to `SharedPreferences` in `dispose()` and read it back in the screen's `initState()`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thêm `AutomaticKeepAliveClientMixin` cho màn hình form để Flutter giữ `State` khi app bị đưa xuống nền",
+            "en": "Add `AutomaticKeepAliveClientMixin` to the form screen so Flutter keeps its `State` while the app is backgrounded"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Gán `PageStorageKey` cho từng `TextFormField` để giá trị được lưu tự động vào bộ nhớ của tiến trình",
+            "en": "Give each `TextFormField` a `PageStorageKey` so its value is stored automatically in the process memory"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Khi tiến trình bị kill, mọi thứ trong bộ nhớ (kể cả `State`, `PageStorage`, keep-alive) đều mất và `dispose()` không được gọi. Cơ chế state restoration của Flutter lưu dữ liệu nhỏ vào bundle của hệ điều hành: bật `restorationScopeId` ở `MaterialApp`, dùng `RestorationMixin` và đăng ký các `RestorableProperty` trong `restoreState`, đồng thời push route bằng `restorablePush` để khôi phục cả stack. Chỉ nên lưu dữ liệu nhỏ (id, text đang nhập), còn dữ liệu lớn để trong database rồi tải lại theo id.",
+        "en": "When the process is killed, everything in memory (including `State`, `PageStorage` and keep-alive) is lost and `dispose()` is not called. Flutter's state restoration saves small data into the OS bundle: enable `restorationScopeId` on `MaterialApp`, use `RestorationMixin` and register `RestorableProperty` values in `restoreState`, and push routes with `restorablePush` so the stack is restored too. Store only small data (ids, text being typed); larger data belongs in a database and is reloaded by id."
+      }
+    },
+    {
+      "id": "flutter.performance.016",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "performance",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Cold start của app Flutter trên máy Android tầm trung mất khoảng 4 giây trước khi thấy frame đầu tiên. Bạn đo và tối ưu thế nào?",
+        "en": "The cold start of a Flutter app on a mid-range Android phone takes about 4 seconds before the first frame appears. How would you measure and optimize it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Đo ở profile/release trên máy thật yếu (`flutter run --trace-startup`, DevTools timeline), tách phần native và phần Dart",
+          "en": "Measure in profile/release on a real low-end device (`flutter run --trace-startup`, DevTools timeline), separating native from Dart time"
+        },
+        {
+          "vi": "Giảm việc làm trước `runApp`: khởi tạo DI lười, hoãn SDK không quan trọng (analytics, remote config) tới sau frame đầu",
+          "en": "Reduce work before `runApp`: lazy DI, defer non-critical SDKs (analytics, remote config) until after the first frame"
+        },
+        {
+          "vi": "Không đọc file/parse JSON lớn đồng bộ lúc khởi động; dùng cache hoặc isolate",
+          "en": "Avoid synchronous file reads or large JSON parsing at startup; use caches or isolates"
+        },
+        {
+          "vi": "Hiển thị frame đầu sớm (skeleton) rồi tải dữ liệu sau, giữ native splash ngắn",
+          "en": "Show the first frame early (skeletons) and load data afterwards, keeping the native splash short"
+        },
+        {
+          "vi": "Đặt ngân sách thời gian khởi động và theo dõi trong CI/production để tránh tái phát",
+          "en": "Set a startup-time budget and track it in CI/production to prevent regressions"
+        }
+      ],
+      "explanation": {
+        "vi": "Trước tiên phải đo trên build profile hoặc release ở máy yếu, vì debug dùng JIT và chậm hơn nhiều; `--trace-startup` cho các mốc như khởi tạo engine và frame đầu tiên. Thủ phạm thường là `main()` làm quá nhiều việc tuần tự: `await` khởi tạo Firebase, remote config, analytics, mở database và đăng ký DI trước `runApp`. Hãy chỉ giữ phần bắt buộc, hoãn phần còn lại tới sau frame đầu và hiển thị skeleton trong lúc tải. Cuối cùng, đặt ngân sách khởi động và theo dõi số liệu thật để phát hiện khi có thay đổi làm chậm lại.",
+        "en": "First measure on a profile or release build on a weak device, because debug uses JIT and is much slower; `--trace-startup` reports milestones such as engine init and first frame. The usual culprit is a `main()` doing too much sequentially: awaiting Firebase, remote config, analytics, opening the database and registering DI before `runApp`. Keep only what is mandatory, defer the rest until after the first frame, and show skeletons while loading. Finally, set a startup budget and track real-world metrics to catch changes that slow it down again."
+      }
+    },
+    {
+      "id": "flutter.performance.017",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "performance",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trên iOS với renderer Skia cũ, một animation bị giật ở lần chạy đầu tiên rồi mượt ở các lần sau. Vì sao Impeller loại bỏ phần lớn kiểu jank này?",
+        "en": "On iOS with the legacy Skia renderer, an animation janks the first time it runs and is smooth afterwards. Why does Impeller largely eliminate this kind of jank?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Impeller vẽ trực tiếp trên UI thread nên không còn bước đồng bộ giữa UI thread và Raster thread",
+            "en": "Impeller draws directly on the UI thread, so there is no longer a sync step between the UI and Raster threads"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Impeller cache kết quả `build` của widget nên lần đầu và các lần sau tốn thời gian như nhau",
+            "en": "Impeller caches widget `build` results, so the first run costs the same as later runs"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Impeller biên dịch trước một tập shader cố định khi build engine, thay vì sinh và biên dịch shader lúc chạy",
+            "en": "Impeller precompiles a fixed set of shaders when the engine is built, instead of generating and compiling shaders at runtime"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Impeller tự hạ tốc độ khung hình xuống 30 fps ở lần đầu để có thời gian chuẩn bị hiệu ứng",
+            "en": "Impeller lowers the frame rate to 30 fps on the first run to give itself time to prepare effects"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Với Skia, lần đầu một hiệu ứng mới xuất hiện, engine phải sinh và biên dịch shader ngay trên Raster thread, khiến vài frame đầu vượt ngân sách thời gian; các lần sau dùng shader đã cache nên mượt. Impeller dùng một tập shader nhỏ, cố định và được biên dịch sẵn khi build engine, nên không còn bước biên dịch lúc chạy. Vì vậy cách cũ như warm-up SkSL không còn cần thiết trên Impeller. Impeller vẫn rasterize trên Raster thread và không cache kết quả `build`.",
+        "en": "With Skia, the first time a new effect appears the engine must generate and compile shaders on the Raster thread, pushing the first few frames over budget; later runs reuse cached shaders and are smooth. Impeller uses a small, fixed set of shaders precompiled when the engine is built, so there is no runtime compilation step. That is why older workarounds like SkSL warm-up are no longer needed on Impeller. Impeller still rasterizes on the Raster thread and does not cache `build` results."
+      }
+    },
+    {
+      "id": "flutter.architecture.015",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "architecture",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "App Flutter có 60 màn hình trong một package duy nhất, build_runner chạy rất lâu và các team hay sửa đè code của nhau. Bạn module hóa dự án thế nào?",
+        "en": "A Flutter app has 60 screens in a single package, build_runner takes ages and teams keep stepping on each other's code. How would you modularize the project?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Tách thành package cục bộ: `core` (network, design system), domain dùng chung và từng feature package",
+          "en": "Split into local packages: `core` (network, design system), shared domain, and one package per feature"
+        },
+        {
+          "vi": "Quản lý bằng pub workspaces (Dart 3.6+) hoặc melos, chạy lệnh và test theo package",
+          "en": "Manage them with pub workspaces (Dart 3.6+) or melos, running commands and tests per package"
+        },
+        {
+          "vi": "Feature không phụ thuộc lẫn nhau; giao tiếp qua interface/contract điều hướng ở package dùng chung",
+          "en": "Features do not depend on each other; they talk through interfaces/navigation contracts in a shared package"
+        },
+        {
+          "vi": "App shell ghép DI và route; codegen chỉ chạy trong package cần nó",
+          "en": "The app shell wires DI and routes; codegen runs only in the packages that need it"
+        },
+        {
+          "vi": "Gán ownership theo team (CODEOWNERS), CI chỉ chạy package bị ảnh hưởng; cân nhắc chi phí với team nhỏ",
+          "en": "Assign ownership per team (CODEOWNERS), CI runs only affected packages; weigh the overhead for small teams"
+        }
+      ],
+      "explanation": {
+        "vi": "Tách codebase thành các package cục bộ giúp ranh giới phụ thuộc được trình biên dịch kiểm tra thay vì chỉ dựa vào quy ước thư mục. Thường có `core` cho hạ tầng và design system, package domain dùng chung, và mỗi feature là một package chỉ phụ thuộc vào core/domain; feature mở màn hình của nhau qua contract điều hướng chứ không import trực tiếp. App shell là nơi duy nhất ghép DI và router. Với pub workspaces hoặc melos, build_runner và test chạy theo từng package, CI chỉ chạy phần bị ảnh hưởng, và CODEOWNERS giảm sửa đè; với team nhỏ, chi phí này có thể không đáng.",
+        "en": "Splitting the codebase into local packages lets the compiler enforce dependency boundaries instead of relying on folder conventions. Typically there is a `core` package for infrastructure and the design system, a shared domain package, and one package per feature that depends only on core/domain; features open each other's screens through navigation contracts rather than direct imports. The app shell is the only place that wires DI and the router. With pub workspaces or melos, build_runner and tests run per package, CI runs only what is affected, and CODEOWNERS reduces conflicting edits; for a small team this overhead may not pay off."
+      }
+    },
+    {
+      "id": "flutter.architecture.016",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "architecture",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn chuyển việc nén ảnh và tạo file tạm vào `Isolate.run`. Bên trong isolate, gọi `getTemporaryDirectory()` của `path_provider` ném lỗi binary messenger chưa được khởi tạo. Cách sửa đúng (Flutter 3.7 trở lên)?",
+        "en": "You move image compression and temp-file creation into `Isolate.run`. Inside the isolate, calling `path_provider`'s `getTemporaryDirectory()` throws an error saying the binary messenger is not initialized. What is the correct fix (Flutter 3.7 or later)?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Gọi `WidgetsFlutterBinding.ensureInitialized()` ở đầu hàm chạy trong isolate để có binding đầy đủ",
+            "en": "Call `WidgetsFlutterBinding.ensureInitialized()` at the start of the isolate function to get a full binding"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Truyền `RootIsolateToken.instance!` vào isolate và gọi `BackgroundIsolateBinaryMessenger.ensureInitialized(token)` trước khi dùng plugin",
+            "en": "Pass `RootIsolateToken.instance!` into the isolate and call `BackgroundIsolateBinaryMessenger.ensureInitialized(token)` before using plugins"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Plugin không bao giờ dùng được ngoài isolate chính, nên mỗi lần cần phải gửi message về isolate chính",
+            "en": "Plugins can never be used outside the main isolate, so every call has to be sent back to the main isolate as a message"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đánh dấu hàm chạy trong isolate bằng `@pragma('vm:entry-point')` để engine tự đăng ký các plugin",
+            "en": "Annotate the isolate function with `@pragma('vm:entry-point')` so the engine registers the plugins automatically"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Platform channel mặc định chỉ gắn với root isolate. Từ Flutter 3.7, isolate nền có thể dùng plugin dựa trên platform channel nếu nhận `RootIsolateToken` từ root isolate và gọi `BackgroundIsolateBinaryMessenger.ensureInitialized(token)` trước khi gọi plugin. `WidgetsFlutterBinding.ensureInitialized()` dành cho root isolate có UI và không giải quyết lỗi này, còn `@pragma('vm:entry-point')` chỉ giữ hàm khỏi bị tree-shaking cho các callback được gọi từ native.",
+        "en": "Platform channels are bound to the root isolate by default. Since Flutter 3.7, a background isolate can use platform-channel plugins if it receives a `RootIsolateToken` from the root isolate and calls `BackgroundIsolateBinaryMessenger.ensureInitialized(token)` before calling the plugin. `WidgetsFlutterBinding.ensureInitialized()` is meant for the root UI isolate and does not fix this, and `@pragma('vm:entry-point')` only keeps a function from being tree-shaken for callbacks invoked from native code."
+      }
     }
   ]
 }

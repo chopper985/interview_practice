@@ -6063,6 +6063,533 @@
         "vi": "Cả hai pattern đều hiện thực cùng các ý tưởng của Clean Architecture, nên câu hỏi thật là mỗi màn hình cần bao nhiêu cấu trúc. VIPER áp ranh giới qua rất nhiều protocol, có ích cho team UIKit lớn nhưng gây cản trở trong SwiftUI; MVVM kèm use case vẫn cô lập logic nghiệp vụ với ít thành phần hơn. Câu trả lời senior đặt quyết định trên các tiêu chí rõ ràng và có cách kiểm chứng, thay vì tranh cãi cho pattern mình thích.",
         "en": "Both patterns implement the same Clean Architecture ideas, so the real question is how much structure each screen needs. VIPER enforces boundaries through many protocols, which helps large UIKit teams but adds friction in SwiftUI; MVVM with use cases keeps business logic isolated with fewer moving parts. A senior answer frames the decision with explicit criteria and a way to validate it, instead of arguing for a favorite pattern."
       }
+    },
+    {
+      "id": "swift.types.020",
+      "contentVersion": 1,
+      "trackId": "swift",
+      "topicId": "types",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Đoạn code sau in ra gì? (các dòng ngăn cách bởi ` | `)",
+        "en": "What does the following code print? (lines separated by ` | `)"
+      },
+      "code": {
+        "language": "swift",
+        "source": "struct Cart {\n    var items: [String] = [] {\n        didSet { print(\"didSet \\(items.count)\") }\n    }\n}\n\nfunc addTwo(_ list: inout [String]) {\n    list.append(\"x\")\n    list.append(\"y\")\n}\n\nvar cart = Cart()\ncart.items.append(\"a\")\ncart.items += [\"b\", \"c\"]\naddTwo(&cart.items)"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`didSet 1 | didSet 2 | didSet 3 | didSet 4 | didSet 5`",
+            "en": "`didSet 1 | didSet 2 | didSet 3 | didSet 4 | didSet 5`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`didSet 1 | didSet 3 | didSet 4 | didSet 5`",
+            "en": "`didSet 1 | didSet 3 | didSet 4 | didSet 5`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`didSet 1 | didSet 3 | didSet 5`",
+            "en": "`didSet 1 | didSet 3 | didSet 5`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Không in gì, vì `didSet` không chạy khi mảng bị sửa tại chỗ",
+            "en": "Nothing, because `didSet` does not run for in-place array mutations"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Với property kiểu giá trị, mọi thao tác sửa tại chỗ như `append` hay `+=` đều được xem là một lần gán mới cho `items`, nên `didSet` chạy một lần sau mỗi câu lệnh: `1` rồi `3`. Truyền `&cart.items` vào tham số `inout` dùng cơ chế copy-in copy-out: hàm sửa bản tạm hai lần, rồi giá trị được ghi lại vào property một lần khi hàm trả về, nên `didSet` chỉ chạy một lần với `5`. Đây là điều cần nhớ khi đặt việc nặng (lưu đĩa, gửi analytics) trong observer.",
+        "en": "For a value-type property, every in-place mutation like `append` or `+=` counts as a new assignment to `items`, so `didSet` runs once after each statement: `1` then `3`. Passing `&cart.items` to an `inout` parameter uses copy-in copy-out: the function mutates a temporary twice, and the value is written back to the property once when the function returns, so `didSet` runs only once with `5`. Keep this in mind when putting expensive work (disk saves, analytics) in observers."
+      }
+    },
+    {
+      "id": "swift.memory.015",
+      "contentVersion": 1,
+      "trackId": "swift",
+      "topicId": "memory",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Sau khi đóng màn hình đồng hồ, Memory Graph vẫn thấy `ClockViewController` còn sống và `tick()` vẫn chạy mỗi giây. Lỗi nằm ở đâu?",
+        "en": "After closing the clock screen, the Memory Graph still shows `ClockViewController` alive and `tick()` still runs every second. Where is the bug?"
+      },
+      "code": {
+        "language": "swift",
+        "source": "final class ClockViewController: UIViewController {\n    private var timer: Timer?\n\n    override func viewDidLoad() {\n        super.viewDidLoad()\n        timer = Timer.scheduledTimer(timeInterval: 1, target: self,\n                                     selector: #selector(tick),\n                                     userInfo: nil, repeats: true)\n    }\n\n    @objc private func tick() { /* update the label */ }\n\n    deinit { timer?.invalidate() }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Timer giữ mạnh `target`, run loop giữ timer nên `deinit` không chạy; `invalidate()` khi rời màn hình",
+            "en": "The timer retains its `target` and the run loop retains the timer, so `deinit` never runs; invalidate on disappear"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`timer` phải khai báo là `weak var` thì run loop mới không giữ timer và view controller lại sau khi đóng",
+            "en": "`timer` must be declared `weak var` so the run loop no longer keeps the timer and the view controller alive"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Timer phải được tạo trên thread nền, vì timer trên main run loop không bao giờ dừng khi view controller đóng",
+            "en": "The timer must be created on a background thread, because main run loop timers never stop when the controller closes"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`#selector(tick)` cần `tick` là `public`; với `private`, Objective-C runtime giữ lại một bản sao của controller",
+            "en": "`#selector(tick)` needs `tick` to be `public`; with `private`, the Objective-C runtime keeps a copy of the controller"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`Timer` dạng target-action giữ tham chiếu mạnh tới `target` cho đến khi bị invalidate, và run loop giữ timer đang lên lịch. Vì vậy view controller không bao giờ về 0 tham chiếu, `deinit` không chạy và lời gọi `invalidate()` trong đó cũng vô dụng. Hãy gọi `timer?.invalidate()` trong `viewWillDisappear`/`viewDidDisappear`, hoặc dùng API dạng block với `[weak self]` kết hợp invalidate. Khai báo `weak var timer` không cắt được vòng giữ vì chính run loop mới giữ timer.",
+        "en": "A target-action `Timer` holds a strong reference to its `target` until it is invalidated, and the run loop retains a scheduled timer. So the view controller never reaches zero references, `deinit` never runs, and the `invalidate()` call in it is useless. Call `timer?.invalidate()` in `viewWillDisappear`/`viewDidDisappear`, or use the block-based API with `[weak self]` plus invalidation. Declaring `weak var timer` does not break the cycle, since the run loop is what keeps the timer alive."
+      }
+    },
+    {
+      "id": "swift.closures.015",
+      "contentVersion": 1,
+      "trackId": "swift",
+      "topicId": "closures",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Với `func debugLog(_ message: @autoclosure () -> String)` chỉ in khi bật chế độ debug, việc dùng `@autoclosure` mang lại lợi ích gì?",
+        "en": "Given `func debugLog(_ message: @autoclosure () -> String)` that only prints when debug mode is on, what does `@autoclosure` buy you?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Biểu thức được tính ngay tại nơi gọi nhưng kết quả được cache lại, nên gọi `message()` nhiều lần cũng không tốn thêm",
+            "en": "The expression is evaluated at the call site but its result is cached, so calling `message()` repeatedly costs nothing more"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Người gọi viết `debugLog(\"x = \\(heavy())\")` như tham số thường, nhưng biểu thức chỉ được tính khi gọi `message()`",
+            "en": "Callers write `debugLog(\"x = \\(heavy())\")` like a normal argument, but it only runs if the function calls `message()`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Closure tự động được đánh dấu `@escaping`, nên có thể lưu lại để in sau khi app vào nền",
+            "en": "The closure is automatically marked `@escaping`, so it can be stored and printed after the app goes to the background"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Trình biên dịch loại bỏ hoàn toàn lời gọi `debugLog` khỏi bản release mà không cần dùng `#if DEBUG`",
+            "en": "The compiler strips `debugLog` calls entirely from release builds without needing `#if DEBUG`"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`@autoclosure` tự bọc biểu thức tham số thành một closure, nên cú pháp ở nơi gọi vẫn như truyền giá trị bình thường nhưng việc tính toán được trì hoãn. Nếu chế độ debug tắt và hàm không gọi `message()`, các phép nối chuỗi hay hàm tốn kém trong biểu thức không bao giờ chạy; đây cũng là cách `assert` và `??` hoạt động. Closure này mặc định là non-escaping, muốn lưu lại phải viết `@autoclosure @escaping`, và mỗi lần gọi `message()` biểu thức lại được tính lại. Lời gọi vẫn tồn tại trong bản release, chỉ phần tính toán được bỏ qua.",
+        "en": "`@autoclosure` wraps the argument expression into a closure automatically, so the call site looks like passing a plain value while evaluation is deferred. If debug mode is off and the function never calls `message()`, the string interpolation or expensive calls in the expression never run; this is also how `assert` and `??` work. The closure is non-escaping by default, storing it requires `@autoclosure @escaping`, and every call to `message()` evaluates the expression again. The call itself still exists in release builds; only the evaluation is skipped."
+      }
+    },
+    {
+      "id": "swift.ui.014",
+      "contentVersion": 1,
+      "trackId": "swift",
+      "topicId": "ui",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Danh sách dùng `ForEach(contacts, id: \\.name) { ContactRow(contact: $0) }`. Khi có hai liên hệ trùng tên, các hàng hiển thị sai trạng thái (ví dụ toggle của người này nhảy sang người kia) và animation bị lỗi. Vì sao?",
+        "en": "A list uses `ForEach(contacts, id: \\.name) { ContactRow(contact: $0) }`. When two contacts share a name, rows show the wrong state (e.g. one person's toggle jumps to another) and animations glitch. Why?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`ForEach` chỉ dùng được với kiểu `Identifiable`, còn tham số `id:` bị bỏ qua khi chạy trên iOS 17 trở lên",
+            "en": "`ForEach` only works with `Identifiable` types, and the `id:` parameter is ignored on iOS 17 and later versions"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`ContactRow` phải là `class` để SwiftUI giữ đúng tham chiếu tới từng hàng khi danh sách thay đổi",
+            "en": "`ContactRow` must be a `class` so SwiftUI keeps the right reference to each row when the list changes"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Hàng phải bọc trong `LazyVStack`, vì `ForEach` bên trong `List` không giữ state riêng cho từng hàng",
+            "en": "Rows must be wrapped in a `LazyVStack`, because a `ForEach` inside a `List` does not keep per-row state of its own"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "SwiftUI dùng `id` làm danh tính của view; id phải duy nhất, ổn định, hãy dùng `id` riêng từ model",
+            "en": "SwiftUI uses `id` as each view's identity; it must be unique and stable, so give the data a dedicated `id`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "SwiftUI dựa vào `id` để biết hàng nào là hàng nào giữa các lần cập nhật, từ đó gắn đúng `@State`, chọn animation chèn/xóa và tái sử dụng view. Khi hai phần tử có cùng `id`, SwiftUI cảnh báo id trùng và hành vi không xác định, nên state có thể gắn nhầm hàng. Hãy cho model một định danh duy nhất, ổn định (id từ server hoặc `UUID` tạo một lần khi tạo model) và conform `Identifiable`. Không nên dùng `\\.self` hay chỉ số mảng cho dữ liệu có thể trùng hoặc đổi thứ tự.",
+        "en": "SwiftUI relies on `id` to know which row is which across updates, so it can attach the right `@State`, choose insert/remove animations and reuse views. When two elements share an `id`, SwiftUI warns about duplicate ids and behavior is undefined, so state can attach to the wrong row. Give the model a unique, stable identifier (a server id or a `UUID` created once with the model) and conform to `Identifiable`. Avoid `\\.self` or array indices for data that can repeat or reorder."
+      }
+    },
+    {
+      "id": "swift.concurrency.015",
+      "contentVersion": 1,
+      "trackId": "swift",
+      "topicId": "concurrency",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bên trong một method của class `@MainActor`, bạn khởi tạo `Task { ... }` và `Task.detached { ... }`. Phát biểu nào đúng?",
+        "en": "Inside a method of a `@MainActor` class, you create `Task { ... }` and `Task.detached { ... }`. Which statement is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`Task {}` kế thừa main actor, priority, task-local; `Task.detached` thì không; cả hai không tự hủy",
+            "en": "`Task {}` inherits the main actor, priority and task-locals; `Task.detached` inherits none; neither auto-cancels"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`Task {}` luôn chạy trên thread pool chung giống `Task.detached`, chỉ khác là nó được hủy theo task cha",
+            "en": "`Task {}` always runs on the shared thread pool like `Task.detached`; the only difference is it is cancelled with its parent"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`Task.detached` là task con của method hiện tại nên method phải chờ nó xong mới được trả về",
+            "en": "`Task.detached` is a child of the current method, so the method has to wait for it before returning"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Cả hai đều kế thừa main actor, nhưng `Task.detached` có priority cao hơn để tránh chặn UI",
+            "en": "Both inherit the main actor, but `Task.detached` gets a higher priority to avoid blocking the UI"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`Task { }` là unstructured task nhưng kế thừa ngữ cảnh của nơi tạo: actor isolation (nên trong class `@MainActor` closure chạy trên main actor), priority và giá trị task-local. `Task.detached` không kế thừa những thứ đó và chạy không gắn actor nào, chỉ nên dùng khi thật sự cần tách khỏi ngữ cảnh. Cả hai đều không phải task con, nên method trả về ngay và việc hủy task đang gọi không tự lan tới chúng; muốn hủy phải giữ handle và gọi `cancel()`. Muốn có task con được hủy theo cha, dùng `async let` hoặc task group.",
+        "en": "`Task { }` is an unstructured task but inherits the creating context: actor isolation (so inside a `@MainActor` class the closure runs on the main actor), priority and task-local values. `Task.detached` inherits none of these and runs on no actor, so use it only when you truly need to escape the context. Neither is a child task, so the method returns immediately and cancelling the calling task does not reach them; keep the handle and call `cancel()` instead. For child tasks cancelled with their parent, use `async let` or a task group."
+      }
+    },
+    {
+      "id": "swift.types.021",
+      "contentVersion": 1,
+      "trackId": "swift",
+      "topicId": "types",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "API trả về mảng `blocks` đa hình: mỗi phần tử có trường `type` (`\"text\"`, `\"image\"`, `\"video\"`) với các field khác nhau, và server có thể thêm loại mới bất cứ lúc nào. Bạn decode bằng `Codable` thế nào?",
+        "en": "An API returns a polymorphic `blocks` array: each element has a `type` field (`\"text\"`, `\"image\"`, `\"video\"`) with different fields, and the server may add new types at any time. How would you decode it with `Codable`?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Mô hình hóa bằng `enum Block` có associated value cho từng loại",
+          "en": "Model it as an `enum Block` with an associated value for each kind"
+        },
+        {
+          "vi": "Viết `init(from:)` tùy biến: đọc `type` qua `CodingKeys` rồi decode payload tương ứng",
+          "en": "Write a custom `init(from:)`: read `type` via `CodingKeys` and decode the matching payload"
+        },
+        {
+          "vi": "Có case `unknown` cho loại chưa biết thay vì ném lỗi làm hỏng cả mảng",
+          "en": "Have an `unknown` case for unrecognized types instead of throwing and failing the whole array"
+        },
+        {
+          "vi": "Mỗi payload là `struct` `Decodable` riêng, dễ test bằng JSON mẫu",
+          "en": "Each payload is its own `Decodable` `struct`, easy to test with sample JSON"
+        },
+        {
+          "vi": "Cân nhắc decode từng phần tử an toàn để một phần tử lỗi không làm mất cả danh sách",
+          "en": "Consider decoding elements leniently so one bad element does not lose the whole list"
+        }
+      ],
+      "explanation": {
+        "vi": "Cách gọn nhất là `enum Block: Decodable` với các case `text(TextBlock)`, `image(ImageBlock)`, `video(VideoBlock)` và `unknown`. Trong `init(from:)`, mở `container(keyedBy:)`, đọc `type`, rồi dùng `switch` để decode `singleValueContainer` hoặc decoder hiện tại thành struct tương ứng. Loại mới từ server rơi vào `unknown` để UI bỏ qua thay vì ném `DecodingError` làm hỏng cả màn hình. Nên thêm test với JSON mẫu cho từng loại, kể cả loại lạ và field thiếu.",
+        "en": "The cleanest approach is `enum Block: Decodable` with cases `text(TextBlock)`, `image(ImageBlock)`, `video(VideoBlock)` and `unknown`. In `init(from:)`, open a `container(keyedBy:)`, read `type`, then `switch` to decode the current decoder (or a `singleValueContainer`) into the matching struct. New server types fall into `unknown` so the UI skips them instead of throwing a `DecodingError` that breaks the whole screen. Add tests with sample JSON for each kind, including unknown types and missing fields."
+      }
+    },
+    {
+      "id": "swift.concurrency.016",
+      "contentVersion": 1,
+      "trackId": "swift",
+      "topicId": "concurrency",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn cần biến `CLLocationManager` (API dạng delegate, phát vị trí liên tục) thành `AsyncStream<CLLocation>` để dùng với `for await`. Bạn triển khai thế nào và cần chú ý gì?",
+        "en": "You need to turn `CLLocationManager` (a delegate-based API that emits locations continuously) into an `AsyncStream<CLLocation>` for use with `for await`. How would you implement it, and what should you watch for?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Tạo `AsyncStream` và giữ `continuation`; delegate gọi `continuation.yield(location)`",
+          "en": "Create an `AsyncStream` and keep its `continuation`; the delegate calls `continuation.yield(location)`"
+        },
+        {
+          "vi": "Dùng `continuation.onTermination` để `stopUpdatingLocation()` khi consumer hủy hoặc thoát vòng lặp",
+          "en": "Use `continuation.onTermination` to call `stopUpdatingLocation()` when the consumer cancels or leaves the loop"
+        },
+        {
+          "vi": "Chọn `bufferingPolicy` (ví dụ `.bufferingNewest(1)`) để không tích lũy vị trí cũ",
+          "en": "Choose a `bufferingPolicy` (e.g. `.bufferingNewest(1)`) so stale locations do not pile up"
+        },
+        {
+          "vi": "Gọi `finish()` khi lỗi/không có quyền; dùng `AsyncThrowingStream` nếu cần truyền lỗi",
+          "en": "Call `finish()` on errors or missing permission; use `AsyncThrowingStream` to propagate errors"
+        },
+        {
+          "vi": "`AsyncStream` chỉ hợp với một consumer; nhiều nơi nghe thì cần lớp phát tán riêng",
+          "en": "`AsyncStream` suits a single consumer; multiple listeners need a separate broadcasting layer"
+        }
+      ],
+      "explanation": {
+        "vi": "`withCheckedContinuation` chỉ dùng được cho một giá trị, còn nguồn phát liên tục cần `AsyncStream`: trong closure khởi tạo, lưu `continuation`, bắt đầu cập nhật vị trí, và delegate gọi `yield` mỗi khi có vị trí mới. `onTermination` chạy khi task tiêu thụ bị hủy hoặc vòng `for await` kết thúc, là nơi dừng `CLLocationManager` để không tốn pin. Chính sách buffer mặc định giữ không giới hạn, nên với vị trí thường chỉ cần giá trị mới nhất. Nếu nhiều màn hình cùng cần vị trí, mỗi nơi nên tạo stream riêng hoặc có một service phát tán, vì một `AsyncStream` chia giá trị cho các consumer chứ không nhân bản.",
+        "en": "`withCheckedContinuation` handles a single value, while a continuous source needs `AsyncStream`: in its build closure, store the `continuation`, start location updates, and have the delegate call `yield` for each new location. `onTermination` runs when the consuming task is cancelled or the `for await` loop ends, which is where you stop `CLLocationManager` to save battery. The default buffering policy is unbounded, and for locations usually only the newest value matters. If several screens need locations, give each its own stream or build a broadcasting service, because one `AsyncStream` splits values between consumers rather than duplicating them."
+      }
+    },
+    {
+      "id": "swift.clean_architecture.011",
+      "contentVersion": 1,
+      "trackId": "swift",
+      "topicId": "clean_architecture",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "`RemoteProductRepository` dùng `URLSession` để gọi API. Bạn viết test cho nó thế nào để không gọi mạng thật, và trade-off giữa các cách là gì?",
+        "en": "`RemoteProductRepository` uses `URLSession` to call the API. How would you test it without hitting the real network, and what are the trade-offs between approaches?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Trừu tượng hóa bằng protocol `HTTPClient` và inject bản giả vào repository",
+          "en": "Abstract behind an `HTTPClient` protocol and inject a fake into the repository"
+        },
+        {
+          "vi": "Hoặc giữ `URLSession` thật nhưng cấu hình `URLProtocol` tùy biến để chặn và trả response mẫu",
+          "en": "Or keep the real `URLSession` but configure a custom `URLProtocol` that intercepts requests and returns canned responses"
+        },
+        {
+          "vi": "`URLProtocol` kiểm tra được cả request (URL, header, body) và cách decode thật",
+          "en": "`URLProtocol` lets you verify the request (URL, headers, body) and the real decoding"
+        },
+        {
+          "vi": "Dùng JSON fixture từ response thật, test cả lỗi HTTP, timeout và JSON hỏng",
+          "en": "Use JSON fixtures from real responses, and test HTTP errors, timeouts and malformed JSON"
+        },
+        {
+          "vi": "Tầng trên (use case, ViewModel) chỉ cần fake repository, không cần biết tới HTTP",
+          "en": "Upper layers (use cases, ViewModels) only need a fake repository and never see HTTP"
+        }
+      ],
+      "explanation": {
+        "vi": "Có hai cách phổ biến. Inject một protocol `HTTPClient` cho phép thay bằng fake rất đơn giản, nhưng phần cấu hình `URLRequest` và tích hợp với `URLSession` không được kiểm tra. Đăng ký `URLProtocol` tùy biến vào `URLSessionConfiguration.ephemeral` giữ nguyên đường đi thật của `URLSession`, cho phép kiểm tra request gửi đi và trả về fixture hay lỗi tùy ý. Dù chọn cách nào, test của repository nên bao phủ mã lỗi HTTP, mất mạng và JSON sai định dạng. Các tầng trên chỉ cần fake repository nên test nhanh và không phụ thuộc mạng.",
+        "en": "There are two common approaches. Injecting an `HTTPClient` protocol makes swapping in a fake trivial, but `URLRequest` construction and the `URLSession` integration go untested. Registering a custom `URLProtocol` in a `URLSessionConfiguration.ephemeral` keeps `URLSession`'s real path, letting you assert on outgoing requests and return any fixture or error. Either way, repository tests should cover HTTP error codes, lost connectivity and malformed JSON. Upper layers only need a fake repository, so their tests stay fast and network-free."
+      }
+    },
+    {
+      "id": "swift.memory.016",
+      "contentVersion": 1,
+      "trackId": "swift",
+      "topicId": "memory",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một object đang có cả tham chiếu `unowned` và `weak` trỏ tới. Khi strong reference count về 0, điều gì xảy ra trong runtime của Swift?",
+        "en": "An object has both `unowned` and `weak` references pointing to it. When its strong reference count reaches zero, what happens in the Swift runtime?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Bộ nhớ được giải phóng ngay; tham chiếu `unowned` trở thành con trỏ treo trỏ vào vùng nhớ có thể bị tái sử dụng",
+            "en": "Memory is freed immediately; `unowned` references become dangling pointers into memory that may be reused"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`deinit` bị hoãn cho tới khi mọi tham chiếu `weak` được đặt về `nil` bởi một luồng dọn dẹp chạy nền",
+            "en": "`deinit` is postponed until a background sweeper sets every `weak` reference to `nil`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`deinit` chạy ngay; vùng nhớ được giữ tới khi unowned count về 0 nên truy cập `unowned` cũ sẽ trap, còn `weak` đi qua side table và đọc ra `nil`",
+            "en": "`deinit` runs right away; the memory is kept until the unowned count hits 0 so stale `unowned` access traps, while `weak` goes through a side table and reads `nil`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Object được chuyển sang autorelease pool và chỉ bị hủy ở cuối vòng run loop hiện tại",
+            "en": "The object moves to an autorelease pool and is only destroyed at the end of the current run loop iteration"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Swift tách vòng đời object theo nhiều bộ đếm: khi strong count về 0, `deinit` chạy ngay và object được coi là đã chết. Vùng nhớ chưa được trả lại cho tới khi unowned count về 0, nhờ vậy truy cập qua `unowned` (safe) sau đó trap một cách xác định thay vì đọc rác. Tham chiếu `weak` trỏ tới một side table chứ không trỏ trực tiếp vào object, nên đọc ra `nil` và object có thể được giải phóng sớm mà không chờ các biến weak. `unowned(unsafe)` bỏ qua cơ chế này và mới thực sự có thể trở thành con trỏ treo.",
+        "en": "Swift tracks object lifetime with several counts: when the strong count reaches zero, `deinit` runs immediately and the object is considered dead. Its memory is not returned until the unowned count reaches zero, so a later access through a (safe) `unowned` reference traps deterministically instead of reading garbage. `weak` references point to a side table rather than to the object itself, so they read `nil`, and the object can be freed without waiting for weak variables. Only `unowned(unsafe)` skips this mechanism and can truly dangle."
+      }
+    },
+    {
+      "id": "swift.concurrency.017",
+      "contentVersion": 1,
+      "trackId": "swift",
+      "topicId": "concurrency",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một class `ImageCache` cũ bảo vệ toàn bộ state mutable bằng `NSLock` và được dùng từ nhiều actor. Khi bật Swift 6 language mode, trình biên dịch báo nó không `Sendable`. Lựa chọn nào hợp lý nhất?",
+        "en": "A legacy `ImageCache` class protects all its mutable state with an `NSLock` and is used from several actors. After enabling Swift 6 language mode, the compiler says it is not `Sendable`. Which option is most reasonable?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chuyển `ImageCache` thành `struct` để nó tự động `Sendable`, vì mỗi actor sẽ có một bản sao cache riêng",
+            "en": "Turn `ImageCache` into a `struct` so it becomes `Sendable` automatically, since each actor gets its own cache copy"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Đánh dấu class `final` là `@unchecked Sendable` sau khi rà soát lock, hoặc dùng `Mutex`/actor",
+            "en": "Mark the `final` class `@unchecked Sendable` after auditing the lock, or use `Mutex`/an actor"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thêm `@preconcurrency import Foundation` để trình biên dịch bỏ qua mọi kiểm tra `Sendable` của class này",
+            "en": "Add `@preconcurrency import Foundation` so the compiler skips every `Sendable` check for this class"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đánh dấu mọi biến giữ cache là `nonisolated(unsafe)` ở từng nơi dùng để tắt cảnh báo",
+            "en": "Mark every variable holding the cache as `nonisolated(unsafe)` at each use site to silence the warnings"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Trình biên dịch không thể chứng minh một class dùng lock là an toàn, nên `@unchecked Sendable` là cách khai báo \"tôi tự chịu trách nhiệm\", hợp lệ khi class là `final` và mọi state mutable đều được truy cập qua lock. Nếu nhắm iOS 18 trở lên, `Mutex` của thư viện Synchronization giúp trình biên dịch kiểm tra tốt hơn, còn nếu chấp nhận truy cập `async` thì chuyển thành `actor` là sạch nhất. Đổi sang `struct` làm mỗi nơi có cache riêng nên mất mục đích chia sẻ, `@preconcurrency import` chỉ nới cảnh báo cho khai báo từ module được import, còn rải `nonisolated(unsafe)` chỉ che giấu vấn đề.",
+        "en": "The compiler cannot prove a lock-based class safe, so `@unchecked Sendable` is how you say \"I take responsibility\", valid when the class is `final` and all mutable state is accessed under the lock. When targeting iOS 18 or later, the Synchronization library's `Mutex` gives better compiler checking, and if `async` access is acceptable, converting it to an `actor` is the cleanest. Switching to a `struct` gives every user its own cache and defeats sharing, `@preconcurrency import` only relaxes diagnostics for declarations from the imported module, and scattering `nonisolated(unsafe)` merely hides the problem."
+      }
+    },
+    {
+      "id": "swift.ui.015",
+      "contentVersion": 1,
+      "trackId": "swift",
+      "topicId": "ui",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Màn hình feed SwiftUI với hàng nghìn item bị giật khi cuộn và CPU cao. Bạn chẩn đoán và tối ưu thế nào?",
+        "en": "A SwiftUI feed screen with thousands of items stutters while scrolling and uses a lot of CPU. How would you diagnose and optimize it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Đo bằng Instruments (SwiftUI template, Time Profiler, Hitches) trên máy thật bản release",
+          "en": "Measure with Instruments (SwiftUI template, Time Profiler, Hitches) on a real device with a release build"
+        },
+        {
+          "vi": "Tìm view tính lại `body` quá nhiều bằng `Self._printChanges()`; tách view nhỏ để giới hạn phạm vi cập nhật",
+          "en": "Find views re-evaluating `body` too often with `Self._printChanges()`; split into smaller views to limit update scope"
+        },
+        {
+          "vi": "Dùng `@Observable` để theo dõi theo từng property, tránh `ObservableObject` lớn làm cả màn hình cập nhật",
+          "en": "Use `@Observable` for per-property tracking instead of one large `ObservableObject` updating the whole screen"
+        },
+        {
+          "vi": "`List`/`LazyVStack` với id ổn định; không làm việc nặng (format, sort, decode ảnh) trong `body`",
+          "en": "`List`/`LazyVStack` with stable ids; no heavy work (formatting, sorting, image decoding) inside `body`"
+        },
+        {
+          "vi": "Decode/resize ảnh ngoài main thread và cache; đo lại sau mỗi thay đổi",
+          "en": "Decode/resize images off the main thread with caching; re-measure after each change"
+        }
+      ],
+      "explanation": {
+        "vi": "Trước hết phải đo trên máy thật bản release bằng Instruments, vì bản debug và simulator cho số liệu sai lệch; template SwiftUI cho thấy view nào tính lại `body` nhiều nhất. Nguyên nhân thường gặp là một `ObservableObject` lớn phát thay đổi khiến cả màn hình cập nhật, hoặc `body` làm việc nặng như format ngày, sort mảng, decode ảnh. Hãy tách thành view con nhận đúng dữ liệu cần, chuyển sang `@Observable` để chỉ view đọc property thay đổi mới cập nhật, và giữ `id` ổn định để SwiftUI tái sử dụng hàng. Ảnh nên được giảm kích thước và decode ngoài main thread rồi cache lại.",
+        "en": "First measure on a real device with a release build using Instruments, since debug builds and the simulator distort numbers; the SwiftUI template shows which views re-evaluate `body` most. Typical causes are one large `ObservableObject` whose changes update the whole screen, or a `body` doing heavy work such as date formatting, sorting or image decoding. Split it into child views that receive exactly the data they need, move to `@Observable` so only views reading a changed property update, and keep `id`s stable so SwiftUI can reuse rows. Images should be downsampled and decoded off the main thread, then cached."
+      }
+    },
+    {
+      "id": "swift.protocols.019",
+      "contentVersion": 1,
+      "trackId": "swift",
+      "topicId": "protocols",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn duy trì một Swift package SDK nội bộ được 8 team app sử dụng. Bạn thiết kế và phát triển public API (protocol, access level, versioning) thế nào để không làm vỡ code của các team?",
+        "en": "You maintain an internal Swift package SDK used by 8 app teams. How would you design and evolve its public API (protocols, access levels, versioning) without breaking their code?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Lộ ra ít nhất có thể: `public` chỉ cho API ổn định, `package`/`internal` cho phần còn lại",
+          "en": "Expose as little as possible: `public` only for stable APIs, `package`/`internal` for the rest"
+        },
+        {
+          "vi": "Thêm requirement vào protocol public sẽ làm vỡ conformer, trừ khi có default implementation trong extension",
+          "en": "Adding a requirement to a public protocol breaks conformers unless it has a default implementation in an extension"
+        },
+        {
+          "vi": "Ưu tiên kiểu cụ thể hoặc `struct` cấu hình thay vì bắt client conform protocol phức tạp",
+          "en": "Prefer concrete types or configuration `struct`s over forcing clients to conform to complex protocols"
+        },
+        {
+          "vi": "Semantic versioning, `@available(*, deprecated, renamed:)` và lộ trình gỡ bỏ rõ ràng",
+          "en": "Semantic versioning, `@available(*, deprecated, renamed:)` and a clear removal timeline"
+        },
+        {
+          "vi": "Không lộ dependency bên thứ ba qua API; kiểm tra API diff (ví dụ `swift package diagnose-api-breaking-changes`) trong CI",
+          "en": "Do not leak third-party dependencies through the API; check API diffs (e.g. `swift package diagnose-api-breaking-changes`) in CI"
+        }
+      ],
+      "explanation": {
+        "vi": "Mỗi thứ `public` là một cam kết, nên SDK chỉ lộ những gì đã ổn định và dùng `package` cho code chia sẻ giữa các module trong cùng package. Protocol public khó phát triển vì thêm requirement sẽ làm vỡ mọi type conform bên ngoài, trừ khi có default implementation; vì vậy nhiều SDK lộ kiểu cụ thể hoặc `struct` cấu hình và chỉ dùng protocol ở điểm mở rộng thật sự. Thay đổi phá vỡ đi theo semantic versioning, kèm `@available(..., deprecated, renamed:)` để client có thời gian chuyển đổi. CI nên chạy `swift package diagnose-api-breaking-changes` so với bản phát hành trước để bắt thay đổi phá vỡ vô tình.",
+        "en": "Everything `public` is a promise, so the SDK exposes only what is stable and uses `package` for code shared between modules of the same package. Public protocols are hard to evolve because adding a requirement breaks every external conforming type unless a default implementation exists; that is why many SDKs expose concrete types or configuration `struct`s and use protocols only at real extension points. Breaking changes follow semantic versioning, with `@available(..., deprecated, renamed:)` giving clients time to migrate. CI should run `swift package diagnose-api-breaking-changes` against the previous release to catch accidental breaks."
+      }
     }
   ]
 }

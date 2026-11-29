@@ -6063,6 +6063,533 @@
         "vi": "Tổ chức theo layer khiến code của một nghiệp vụ nằm rải rác và mọi class `public` đều có thể gọi nhau, nên coupling tăng dần không kiểm soát. Ranh giới theo nghiệp vụ cùng cơ chế ép buộc tự động (visibility, test kiến trúc) quan trọng hơn bản vẽ kiến trúc. Ứng viên senior nêu được lộ trình tăng dần, có đo lường, thay vì đề xuất viết lại toàn bộ.",
         "en": "Organizing by layer scatters each business area's code and lets every `public` class call any other, so coupling grows unchecked. Feature-based boundaries plus automated enforcement (visibility, architecture tests) matter more than architecture diagrams. A senior candidate proposes an incremental, measured path rather than a full rewrite."
       }
+    },
+    {
+      "id": "java.core.016",
+      "contentVersion": 1,
+      "trackId": "java",
+      "topicId": "core",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Đoạn code sau in ra gì?",
+        "en": "What does the following code print?"
+      },
+      "code": {
+        "language": "java",
+        "source": "import java.math.BigDecimal;\nimport java.util.*;\n\npublic class Main {\n  public static void main(String[] args) {\n    BigDecimal a = new BigDecimal(\"1.0\");\n    BigDecimal b = new BigDecimal(\"1.00\");\n    System.out.println(a.equals(b));\n    System.out.println(a.compareTo(b) == 0);\n    Set<BigDecimal> hash = new HashSet<>(List.of(a, b));\n    Set<BigDecimal> tree = new TreeSet<>(List.of(a, b));\n    System.out.println(hash.size() + \" \" + tree.size());\n  }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`true`, `true`, `1 1`",
+            "en": "`true`, `true`, `1 1`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`false`, `false`, `2 2`",
+            "en": "`false`, `false`, `2 2`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`false`, `true`, `2 1`; `equals` của `BigDecimal` so cả scale, còn `TreeSet` dùng `compareTo`",
+            "en": "`false`, `true`, `2 1`; `BigDecimal.equals` also compares scale, while `TreeSet` uses `compareTo`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`false`, `true`, `1 2`",
+            "en": "`false`, `true`, `1 2`"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`BigDecimal.equals` coi `1.0` (scale 1) và `1.00` (scale 2) là khác nhau, trong khi `compareTo` chỉ so giá trị số nên trả về 0. `HashSet` dựa vào `equals`/`hashCode` nên giữ cả hai phần tử, còn `TreeSet` dựa vào `compareTo` nên coi chúng trùng và chỉ giữ một. Đây là lỗi thực tế khi làm key tiền tệ hoặc so sánh số tiền: hãy dùng `compareTo`, hoặc chuẩn hoá bằng `stripTrailingZeros()`/`setScale` trước khi đưa vào `HashMap`/`HashSet`.",
+        "en": "`BigDecimal.equals` treats `1.0` (scale 1) and `1.00` (scale 2) as different, whereas `compareTo` compares only the numeric value and returns 0. `HashSet` relies on `equals`/`hashCode` so it keeps both elements, while `TreeSet` relies on `compareTo` so it sees them as duplicates and keeps one. This is a real bug source when using money amounts as keys or comparing them: use `compareTo`, or normalise with `stripTrailingZeros()`/`setScale` before putting values into a `HashMap`/`HashSet`."
+      }
+    },
+    {
+      "id": "java.collections.016",
+      "contentVersion": 1,
+      "trackId": "java",
+      "topicId": "collections",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn cần một cache LRU giới hạn 1.000 phần tử, dùng trong một thread duy nhất, không muốn thêm thư viện. Cách nào phù hợp nhất?",
+        "en": "You need an LRU cache capped at 1,000 entries, used by a single thread, without adding a library. Which approach fits best?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`LinkedHashMap` với `accessOrder = true` + override `removeEldestEntry`",
+            "en": "`LinkedHashMap` with `accessOrder = true` + override `removeEldestEntry`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Dùng `TreeMap` với key là thời điểm truy cập cuối, xoá `firstKey()` mỗi khi vượt 1.000 phần tử",
+            "en": "Use a `TreeMap` keyed by last access time and remove `firstKey()` whenever it exceeds 1,000 entries"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Dùng `HashMap` kèm một `ArrayList` lưu thứ tự key, xoá phần tử đầu list khi vượt 1.000 phần tử",
+            "en": "Use a `HashMap` plus an `ArrayList` of keys in order, removing the list head once it exceeds 1,000 entries"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Dùng `WeakHashMap` để GC tự xoá các entry ít dùng",
+            "en": "Use a `WeakHashMap` so the GC evicts rarely used entries"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`LinkedHashMap` tạo bằng constructor `(capacity, loadFactor, true)` sắp xếp entry theo thứ tự truy cập: mỗi lần `get`/`put` đưa entry về cuối. Override `removeEldestEntry` để trả về `size() > 1000` thì entry ít dùng nhất bị xoá ngay sau mỗi `put`, tất cả đều O(1). `WeakHashMap` xoá entry khi key không còn được tham chiếu mạnh, không liên quan tới tần suất dùng. Lưu ý cách này không thread-safe; nếu nhiều thread dùng thì nên chọn thư viện như Caffeine.",
+        "en": "A `LinkedHashMap` built with the `(capacity, loadFactor, true)` constructor orders entries by access: every `get`/`put` moves the entry to the end. Overriding `removeEldestEntry` to return `size() > 1000` evicts the least recently used entry right after each `put`, all in O(1). `WeakHashMap` removes entries when the key is no longer strongly referenced, which has nothing to do with usage. Note this approach is not thread-safe; for multiple threads choose a library such as Caffeine."
+      }
+    },
+    {
+      "id": "java.exceptions.014",
+      "contentVersion": 1,
+      "trackId": "java",
+      "topicId": "exceptions",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Profiler cho thấy hàm parse đầu vào tốn nhiều CPU vì khoảng 30% dữ liệu không hợp lệ và code dựa vào `catch (NumberFormatException e)` để phát hiện. Giải thích chi phí của exception và cách bạn xử lý.",
+        "en": "A profiler shows the input-parsing function burns a lot of CPU because about 30% of the data is invalid and the code relies on `catch (NumberFormatException e)` to detect it. Explain the cost of exceptions and how you would handle it."
+      },
+      "keyPoints": [
+        {
+          "vi": "Chi phí chính là `fillInStackTrace` khi tạo exception, tăng theo độ sâu stack",
+          "en": "The main cost is `fillInStackTrace` at creation, growing with stack depth"
+        },
+        {
+          "vi": "Exception dành cho tình huống bất thường, không dùng làm luồng điều khiển cho dữ liệu phổ biến",
+          "en": "Exceptions are for exceptional cases, not control flow for common data"
+        },
+        {
+          "vi": "Kiểm tra trước (regex, `Character.isDigit`) hoặc trả về `Optional`/kết quả parse",
+          "en": "Validate up front (regex, `Character.isDigit`) or return an `Optional`/parse result"
+        },
+        {
+          "vi": "Exception tự định nghĩa có thể tắt stack trace qua constructor `writableStackTrace = false`",
+          "en": "Custom exceptions can disable stack traces via the `writableStackTrace = false` constructor"
+        },
+        {
+          "vi": "Đo lại bằng benchmark (JMH) trước và sau khi sửa",
+          "en": "Measure again with a benchmark (JMH) before and after the change"
+        }
+      ],
+      "explanation": {
+        "vi": "Tạo exception tốn kém chủ yếu ở bước `fillInStackTrace`: JVM phải duyệt và ghi lại toàn bộ stack, càng sâu càng chậm, chưa kể mất tối ưu của JIT trên đường ném. Khi 30% đầu vào không hợp lệ thì đó là trường hợp bình thường, không phải bất thường, nên nên kiểm tra định dạng trước hoặc viết hàm parse trả về `Optional<Integer>`/`OptionalInt`. Nếu bắt buộc dùng exception riêng cho luồng nghiệp vụ, có thể gọi constructor `Throwable(message, cause, enableSuppression, writableStackTrace)` với `writableStackTrace = false`. Cuối cùng, xác nhận cải thiện bằng JMH thay vì đoán.",
+        "en": "Creating an exception is expensive mainly because of `fillInStackTrace`: the JVM walks and records the whole stack, slower the deeper it is, and the throw path also loses JIT optimisations. When 30% of the input is invalid that is the normal case, not an exceptional one, so validate the format first or write a parser returning `Optional<Integer>`/`OptionalInt`. If you must use a custom exception in a business flow, call the `Throwable(message, cause, enableSuppression, writableStackTrace)` constructor with `writableStackTrace = false`. Finally, confirm the improvement with JMH rather than guessing."
+      }
+    },
+    {
+      "id": "java.exceptions.015",
+      "contentVersion": 1,
+      "trackId": "java",
+      "topicId": "exceptions",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn thiết kế thư viện client cho Payment API, được nhiều team dùng. Các team cần biết lỗi nào nên retry. Thiết kế exception nào hợp lý nhất?",
+        "en": "You are designing a Payment API client library used by many teams. They need to know which errors are worth retrying. Which exception design is most sensible?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Mọi phương thức khai báo `throws Exception` để caller tự kiểm tra message",
+            "en": "Every method declares `throws Exception` so callers can inspect the message"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Trả về `null` khi lỗi và ghi log chi tiết bên trong thư viện",
+            "en": "Return `null` on failure and log the details inside the library"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Ném thẳng `IOException` và `HttpTimeoutException` của tầng HTTP để caller tự quyết định retry dựa trên loại lỗi gốc",
+            "en": "Rethrow the HTTP layer's `IOException` and `HttpTimeoutException` unchanged so callers decide on retries from the original error type"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Gốc unchecked `PaymentException` (error code + cause), nhánh con tách lỗi tạm thời retry được và lỗi vĩnh viễn",
+            "en": "An unchecked `PaymentException` root (error code + cause) with subtypes for transient (retryable) vs permanent errors"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Một hierarchy riêng giúp che chi tiết cài đặt (HTTP client có thể đổi) mà vẫn giữ `cause` để debug. Tách `TransientPaymentException` (timeout, 503) khỏi lỗi vĩnh viễn (thẻ bị từ chối, request sai) cho phép caller hoặc Resilience4j cấu hình retry theo kiểu exception thay vì đọc message. Dùng unchecked tránh ép mọi tầng khai báo `throws`, và error code ổn định giúp map sang mã lỗi API. `throws Exception` hay trả `null` đều làm mất thông tin, còn để lộ `IOException` khiến caller phụ thuộc vào thư viện HTTP bên trong.",
+        "en": "A dedicated hierarchy hides implementation details (the HTTP client may change) while keeping the `cause` for debugging. Separating `TransientPaymentException` (timeouts, 503) from permanent errors (card declined, bad request) lets callers or Resilience4j configure retries by exception type instead of parsing messages. Being unchecked avoids forcing `throws` through every layer, and a stable error code maps cleanly to API error codes. `throws Exception` or returning `null` loses information, and leaking `IOException` couples callers to the internal HTTP library."
+      }
+    },
+    {
+      "id": "java.functional.015",
+      "contentVersion": 1,
+      "trackId": "java",
+      "topicId": "functional",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một endpoint Spring MVC dùng `ids.parallelStream().map(id -> restClient.fetch(id)).toList()` để gọi 50 API song song. Dưới tải, cả các tính năng khác dùng parallel stream cũng chậm theo. Nguyên nhân chính là gì?",
+        "en": "A Spring MVC endpoint uses `ids.parallelStream().map(id -> restClient.fetch(id)).toList()` to call 50 APIs in parallel. Under load, other features using parallel streams slow down too. What is the main cause?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`toList()` trả về list bất biến nên JVM phải sao chép toàn bộ kết quả sang một mảng mới",
+            "en": "`toList()` returns an immutable list, so the JVM must copy every result into a new array"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "I/O chặn làm cạn `ForkJoinPool.commonPool()` dùng chung",
+            "en": "Blocking I/O starves the shared `ForkJoinPool.commonPool()`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Lambda bắt biến từ bên ngoài nên mỗi phần tử phải được đồng bộ hoá bằng lock ngầm định",
+            "en": "The lambda captures outer variables, so every element is synchronised with an implicit lock"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Parallel stream luôn chậm hơn stream tuần tự vì chi phí chia việc và gộp kết quả",
+            "en": "Parallel streams are always slower than sequential ones due to splitting and merging costs"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Mọi parallel stream trong JVM mặc định dùng chung `ForkJoinPool.commonPool()`, có số thread khoảng số CPU trừ một. Khi các task gọi HTTP chặn, những thread này đứng chờ I/O và mọi parallel stream khác, kể cả của request khác, phải xếp hàng. Parallel stream hợp với tác vụ CPU-bound trên dữ liệu lớn; với I/O nên dùng `CompletableFuture` trên executor riêng có giới hạn, hoặc virtual thread (`Executors.newVirtualThreadPerTaskExecutor()`).",
+        "en": "All parallel streams in the JVM share `ForkJoinPool.commonPool()` by default, with roughly CPU count minus one threads. When tasks make blocking HTTP calls, those threads sit waiting on I/O and every other parallel stream, including those of other requests, has to queue. Parallel streams suit CPU-bound work on large data; for I/O use `CompletableFuture` on a dedicated bounded executor, or virtual threads (`Executors.newVirtualThreadPerTaskExecutor()`)."
+      }
+    },
+    {
+      "id": "java.concurrency.015",
+      "contentVersion": 1,
+      "trackId": "java",
+      "topicId": "concurrency",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Khi shutdown, `main` gọi `t.interrupt()` nhưng worker không bao giờ dừng và `alive after join: true` được in ra. Lỗi nằm ở đâu?",
+        "en": "On shutdown `main` calls `t.interrupt()`, but the worker never stops and `alive after join: true` is printed. Where is the bug?"
+      },
+      "code": {
+        "language": "java",
+        "source": "import java.util.concurrent.*;\n\npublic class Worker implements Runnable {\n  private final BlockingQueue<String> queue = new LinkedBlockingQueue<>();\n\n  @Override\n  public void run() {\n    while (!Thread.currentThread().isInterrupted()) {\n      try {\n        String job = queue.take();\n        System.out.println(\"Processing \" + job);\n      } catch (InterruptedException e) {\n        System.out.println(\"Interrupted, continuing\");\n      }\n    }\n    System.out.println(\"Worker stopped\");\n  }\n\n  public static void main(String[] args) throws Exception {\n    Thread t = new Thread(new Worker());\n    t.start();\n    Thread.sleep(100);\n    t.interrupt();\n    t.join(1000);\n    System.out.println(\"alive after join: \" + t.isAlive());\n    System.exit(0);\n  }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`LinkedBlockingQueue` không phản hồi interrupt nên `take()` chặn mãi mãi; phải chuyển sang `poll` có timeout",
+            "en": "`LinkedBlockingQueue` ignores interrupts, so `take()` blocks forever; switch to `poll` with a timeout instead"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Phải gọi `t.stop()` vì `interrupt()` chỉ có tác dụng với thread daemon",
+            "en": "You must call `t.stop()` because `interrupt()` only affects daemon threads"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`isInterrupted()` phải đổi thành `Thread.interrupted()` thì vòng lặp mới thoát",
+            "en": "`isInterrupted()` must become `Thread.interrupted()` for the loop to exit"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`catch` nuốt `InterruptedException` (cờ đã bị xoá); cần gọi lại `Thread.currentThread().interrupt()`",
+            "en": "The `catch` swallows `InterruptedException` (flag already cleared); re-call `Thread.currentThread().interrupt()`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Khi thread đang chặn trong `queue.take()` bị interrupt, JVM ném `InterruptedException` và đồng thời xoá cờ interrupt. Khối `catch` chỉ in log rồi quay lại vòng lặp, lúc này `isInterrupted()` trả về `false` nên worker tiếp tục chờ việc mãi. Cách sửa là khôi phục cờ bằng `Thread.currentThread().interrupt()` (hoặc thoát vòng lặp) trong `catch`. Đổi sang `Thread.interrupted()` không giúp vì cờ đã bị xoá từ trước, còn `Thread.stop()` đã bị deprecated vì không an toàn.",
+        "en": "When a thread blocked in `queue.take()` is interrupted, the JVM throws `InterruptedException` and clears the interrupt flag at the same time. The `catch` block only logs and goes back to the loop, where `isInterrupted()` now returns `false`, so the worker keeps waiting forever. The fix is to restore the flag with `Thread.currentThread().interrupt()` (or leave the loop) inside the `catch`. Switching to `Thread.interrupted()` does not help because the flag is already cleared, and `Thread.stop()` is deprecated as unsafe."
+      }
+    },
+    {
+      "id": "java.concurrency.016",
+      "contentVersion": 1,
+      "trackId": "java",
+      "topicId": "concurrency",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Thread A tạo `config = new Config(url, timeout)` rồi gán vào một field thường (không `volatile`, không lock); thread B đọc field đó. `Config` có hai field `final` và constructor không để lộ `this`. Theo Java Memory Model, điều gì được đảm bảo?",
+        "en": "Thread A creates `config = new Config(url, timeout)` and assigns it to a plain field (no `volatile`, no lock); thread B reads that field. `Config` has two `final` fields and its constructor does not leak `this`. What does the Java Memory Model guarantee?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Không đảm bảo gì: B có thể thấy tham chiếu nhưng `url` vẫn là `null` hoặc `timeout` vẫn là 0",
+            "en": "No guarantee at all: B may see the reference while `url` is still `null` or `timeout` is still 0"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "B chắc chắn thấy tham chiếu mới ngay sau khi A gán, vì phép gán tham chiếu trong Java là atomic",
+            "en": "B is guaranteed to see the new reference right after A assigns it, because reference writes are atomic in Java"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thấy tham chiếu khác `null` thì thấy field `final` đúng, nhưng không đảm bảo khi nào thấy",
+            "en": "A non-`null` reference implies correct `final` fields, but not when it becomes visible"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chỉ đảm bảo khi chạy trên CPU x86",
+            "en": "It is only guaranteed on x86 CPUs"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "JMM có quy tắc riêng cho field `final`: khi constructor kết thúc mà `this` không bị lộ, bất kỳ thread nào thấy được tham chiếu tới object cũng thấy giá trị đúng của các field `final` (và những gì chúng trỏ tới tại thời điểm đó). Đây là lý do object bất biến an toàn khi bị chia sẻ kể cả qua data race. Tuy nhiên việc gán field thường không tạo quan hệ happens-before, nên B có thể thấy giá trị cũ rất lâu; muốn B thấy kịp thời cần safe publication như `volatile`, `AtomicReference` hoặc lock. Hành vi trên x86 không phải là đảm bảo của ngôn ngữ vì JIT vẫn có thể sắp xếp lại lệnh.",
+        "en": "The JMM has special rules for `final` fields: once the constructor finishes without leaking `this`, any thread that sees a reference to the object sees the correct values of its `final` fields (and what they referenced at that point). This is why immutable objects are safe to share even through a data race. However, a plain field write creates no happens-before edge, so B may keep seeing the old value for a long time; for timely visibility you need safe publication such as `volatile`, `AtomicReference` or a lock. x86 behaviour is not a language guarantee because the JIT can still reorder instructions."
+      }
+    },
+    {
+      "id": "java.jvm.013",
+      "contentVersion": 1,
+      "trackId": "java",
+      "topicId": "jvm",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Service Java chạy trong container giới hạn 1 GB, `-Xmx` đặt 900m. Pod liên tục bị Kubernetes `OOMKilled` nhưng log không có `OutOfMemoryError`. Giải thích nguyên nhân và cách cấu hình.",
+        "en": "A Java service runs in a container limited to 1 GB with `-Xmx900m`. The pod keeps getting `OOMKilled` by Kubernetes, but the logs contain no `OutOfMemoryError`. Explain the cause and how you would configure it."
+      },
+      "keyPoints": [
+        {
+          "vi": "Bộ nhớ process = heap + Metaspace + thread stack + code cache + direct buffer + GC",
+          "en": "Process memory = heap + Metaspace + thread stacks + code cache + direct buffers + GC"
+        },
+        {
+          "vi": "`OOMKilled` do kernel giết process khi vượt cgroup limit, JVM không kịp ném lỗi",
+          "en": "`OOMKilled` means the kernel killed the process over the cgroup limit; the JVM never throws"
+        },
+        {
+          "vi": "Dùng `-XX:MaxRAMPercentage` (≈ 70–75%) thay vì `-Xmx` cứng sát limit",
+          "en": "Use `-XX:MaxRAMPercentage` (≈ 70–75%) instead of a fixed `-Xmx` close to the limit"
+        },
+        {
+          "vi": "Giới hạn các vùng ngoài heap: `MaxMetaspaceSize`, `MaxDirectMemorySize`, số thread",
+          "en": "Bound off-heap areas: `MaxMetaspaceSize`, `MaxDirectMemorySize`, thread count"
+        },
+        {
+          "vi": "Đo bằng Native Memory Tracking (`-XX:NativeMemoryTracking=summary`, `jcmd VM.native_memory`)",
+          "en": "Measure with Native Memory Tracking (`-XX:NativeMemoryTracking=summary`, `jcmd VM.native_memory`)"
+        }
+      ],
+      "explanation": {
+        "vi": "`-Xmx` chỉ giới hạn heap, trong khi process JVM còn dùng Metaspace, stack của từng thread, code cache của JIT, direct buffer (Netty, NIO) và cấu trúc nội bộ của GC. Với heap 900m trong container 1 GB, phần ngoài heap dễ đẩy tổng vượt cgroup limit, và kernel giết process ngay nên JVM không có cơ hội ném `OutOfMemoryError`. Nên để heap khoảng 70–75% bộ nhớ container bằng `-XX:MaxRAMPercentage`, đặt trần cho Metaspace và direct memory, và kiểm soát số thread. Dùng Native Memory Tracking với `jcmd <pid> VM.native_memory summary` để biết vùng nào đang lớn lên.",
+        "en": "`-Xmx` only caps the heap, while the JVM process also uses Metaspace, a stack per thread, the JIT code cache, direct buffers (Netty, NIO) and GC internal structures. With a 900m heap in a 1 GB container, the off-heap part easily pushes the total over the cgroup limit, and the kernel kills the process immediately, so the JVM never gets to throw `OutOfMemoryError`. Size the heap at about 70–75% of container memory with `-XX:MaxRAMPercentage`, cap Metaspace and direct memory, and keep the thread count under control. Use Native Memory Tracking with `jcmd <pid> VM.native_memory summary` to see which area is growing."
+      }
+    },
+    {
+      "id": "java.jvm.014",
+      "contentVersion": 1,
+      "trackId": "java",
+      "topicId": "jvm",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Heap của một service production tăng dần qua vài ngày rồi GC chạy liên tục, latency tăng vọt. Mô tả quy trình bạn điều tra và xử lý mà ít ảnh hưởng tới người dùng nhất.",
+        "en": "A production service's heap grows slowly over several days until GC runs constantly and latency spikes. Describe how you would investigate and fix it with minimal user impact."
+      },
+      "keyPoints": [
+        {
+          "vi": "Xác nhận qua GC log/metric: old gen sau full GC tăng dần nghĩa là leak, không phải thiếu heap",
+          "en": "Confirm via GC logs/metrics: old gen rising after full GCs means a leak, not an undersized heap"
+        },
+        {
+          "vi": "Bật sẵn `-XX:+HeapDumpOnOutOfMemoryError` và JFR chạy liên tục với overhead thấp",
+          "en": "Pre-enable `-XX:+HeapDumpOnOutOfMemoryError` and run JFR continuously at low overhead"
+        },
+        {
+          "vi": "Rút instance khỏi load balancer rồi mới lấy heap dump vì dump gây dừng (STW)",
+          "en": "Pull the instance from the load balancer before a heap dump, since dumping stops the world"
+        },
+        {
+          "vi": "Phân tích bằng Eclipse MAT: dominator tree, retained size, đường tới GC root",
+          "en": "Analyse with Eclipse MAT: dominator tree, retained size, path to GC roots"
+        },
+        {
+          "vi": "Sửa gốc rễ, thêm test/alert, không chỉ tăng `-Xmx` hay restart định kỳ",
+          "en": "Fix the root cause and add tests/alerts, rather than just raising `-Xmx` or restarting on a schedule"
+        }
+      ],
+      "explanation": {
+        "vi": "Trước tiên phân biệt leak với heap nhỏ: nếu lượng bộ nhớ còn lại sau mỗi full GC cứ tăng dần thì có object bị giữ lại ngoài ý muốn. Trên production nên bật sẵn JFR (overhead rất thấp) và `HeapDumpOnOutOfMemoryError`; khi cần dump chủ động bằng `jcmd <pid> GC.heap_dump`, hãy rút instance khỏi traffic vì thao tác này dừng ứng dụng và file có thể chứa dữ liệu nhạy cảm. So sánh hai heap dump trong Eclipse MAT, xem dominator tree và đường tới GC root để tìm collection hoặc cache tăng mãi. Tăng `-Xmx` hay restart định kỳ chỉ trì hoãn sự cố; cần sửa nguyên nhân và đặt alert trên chỉ số old gen.",
+        "en": "First distinguish a leak from a small heap: if the memory left after each full GC keeps rising, objects are being retained unintentionally. In production, keep JFR (very low overhead) and `HeapDumpOnOutOfMemoryError` enabled; when you take a dump on demand with `jcmd <pid> GC.heap_dump`, pull the instance out of traffic because it pauses the app and the file may contain sensitive data. Compare two heap dumps in Eclipse MAT, using the dominator tree and paths to GC roots to find the collection or cache that keeps growing. Raising `-Xmx` or scheduled restarts only postpone the incident; fix the cause and alert on old-gen metrics."
+      }
+    },
+    {
+      "id": "java.spring.014",
+      "contentVersion": 1,
+      "trackId": "java",
+      "topicId": "spring",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Hai admin cùng mở form sửa một `Product`, mỗi người đổi một field rồi lưu. Thay đổi của người lưu trước bị mất mà không ai biết. Cách sửa phù hợp nhất với JPA là gì?",
+        "en": "Two admins open the edit form for the same `Product`, each changes a field and saves. The first save is silently lost. What is the most suitable JPA fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thêm field `@Version`; JPA kèm version vào `UPDATE` và ném `OptimisticLockException`, trả 409 để người dùng tải lại",
+            "en": "Add a `@Version` field; JPA includes it in the `UPDATE` and throws `OptimisticLockException`, returned as 409 so the user reloads"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Đặt `@Transactional(isolation = SERIALIZABLE)` cho phương thức lưu",
+            "en": "Put `@Transactional(isolation = SERIALIZABLE)` on the save method"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Dùng `synchronized` trên phương thức `save` của service",
+            "en": "Use `synchronized` on the service's `save` method"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Luôn dùng `PESSIMISTIC_WRITE` khi mở form sửa",
+            "en": "Always take a `PESSIMISTIC_WRITE` lock when opening the edit form"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Đây là lost update giữa hai transaction riêng biệt cách nhau vài phút, nên isolation hay lock trong một transaction không bao trùm được khoảng thời gian người dùng đang sửa form. Với `@Version`, Hibernate sinh `UPDATE ... WHERE id = ? AND version = ?`; nếu không dòng nào bị cập nhật thì ném `OptimisticLockException`, và API trả 409 Conflict để client tải lại dữ liệu mới. Version phải được gửi kèm trong DTO của form. `synchronized` chỉ có tác dụng trong một JVM, còn giữ pessimistic lock suốt lúc người dùng sửa form sẽ khoá dòng rất lâu.",
+        "en": "This is a lost update between two separate transactions minutes apart, so isolation levels or locks inside one transaction cannot cover the time the user spends editing. With `@Version`, Hibernate issues `UPDATE ... WHERE id = ? AND version = ?`; if no row is updated it throws `OptimisticLockException`, and the API returns 409 Conflict so the client reloads fresh data. The version must travel in the form DTO. `synchronized` only works within one JVM, and holding a pessimistic lock while a user edits a form locks the row for far too long."
+      }
+    },
+    {
+      "id": "java.spring.015",
+      "contentVersion": 1,
+      "trackId": "java",
+      "topicId": "spring",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Khi tải cao, API Spring Boot báo `Connection is not available, request timed out after 30000ms` từ HikariCP. Bạn phân tích và xử lý thế nào?",
+        "en": "Under high load a Spring Boot API reports `Connection is not available, request timed out after 30000ms` from HikariCP. How do you analyse and fix it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Connection bị giữ quá lâu: transaction dài, gọi HTTP bên ngoài trong `@Transactional`",
+          "en": "Connections are held too long: long transactions, external HTTP calls inside `@Transactional`"
+        },
+        {
+          "vi": "Open Session In View (`spring.jpa.open-in-view`) giữ connection tới khi render xong",
+          "en": "Open Session In View (`spring.jpa.open-in-view`) holds the connection until rendering ends"
+        },
+        {
+          "vi": "Phát hiện leak bằng `leakDetectionThreshold` và metric `hikaricp.connections.pending`",
+          "en": "Detect leaks with `leakDetectionThreshold` and the `hikaricp.connections.pending` metric"
+        },
+        {
+          "vi": "Tăng pool không phải lúc nào cũng tốt; pool nhỏ thường nhanh hơn và DB có giới hạn connection",
+          "en": "A bigger pool is not always better; small pools are often faster and the DB caps connections"
+        },
+        {
+          "vi": "Tối ưu query chậm, thêm index, đặt timeout hợp lý",
+          "en": "Optimise slow queries, add indexes, set sensible timeouts"
+        }
+      ],
+      "explanation": {
+        "vi": "Lỗi này nghĩa là mọi connection trong pool đều đang bận và request phải chờ quá `connectionTimeout`. Nguyên nhân thường gặp là connection bị giữ lâu: gọi API bên ngoài hoặc xử lý nặng bên trong `@Transactional`, Open Session In View giữ connection suốt request, hoặc query chậm thiếu index. Dùng metric của Hikari qua Micrometer và `leakDetectionThreshold` để tìm chỗ giữ connection. Tăng `maximumPoolSize` chỉ là giải pháp tạm vì DB có giới hạn connection tổng cho mọi instance và pool quá lớn gây tranh chấp trên DB.",
+        "en": "This error means every connection in the pool is busy and the request waited longer than `connectionTimeout`. Typical causes are connections held too long: calling external APIs or heavy processing inside `@Transactional`, Open Session In View holding the connection for the whole request, or slow queries missing indexes. Use Hikari metrics via Micrometer and `leakDetectionThreshold` to find where connections are held. Raising `maximumPoolSize` is only a stopgap, since the DB limits total connections across all instances and an oversized pool causes contention on the DB."
+      }
+    },
+    {
+      "id": "java.spring.016",
+      "contentVersion": 1,
+      "trackId": "java",
+      "topicId": "spring",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Catalog service nhận 20.000 request/giây, phần lớn đọc chi tiết sản phẩm. Bạn thiết kế lớp cache (Spring Cache + Redis) thế nào, gồm cả invalidation và các sự cố thường gặp?",
+        "en": "A catalog service gets 20,000 requests/second, mostly reading product details. How would you design the caching layer (Spring Cache + Redis), including invalidation and common failure modes?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Cache-aside với `@Cacheable`/`@CacheEvict`, TTL có jitter",
+          "en": "Cache-aside with `@Cacheable`/`@CacheEvict`, TTLs with jitter"
+        },
+        {
+          "vi": "Hai tầng: cache local (Caffeine) cho key nóng + Redis dùng chung",
+          "en": "Two tiers: local cache (Caffeine) for hot keys + shared Redis"
+        },
+        {
+          "vi": "Chống cache stampede: `@Cacheable(sync = true)`, lock hoặc refresh sớm",
+          "en": "Prevent cache stampedes: `@Cacheable(sync = true)`, locking or early refresh"
+        },
+        {
+          "vi": "Invalidation qua event khi dữ liệu đổi; chấp nhận eventual consistency có giới hạn",
+          "en": "Invalidate via events on change; accept bounded eventual consistency"
+        },
+        {
+          "vi": "Redis sập thì fallback về DB có rate limit/circuit breaker; theo dõi hit ratio",
+          "en": "If Redis is down, fall back to the DB behind a rate limit/circuit breaker; track hit ratio"
+        }
+      ],
+      "explanation": {
+        "vi": "Với tải đọc lớn, cache-aside là mặc định: `@Cacheable` đọc Redis trước, miss thì lấy DB rồi ghi lại, `@CacheEvict` khi cập nhật; TTL nên có jitter để tránh nhiều key hết hạn cùng lúc. Key rất nóng có thể đặt thêm cache local Caffeine, đổi lại phải xử lý invalidation trên nhiều instance, thường qua event (Redis pub/sub, Kafka). Khi key nóng hết hạn, hàng nghìn request cùng đập vào DB (stampede); `sync = true` chỉ khoá trong một instance nên ở quy mô lớn cần thêm lock phân tán hoặc refresh trước khi hết hạn. Cuối cùng phải xác định mức dữ liệu cũ chấp nhận được, bảo vệ DB khi Redis lỗi và theo dõi hit ratio, latency.",
+        "en": "For heavy read load, cache-aside is the default: `@Cacheable` reads Redis first, on a miss loads from the DB and stores it, and `@CacheEvict` runs on updates; TTLs should have jitter so many keys do not expire together. Very hot keys can also get a local Caffeine cache, at the cost of invalidating across instances, usually via events (Redis pub/sub, Kafka). When a hot key expires, thousands of requests hit the DB at once (a stampede); `sync = true` only locks within one instance, so at scale you add a distributed lock or refresh ahead of expiry. Finally, define how stale data may be, protect the DB when Redis fails, and monitor hit ratio and latency."
+      }
     }
   ]
 }

@@ -5064,6 +5064,890 @@
         "vi": "Push đi qua nhiều tầng (backend, FCM/APNs, hệ điều hành, app), nên cần test cả luồng end-to-end lẫn từng trạng thái của app, vì mỗi trạng thái xử lý thông báo bằng đoạn code khác nhau. Lỗi phổ biến là chạm vào thông báo khi app đã bị đóng thì mở màn Home thay vì đúng màn hình, hoặc vẫn nhận thông báo sau khi đăng xuất. Có thể dùng Firebase console hoặc công cụ gửi push thử để chủ động tạo thông báo khi test.",
         "en": "Push passes through several layers (backend, FCM/APNs, the OS, the app), so test both the end-to-end flow and each app state, because each state handles notifications in different code. Common bugs are a tap on a notification while the app is killed opening Home instead of the right screen, or notifications still arriving after logout. You can use the Firebase console or a push testing tool to trigger notifications on demand."
       }
+    },
+    {
+      "id": "testing.fundamentals.016",
+      "contentVersion": 1,
+      "trackId": "testing",
+      "topicId": "fundamentals",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn cần kiểm thử tính năng phụ thuộc thời gian: voucher hết hạn lúc 23:59 theo giờ Việt Nam, job gửi nhắc lịch hằng ngày, phiên đăng nhập hết hạn sau 30 phút. Bạn thiết kế test thế nào để ổn định và bao phủ đủ?",
+        "en": "You must test time-dependent features: a voucher expiring at 23:59 Vietnam time, a daily reminder job, and a login session expiring after 30 minutes. How do you design tests that are stable and cover enough?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Không phụ thuộc đồng hồ thật: inject clock/time provider hoặc dùng fake timer để điều khiển thời gian trong test",
+          "en": "Do not depend on the real clock: inject a clock/time provider or use fake timers to control time in tests"
+        },
+        {
+          "vi": "Test biên thời gian: ngay trước, đúng lúc và ngay sau thời điểm hết hạn (23:59:59, 00:00:00)",
+          "en": "Test time boundaries: just before, exactly at and just after expiry (23:59:59, 00:00:00)"
+        },
+        {
+          "vi": "Kiểm tra múi giờ: server chạy UTC còn nghiệp vụ theo giờ Việt Nam; người dùng ở múi giờ khác; quốc gia có DST",
+          "en": "Check time zones: servers run in UTC while the rule uses Vietnam time; users in other zones; countries with DST"
+        },
+        {
+          "vi": "Với job định kỳ: chạy trễ, chạy trùng hai lần, bỏ lỡ một lần chạy, và tính idempotent",
+          "en": "For scheduled jobs: late runs, double runs, missed runs and idempotency"
+        },
+        {
+          "vi": "Ở môi trường staging có thể dịch thời gian hệ thống/dữ liệu (time travel) cho test E2E, nhưng giữ phần lớn kiểm tra ở mức unit",
+          "en": "On staging you can shift system/data time (time travel) for E2E tests, but keep most checks at unit level"
+        }
+      ],
+      "explanation": {
+        "vi": "Test dùng `now()` thật sẽ chỉ đúng vào một số thời điểm trong ngày và trở thành flaky, nên điều khiển thời gian là yêu cầu đầu tiên. Lỗi thời gian thường nằm ở biên và ở việc lẫn lộn múi giờ, ví dụ voucher hết hạn sớm 7 tiếng vì so sánh theo UTC. Job định kỳ cần được thử với các tình huống vận hành như chạy trễ hoặc chạy hai lần. Nhà tuyển dụng muốn thấy bạn biết thiết kế testability chứ không chỉ liệt kê ca kiểm thử.",
+        "en": "Tests that use the real `now()` only pass at certain times of day and become flaky, so controlling time is the first requirement. Time bugs usually sit at boundaries and in time-zone mix-ups, e.g. a voucher expiring 7 hours early because it is compared in UTC. Scheduled jobs need operational scenarios such as late or duplicate runs. Interviewers want to see that you design for testability, not just list test cases."
+      }
+    },
+    {
+      "id": "testing.automation.016",
+      "contentVersion": 1,
+      "trackId": "testing",
+      "topicId": "automation",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Monorepo có 12.000 test, pipeline của mỗi PR mất 90 phút và dev bắt đầu gộp nhiều thay đổi vào một PR để đỡ chờ. Bạn đề xuất chiến lược gì để rút thời gian phản hồi mà không giảm độ tin cậy?",
+        "en": "A monorepo has 12,000 tests, each PR pipeline takes 90 minutes, and developers have started bundling changes into one PR to avoid waiting. Which strategy would you propose to shorten feedback without reducing confidence?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Đo trước: thời gian theo từng job/test, test chậm nhất, thời gian chờ runner, để tối ưu đúng chỗ",
+          "en": "Measure first: time per job/test, the slowest tests and runner queue time, so you optimise the right thing"
+        },
+        {
+          "vi": "Test impact analysis: dựa trên dependency graph hoặc coverage map để chỉ chạy test bị ảnh hưởng bởi thay đổi",
+          "en": "Test impact analysis: use the dependency graph or a coverage map to run only tests affected by the change"
+        },
+        {
+          "vi": "Song song hóa và sharding theo thời gian chạy lịch sử, cache build/dependency, tách các stage để fail fast",
+          "en": "Parallelise and shard by historical run time, cache builds/dependencies, and split stages to fail fast"
+        },
+        {
+          "vi": "Lưới an toàn: chạy full suite ở merge queue hoặc theo lịch để bắt những gì phân tích ảnh hưởng bỏ sót",
+          "en": "Safety net: run the full suite in the merge queue or on a schedule to catch what impact analysis misses"
+        },
+        {
+          "vi": "Dịch test xuống tầng thấp hơn khi có thể, xóa test trùng lặp, và đặt ngân sách thời gian cho pipeline",
+          "en": "Push tests down to lower layers where possible, delete duplicate tests, and set a time budget for the pipeline"
+        }
+      ],
+      "explanation": {
+        "vi": "Pipeline chậm không chỉ tốn tiền máy mà còn thay đổi hành vi của dev theo hướng xấu: PR lớn hơn, review kém hơn, lỗi khó khoanh vùng hơn. Test impact analysis đem lại lợi ích lớn nhất trong monorepo, nhưng có thể bỏ sót phụ thuộc ngầm như config hay dữ liệu, nên cần full run làm lưới an toàn. Sharding theo thời gian chạy thực tế giúp các shard kết thúc gần như cùng lúc. Ứng viên senior nên nêu chỉ số mục tiêu, ví dụ p90 thời gian pipeline dưới 15 phút, và cách theo dõi nó.",
+        "en": "A slow pipeline costs more than machine time; it pushes developer behaviour the wrong way: bigger PRs, weaker reviews, harder-to-isolate failures. Test impact analysis gives the biggest win in a monorepo, but it can miss hidden dependencies such as config or data, so a full run is needed as a safety net. Sharding by real run time makes shards finish at nearly the same time. A senior candidate should state a target metric, e.g. p90 pipeline time under 15 minutes, and how to track it."
+      }
+    },
+    {
+      "id": "testing.design.016",
+      "contentVersion": 1,
+      "trackId": "testing",
+      "topicId": "design",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Đoạn code mô phỏng mutation testing: mỗi mutant là một phiên bản bị sửa của `is_adult`, mutant \"sống sót\" nếu bộ test vẫn pass. Code in ra gì?",
+        "en": "The code simulates mutation testing: each mutant is a modified version of `is_adult`, and a mutant \"survives\" if the test suite still passes. What does it print?"
+      },
+      "code": {
+        "language": "python",
+        "source": "def is_adult(age):\n    return age >= 18\n\n\ndef suite(f):\n    return f(30) is True and f(10) is False\n\n\nmutants = {\n    'M1': lambda age: age > 18,\n    'M2': lambda age: age >= 0,\n    'M3': lambda age: age <= 18,\n    'M4': lambda age: age >= 17,\n}\n\nprint(suite(is_adult), [name for name, f in mutants.items() if suite(f)])"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "True []",
+            "en": "True []"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "True ['M1', 'M4']",
+            "en": "True ['M1', 'M4']"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "True ['M1', 'M2', 'M4']",
+            "en": "True ['M1', 'M2', 'M4']"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "False ['M3']",
+            "en": "False ['M3']"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Bộ test chỉ dùng hai giá trị 30 và 10, nằm xa biên 18, nên mọi mutant cho kết quả đúng với hai giá trị này đều sống sót: `M1` (`> 18`) và `M4` (`>= 17`). `M2` trả `True` cho 10 và `M3` trả `False` cho 30 nên bị \"giết\". Mutant sống sót cho thấy test thiếu ca biên như 17, 18; coverage ở đây đã 100% nhưng vẫn không phát hiện được lỗi off-by-one. Công cụ như PIT, Stryker hay mutmut tự động hóa việc sinh mutant kiểu này.",
+        "en": "The suite only uses 30 and 10, far from the boundary 18, so every mutant that gets those two values right survives: `M1` (`> 18`) and `M4` (`>= 17`). `M2` returns `True` for 10 and `M3` returns `False` for 30, so they are \"killed\". Surviving mutants reveal missing boundary cases such as 17 and 18; coverage is already 100% here yet off-by-one bugs go undetected. Tools such as PIT, Stryker or mutmut automate generating mutants like these."
+      }
+    },
+    {
+      "id": "testing.api.014",
+      "contentVersion": 1,
+      "trackId": "testing",
+      "topicId": "api",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Test API dưới đây pass trên máy local nhưng fail ngẫu nhiên trên môi trường test dùng chung. Vấn đề chính là gì?",
+        "en": "This API test passes locally but fails randomly on the shared test environment. What is the main problem?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "test('list users', async ({ request }) => {\n  await request.post('/api/users', { data: { name: 'An' } });\n  await request.post('/api/users', { data: { name: 'Binh' } });\n\n  const res = await request.get('/api/users');\n  const body = await res.json();\n\n  expect(body.items[0].name).toBe('An');\n  expect(body.items[1].name).toBe('Binh');\n});"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Phải dùng `await res.text()` thay vì `res.json()` cho danh sách",
+            "en": "It must use `await res.text()` instead of `res.json()` for lists"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`request.post` chạy song song nên `Binh` luôn được tạo trước `An`",
+            "en": "`request.post` runs in parallel, so `Binh` is always created before `An`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thiếu kiểm tra `res.status()`; chỉ cần thêm dòng đó là test ổn định",
+            "en": "It lacks a `res.status()` check; adding that line alone makes it stable"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Test giả định thứ tự và nội dung danh sách mà API không cam kết, trong khi môi trường chung có dữ liệu của test khác; nên dùng dữ liệu duy nhất, lọc theo nó và chỉ định rõ `sort`",
+            "en": "It assumes an order and list content the API never promises, while the shared environment holds other tests' data; use unique data, filter by it and request an explicit `sort`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Không có `ORDER BY`/tham số `sort`, thứ tự bản ghi trả về không được đảm bảo, và trên môi trường dùng chung trang đầu có thể chứa user do test khác hoặc người khác tạo. Test vì thế phụ thuộc vào trạng thái bên ngoài và trở nên flaky. Nên tạo dữ liệu có định danh duy nhất (ví dụ hậu tố ngẫu nhiên), truy vấn có lọc và sắp xếp rõ ràng, rồi assert theo nội dung thay vì vị trí. Các lời gọi `await` ở đây vẫn chạy tuần tự.",
+        "en": "Without `ORDER BY`/a `sort` parameter the order of returned records is not guaranteed, and on a shared environment the first page may contain users created by other tests or people. The test therefore depends on external state and becomes flaky. Create uniquely identifiable data (e.g. a random suffix), query with explicit filtering and sorting, and assert on content rather than position. The `await`ed calls here still run sequentially."
+      }
+    },
+    {
+      "id": "testing.performance.014",
+      "contentVersion": 1,
+      "trackId": "testing",
+      "topicId": "performance",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Kinh doanh dự báo năm sau traffic tăng gấp 5 lần, đạt 5.000 RPS giờ cao điểm. Bạn dùng performance testing để lập kế hoạch năng lực (capacity planning) thế nào?",
+        "en": "The business forecasts traffic will grow 5× next year, reaching 5,000 RPS at peak. How do you use performance testing for capacity planning?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Đặt mục tiêu theo SLO (ví dụ p95 < 300 ms, lỗi < 0,1%) và mô hình tải từ dữ liệu production (tỉ lệ endpoint, dữ liệu thật)",
+          "en": "Set targets from SLOs (e.g. p95 < 300 ms, errors < 0.1%) and a workload model from production data (endpoint mix, realistic data)"
+        },
+        {
+          "vi": "Tìm năng lực của một đơn vị (một instance/pod) bằng cách tăng tải dần tới điểm gãy (knee) nơi độ trễ tăng vọt",
+          "en": "Find the capacity of one unit (an instance/pod) by ramping load to the knee point where latency shoots up"
+        },
+        {
+          "vi": "Không ngoại suy tuyến tính: tài nguyên dùng chung như DB, cache, queue, API bên thứ ba thường thành nút cổ chai trước",
+          "en": "Do not extrapolate linearly: shared resources such as the DB, cache, queues and third-party APIs usually saturate first"
+        },
+        {
+          "vi": "Kiểm chứng bằng test ở mức mục tiêu (hoặc gần) trên môi trường giống production, kèm headroom cho sự cố và đỉnh bất thường",
+          "en": "Validate with a test at (or near) the target on a production-like environment, with headroom for failures and unusual peaks"
+        },
+        {
+          "vi": "Biến kết quả thành khuyến nghị: số instance, cấu hình autoscaling, giới hạn và chi phí; lặp lại định kỳ khi hệ thống thay đổi",
+          "en": "Turn results into recommendations: instance counts, autoscaling settings, limits and cost; repeat regularly as the system changes"
+        }
+      ],
+      "explanation": {
+        "vi": "Capacity planning trả lời câu hỏi \"cần bao nhiêu tài nguyên để đạt SLO ở mức tải X\", nên phải bắt đầu từ SLO và mô hình tải thật chứ không phải một con số RPS chung chung. Đo năng lực mỗi instance cho phép ước lượng, nhưng hệ thống phân tán hiếm khi scale tuyến tính vì tranh chấp ở các thành phần dùng chung. Vì vậy kết quả ước lượng cần được kiểm chứng bằng một bài test ở quy mô thật. Ứng viên senior cũng nên nói tới chi phí và việc lặp lại kế hoạch sau mỗi thay đổi kiến trúc lớn.",
+        "en": "Capacity planning answers \"how many resources do we need to meet the SLO at load X\", so it must start from SLOs and a real workload model, not a generic RPS number. Measuring per-instance capacity enables estimates, but distributed systems rarely scale linearly because of contention in shared components. The estimate must therefore be validated by a test at real scale. A senior candidate should also talk about cost and revisiting the plan after every major architectural change."
+      }
+    },
+    {
+      "id": "testing.agile.015",
+      "contentVersion": 1,
+      "trackId": "testing",
+      "topicId": "agile",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Công ty giải thể đội QA riêng và chuyển sang các team cross-functional, mỗi team chỉ có dev, không có tester chuyên trách. Là QA lead, bạn làm gì để chất lượng không đi xuống?",
+        "en": "The company dissolves its separate QA team and moves to cross-functional teams with developers only, no dedicated testers. As QA lead, what do you do so quality does not decline?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Chuyển vai trò sang coach/enabler: dạy kỹ năng test cho dev, pair testing, review test chứ không tự test thay",
+          "en": "Shift to a coach/enabler role: teach developers testing skills, pair test and review tests rather than testing on their behalf"
+        },
+        {
+          "vi": "Đưa chất lượng vào quy trình: acceptance criteria có ví dụ, Definition of Done gồm test tự động, review có checklist kiểm thử",
+          "en": "Build quality into the process: example-based acceptance criteria, a Definition of Done that includes automated tests, test-aware review checklists"
+        },
+        {
+          "vi": "Cung cấp nền tảng dùng chung: framework, test data, môi trường, pipeline để team tự phục vụ",
+          "en": "Provide shared platforms: frameworks, test data, environments and pipelines so teams can self-serve"
+        },
+        {
+          "vi": "Giữ các hoạt động khó tự động: exploratory testing theo session, bug bash, kiểm thử bảo mật/hiệu năng định kỳ",
+          "en": "Keep activities that are hard to automate: session-based exploratory testing, bug bashes, periodic security/performance testing"
+        },
+        {
+          "vi": "Theo dõi chỉ số kết quả như defect escape rate, sự cố production, và điều chỉnh khi xu hướng xấu đi",
+          "en": "Track outcome metrics such as defect escape rate and production incidents, and adjust when trends worsen"
+        }
+      ],
+      "explanation": {
+        "vi": "Mô hình \"whole-team quality\" chỉ thành công khi kỹ năng và trách nhiệm kiểm thử thực sự được chuyển giao, không phải khi đơn giản bỏ đi khâu test. QA lead tạo ra đòn bẩy bằng cách nâng năng lực của nhiều team thay vì trở thành nút thắt kiểm thử cho từng story. Rủi ro lớn nhất là mất tư duy phản biện kiểu tester, nên exploratory testing và kiểm thử phi chức năng cần có chủ sở hữu rõ ràng. Số liệu kết quả giúp chứng minh mô hình mới có hiệu quả hay cần điều chỉnh.",
+        "en": "\"Whole-team quality\" only works when testing skills and accountability are genuinely transferred, not when the testing step is simply removed. A QA lead creates leverage by raising many teams' capability instead of becoming the testing bottleneck for every story. The biggest risk is losing the tester's critical mindset, so exploratory and non-functional testing need clear owners. Outcome metrics show whether the new model works or needs adjusting."
+      }
+    },
+    {
+      "id": "testing.bugs.015",
+      "contentVersion": 1,
+      "trackId": "testing",
+      "topicId": "bugs",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một bug tính sai phí ship lọt lên production và ảnh hưởng 3.000 đơn. Trong buổi postmortem, hành động nào giúp ngăn tái diễn hiệu quả nhất?",
+        "en": "A shipping-fee bug escaped to production and affected 3,000 orders. In the postmortem, which action best prevents a recurrence?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Viết test tái hiện lỗi ở tầng thấp nhất và tìm lỗ hổng quy trình (blameless)",
+            "en": "Add a lowest-level test reproducing it and find the process gap (blameless)"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Xác định người viết code lỗi và yêu cầu người đó tự test kỹ hơn ở các lần sau",
+            "en": "Identify who wrote the faulty code and ask them to test more carefully next time"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thêm một vòng regression thủ công cho toàn bộ hệ thống trước mỗi lần release",
+            "en": "Add a full manual regression round across the whole system before every release"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đóng bug sau khi hotfix, vì lỗi đã được sửa và khách đã được hoàn tiền",
+            "en": "Close the bug after the hotfix, since it is fixed and customers have been refunded"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Test tái hiện lỗi đảm bảo đúng lỗi này không quay lại, và đặt nó ở tầng unit hoặc API giúp chạy nhanh trên mọi PR. Nhưng giá trị thật của postmortem là tìm nguyên nhân gốc trong quy trình, ví dụ thiếu ca biên trong acceptance criteria hay dữ liệu test không giống thật, để ngăn cả nhóm lỗi tương tự. Đổ lỗi cho cá nhân khiến mọi người che giấu thông tin, còn thêm vòng regression thủ công làm chậm release mà hiếm khi nhắm đúng rủi ro.",
+        "en": "A test reproducing the bug ensures this exact bug never returns, and placing it at unit or API level keeps it fast on every PR. But the real value of a postmortem is finding the root cause in the process, e.g. missing boundary cases in acceptance criteria or unrealistic test data, to prevent a whole class of similar bugs. Blaming individuals makes people hide information, and an extra manual regression round slows releases while rarely targeting the actual risk."
+      }
+    },
+    {
+      "id": "testing.mobile_web.012",
+      "contentVersion": 1,
+      "trackId": "testing",
+      "topicId": "mobile_web",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Người dùng Android báo: đang ở bước 3 của form đặt vé, mở app ngân hàng để lấy OTP, quay lại thì app về màn hình đầu và mất dữ liệu đã nhập. Cách tái hiện và kiểm thử phù hợp nhất?",
+        "en": "Android users report: on step 3 of a booking form they open their banking app to get an OTP, come back and the app is on the first screen with all input lost. What is the best way to reproduce and test this?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Test trên emulator có RAM lớn nhất để app không bao giờ bị hệ điều hành dừng",
+            "en": "Test on the emulator with the most RAM so the OS never kills the app"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chỉ kiểm tra xoay màn hình, vì xoay màn hình và chuyển app là cùng một cơ chế",
+            "en": "Only test screen rotation, since rotation and app switching are the same mechanism"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Mô phỏng process death bằng `adb` rồi kiểm tra khôi phục",
+            "en": "Simulate process death via `adb` and check state restore"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Báo người dùng không chuyển app khi đang điền form",
+            "en": "Tell users not to switch apps while filling in the form"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Khi app ở nền và máy thiếu bộ nhớ, Android có thể dừng hẳn process; lúc quay lại, hệ điều hành tạo lại activity và app phải tự khôi phục trạng thái đã lưu. Trên máy dev nhiều RAM lỗi này hiếm khi xuất hiện, nên tester phải chủ động mô phỏng bằng tùy chọn developer hoặc lệnh `adb`. Xoay màn hình cũng tạo lại activity nhưng process vẫn sống, nên không bao phủ được trường hợp mất dữ liệu trong bộ nhớ.",
+        "en": "When the app is in the background and memory is low, Android may kill the process entirely; on return the OS recreates the activity and the app must restore its saved state. On high-RAM developer devices this rarely happens, so testers must simulate it via developer options or `adb`. Rotation also recreates the activity but keeps the process alive, so it does not cover losing in-memory data."
+      }
+    },
+    {
+      "id": "testing.automation.017",
+      "contentVersion": 1,
+      "trackId": "testing",
+      "topicId": "automation",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Khi viết unit test cho `OrderService.placeOrder()`, bạn muốn xác minh rằng email xác nhận được gửi đúng một lần với đúng địa chỉ, mà không gửi email thật. Loại test double nào phù hợp nhất?",
+        "en": "When unit testing `OrderService.placeOrder()`, you want to verify the confirmation email is sent exactly once to the right address without sending a real email. Which kind of test double fits best?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Dummy, vì chỉ cần truyền một object bất kỳ cho đủ tham số",
+            "en": "A dummy, since any object passed just to fill the parameter is enough"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Stub trả về giá trị cố định, vì stub tự ghi lại mọi lời gọi",
+            "en": "A stub returning canned values, since stubs record every call automatically"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Fake SMTP server chạy thật, vì unit test nên gửi email thật qua mạng",
+            "en": "A real fake SMTP server, since unit tests should send real emails over the network"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Mock (hoặc spy) của email sender để kiểm tra số lần gọi và tham số",
+            "en": "A mock (or spy) of the email sender to verify call count and arguments"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Stub cung cấp dữ liệu đầu vào cho code đang test (kiểm tra trạng thái), còn mock/spy ghi lại tương tác để bạn kiểm tra hành vi, như \"được gọi một lần với `an@example.com`\". Dummy chỉ để lấp tham số, còn fake là bản cài đặt đơn giản chạy được (ví dụ repository trong bộ nhớ). Cần tránh lạm dụng mock cho mọi thứ, vì test sẽ gắn chặt vào chi tiết cài đặt và vỡ mỗi khi refactor; chỉ mock ở ranh giới với hệ thống bên ngoài như email, payment.",
+        "en": "A stub feeds inputs to the code under test (state verification), while a mock/spy records interactions so you can verify behaviour, such as \"called once with `an@example.com`\". A dummy just fills a parameter, and a fake is a simple working implementation (e.g. an in-memory repository). Avoid mocking everything, since tests then couple to implementation details and break on every refactor; mock only at boundaries with external systems such as email or payments."
+      }
+    },
+    {
+      "id": "testing.api.015",
+      "contentVersion": 1,
+      "trackId": "testing",
+      "topicId": "api",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Luồng đặt hàng là bất đồng bộ: `POST /orders` trả `202`, sau đó service khác đọc sự kiện `OrderCreated` từ message queue để trừ kho và gửi email. Bạn kiểm thử luồng này thế nào?",
+        "en": "The ordering flow is asynchronous: `POST /orders` returns `202`, then another service consumes an `OrderCreated` event from a message queue to reserve stock and send email. How do you test this flow?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Assert kết quả cuối cùng bằng polling có timeout (eventual consistency), không dùng `sleep` cố định",
+          "en": "Assert the final outcome with timed-out polling (eventual consistency), not a fixed `sleep`"
+        },
+        {
+          "vi": "Kiểm tra schema/contract của sự kiện giữa producer và consumer, kể cả khi thêm field mới",
+          "en": "Verify the event schema/contract between producer and consumer, including when new fields are added"
+        },
+        {
+          "vi": "Test consumer với sự kiện trùng lặp (at-least-once) và sai thứ tự; xử lý phải idempotent",
+          "en": "Test the consumer with duplicate (at-least-once) and out-of-order events; processing must be idempotent"
+        },
+        {
+          "vi": "Test lỗi: consumer lỗi tạm thời được retry, message hỏng vào dead-letter queue và có cảnh báo",
+          "en": "Test failures: transient consumer errors are retried, poison messages go to a dead-letter queue and raise alerts"
+        },
+        {
+          "vi": "Dùng correlation ID để truy vết một đơn qua nhiều service trong log khi test E2E",
+          "en": "Use a correlation ID to trace one order across services in logs during E2E tests"
+        }
+      ],
+      "explanation": {
+        "vi": "Với hệ thống bất đồng bộ, `202` chỉ nghĩa là request được nhận, nên test phải kiểm tra trạng thái cuối cùng sau một khoảng thời gian chứ không phải ngay lập tức. `sleep(5)` vừa chậm vừa flaky; polling tới khi điều kiện đúng hoặc hết timeout ổn định hơn. Các lỗi đặc trưng của message queue như nhận trùng, sai thứ tự và message độc hại cần được test có chủ đích vì chúng hiếm khi xảy ra ở môi trường dev.",
+        "en": "In an asynchronous system `202` only means the request was accepted, so tests must check the final state after some time rather than immediately. `sleep(5)` is both slow and flaky; polling until the condition holds or a timeout expires is more stable. Queue-specific failures such as duplicates, reordering and poison messages must be tested deliberately because they rarely happen in dev environments."
+      }
+    },
+    {
+      "id": "testing.design.017",
+      "contentVersion": 1,
+      "trackId": "testing",
+      "topicId": "design",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Property-based testing (ví dụ Hypothesis, fast-check) là gì? Khi nào bạn dùng nó thay cho test theo ví dụ, và cho một ví dụ về property.",
+        "en": "What is property-based testing (e.g. Hypothesis, fast-check)? When would you use it instead of example-based tests, and give an example property."
+      },
+      "keyPoints": [
+        {
+          "vi": "Thay vì vài input cố định, framework sinh hàng trăm input ngẫu nhiên và kiểm tra một tính chất luôn đúng",
+          "en": "Instead of a few fixed inputs, the framework generates hundreds of random inputs and checks a property that must always hold"
+        },
+        {
+          "vi": "Ví dụ property: `decode(encode(x)) == x`, sắp xếp xong thì danh sách có thứ tự và cùng phần tử, tổng giỏ hàng không âm",
+          "en": "Example properties: `decode(encode(x)) == x`, a sorted list is ordered and has the same elements, a cart total is never negative"
+        },
+        {
+          "vi": "Khi tìm thấy lỗi, shrinking thu gọn input về ví dụ nhỏ nhất gây lỗi để dễ debug",
+          "en": "When a failure is found, shrinking reduces the input to the smallest failing example for easy debugging"
+        },
+        {
+          "vi": "Hợp với logic thuần có không gian input lớn: parser, serializer, tính toán tiền, thuật toán",
+          "en": "Best for pure logic with large input spaces: parsers, serialisers, money calculations, algorithms"
+        },
+        {
+          "vi": "Bổ sung chứ không thay thế test theo ví dụ; cần seed cố định/ghi lại ví dụ lỗi để tái hiện trên CI",
+          "en": "It complements rather than replaces example tests; use a fixed seed/saved failing examples for reproducibility on CI"
+        }
+      ],
+      "explanation": {
+        "vi": "Test theo ví dụ chỉ kiểm tra những gì người viết nghĩ tới, còn property-based testing khám phá các góc như chuỗi rỗng, ký tự Unicode lạ, số âm hay số rất lớn. Khó khăn chính là tìm được property có ý nghĩa; các mẫu hay gặp là round-trip, bất biến, so sánh với một cài đặt tham chiếu đơn giản. Shrinking là tính năng giúp lỗi tìm được trở nên dễ hiểu. Đây là kỹ thuật giúp đánh giá ứng viên có tư duy thiết kế test vượt ra ngoài bảng test case.",
+        "en": "Example-based tests only check what the author thought of, while property-based testing explores corners such as empty strings, odd Unicode, negative or huge numbers. The main difficulty is finding meaningful properties; common patterns are round-trips, invariants and comparison with a simple reference implementation. Shrinking is what makes the failures it finds understandable. This shows whether a candidate thinks about test design beyond test case tables."
+      }
+    },
+    {
+      "id": "testing.fundamentals.017",
+      "contentVersion": 1,
+      "trackId": "testing",
+      "topicId": "fundamentals",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn phải kiểm thử engine xếp hạng kết quả tìm kiếm sản phẩm. Không ai biết chính xác thứ tự \"đúng\" cho mỗi truy vấn (test oracle problem). Cách tiếp cận nào phù hợp nhất?",
+        "en": "You must test a product search ranking engine. Nobody knows the exact \"correct\" order for each query (the test oracle problem). Which approach fits best?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Bỏ qua kiểm thử tự động, chỉ dựa vào phản hồi của người dùng sau khi release",
+            "en": "Skip automated testing and rely only on user feedback after release"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Metamorphic testing: kiểm tra quan hệ giữa các lần chạy, ví dụ thêm bộ lọc thì kết quả phải là tập con, đổi thứ tự từ khóa không làm đổi tập kết quả",
+            "en": "Metamorphic testing: check relations between runs, e.g. adding a filter must yield a subset, reordering keywords must not change the result set"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Ghi lại toàn bộ kết quả hiện tại làm snapshot và fail khi có bất kỳ thay đổi thứ tự nào",
+            "en": "Record all current results as snapshots and fail on any change in order"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chỉ kiểm tra API trả `200` và danh sách không rỗng",
+            "en": "Only check that the API returns `200` and the list is non-empty"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Khi không có oracle cho từng output, metamorphic testing kiểm tra các quan hệ phải đúng giữa nhiều lần thực thi, và vẫn phát hiện được nhiều lỗi thật. Kết hợp với bộ truy vấn chuẩn có đánh giá của chuyên gia và chỉ số như NDCG, cùng A/B test online, ta có một chiến lược nhiều lớp. Snapshot toàn bộ thứ tự sẽ vỡ mỗi lần tinh chỉnh thuật toán và nhanh chóng bị bỏ qua, còn chỉ kiểm tra `200` thì gần như không đánh giá chất lượng.",
+        "en": "When there is no oracle for each output, metamorphic testing checks relations that must hold across several executions and still catches many real bugs. Combined with a curated query set judged by experts, metrics such as NDCG and online A/B tests, it forms a layered strategy. Snapshotting the full order breaks on every algorithm tweak and is soon ignored, while checking only `200` barely assesses quality."
+      }
+    },
+    {
+      "id": "testing.performance.015",
+      "contentVersion": 1,
+      "trackId": "testing",
+      "topicId": "performance",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Khi load test, throughput dừng ở khoảng 800 RPS dù tăng thêm VU, độ trễ p95 tăng vọt, CPU app server chỉ 35%, còn metric cho thấy thời gian chờ lấy kết nối từ pool DB rất cao. Kết luận hợp lý nhất?",
+        "en": "During a load test, throughput plateaus at about 800 RPS despite more VUs, p95 latency soars, app server CPU is only 35%, and metrics show very high wait time to get a connection from the DB pool. What is the most reasonable conclusion?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Nút cổ chai ở connection pool/DB",
+            "en": "The bottleneck is the DB connection pool"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "App server thiếu CPU, cần thêm instance ngay lập tức",
+            "en": "The app servers lack CPU and need more instances right away"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Load generator quá mạnh khiến kết quả không còn hợp lệ, nên giảm số VU xuống",
+            "en": "The load generator is too strong, which invalidates the results, so reduce the VU count"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Hệ thống đã đạt yêu cầu vì CPU còn thấp, có thể dừng test và báo cáo kết quả tốt",
+            "en": "The system meets requirements because CPU is still low, so stop the test and report a good result"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Throughput đi ngang trong khi độ trễ tăng là dấu hiệu một tài nguyên đã bão hòa, và CPU thấp cho thấy app server đang chờ chứ không bận tính toán. Thời gian chờ lấy kết nối cao chỉ thẳng tới pool DB: hoặc pool quá nhỏ, hoặc mỗi truy vấn giữ kết nối quá lâu. Thêm instance app lúc này có thể làm tệ hơn vì tăng tổng số kết nối dồn vào DB. Việc của tester performance là chỉ ra nút cổ chai bằng số liệu, rồi test lại sau khi sửa.",
+        "en": "Flat throughput with rising latency signals a saturated resource, and low CPU shows the app servers are waiting rather than computing. High connection wait time points straight at the DB pool: either it is too small or each query holds a connection too long. Adding app instances now may make things worse by pushing more total connections onto the DB. A performance tester's job is to pinpoint the bottleneck with data and re-test after the fix."
+      }
+    },
+    {
+      "id": "testing.automation.018",
+      "contentVersion": 1,
+      "trackId": "testing",
+      "topicId": "automation",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Team thêm visual regression test (so ảnh chụp màn hình) cho trang chủ, nhưng test fail gần như mỗi ngày vì banner khuyến mãi, đồng hồ đếm ngược và font render khác nhau giữa máy. Cách xử lý tốt nhất?",
+        "en": "The team added visual regression tests (screenshot comparison) for the home page, but they fail almost daily because of promo banners, countdown timers and fonts rendering differently across machines. What is the best way to handle it?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Tắt visual test, vì so sánh ảnh không bao giờ ổn định được",
+            "en": "Turn off visual tests, since screenshot comparison can never be stable"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Mỗi lần fail thì cập nhật lại ảnh baseline mà không cần xem khác biệt",
+            "en": "Update the baseline image on every failure without reviewing the diff"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Môi trường cố định, dữ liệu mock, che vùng động, ngưỡng nhỏ",
+            "en": "Fixed env, mocked data, masked dynamic areas, small threshold"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Tăng ngưỡng sai khác lên 30% để test luôn pass",
+            "en": "Raise the diff threshold to 30% so the tests always pass"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Visual test chỉ có giá trị khi khác biệt trên ảnh phản ánh thay đổi thật của UI, nên phải loại bỏ các nguồn nhiễu: dữ liệu thay đổi, animation, thời gian, và khác biệt render giữa hệ điều hành. Playwright hỗ trợ `mask` và `maxDiffPixelRatio` cho việc này, còn chạy trong container cố định giúp font và kích thước giống nhau. Cập nhật baseline mà không xem hay đặt ngưỡng 30% khiến test không còn bắt được lỗi.",
+        "en": "Visual tests are only valuable when image diffs reflect real UI changes, so noise sources must be removed: changing data, animations, time, and rendering differences between operating systems. Playwright supports `mask` and `maxDiffPixelRatio` for this, and a fixed container keeps fonts and sizes identical. Updating baselines without review or setting a 30% threshold means the tests no longer catch bugs."
+      }
+    },
+    {
+      "id": "testing.mobile_web.013",
+      "contentVersion": 1,
+      "trackId": "testing",
+      "topicId": "mobile_web",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "App mobile có 2 triệu người dùng, mỗi bản phát hành mất 1–2 ngày review của store và không rollback được ngay. Bạn thiết kế quy trình kiểm soát chất lượng sau khi phát hành (shift-right) thế nào?",
+        "en": "A mobile app has 2 million users; every release takes 1–2 days of store review and cannot be rolled back instantly. How do you design post-release (shift-right) quality control?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Phát hành theo giai đoạn (staged rollout/phased release) 1% → 10% → 50% → 100%, kèm tiêu chí rõ ràng để đi tiếp hoặc dừng",
+          "en": "Staged rollout/phased release 1% → 10% → 50% → 100%, with clear criteria to proceed or halt"
+        },
+        {
+          "vi": "Quality gate bằng số liệu: crash-free users, ANR, lỗi API, chỉ số nghiệp vụ như tỉ lệ thanh toán thành công",
+          "en": "Metric-based quality gates: crash-free users, ANRs, API errors, and business metrics such as payment success rate"
+        },
+        {
+          "vi": "Feature flag/remote config để tắt tính năng lỗi mà không cần phát hành bản mới",
+          "en": "Feature flags/remote config to switch off a broken feature without shipping a new build"
+        },
+        {
+          "vi": "Cơ chế bắt buộc cập nhật (min supported version) cho lỗi nghiêm trọng và hotfix nhanh",
+          "en": "A forced-update mechanism (minimum supported version) for critical bugs and fast hotfixes"
+        },
+        {
+          "vi": "Beta/internal track, theo dõi review trên store và crash report có symbol (dSYM, mapping) để phân tích nhanh",
+          "en": "Beta/internal tracks, monitoring store reviews and symbolicated crash reports (dSYM, mappings) for fast analysis"
+        }
+      ],
+      "explanation": {
+        "vi": "Với mobile, lỗi lọt lên store tốn nhiều ngày để sửa, nên kiểm thử trước release cần được bổ sung bằng kiểm soát rủi ro sau release. Staged rollout giới hạn số người bị ảnh hưởng, còn quality gate dựa trên số liệu biến quyết định tiếp tục hay dừng thành khách quan. Feature flag là công cụ giảm thiểu nhanh nhất vì không phụ thuộc store review. Ứng viên senior nên nêu ai có quyền dừng rollout và ngưỡng cụ thể, ví dụ crash-free dưới 99,5% thì dừng.",
+        "en": "On mobile, a bug that reaches the store takes days to fix, so pre-release testing must be complemented by post-release risk control. Staged rollouts limit how many users are affected, and metric-based gates make the proceed-or-halt decision objective. Feature flags are the fastest mitigation because they bypass store review. A senior candidate should state who may halt a rollout and concrete thresholds, e.g. halt if crash-free drops below 99.5%."
+      }
+    },
+    {
+      "id": "testing.bugs.016",
+      "contentVersion": 1,
+      "trackId": "testing",
+      "topicId": "bugs",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Backlog đang có 800 bug mở, nhiều bug từ 2 năm trước, PO không còn đọc danh sách này và team mất niềm tin vào bug tracker. Bạn tái cấu trúc quy trình quản lý bug thế nào?",
+        "en": "The backlog has 800 open bugs, many from 2 years ago; the PO no longer reads the list and the team has lost trust in the bug tracker. How do you restructure the bug management process?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Dọn backlog một lần: đóng bug không tái hiện được, trùng, đã lỗi thời; gắn nhãn theo khu vực và mức ảnh hưởng",
+          "en": "One-time cleanup: close non-reproducible, duplicate and obsolete bugs; tag by area and impact"
+        },
+        {
+          "vi": "Định nghĩa rõ severity/priority và SLA xử lý theo từng mức (ví dụ S1 trong 24 giờ)",
+          "en": "Define severity/priority clearly with response SLAs per level (e.g. S1 within 24 hours)"
+        },
+        {
+          "vi": "Họp triage định kỳ ngắn với PO, dev lead, QA; mỗi bug mới đều có quyết định: sửa, lên lịch hay đóng (won't fix)",
+          "en": "Run short regular triage with the PO, dev lead and QA; every new bug gets a decision: fix, schedule or close (won't fix)"
+        },
+        {
+          "vi": "Cân nhắc chính sách như zero-bug policy hoặc giới hạn số bug mở, dành tỉ lệ capacity cố định mỗi sprint cho bug",
+          "en": "Consider policies such as a zero-bug policy or a cap on open bugs, reserving a fixed share of sprint capacity for bugs"
+        },
+        {
+          "vi": "Theo dõi xu hướng: tuổi trung bình của bug, bug mới so với bug đóng, và phân tích cụm lỗi để tìm nguyên nhân gốc",
+          "en": "Track trends: average bug age, opened vs closed bugs, and defect clustering to find root causes"
+        }
+      ],
+      "explanation": {
+        "vi": "Backlog 800 bug là một danh sách không ai quản lý được, và khi tracker không còn phản ánh thực tế thì bug nghiêm trọng mới cũng bị chìm. Dọn dẹp mạnh tay kèm quyết định \"won't fix\" rõ ràng giúp danh sách trở lại có ý nghĩa. Quan trọng hơn là cơ chế duy trì: triage định kỳ, SLA và capacity dành riêng để backlog không phình lại. Phân tích cụm lỗi cho biết module nào cần đầu tư refactor hay test thêm.",
+        "en": "An 800-bug backlog is a list nobody can manage, and once the tracker stops reflecting reality, new critical bugs get buried too. An aggressive cleanup with explicit \"won't fix\" decisions makes the list meaningful again. More important is the mechanism that keeps it that way: regular triage, SLAs and reserved capacity so the backlog does not swell again. Defect clustering shows which modules need refactoring or more testing."
+      }
+    },
+    {
+      "id": "testing.api.016",
+      "contentVersion": 1,
+      "trackId": "testing",
+      "topicId": "api",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Các team dùng Pact với Pact Broker; app mobile có 4 phiên bản đang chạy ngoài production. Trước khi deploy provider `order-service` bản mới, pipeline nên kiểm tra gì?",
+        "en": "Teams use Pact with a Pact Broker; the mobile app has 4 versions live in production. Before deploying a new `order-service` provider, what should the pipeline check?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chỉ verify contract của phiên bản consumer mới nhất trên nhánh `main`",
+            "en": "Only verify the contract of the latest consumer version on `main`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chạy lại toàn bộ test E2E của mọi app, vì contract test không thay được E2E",
+            "en": "Re-run every app's full E2E suite, since contract tests cannot replace E2E"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Không cần kiểm tra gì, vì provider luôn tương thích ngược nếu có OpenAPI",
+            "en": "Nothing, because providers are always backward compatible if they have an OpenAPI spec"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Mọi bản consumer đang deploy đã được verify chưa (`can-i-deploy`)",
+            "en": "Whether every deployed consumer version is verified (`can-i-deploy`)"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Với mobile, người dùng không cập nhật cùng lúc nên nhiều phiên bản consumer cùng tồn tại, và provider phải tương thích với tất cả chúng chứ không chỉ bản mới nhất. Pact Broker ghi lại phiên bản nào đang deploy ở môi trường nào, còn `can-i-deploy` trả lời có an toàn để deploy hay không dựa trên ma trận verify đó. Khi consumer cũ hết được dùng, đánh dấu chúng không còn deploy để không giữ ràng buộc mãi. Có OpenAPI không đảm bảo tương thích ngược nếu không có kiểm tra tự động.",
+        "en": "On mobile, users do not update in lockstep, so several consumer versions coexist and the provider must stay compatible with all of them, not just the latest. The Pact Broker records which versions are deployed in which environment, and `can-i-deploy` answers whether a deploy is safe based on that verification matrix. When an old consumer is retired, mark it as no longer deployed so its constraints do not linger forever. Having an OpenAPI spec does not guarantee backward compatibility without automated checks."
+      }
+    },
+    {
+      "id": "testing.agile.016",
+      "contentVersion": 1,
+      "trackId": "testing",
+      "topicId": "agile",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Codebase legacy có coverage 35%. Team muốn thêm quality gate coverage vào CI. Cách đặt gate nào hợp lý nhất?",
+        "en": "A legacy codebase has 35% coverage. The team wants to add a coverage quality gate to CI. Which way of setting the gate is most sensible?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Áp ngưỡng cho code mới trong PR (ví dụ ≥ 80%), không cho coverage tổng giảm",
+            "en": "Gate new code in the PR (e.g. ≥ 80%) and never let total coverage drop"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chặn mọi PR cho tới khi coverage của toàn bộ dự án đạt mức chuẩn 80%",
+            "en": "Block every PR until coverage across the whole project reaches the standard 80%"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đặt ngưỡng 100% cho toàn bộ code để đảm bảo không còn bug",
+            "en": "Set a 100% threshold on all code to ensure no bugs remain"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Không dùng gate; coverage là chỉ số vô nghĩa nên chỉ cần dựa vào review của senior trong team",
+            "en": "Use no gate; coverage is meaningless, so rely only on senior reviewers in the team"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Chặn theo coverage toàn dự án khiến team bị khóa bởi nợ kỹ thuật cũ, dẫn tới viết test chiếu lệ hoặc tắt gate. Gate theo code mới (như \"Clean as You Code\" của SonarQube) buộc mọi thay đổi đều có test, và coverage tổng sẽ tăng dần tự nhiên ở những vùng code còn được sửa. Coverage chỉ đo code đã chạy chứ không đo chất lượng assertion, nên cần kết hợp review test và đôi khi mutation testing. 100% coverage không có nghĩa là không có bug.",
+        "en": "Gating on project-wide coverage locks the team behind old technical debt, leading to token tests or disabling the gate. A new-code gate (like SonarQube's \"Clean as You Code\") ensures every change comes with tests, and total coverage rises naturally in areas that are still being changed. Coverage only measures executed code, not assertion quality, so pair it with test reviews and sometimes mutation testing. 100% coverage does not mean no bugs."
+      }
+    },
+    {
+      "id": "testing.performance.016",
+      "contentVersion": 1,
+      "trackId": "testing",
+      "topicId": "performance",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Theo Little's Law, bạn ước lượng số virtual user (VU) cần để tạo tải mục tiêu với think time như dưới. Code in ra gì?",
+        "en": "Using Little's Law, you estimate how many virtual users (VUs) are needed to reach the target load with the think time below. What does the code print?"
+      },
+      "code": {
+        "language": "python",
+        "source": "rps = 400\navg_response_s = 0.25\nthink_time_s = 4.75\n\nvus = rps * (avg_response_s + think_time_s)\nprint(vus)"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Lỗi `TypeError`, vì không nhân được `int` với `float`",
+            "en": "A `TypeError`, since an `int` cannot be multiplied by a `float`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "1900.0",
+            "en": "1900.0"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "2000.0",
+            "en": "2000.0"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "400",
+            "en": "400"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Little's Law: số người dùng đồng thời trong hệ thống = throughput × thời gian mỗi vòng, ở đây mỗi vòng gồm thời gian phản hồi và think time, 400 × (0,25 + 4,75) = 2000. Python in `2000.0` vì phép nhân với số thực cho kết quả `float`. Nếu chỉ tính thời gian phản hồi (100 VU), bài test sẽ dùng quá ít người dùng và mỗi VU gửi request liên tục, không giống hành vi thật. Công thức này giúp cấu hình load test hợp lý trước khi chạy, rồi xác nhận bằng throughput đo được.",
+        "en": "Little's Law: concurrent users in the system = throughput × time per iteration, where each iteration is response time plus think time, 400 × (0.25 + 4.75) = 2000. Python prints `2000.0` because multiplying by floats yields a `float`. Counting only response time (100 VUs) would use far too few users, each firing requests nonstop, unlike real behaviour. The formula helps configure a sensible load test up front, then you confirm with the measured throughput."
+      }
+    },
+    {
+      "id": "testing.mobile_web.014",
+      "contentVersion": 1,
+      "trackId": "testing",
+      "topicId": "mobile_web",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Test accessibility dưới đây được thêm vào CI cho trang checkout. Vấn đề lớn nhất của nó là gì?",
+        "en": "This accessibility test was added to CI for the checkout page. What is its biggest problem?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "const AxeBuilder = require('@axe-core/playwright').default;\n\ntest('checkout is accessible', async ({ page }) => {\n  await page.goto('/checkout');\n  const results = await new AxeBuilder({ page }).analyze();\n  expect(results.violations.length).toBeLessThan(10);\n});"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`AxeBuilder` chỉ chạy được trên Safari nên test sẽ bị bỏ qua trên Chrome",
+            "en": "`AxeBuilder` only runs on Safari, so the test is skipped on Chrome"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Ngưỡng `< 10` cho phép lỗi mới lọt qua và chỉ quét trạng thái ban đầu; nên kỳ vọng 0 vi phạm (hoặc baseline lỗi đã biết) và quét cả các trạng thái như form lỗi, modal",
+            "en": "The `< 10` threshold lets new violations slip through and only the initial state is scanned; expect 0 violations (or a baseline of known issues) and scan states such as form errors and modals"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Phải gọi `analyze()` trước `page.goto()` để axe kịp chèn script",
+            "en": "`analyze()` must be called before `page.goto()` so axe can inject its script"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Test tự động không phát hiện được lỗi accessibility nào nên cần xóa test này",
+            "en": "Automated tests cannot detect any accessibility issue, so this test should be deleted"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Với ngưỡng `< 10`, trang đang có 3 vi phạm có thể thêm 6 vi phạm mới mà CI vẫn xanh, nên gate gần như vô dụng. Cách đúng là kỳ vọng 0, hoặc khi có nợ cũ thì loại trừ rõ ràng từng rule/phần tử đã biết kèm ticket. Lỗi accessibility thường xuất hiện ở trạng thái động như thông báo lỗi, modal hay dropdown, nên cần quét sau các bước tương tác. Công cụ tự động chỉ bắt được một phần lỗi, phần còn lại cần kiểm thử thủ công với bàn phím và screen reader.",
+        "en": "With a `< 10` threshold, a page with 3 violations can gain 6 new ones while CI stays green, so the gate is nearly useless. The right approach is to expect 0, or when there is existing debt, explicitly exclude each known rule/element with a ticket. Accessibility issues often appear in dynamic states such as error messages, modals or dropdowns, so scan after interaction steps. Automated tools catch only part of the issues; the rest needs manual testing with a keyboard and screen reader."
+      }
     }
   ]
 }

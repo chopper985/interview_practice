@@ -5173,6 +5173,911 @@
         "vi": "Dùng discriminated union: `type Props = { as: 'link'; href: string } | { as: 'button'; onClick: () => void }`, cộng thêm phần chung như `children`. Khi người dùng truyền `as=\"link\"` mà thiếu `href`, hoặc truyền `href` cho `as=\"button\"`, TypeScript sẽ báo lỗi. Trong component, kiểm tra `if (props.as === 'link')` để TypeScript thu hẹp kiểu và cho phép truy cập `props.href` an toàn. Có thể dùng `?: never` để chặn thuộc tính của nhánh còn lại. Cách này tốt hơn khai báo tất cả prop là optional, vì kiểu optional cho phép mọi tổ hợp sai.",
         "en": "Use a discriminated union: `type Props = { as: 'link'; href: string } | { as: 'button'; onClick: () => void }`, plus shared parts like `children`. Passing `as=\"link\"` without `href`, or `href` with `as=\"button\"`, becomes a TypeScript error. Inside the component, check `if (props.as === 'link')` so TypeScript narrows the type and `props.href` is safe to access. You can use `?: never` to forbid the other branch's properties. This beats making every prop optional, which allows every invalid combination."
       }
+    },
+    {
+      "id": "react_ts.components.015",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "components",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "`Modal` render nút bấm vào `document.body` bằng `createPortal`. Bấm nút trong modal thì handler `onClick` của `div` trong `Page` có chạy không?",
+        "en": "`Modal` renders a button into `document.body` with `createPortal`. When the button inside the modal is clicked, does the `onClick` on `Page`'s `div` run?"
+      },
+      "code": {
+        "language": "tsx",
+        "source": "function Modal() {\n  return createPortal(<button>Close</button>, document.body);\n}\n\nfunction Page() {\n  return (\n    <div onClick={() => console.log(\"div clicked\")}>\n      <Modal />\n    </div>\n  );\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Không, vì trong DOM thật nút nằm ở `document.body`, ngoài `div`, nên sự kiện không thể nổi lên tới đó",
+            "en": "No, because in the real DOM the button lives in `document.body`, outside the `div`, so the event cannot bubble there"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Có, vì sự kiện React lan truyền theo cây component chứ không theo cây DOM",
+            "en": "Yes, because React events propagate along the component tree, not the DOM tree"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chỉ chạy khi `Modal` được bọc thêm `<StrictMode>`",
+            "en": "Only when `Modal` is also wrapped in `<StrictMode>`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Có, nhưng chỉ khi gọi `e.nativeEvent.stopImmediatePropagation()` ở nút",
+            "en": "Yes, but only if the button calls `e.nativeEvent.stopImmediatePropagation()`"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Portal chỉ thay đổi nơi node DOM được gắn; về mặt React, nút vẫn là con của `div` trong cây component. Vì vậy sự kiện tổng hợp của React nổi lên qua `Page` và in `div clicked`. Điều này hữu ích cho context và sự kiện, nhưng dễ gây lỗi như click trong modal vô tình kích hoạt handler của vùng chứa; khi cần chặn thì gọi `e.stopPropagation()` trong portal.",
+        "en": "A portal only changes where the DOM node is attached; for React, the button is still a child of the `div` in the component tree. So React's synthetic event bubbles through `Page` and logs `div clicked`. This is useful for context and events, but it causes bugs such as a click inside a modal accidentally triggering the container's handler; call `e.stopPropagation()` inside the portal when needed."
+      }
+    },
+    {
+      "id": "react_ts.components.016",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "components",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn dẫn dắt việc xây design system React dùng chung cho 6 team sản phẩm. Bạn thiết kế API component và quy trình phát hành thế nào để vừa linh hoạt vừa không vỡ khi nâng cấp?",
+        "en": "You lead building a shared React design system for 6 product teams. How do you design component APIs and the release process so they are flexible yet do not break on upgrades?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Ưu tiên composition (compound components, `children`, slot) thay vì hàng chục prop boolean",
+          "en": "Prefer composition (compound components, `children`, slots) over dozens of boolean props"
+        },
+        {
+          "vi": "Hỗ trợ cả controlled/uncontrolled, chuyển tiếp `ref` và prop gốc của DOM (`ComponentProps<\"button\">`)",
+          "en": "Support controlled/uncontrolled modes, forward `ref` and native DOM props (`ComponentProps<\"button\">`)"
+        },
+        {
+          "vi": "Accessibility tích hợp sẵn (focus, ARIA, keyboard) và theming qua design token/CSS variable",
+          "en": "Built-in accessibility (focus, ARIA, keyboard) and theming via design tokens/CSS variables"
+        },
+        {
+          "vi": "Semantic versioning, changelog, deprecation có cảnh báo trước khi xoá, codemod cho breaking change",
+          "en": "Semantic versioning, changelogs, warned deprecations before removal, codemods for breaking changes"
+        },
+        {
+          "vi": "Storybook + visual regression test + đo mức sử dụng để quyết định API",
+          "en": "Storybook + visual regression tests + usage metrics to guide API decisions"
+        }
+      ],
+      "explanation": {
+        "vi": "Component dùng chung cho nhiều team cần API nhỏ nhưng ghép được: compound components hay slot cho phép tuỳ biến mà không phải thêm prop cho mọi trường hợp. Hỗ trợ prop gốc của DOM, `ref` và cả hai chế độ controlled/uncontrolled giúp component lắp vào form và thư viện khác dễ dàng. Accessibility và theming phải nằm sẵn trong thư viện để team sản phẩm không tự làm lại. Về phát hành, semver nghiêm ngặt, cảnh báo deprecation và codemod giúp các team nâng cấp theo tốc độ của mình.",
+        "en": "Components shared across teams need small but composable APIs: compound components or slots allow customization without adding a prop for every case. Supporting native DOM props, `ref` and both controlled/uncontrolled modes makes components fit into forms and other libraries. Accessibility and theming must be built in so product teams do not reinvent them. For releases, strict semver, deprecation warnings and codemods let teams upgrade at their own pace."
+      }
+    },
+    {
+      "id": "react_ts.components.017",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "components",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Bấm nút làm ứng dụng báo lỗi `boom` ra console nhưng `ErrorBoundary` không hiện giao diện dự phòng. Vì sao?",
+        "en": "Clicking the button logs a `boom` error, but `ErrorBoundary` does not show its fallback UI. Why?"
+      },
+      "code": {
+        "language": "tsx",
+        "source": "class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {\n  state = { failed: false };\n\n  static getDerivedStateFromError() {\n    return { failed: true };\n  }\n\n  render() {\n    return this.state.failed ? <p>Something went wrong</p> : this.props.children;\n  }\n}\n\nfunction SaveButton() {\n  return (\n    <button onClick={() => { throw new Error(\"boom\"); }}>Save</button>\n  );\n}\n\n// <ErrorBoundary><SaveButton /></ErrorBoundary>"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thiếu `componentDidCatch`; không có method này thì `getDerivedStateFromError` không được gọi",
+            "en": "It lacks `componentDidCatch`; without it `getDerivedStateFromError` is never called"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Error boundary chỉ hoạt động khi được viết bằng function component với hook `useErrorBoundary`",
+            "en": "Error boundaries only work when written as function components with a `useErrorBoundary` hook"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`state` phải được khởi tạo trong `constructor`, khai báo dạng class field thì React bỏ qua",
+            "en": "`state` must be initialized in the `constructor`; React ignores it when declared as a class field"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Boundary không bắt lỗi trong event handler; cần `try/catch` rồi set state",
+            "en": "Boundaries do not catch event handler errors; use `try/catch` plus state"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Error boundary bắt lỗi ném ra trong quá trình React render cây con, trong lifecycle và effect. Event handler chạy ngoài pha render, nên lỗi trong `onClick` không đi qua boundary mà nổi lên `window` như lỗi JavaScript thông thường. Muốn hiển thị fallback, hãy `try/catch` trong handler rồi cập nhật state, hoặc set state với hàm ném lỗi để lỗi xảy ra trong lần render kế tiếp.",
+        "en": "Error boundaries catch errors thrown while React renders the subtree, in lifecycles and in effects. Event handlers run outside the render phase, so an error in `onClick` does not pass through the boundary and reaches `window` like a normal JavaScript error. To show a fallback, `try/catch` in the handler and update state, or set state to a function that throws so the error happens during the next render."
+      }
+    },
+    {
+      "id": "react_ts.state.015",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "state",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Component đọc dữ liệu từ một store tự viết (không phải state React) bằng `useState` + `useEffect` subscribe. Khi dùng transition, đôi lúc hai component cùng đọc store lại hiển thị giá trị khác nhau trong cùng một lần render. Nên dùng gì?",
+        "en": "Components read from a hand-written store (not React state) via `useState` + a `useEffect` subscription. With transitions, two components reading the store sometimes show different values in the same render. What should you use?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`useSyncExternalStore(subscribe, getSnapshot)` để React đọc snapshot nhất quán và tránh “tearing”",
+            "en": "`useSyncExternalStore(subscribe, getSnapshot)` so React reads a consistent snapshot and avoids “tearing”"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`useLayoutEffect` thay cho `useEffect`, để subscribe trước khi trình duyệt vẽ",
+            "en": "`useLayoutEffect` instead of `useEffect`, to subscribe before the browser paints"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Bọc mỗi component đọc store bằng `memo` để chúng render cùng lúc",
+            "en": "Wrap every store-reading component in `memo` so they render together"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Gọi `flushSync` trong callback subscribe để ép cập nhật đồng bộ",
+            "en": "Call `flushSync` inside the subscribe callback to force synchronous updates"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Với concurrent rendering, React có thể tạm dừng một lần render giữa chừng; nếu store bên ngoài thay đổi lúc đó, các component render trước và sau thấy giá trị khác nhau, gọi là tearing. `useSyncExternalStore` cho React biết cách subscribe và lấy snapshot, nhờ đó React phát hiện snapshot thay đổi và render lại đồng bộ để giữ nhất quán. Các thư viện như Redux và Zustand dùng chính API này bên dưới. Lưu ý `getSnapshot` phải trả cùng tham chiếu khi dữ liệu không đổi.",
+        "en": "With concurrent rendering React may pause a render midway; if an external store changes then, components rendered before and after see different values, known as tearing. `useSyncExternalStore` tells React how to subscribe and read a snapshot, so React detects snapshot changes and re-renders synchronously to stay consistent. Libraries like Redux and Zustand use this API under the hood. Note that `getSnapshot` must return the same reference when the data has not changed."
+      }
+    },
+    {
+      "id": "react_ts.state.016",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "state",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "React 18+ với `createRoot`, không `StrictMode`. Sau khi mount, người dùng bấm nút một lần. Console in ra những dòng nào?",
+        "en": "React 18+ with `createRoot`, no `StrictMode`. After mounting, the user clicks the button once. Which lines are logged?"
+      },
+      "code": {
+        "language": "tsx",
+        "source": "function Counter() {\n  const [count, setCount] = useState(0);\n  const [flag, setFlag] = useState(false);\n  console.log(\"render\", count, flag);\n\n  return (\n    <button\n      onClick={() => {\n        setTimeout(() => {\n          setCount((c) => c + 1);\n          setFlag((f) => !f);\n        }, 0);\n      }}\n    >\n      +\n    </button>\n  );\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`render 0 false`, rồi `render 1 false`, rồi `render 1 true` vì update trong `setTimeout` không được gộp",
+            "en": "`render 0 false`, then `render 1 false`, then `render 1 true`, because updates in `setTimeout` are not batched"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`render 0 false`, rồi `render 0 true`, rồi `render 1 true` theo thứ tự ngược của các lệnh set",
+            "en": "`render 0 false`, then `render 0 true`, then `render 1 true`, in reverse order of the set calls"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`render 0 false`, rồi `render 1 true`",
+            "en": "`render 0 false`, then `render 1 true`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chỉ `render 0 false`, vì set state trong `setTimeout` bị bỏ qua sau khi handler đã kết thúc",
+            "en": "Only `render 0 false`, because setting state in `setTimeout` is ignored once the handler has finished"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Từ React 18, khi dùng `createRoot`, automatic batching áp dụng cho mọi update, kể cả trong `setTimeout`, promise hay event gốc của DOM. Hai lệnh set trong cùng một tick được gộp thành một lần render, nên chỉ thấy thêm `render 1 true`. Với `ReactDOM.render` cũ (React 17), update ngoài event handler của React mới bị render riêng từng lần.",
+        "en": "Since React 18 with `createRoot`, automatic batching applies to all updates, including those inside `setTimeout`, promises or native DOM events. The two set calls in the same tick are merged into one render, so you only see `render 1 true` in addition. With the legacy `ReactDOM.render` (React 17), updates outside React event handlers rendered separately."
+      }
+    },
+    {
+      "id": "react_ts.hooks.015",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "hooks",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Effect kết nối phòng chat theo `roomId` và gọi `showToast(theme)` khi kết nối xong. Thêm `theme` vào dependency khiến đổi theme là kết nối lại. Cách đúng trong React 19.2+ là gì?",
+        "en": "An effect connects to a chat room by `roomId` and calls `showToast(theme)` once connected. Adding `theme` to the dependencies reconnects whenever the theme changes. What is the right approach in React 19.2+?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Bỏ `theme` khỏi mảng dependency và tắt rule `react-hooks/exhaustive-deps` cho dòng đó để effect không chạy lại",
+            "en": "Drop `theme` from the dependency array and disable the `react-hooks/exhaustive-deps` rule for that line so the effect never re-runs"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tách phần dùng `theme` vào `useEffectEvent`, gọi nó trong effect; dependency chỉ còn `roomId`",
+            "en": "Move the `theme` logic into a `useEffectEvent` and call it from the effect; dependencies stay `[roomId]`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Bọc `showToast` bằng `useCallback` với dependency `[theme]`",
+            "en": "Wrap `showToast` in `useCallback` with `[theme]` as dependency"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Lưu `theme` vào state riêng rồi cập nhật nó trong một effect thứ hai",
+            "en": "Copy `theme` into separate state and update it in a second effect"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`theme` chỉ là dữ liệu cần đọc giá trị mới nhất khi sự kiện “đã kết nối” xảy ra, không phải lý do để đồng bộ lại kết nối. `useEffectEvent` tạo một hàm luôn thấy props/state mới nhất nhưng không phải dependency, nên effect chỉ phụ thuộc `roomId`. Tắt lint rule dễ để lại stale closure, còn `useCallback` với `[theme]` vẫn đổi tham chiếu và kéo theo kết nối lại.",
+        "en": "`theme` is only data whose latest value is needed when the “connected” event happens, not a reason to re-synchronize the connection. `useEffectEvent` creates a function that always sees the latest props/state but is not a dependency, so the effect depends only on `roomId`. Disabling the lint rule easily leaves stale closures, and `useCallback` with `[theme]` still changes identity and triggers a reconnect."
+      }
+    },
+    {
+      "id": "react_ts.hooks.016",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "hooks",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Người dùng sửa nội dung rồi bấm Save, nhưng server luôn nhận bản nháp ban đầu. Lỗi nằm ở đâu?",
+        "en": "The user edits the text and clicks Save, but the server always receives the initial draft. Where is the bug?"
+      },
+      "code": {
+        "language": "tsx",
+        "source": "function Editor({ initial }: { initial: string }) {\n  const [draft, setDraft] = useState(initial);\n\n  const handleSave = useCallback(() => {\n    saveDraft(draft);\n  }, []);\n\n  return (\n    <>\n      <textarea value={draft} onChange={(e) => setDraft(e.target.value)} />\n      <SaveButton onSave={handleSave} />\n    </>\n  );\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`useCallback` với `[]` giữ closure của lần render đầu nên `draft` cũ mãi; thêm `draft` vào dependency",
+            "en": "`useCallback` with `[]` keeps the first render's closure, so `draft` stays stale; add `draft` to the deps"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`useState(initial)` phải được thay bằng `useRef(initial)`, vì state không đọc được bên trong callback đã memo hoá",
+            "en": "`useState(initial)` must become `useRef(initial)`, because state cannot be read inside a memoized callback"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`onChange` cần gọi `e.persist()` để React giữ lại giá trị của event",
+            "en": "`onChange` must call `e.persist()` so React keeps the event value"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`SaveButton` phải được bọc bằng `memo` thì mới nhận `handleSave` mới nhất sau mỗi lần render",
+            "en": "`SaveButton` must be wrapped in `memo` to receive the latest `handleSave` after each render"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Mỗi lần render tạo một closure mới thấy giá trị `draft` của lần render đó. `useCallback(fn, [])` trả lại đúng hàm của lần render đầu tiên vì dependency không bao giờ đổi, nên `draft` bên trong luôn là giá trị ban đầu. Khai báo đầy đủ `[draft]` (rule `exhaustive-deps` sẽ cảnh báo) hoặc đọc giá trị qua ref/`useEffectEvent` khi thật sự cần hàm ổn định.",
+        "en": "Each render creates a new closure that sees that render's `draft`. `useCallback(fn, [])` returns the first render's function forever because the dependencies never change, so `draft` inside is always the initial value. Declare `[draft]` properly (the `exhaustive-deps` rule warns about it), or read the value through a ref/`useEffectEvent` when a stable function is truly needed."
+      }
+    },
+    {
+      "id": "react_ts.hooks.017",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "hooks",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Team bạn sắp phát hành bộ custom hook dùng chung (`useQueryParams`, `useMediaQuery`, `useLocalStorage`...). Những tiêu chí nào đảm bảo hook đúng và dễ dùng trong mọi app?",
+        "en": "Your team is about to publish a shared custom hook package (`useQueryParams`, `useMediaQuery`, `useLocalStorage`...). Which criteria ensure the hooks are correct and easy to use in every app?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Giá trị trả về ổn định về tham chiếu (memo hoá callback/object) để không phá `memo` và dependency của người dùng",
+          "en": "Referentially stable return values (memoized callbacks/objects) so consumers' `memo` and deps keep working"
+        },
+        {
+          "vi": "An toàn SSR/hydration: không đụng `window` khi render, có giá trị server snapshot",
+          "en": "SSR/hydration safe: no `window` access during render, provide a server snapshot"
+        },
+        {
+          "vi": "Dữ liệu ngoài React đọc qua `useSyncExternalStore` để an toàn với concurrent rendering",
+          "en": "Read external sources via `useSyncExternalStore` to stay safe under concurrent rendering"
+        },
+        {
+          "vi": "Cleanup đầy đủ (listener, timer, abort) và chịu được StrictMode mount hai lần",
+          "en": "Full cleanup (listeners, timers, aborts) and resilience to StrictMode double mounting"
+        },
+        {
+          "vi": "API nhỏ, kiểu TypeScript chính xác, test bằng `renderHook` và tài liệu ví dụ",
+          "en": "Small API, precise TypeScript types, tests with `renderHook` and documented examples"
+        }
+      ],
+      "explanation": {
+        "vi": "Hook dùng chung chạy trong nhiều môi trường nên phải tuân thủ chặt các quy tắc của React. Trả về hàm hoặc object mới mỗi lần render sẽ làm hỏng tối ưu `memo` và gây effect chạy lại ở phía người dùng. Các hook đọc `window`, `matchMedia` hay `localStorage` phải an toàn khi SSR và nên dùng `useSyncExternalStore` với snapshot cho server để tránh hydration mismatch và tearing. Cuối cùng, cleanup đầy đủ, kiểu chính xác và test bằng `renderHook` giúp người dùng tin tưởng thư viện.",
+        "en": "Shared hooks run in many environments, so they must strictly follow React's rules. Returning a new function or object every render breaks `memo` optimizations and re-triggers effects on the consumer side. Hooks reading `window`, `matchMedia` or `localStorage` must be SSR-safe and should use `useSyncExternalStore` with a server snapshot to avoid hydration mismatches and tearing. Finally, complete cleanup, precise types and `renderHook` tests let consumers trust the library."
+      }
+    },
+    {
+      "id": "react_ts.hooks.018",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "hooks",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "So sánh `useRef`, `useState` và biến khai báo ở cấp module để lưu một giá trị trong component. Khi nào dùng cái nào, và cạm bẫy của từng cách?",
+        "en": "Compare `useRef`, `useState` and a module-level variable for keeping a value in a component. When do you use each, and what are the pitfalls?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`useState`: giá trị ảnh hưởng UI; đổi giá trị gây re-render",
+          "en": "`useState`: values that affect the UI; changing them re-renders"
+        },
+        {
+          "vi": "`useRef`: giá trị riêng mỗi instance, giữ qua các lần render, đổi không gây re-render (timer id, DOM node, giá trị trước)",
+          "en": "`useRef`: per-instance value kept across renders whose changes do not re-render (timer ids, DOM nodes, previous values)"
+        },
+        {
+          "vi": "Không đọc/ghi `ref.current` trong lúc render (trừ khởi tạo lười), vì render phải thuần",
+          "en": "Do not read/write `ref.current` during render (except lazy init), since render must be pure"
+        },
+        {
+          "vi": "Biến module dùng chung cho mọi instance và mọi request SSR, dễ rò dữ liệu giữa người dùng",
+          "en": "A module variable is shared by all instances and all SSR requests, easily leaking data between users"
+        },
+        {
+          "vi": "Giá trị suy ra được từ props/state thì tính trực tiếp, không cần lưu",
+          "en": "Values derivable from props/state should be computed directly, not stored"
+        }
+      ],
+      "explanation": {
+        "vi": "State dành cho dữ liệu cần hiển thị: React lưu nó theo từng instance và render lại khi đổi. Ref cũng gắn với từng instance nhưng là một “hộp” có thể thay đổi mà React không theo dõi, phù hợp cho timer id, phần tử DOM hay giá trị dùng trong handler. Đọc ref trong lúc render làm kết quả không còn thuần và dễ sai với concurrent rendering. Biến cấp module tồn tại một bản duy nhất cho mọi instance, và trên server còn dùng chung giữa các request, nên chỉ hợp với hằng số hoặc cache có chủ đích.",
+        "en": "State is for data that must be displayed: React stores it per instance and re-renders when it changes. A ref is also per instance but is a mutable “box” React does not track, suited for timer ids, DOM elements or values used in handlers. Reading refs during render makes the output impure and error-prone under concurrent rendering. A module-level variable exists once for all instances, and on the server it is shared across requests, so it only suits constants or deliberate caches."
+      }
+    },
+    {
+      "id": "react_ts.effects.015",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "effects",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "`Parent` mount lần đầu (không `StrictMode`). Console in theo thứ tự nào?",
+        "en": "`Parent` mounts for the first time (no `StrictMode`). In what order are the lines logged?"
+      },
+      "code": {
+        "language": "tsx",
+        "source": "function Child() {\n  console.log(\"render Child\");\n  useEffect(() => {\n    console.log(\"effect Child\");\n  }, []);\n  return null;\n}\n\nfunction Parent() {\n  console.log(\"render Parent\");\n  useEffect(() => {\n    console.log(\"effect Parent\");\n  }, []);\n  return <Child />;\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`render Parent`, `effect Parent`, `render Child`, `effect Child` (mỗi component render xong là chạy effect ngay)",
+            "en": "`render Parent`, `effect Parent`, `render Child`, `effect Child` (each component runs its effect right after rendering)"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`render Parent`, `render Child`, `effect Parent`, `effect Child` (effect chạy theo thứ tự từ cha xuống con)",
+            "en": "`render Parent`, `render Child`, `effect Parent`, `effect Child` (effects run top-down from parent to child)"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`render Child`, `render Parent`, `effect Child`, `effect Parent`",
+            "en": "`render Child`, `render Parent`, `effect Child`, `effect Parent`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`render Parent`, `render Child`, `effect Child`, `effect Parent`",
+            "en": "`render Parent`, `render Child`, `effect Child`, `effect Parent`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Pha render đi từ trên xuống: `Parent` render trước rồi mới tới `Child`. Sau khi commit, React chạy effect theo thứ tự từ con lên cha, giống cách các cây con hoàn tất trước cây chứa nó, nên `effect Child` in trước `effect Parent`. Điều này nghĩa là trong effect của cha, effect của con (ví dụ đăng ký ref hay đo kích thước) đã chạy xong.",
+        "en": "The render phase goes top-down: `Parent` renders before `Child`. After commit, React runs effects from children up to parents, the same way subtrees complete before their container, so `effect Child` logs before `effect Parent`. This means that inside a parent's effect, the children's effects (for example registering refs or measuring) have already run."
+      }
+    },
+    {
+      "id": "react_ts.effects.016",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "effects",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một component tăng `analytics.viewCount++` và gọi `trackImpression()` ngay trong thân hàm render. Sau khi bật transition và Suspense, số liệu bị đếm dư. Nhận định nào đúng nhất?",
+        "en": "A component increments `analytics.viewCount++` and calls `trackImpression()` directly in its render body. After adopting transitions and Suspense, metrics are over-counted. Which statement is most accurate?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Lỗi chỉ xảy ra ở môi trường dev do `StrictMode`, bản production luôn render đúng một lần",
+            "en": "This only happens in dev because of `StrictMode`; production always renders exactly once"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Nên chuyển lời gọi vào `useMemo` để React chỉ chạy nó đúng một lần mỗi khi component được mount",
+            "en": "Move the call into `useMemo` so React runs it exactly once per mount"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "React có thể render một component nhiều lần hoặc bỏ dở kết quả mà không commit; side effect phải nằm trong effect hoặc event handler",
+            "en": "React may render a component several times or discard a render without committing; side effects belong in effects or event handlers"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Transition chạy render trên một thread riêng nên biến toàn cục bị ghi đè",
+            "en": "Transitions render on a separate thread, so the global variable gets overwritten"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Với concurrent features, render chỉ là “tính toán” giao diện: React có thể ngắt, chạy lại hoặc bỏ hẳn một lần render (ví dụ transition bị thay thế, cây con suspend) trước khi commit. Mọi side effect trong thân render vì thế có thể chạy nhiều lần cho một lần hiển thị. Ghi log impression nên làm trong `useEffect` (chạy sau commit) hoặc trong handler. `useMemo` cũng không đảm bảo chạy một lần vì React có thể bỏ cache.",
+        "en": "With concurrent features, rendering is only a computation of UI: React may interrupt, restart or completely discard a render (for example a superseded transition or a suspended subtree) before committing. Any side effect in the render body may therefore run several times for a single display. Impression logging belongs in `useEffect` (which runs after commit) or in a handler. `useMemo` does not guarantee a single run either, since React may drop its cache."
+      }
+    },
+    {
+      "id": "react_ts.performance.015",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "performance",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bundle JavaScript của app React tăng từ 400 KB lên 1,6 MB sau một năm, thời gian tải trang đầu tệ đi. Bạn phân tích và giảm kích thước như thế nào?",
+        "en": "An app's React JavaScript bundle grew from 400 KB to 1.6 MB in a year and first load got worse. How do you analyze and shrink it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Đo trước bằng bundle analyzer và coverage của DevTools để biết module nào nặng, phần nào không dùng",
+          "en": "Measure first with a bundle analyzer and DevTools coverage to find heavy and unused modules"
+        },
+        {
+          "vi": "Tách code theo route và theo tính năng nặng ít dùng (`lazy`, dynamic `import()`)",
+          "en": "Split code by route and by heavy, rarely used features (`lazy`, dynamic `import()`)"
+        },
+        {
+          "vi": "Thay hoặc import có chọn lọc thư viện lớn (date, chart, icon, lodash), kiểm tra tree-shaking",
+          "en": "Replace or selectively import big libraries (dates, charts, icons, lodash) and check tree-shaking"
+        },
+        {
+          "vi": "Loại polyfill/target không cần, tránh trùng phiên bản dependency",
+          "en": "Drop unnecessary polyfills/targets and avoid duplicate dependency versions"
+        },
+        {
+          "vi": "Đặt ngân sách kích thước trong CI để chặn tăng trở lại",
+          "en": "Set a size budget in CI to prevent regressions"
+        }
+      ],
+      "explanation": {
+        "vi": "Bước đầu là đo: bundle analyzer cho thấy module nào chiếm chỗ, coverage cho thấy bao nhiêu code tải về mà không chạy ở trang đầu. Phần lớn chiến thắng đến từ tách route và lazy load các màn nặng, cùng với việc thay thư viện cồng kềnh hoặc chỉ import phần cần dùng. Trùng nhiều phiên bản một package và polyfill cho trình duyệt không còn hỗ trợ cũng là nguyên nhân hay gặp. Ngân sách kích thước trong CI giúp kết quả không bị xói mòn theo thời gian.",
+        "en": "The first step is measuring: a bundle analyzer shows which modules take space, and coverage shows how much downloaded code never runs on first load. Most wins come from route splitting and lazy loading heavy screens, plus replacing bloated libraries or importing only what is used. Duplicate package versions and polyfills for browsers you no longer support are common culprits too. A size budget in CI keeps the gains from eroding over time."
+      }
+    },
+    {
+      "id": "react_ts.performance.016",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "performance",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Ô tìm kiếm điều khiển một danh sách kết quả render nặng. So với debounce 300 ms, dùng `const deferred = useDeferredValue(query)` để render danh sách khác ở điểm nào?",
+        "en": "A search box drives a heavy result list. Compared with a 300 ms debounce, how does rendering the list from `const deferred = useDeferredValue(query)` differ?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Input cập nhật ngay; danh sách render lại ở mức ưu tiên thấp, bị ngắt khi gõ tiếp",
+            "en": "The input updates at once; the list re-renders at low priority and is interrupted by more typing"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chỉ khác cú pháp: React chờ đúng 300 ms sau lần gõ cuối rồi mới render danh sách",
+            "en": "Only the syntax differs: React waits exactly 300 ms after the last keystroke before rendering the list"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`useDeferredValue` giảm số request mạng y như debounce, vì nó bỏ qua các giá trị trung gian",
+            "en": "`useDeferredValue` cuts network requests just like debounce, because it skips intermediate values"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Danh sách được render trong Web Worker nên main thread không bị chặn",
+            "en": "The list renders in a Web Worker so the main thread is never blocked"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`useDeferredValue` khiến React render trước với giá trị cũ để input phản hồi ngay, sau đó thử render lại phần phụ thuộc giá trị mới ở mức ưu tiên thấp; nếu người dùng gõ tiếp, lần render đó bị bỏ và làm lại. Không có độ trễ cố định: máy nhanh thấy kết quả gần như tức thì. Tuy nhiên nó không giảm số request mạng; nếu mỗi giá trị gọi API thì vẫn cần debounce hoặc cache. Danh sách nên được bọc `memo` để lần render khẩn cấp bỏ qua nó.",
+        "en": "`useDeferredValue` makes React render first with the old value so the input responds immediately, then try re-rendering the parts depending on the new value at low priority; if the user keeps typing, that render is abandoned and restarted. There is no fixed delay: fast devices see results almost instantly. However it does not reduce network requests; if each value calls an API you still need debounce or caching. The list should be wrapped in `memo` so the urgent render can skip it."
+      }
+    },
+    {
+      "id": "react_ts.performance.017",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "performance",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Codebase React 300 nghìn dòng đầy `useMemo`/`useCallback` thủ công. Bạn lên kế hoạch áp dụng React Compiler cho cả tổ chức thế nào?",
+        "en": "A 300k-line React codebase is full of manual `useMemo`/`useCallback`. How would you plan adopting React Compiler across the organization?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Điều kiện tiên quyết: code tuân thủ Rules of React; bật lint của compiler để tìm vi phạm (mutate props, đọc ref khi render)",
+          "en": "Prerequisite: code follows the Rules of React; enable the compiler lint rules to find violations (mutating props, reading refs in render)"
+        },
+        {
+          "vi": "Triển khai dần theo thư mục/gói, có thể opt-out từng component bằng `\"use no memo\"`",
+          "en": "Roll out gradually by directory/package, opting out components with `\"use no memo\"`"
+        },
+        {
+          "vi": "Đo trước và sau bằng Profiler, INP và test hồi quy, không giả định luôn nhanh hơn",
+          "en": "Measure before and after with the Profiler, INP and regression tests; do not assume it is always faster"
+        },
+        {
+          "vi": "Memo thủ công cũ có thể giữ lại, gỡ dần khi đã ổn định; chú ý effect dựa vào việc tham chiếu thay đổi",
+          "en": "Existing manual memos can stay and be removed gradually once stable; watch effects relying on identity changes"
+        },
+        {
+          "vi": "Thống nhất quy ước với các team, cập nhật CI và tài liệu",
+          "en": "Align conventions with teams and update CI and documentation"
+        }
+      ],
+      "explanation": {
+        "vi": "React Compiler tự động memo hoá component và giá trị dựa trên phân tích tĩnh, nhưng chỉ an toàn khi code tuân thủ Rules of React như render thuần và không mutate props hay state. Vì vậy bước đầu là bật lint rule của compiler và sửa vi phạm, sau đó bật compiler từng phần với cơ chế opt-out cho component có vấn đề. Cần đo bằng Profiler và chỉ số thực tế vì lợi ích khác nhau tuỳ màn hình. Memo thủ công có thể cùng tồn tại và được dọn dần, cẩn thận với effect vô tình dựa vào việc một giá trị đổi tham chiếu.",
+        "en": "React Compiler automatically memoizes components and values based on static analysis, but it is only safe when code follows the Rules of React, such as pure rendering and never mutating props or state. So the first step is enabling the compiler lint rules and fixing violations, then turning the compiler on incrementally with an opt-out for problematic components. Measure with the Profiler and real metrics, since gains vary per screen. Manual memos can coexist and be cleaned up gradually, watching for effects that accidentally relied on a value changing identity."
+      }
+    },
+    {
+      "id": "react_ts.forms.014",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "forms",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Nút Submit cần bị vô hiệu hoá khi form đang gửi, nhưng `pending` luôn là `false`. Lỗi ở đâu?",
+        "en": "The Submit button should be disabled while the form is submitting, but `pending` is always `false`. Where is the bug?"
+      },
+      "code": {
+        "language": "tsx",
+        "source": "import { useFormStatus } from \"react-dom\";\n\nfunction ProfileForm() {\n  const { pending } = useFormStatus();\n\n  return (\n    <form action={saveProfile}>\n      <input name=\"name\" />\n      <button disabled={pending}>Save</button>\n    </form>\n  );\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`saveProfile` phải là hàm đồng bộ thì `useFormStatus` mới theo dõi được trạng thái gửi",
+            "en": "`saveProfile` must be synchronous for `useFormStatus` to track the submission"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`useFormStatus` chỉ đọc trạng thái của `<form>` cha; gọi nó trong component con nằm bên trong form",
+            "en": "`useFormStatus` only reads its parent `<form>`; call it in a child component inside the form"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thiếu `type=\"submit\"` trên nút nên trình duyệt không gửi form",
+            "en": "The button lacks `type=\"submit\"`, so the browser never submits the form"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Phải dùng `onSubmit` với `e.preventDefault()` thay vì prop `action`, vì `action` chỉ nhận URL dạng chuỗi",
+            "en": "You must use `onSubmit` with `e.preventDefault()` instead of the `action` prop, since `action` only accepts a URL string"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`useFormStatus` trả trạng thái của `<form>` gần nhất bao quanh component gọi hook, giống cách context hoạt động. Trong code trên, form được render bởi chính `ProfileForm` nên hook không nằm “bên trong” form nào và `pending` luôn `false`. Cách sửa là tách `SubmitButton` gọi `useFormStatus` và đặt nó bên trong `<form>`. Nút trong form mặc định đã là `type=\"submit\"`, và từ React 19 `action` nhận được hàm async.",
+        "en": "`useFormStatus` returns the status of the nearest `<form>` enclosing the component that calls it, much like context. Here the form is rendered by `ProfileForm` itself, so the hook is not “inside” any form and `pending` is always `false`. The fix is a separate `SubmitButton` that calls `useFormStatus` and is placed inside the `<form>`. A button in a form is `type=\"submit\"` by default, and since React 19 `action` accepts async functions."
+      }
+    },
+    {
+      "id": "react_ts.forms.015",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "forms",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Thiết kế form đăng ký vay nhiều bước (6 bước, ~60 trường, điều kiện ẩn/hiện, lưu nháp, validate giống backend). Bạn tổ chức kiến trúc ra sao?",
+        "en": "Design a multi-step loan application form (6 steps, ~60 fields, conditional fields, drafts, validation matching the backend). How do you structure it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Một schema (zod/valibot) làm nguồn sự thật, chia theo bước, dùng chung hoặc sinh từ hợp đồng với backend",
+          "en": "One schema (zod/valibot) as the source of truth, split per step, shared with or generated from the backend contract"
+        },
+        {
+          "vi": "Thư viện form uncontrolled (React Hook Form) để tránh re-render toàn bộ form mỗi phím gõ",
+          "en": "An uncontrolled form library (React Hook Form) to avoid re-rendering the whole form per keystroke"
+        },
+        {
+          "vi": "Trạng thái bước/route nằm trên URL; nháp lưu định kỳ (server hoặc storage) và khôi phục được",
+          "en": "Step/route state in the URL; drafts saved periodically (server or storage) and restorable"
+        },
+        {
+          "vi": "Trường điều kiện dùng discriminated union trong schema; xoá giá trị khi trường bị ẩn",
+          "en": "Conditional fields modeled as discriminated unions in the schema; clear values when fields are hidden"
+        },
+        {
+          "vi": "Accessibility: focus vào lỗi đầu tiên, thông báo lỗi gắn `aria-describedby`; server vẫn validate lại",
+          "en": "Accessibility: focus the first error, link messages via `aria-describedby`; the server still re-validates"
+        }
+      ],
+      "explanation": {
+        "vi": "Form lớn cần một schema duy nhất mô tả dữ liệu và quy tắc, vừa sinh kiểu TypeScript vừa validate ở client, và được đồng bộ với backend để hai bên không lệch. Dùng thư viện form uncontrolled giúp chỉ trường đang sửa render lại. Lưu bước hiện tại trên URL giúp nút Back và refresh hoạt động đúng, còn nháp được lưu định kỳ để người dùng không mất dữ liệu. Accessibility và validate lại ở server là bắt buộc, vì client có thể bị bỏ qua.",
+        "en": "A large form needs a single schema describing data and rules that both produces TypeScript types and validates on the client, kept in sync with the backend so the two never drift. An uncontrolled form library means only the edited field re-renders. Keeping the current step in the URL makes Back and refresh behave correctly, and drafts are saved periodically so users never lose data. Accessibility and server-side re-validation are mandatory, since the client can be bypassed."
+      }
+    },
+    {
+      "id": "react_ts.data.015",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "data",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Client component viết `const user = use(fetchUser(id));` bên trong `<Suspense>`. Màn hình nhấp nháy fallback liên tục và request bị gọi lặp. Vì sao?",
+        "en": "A client component writes `const user = use(fetchUser(id));` inside `<Suspense>`. The screen keeps flashing the fallback and the request repeats. Why?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`use` chỉ nhận được context, không nhận promise, nên React liên tục ném lỗi và render lại cả cây",
+            "en": "`use` only accepts context, not promises, so React keeps throwing and re-rendering the whole tree"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Phải gọi `use` bên trong `useEffect` thì promise mới được React chờ đúng cách",
+            "en": "You must call `use` inside `useEffect` for React to await the promise properly"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`<Suspense>` cần thêm prop `timeout` thì mới giữ được dữ liệu cũ khi promise mới chưa resolve xong",
+            "en": "`<Suspense>` needs a `timeout` prop to keep showing old data while the new promise is still pending"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Mỗi lần render tạo promise mới; promise phải được cache hoặc tạo bên ngoài render",
+            "en": "Each render creates a new promise; it must be cached or created outside render"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Khi `use` nhận một promise chưa xong, component suspend; khi promise resolve, React render lại component. Nhưng lần render mới lại gọi `fetchUser(id)` và tạo một promise khác chưa xong, nên vòng lặp cứ tiếp diễn. Promise phải ổn định giữa các lần render: tạo ở Server Component rồi truyền xuống, đặt trong cache theo `id`, hoặc dùng thư viện như TanStack Query đã lo phần cache.",
+        "en": "When `use` receives an unresolved promise, the component suspends; when it resolves, React re-renders the component. But the new render calls `fetchUser(id)` again and creates another pending promise, so the loop continues. The promise must be stable across renders: create it in a Server Component and pass it down, keep it in a cache keyed by `id`, or use a library like TanStack Query that handles caching."
+      }
+    },
+    {
+      "id": "react_ts.data.016",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "data",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Giải thích React Server Components khác SSR truyền thống thế nào: cái gì chạy ở đâu, cái gì được gửi xuống client, và khi nào bạn không nên dùng RSC.",
+        "en": "Explain how React Server Components differ from traditional SSR: what runs where, what is sent to the client, and when you should not use RSC."
+      },
+      "keyPoints": [
+        {
+          "vi": "SSR render toàn bộ cây ra HTML rồi hydrate, nên mọi component vẫn có JS ở client",
+          "en": "SSR renders the whole tree to HTML and then hydrates, so every component still ships JS to the client"
+        },
+        {
+          "vi": "Server Component chỉ chạy trên server, code của nó không vào bundle; kết quả gửi dạng RSC payload",
+          "en": "Server Components run only on the server, their code never enters the bundle; output is sent as an RSC payload"
+        },
+        {
+          "vi": "Ranh giới `\"use client\"`: props đi qua phải serialize được, không truyền hàm thường",
+          "en": "The `\"use client\"` boundary: props crossing it must be serializable; no plain functions"
+        },
+        {
+          "vi": "Lợi ích: truy cập dữ liệu trực tiếp, bundle nhỏ, stream bằng Suspense",
+          "en": "Benefits: direct data access, smaller bundles, streaming with Suspense"
+        },
+        {
+          "vi": "Không hợp với UI tương tác dày đặc/offline-first hoặc khi không có server/framework hỗ trợ",
+          "en": "Poor fit for highly interactive/offline-first UI or without a supporting server/framework"
+        }
+      ],
+      "explanation": {
+        "vi": "SSR là kỹ thuật render các component client ra HTML để hiển thị sớm, sau đó toàn bộ JS vẫn được tải để hydrate. Server Components là một loại component mới chỉ chạy trên server (lúc build hoặc mỗi request); React gửi kết quả dạng payload có cấu trúc, còn code và dependency của chúng không bao giờ xuống client. Component tương tác đánh dấu `\"use client\"` và nhận props serialize được từ server. RSC cần framework hỗ trợ và ít lợi ích cho app gần như toàn bộ là tương tác phía client hoặc cần chạy offline.",
+        "en": "SSR renders client components to HTML for an early display, after which all the JS is still downloaded for hydration. Server Components are a new kind of component that runs only on the server (at build time or per request); React sends their output as a structured payload, and their code and dependencies never reach the client. Interactive components are marked `\"use client\"` and receive serializable props from the server. RSC requires framework support and offers little for apps that are almost entirely client-side interactive or must work offline."
+      }
+    },
+    {
+      "id": "react_ts.typescript.014",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "typescript",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong React 19, bạn muốn component `TextInput` nhận `ref` để parent gọi `focus()` trên `<input>` bên trong. Cách viết và khai báo kiểu nào đúng?",
+        "en": "In React 19 you want a `TextInput` component to accept a `ref` so the parent can call `focus()` on the inner `<input>`. Which implementation and typing are correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Bắt buộc bọc bằng `forwardRef<HTMLInputElement, Props>`, vì function component không bao giờ nhận được `ref`",
+            "en": "You must wrap it in `forwardRef<HTMLInputElement, Props>`, because function components never receive `ref`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Khai báo `ref: HTMLInputElement` trong props rồi gán `ref.focus()` trong effect của parent",
+            "en": "Declare `ref: HTMLInputElement` in props and call `ref.focus()` in the parent's effect"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Nhận `ref` như prop thường (`ref?: Ref<HTMLInputElement>`) và truyền xuống `<input>`",
+            "en": "Take `ref` as a normal prop (`ref?: Ref<HTMLInputElement>`) and pass it to `<input>`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Dùng `useImperativeHandle` là cách duy nhất để parent truy cập được node DOM của component con",
+            "en": "Using `useImperativeHandle` is the only way for a parent to reach a child component's DOM node"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Từ React 19, function component nhận `ref` như một prop bình thường, nên chỉ cần khai báo `ref?: Ref<HTMLInputElement>` (hoặc dùng `ComponentProps<\"input\">`, vốn đã gồm `ref`) và chuyển xuống phần tử DOM. `forwardRef` vẫn chạy nhưng không còn cần thiết và sẽ dần bị deprecate. `useImperativeHandle` chỉ dùng khi muốn lộ ra một API tuỳ chỉnh thay vì chính node DOM.",
+        "en": "Since React 19, function components receive `ref` as a regular prop, so you just declare `ref?: Ref<HTMLInputElement>` (or use `ComponentProps<\"input\">`, which already includes `ref`) and pass it to the DOM element. `forwardRef` still works but is no longer needed and will be deprecated. `useImperativeHandle` is only for exposing a custom API instead of the DOM node itself."
+      }
+    },
+    {
+      "id": "react_ts.typescript.015",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "typescript",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Sau khi bọc component generic `Table` bằng `memo`, TypeScript báo `'u' is of type 'unknown'` ở `renderRow`. Nguyên nhân và cách xử lý phổ biến là gì?",
+        "en": "After wrapping the generic `Table` component in `memo`, TypeScript reports `'u' is of type 'unknown'` in `renderRow`. What is the cause and the common fix?"
+      },
+      "code": {
+        "language": "tsx",
+        "source": "type TableProps<T> = { rows: T[]; renderRow: (row: T) => ReactNode };\n\nfunction Table<T>({ rows, renderRow }: TableProps<T>) {\n  return <ul>{rows.map(renderRow)}</ul>;\n}\n\nconst MemoTable = memo(Table);\n\n<MemoTable rows={users} renderRow={(u) => u.name} />;"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`memo` trả về kiểu `MemoExoticComponent` với props cố định nên tham số generic bị mất; ép `memo(Table) as typeof Table`",
+            "en": "`memo` returns a `MemoExoticComponent` with fixed props, so the generic parameter is lost; cast `memo(Table) as typeof Table`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Component generic không thể memo hoá; phải bỏ `memo` hoặc tách thành nhiều component",
+            "en": "Generic components cannot be memoized; drop `memo` or split into several components"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thiếu dấu phẩy `<T,>` trong khai báo generic ở file `.tsx`",
+            "en": "The `<T,>` trailing comma is missing in the `.tsx` generic declaration"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`users` phải được khai báo `as const` để TypeScript suy ra `T` từ phần tử",
+            "en": "`users` must be declared `as const` so TypeScript can infer `T` from its items"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Chữ ký của `memo` nhận một component có props `P` và trả về `MemoExoticComponent<P>`; khi truyền function generic, TypeScript phải chọn một `P` cụ thể (`TableProps<unknown>`), nên khả năng suy luận `T` theo từng lần dùng bị mất. Cách phổ biến là ép kiểu `memo(Table) as typeof Table` để giữ chữ ký generic, chấp nhận rằng mình chịu trách nhiệm về tính đúng của cast. Lỗi này cũng gặp với `forwardRef` và các HOC khác.",
+        "en": "`memo`'s signature takes a component with props `P` and returns `MemoExoticComponent<P>`; when given a generic function, TypeScript must pick one concrete `P` (`TableProps<unknown>`), so per-usage inference of `T` is lost. The common fix is casting `memo(Table) as typeof Table` to keep the generic signature, accepting responsibility for the cast's correctness. The same issue occurs with `forwardRef` and other HOCs."
+      }
     }
   ]
 }

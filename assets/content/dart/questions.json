@@ -6146,6 +6146,541 @@
         "vi": "Điểm then chốt là lỗi cũng là một phần của hợp đồng giữa các layer: presentation không nên biết thư viện HTTP nào đang được dùng. Dart 3 có `sealed` và pattern matching nên kiểu `Result` tự viết rất gọn và được compiler kiểm tra đầy đủ. Ứng viên tốt phân biệt lỗi dự đoán được (mạng, hết phiên) với bug, và nêu chi phí của từng cách.",
         "en": "The key point is that errors are part of the contract between layers: presentation should not know which HTTP library is in use. Dart 3's `sealed` classes and pattern matching make a hand-written `Result` concise and fully compiler-checked. A strong candidate separates expected failures (network, expired session) from bugs and states the cost of each approach."
       }
+    },
+    {
+      "id": "dart.null_safety.023",
+      "contentVersion": 1,
+      "trackId": "dart",
+      "topicId": "null_safety",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Với Dart 3.2 trở lên, dòng nào trong class dưới đây không biên dịch được?",
+        "en": "With Dart 3.2 or later, which line in the class below fails to compile?"
+      },
+      "code": {
+        "language": "dart",
+        "source": "class Profile {\n  Profile(this._nick, this.bio);\n  final String? _nick;\n  String? bio;\n\n  int nickLength() => _nick != null ? _nick.length : 0; // (1)\n  int bioLength() => bio != null ? bio.length : 0; // (2)\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Cả hai đều biên dịch được nhờ flow analysis",
+            "en": "Both compile thanks to flow analysis"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chỉ dòng (1) lỗi: field private không bao giờ được promote",
+            "en": "Only line (1) fails: private fields are never promoted"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chỉ dòng (2) bị lỗi biên dịch",
+            "en": "Only line (2) fails to compile"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Cả hai đều lỗi, phải thêm `!` ở cả hai",
+            "en": "Neither compiles; both need a `!`"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Từ Dart 3.2, field `final` và private (`_nick`) được promote sau khi kiểm tra `!= null`, vì trình biên dịch biết trong cùng library không ai có thể override nó bằng getter. `bio` là field public và không `final`, nên một subclass có thể override bằng getter hoặc giá trị có thể đổi giữa lần kiểm tra và lần đọc, do đó không được promote và `bio.length` báo lỗi. Cách sửa thường gặp là copy vào biến cục bộ: `final b = bio; return b != null ? b.length : 0;` hoặc dùng `bio?.length ?? 0`.",
+        "en": "Since Dart 3.2, private `final` fields (`_nick`) are promoted after a `!= null` check, because the compiler knows nothing in the same library can override them with a getter. `bio` is public and not `final`, so a subclass could override it with a getter, or its value could change between the check and the read; it is not promoted and `bio.length` is an error. The usual fix is to copy it into a local: `final b = bio; return b != null ? b.length : 0;`, or use `bio?.length ?? 0`."
+      }
+    },
+    {
+      "id": "dart.collections.021",
+      "contentVersion": 1,
+      "trackId": "dart",
+      "topicId": "collections",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Đoạn code sau in ra gì? (các dòng ngăn cách bởi ` | `)",
+        "en": "What does the following code print? (lines separated by ` | `)"
+      },
+      "code": {
+        "language": "dart",
+        "source": "var calls = 0;\nfinal squares = [1, 2, 3].map((n) {\n  calls++;\n  return n * n;\n});\n\nprint(squares.length);\nprint(squares.first);\nfinal list = squares.toList();\nprint(calls);"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`3 | 1 | 4`",
+            "en": "`3 | 1 | 4`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`3 | 1 | 3`",
+            "en": "`3 | 1 | 3`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`3 | 1 | 7`",
+            "en": "`3 | 1 | 7`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`3 | 1 | 0`",
+            "en": "`3 | 1 | 0`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`map` trả về một `Iterable` lười: hàm chỉ chạy khi phần tử được đọc, và chạy lại mỗi lần duyệt. `length` của iterable map từ một `List` lấy thẳng độ dài list gốc nên không gọi hàm; `first` chỉ gọi hàm cho phần tử đầu (1 lần); `toList()` duyệt lại toàn bộ và gọi thêm 3 lần, tổng cộng `calls` là 4. Nếu hàm có side effect hoặc tốn kém, hãy gọi `toList()` một lần rồi dùng list kết quả.",
+        "en": "`map` returns a lazy `Iterable`: the function only runs when an element is read, and runs again on every iteration. The `length` of an iterable mapped from a `List` reads the source list's length, so it does not call the function; `first` calls it only for the first element (once); `toList()` iterates everything again and calls it 3 more times, so `calls` ends at 4. If the function has side effects or is expensive, call `toList()` once and reuse the resulting list."
+      }
+    },
+    {
+      "id": "dart.collections.022",
+      "contentVersion": 1,
+      "trackId": "dart",
+      "topicId": "collections",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "`before` được dùng làm bản chụp cho tính năng Hoàn tác, nhưng dòng cuối lại in `[apple, pear]`. Lỗi nằm ở đâu?",
+        "en": "`before` is meant as a snapshot for the Undo feature, but the last line prints `[apple, pear]`. Where is the bug?"
+      },
+      "code": {
+        "language": "dart",
+        "source": "import 'dart:collection';\n\nclass Cart {\n  final _items = <String>[];\n  UnmodifiableListView<String> get items => UnmodifiableListView(_items);\n  void add(String item) => _items.add(item);\n}\n\nfinal cart = Cart();\ncart.add('apple');\nfinal before = cart.items; // snapshot for undo\ncart.add('pear');\nprint(before);"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`final before` chỉ cố định tham chiếu, cần khai báo `const before` thì nội dung mới không đổi theo `cart`",
+            "en": "`final before` only fixes the reference; it must be `const before` so its contents no longer follow `cart`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Getter `items` tạo một list mới ở mỗi lần gọi, nên `before` và `_items` bị lệch nhau sau khi `add`",
+            "en": "The `items` getter creates a new list on every call, so `before` and `_items` drift apart after `add`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`print` của một `UnmodifiableListView` luôn đọc lại từ `Cart` hiện tại thay vì từ giá trị đã lưu",
+            "en": "`print` on an `UnmodifiableListView` always re-reads the current `Cart` instead of the stored value"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`UnmodifiableListView` chỉ là view trên list gốc; muốn chụp lại hãy dùng `List.unmodifiable(_items)`",
+            "en": "`UnmodifiableListView` is a read-only view over the live list; snapshot with `List.unmodifiable(_items)`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`UnmodifiableListView` không copy dữ liệu: nó bọc list gốc và chỉ chặn các thao tác sửa qua view. Vì vậy khi `_items` được thêm `pear`, `before` cũng thấy phần tử đó. Muốn một bản chụp bất biến, hãy trả về `List.unmodifiable(_items)` (tạo list mới không sửa được) hoặc `List.of(_items)`. View phù hợp khi muốn lộ dữ liệu chỉ-đọc mà không tốn chi phí copy, nhưng không dùng được làm state cũ để so sánh hay hoàn tác.",
+        "en": "`UnmodifiableListView` does not copy the data: it wraps the live list and only blocks mutations through the view. So when `pear` is added to `_items`, `before` sees it too. For an immutable snapshot, return `List.unmodifiable(_items)` (a new unmodifiable list) or `List.of(_items)`. A view is fine for exposing read-only data without copying, but it cannot serve as a previous state for comparison or undo."
+      }
+    },
+    {
+      "id": "dart.future_stream.026",
+      "contentVersion": 1,
+      "trackId": "dart",
+      "topicId": "future_stream",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn phải bọc một SDK dạng callback (`onSuccess`, `onError`) thành hàm trả về `Future<Result>`. Bạn làm thế nào và cần tránh những bẫy gì?",
+        "en": "You must wrap a callback-based SDK (`onSuccess`, `onError`) into a function returning `Future<Result>`. How would you do it, and which pitfalls must you avoid?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Dùng `Completer<Result>` và trả về `completer.future`",
+          "en": "Use a `Completer<Result>` and return `completer.future`"
+        },
+        {
+          "vi": "Chỉ complete một lần: kiểm tra `isCompleted` vì SDK có thể gọi callback nhiều lần",
+          "en": "Complete only once: check `isCompleted`, since the SDK may fire callbacks more than once"
+        },
+        {
+          "vi": "Lỗi đi qua `completeError(error, stackTrace)` để giữ stack trace",
+          "en": "Errors go through `completeError(error, stackTrace)` to keep the stack trace"
+        },
+        {
+          "vi": "Đặt `timeout` để Future không treo mãi nếu SDK không bao giờ gọi lại",
+          "en": "Add a `timeout` so the Future does not hang forever if the SDK never calls back"
+        },
+        {
+          "vi": "Gỡ listener/huỷ request của SDK khi xong hoặc khi timeout để tránh rò rỉ",
+          "en": "Remove SDK listeners or cancel the request when done or on timeout to avoid leaks"
+        }
+      ],
+      "explanation": {
+        "vi": "`Completer` là cầu nối chuẩn giữa callback và `Future`: tạo completer, gọi `complete` trong `onSuccess`, `completeError` trong `onError` và trả về `completer.future`. Gọi `complete` hai lần ném `StateError`, nên cần kiểm tra `isCompleted` khi SDK có thể gọi lại nhiều lần hoặc gọi cả hai callback. Nếu SDK không bao giờ gọi lại, Future treo vĩnh viễn và giữ mọi thứ nó tham chiếu, nên hãy thêm `timeout` và dọn listener ở cả hai nhánh. Nếu SDK phát nhiều giá trị theo thời gian, nên bọc thành `Stream` bằng `StreamController` thay vì `Future`.",
+        "en": "A `Completer` is the standard bridge between callbacks and a `Future`: create it, call `complete` in `onSuccess` and `completeError` in `onError`, and return `completer.future`. Completing twice throws `StateError`, so check `isCompleted` when the SDK may call back more than once or call both callbacks. If the SDK never calls back, the Future hangs forever and keeps everything it references alive, so add a `timeout` and clean up listeners on both paths. If the SDK emits many values over time, wrap it as a `Stream` with a `StreamController` instead of a `Future`."
+      }
+    },
+    {
+      "id": "dart.future_stream.027",
+      "contentVersion": 1,
+      "trackId": "dart",
+      "topicId": "future_stream",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn gọi `await Future.wait([loadUser(), loadOrders(), loadBanner()])`. `loadOrders()` lỗi sau 1 giây, còn `loadBanner()` mất 5 giây. Điều gì xảy ra?",
+        "en": "You call `await Future.wait([loadUser(), loadOrders(), loadBanner()])`. `loadOrders()` fails after 1 second, and `loadBanner()` takes 5 seconds. What happens?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Ngay ở giây thứ 1 `await` ném lỗi, và `loadBanner()` bị hủy luôn để không lãng phí tài nguyên mạng",
+            "en": "At second 1 the `await` throws, and `loadBanner()` is cancelled immediately so no network resources are wasted"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Khoảng giây thứ 5 mới ném lỗi của `loadOrders()`, còn kết quả của hai Future kia bị bỏ đi hết",
+            "en": "Around second 5 it throws `loadOrders()`'s error, and the results of the other two Futures are discarded"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Không ném lỗi: kết quả là list có `null` ở vị trí của `loadOrders()` và giá trị ở các vị trí còn lại",
+            "en": "It does not throw: the result is a list with `null` in `loadOrders()`'s slot and values in the other slots"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Lỗi của `loadOrders()` thành unhandled exception của zone, còn `await` vẫn trả về list rỗng",
+            "en": "`loadOrders()`'s error becomes an unhandled zone exception, while the `await` still returns an empty list"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Mặc định `eagerError` là `false`, nên `Future.wait` chờ mọi Future hoàn thành rồi mới complete với lỗi đầu tiên, tức khoảng giây thứ 5, và các giá trị thành công bị mất. Future trong Dart không thể bị hủy, nên `loadBanner()` vẫn chạy đến cùng kể cả khi đặt `eagerError: true`. Nếu cần kết quả từng phần, hãy bắt lỗi riêng cho từng Future, hoặc dùng `.wait` trên record/iterable (Dart 3) để nhận `ParallelWaitError` chứa cả giá trị lẫn lỗi.",
+        "en": "By default `eagerError` is `false`, so `Future.wait` waits for every Future to finish and only then completes with the first error, around second 5, and the successful values are lost. Dart Futures cannot be cancelled, so `loadBanner()` runs to completion even with `eagerError: true`. If you need partial results, catch errors per Future, or use `.wait` on a record/iterable (Dart 3) to get a `ParallelWaitError` carrying both values and errors."
+      }
+    },
+    {
+      "id": "dart.oop.033",
+      "contentVersion": 1,
+      "trackId": "dart",
+      "topicId": "oop",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Với hai class dưới đây, `print('${p == cp} ${cp == p}')` in ra gì, và vấn đề thiết kế là gì?",
+        "en": "Given the two classes below, what does `print('${p == cp} ${cp == p}')` print, and what is the design problem?"
+      },
+      "code": {
+        "language": "dart",
+        "source": "class Point {\n  const Point(this.x, this.y);\n  final int x, y;\n\n  @override\n  bool operator ==(Object o) => o is Point && o.x == x && o.y == y;\n  @override\n  int get hashCode => Object.hash(x, y);\n}\n\nclass ColoredPoint extends Point {\n  const ColoredPoint(super.x, super.y, this.color);\n  final String color;\n\n  @override\n  bool operator ==(Object o) =>\n      o is ColoredPoint && super == o && o.color == color;\n  @override\n  int get hashCode => Object.hash(x, y, color);\n}\n\nconst p = Point(1, 2);\nconst cp = ColoredPoint(1, 2, 'red');"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`true false`: `o is Point` chấp nhận cả subclass nên phép `==` không còn tính đối xứng",
+            "en": "`true false`: `o is Point` also accepts subclasses, so `==` is no longer symmetric"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`false false`: hai object khác class nên `==` luôn sai, đây là hành vi đúng và không có vấn đề gì cần sửa",
+            "en": "`false false`: objects of different classes are never equal, which is correct and needs no fix"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`true true`: `super == o` khiến hai phép so sánh cho cùng kết quả, chỉ có `hashCode` là sai",
+            "en": "`true true`: `super == o` makes both comparisons agree; only `hashCode` is wrong"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Không biên dịch được vì class `const` không được override `operator ==` và `hashCode`",
+            "en": "It does not compile, because `const` classes may not override `operator ==` and `hashCode`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`p == cp` gọi `Point.==`, và vì `cp is Point` nên chỉ so `x`, `y`, kết quả `true`; `cp == p` gọi `ColoredPoint.==`, mà `p` không phải `ColoredPoint` nên `false`. `==` không đối xứng làm `Set`/`Map` và các phép so sánh state hoạt động khó đoán, tùy object nào nằm bên trái. Cách sửa là kiểm tra `other.runtimeType == runtimeType`, hoặc đánh dấu class là `final` và dùng composition (`ColoredPoint` chứa một `Point`) thay vì kế thừa class có value equality.",
+        "en": "`p == cp` calls `Point.==`, and since `cp is Point` it only compares `x` and `y`, giving `true`; `cp == p` calls `ColoredPoint.==`, and `p` is not a `ColoredPoint`, giving `false`. A non-symmetric `==` makes `Set`/`Map` and state comparisons unpredictable, depending on which object is on the left. Fix it by checking `other.runtimeType == runtimeType`, or mark the class `final` and use composition (`ColoredPoint` holding a `Point`) instead of extending a class with value equality."
+      }
+    },
+    {
+      "id": "dart.language.022",
+      "contentVersion": 1,
+      "trackId": "dart",
+      "topicId": "language",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Dart 3 có pattern matching. Bạn dùng nó thế nào để đọc và kiểm tra một JSON `Map<String, dynamic>` từ API một cách an toàn, và khi nào vẫn nên dùng `json_serializable`?",
+        "en": "Dart 3 has pattern matching. How would you use it to read and validate a `Map<String, dynamic>` JSON from an API safely, and when should you still use `json_serializable`?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Map pattern kèm type test: `case {'id': int id, 'name': String name}` vừa kiểm tra kiểu vừa bind biến",
+          "en": "A map pattern with type tests, `case {'id': int id, 'name': String name}`, checks types and binds variables at once"
+        },
+        {
+          "vi": "`if (json case ...)` hoặc `switch` expression với nhánh mặc định trả lỗi rõ ràng thay vì cast `as` dễ crash",
+          "en": "`if (json case ...)` or a `switch` expression with a default branch returning a clear error, instead of crash-prone `as` casts"
+        },
+        {
+          "vi": "Map pattern bỏ qua key thừa, hỗ trợ lồng nhau và list pattern cho mảng",
+          "en": "Map patterns ignore extra keys and support nesting, plus list patterns for arrays"
+        },
+        {
+          "vi": "Hợp với payload nhỏ hoặc dạng đa hình theo trường `type`",
+          "en": "Fits small payloads or polymorphic payloads keyed by a `type` field"
+        },
+        {
+          "vi": "Model lớn, nhiều field, cần `toJson` và rename thì codegen (`json_serializable`) dễ bảo trì hơn",
+          "en": "For large models with many fields, `toJson` and renames, codegen (`json_serializable`) is easier to maintain"
+        }
+      ],
+      "explanation": {
+        "vi": "Pattern như `if (json case {'id': int id, 'name': String name})` kiểm tra key tồn tại, kiểu đúng và bind biến trong một bước, nên tránh được chuỗi cast `json['id'] as int` dễ ném `TypeError`. Với payload đa hình, một `switch` theo `{'type': 'card', ...}` và `{'type': 'wallet', ...}` kèm nhánh `_` trả lỗi rõ ràng giúp parse thành sealed class gọn gàng. Lưu ý map pattern không bắt lỗi khi có key thừa, và số nguyên trong JSON có thể về dạng `double` nên đôi khi cần `num`. Khi model lớn, cần cả `toJson`, đổi tên field hay giá trị mặc định, codegen như `json_serializable` vẫn ít lỗi và dễ bảo trì hơn.",
+        "en": "A pattern like `if (json case {'id': int id, 'name': String name})` checks that keys exist, types match and binds variables in one step, avoiding chains of `json['id'] as int` casts that throw `TypeError`. For polymorphic payloads, a `switch` over `{'type': 'card', ...}` and `{'type': 'wallet', ...}` with a `_` branch returning a clear error parses neatly into a sealed class. Note that map patterns do not fail on extra keys, and JSON integers may arrive as `double`, so `num` is sometimes needed. For large models that also need `toJson`, field renames or defaults, codegen such as `json_serializable` remains less error-prone and easier to maintain."
+      }
+    },
+    {
+      "id": "dart.clean_architecture.011",
+      "contentVersion": 1,
+      "trackId": "dart",
+      "topicId": "clean_architecture",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "`ProductRepository` cần hiển thị dữ liệu cache ngay khi mở màn hình, rồi cập nhật khi API trả về, và vẫn chạy khi offline. Bạn thiết kế interface và luồng dữ liệu của repository thế nào?",
+        "en": "`ProductRepository` must show cached data as soon as the screen opens, then update when the API responds, and still work offline. How would you design the repository's interface and data flow?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Domain chỉ thấy interface như `Stream<List<Product>> watchProducts()` và `Future<void> refresh()`",
+          "en": "The domain only sees an interface such as `Stream<List<Product>> watchProducts()` and `Future<void> refresh()`"
+        },
+        {
+          "vi": "Database cục bộ là nguồn dữ liệu duy nhất (single source of truth); UI chỉ nghe từ đó",
+          "en": "The local database is the single source of truth; the UI only listens to it"
+        },
+        {
+          "vi": "`refresh` gọi API, map DTO sang entity rồi ghi vào database, stream tự phát dữ liệu mới",
+          "en": "`refresh` calls the API, maps DTOs to entities and writes them to the database, so the stream emits fresh data"
+        },
+        {
+          "vi": "Lỗi mạng không xóa dữ liệu cũ; báo riêng qua state để UI hiển thị \"đang offline\"",
+          "en": "Network errors do not wipe old data; report them separately in state so the UI can show \"offline\""
+        },
+        {
+          "vi": "Chính sách làm mới (TTL, pull-to-refresh) nằm trong repository, không nằm ở UI",
+          "en": "The refresh policy (TTL, pull-to-refresh) lives in the repository, not in the UI"
+        }
+      ],
+      "explanation": {
+        "vi": "Cách bền vững là để database cục bộ (ví dụ Drift, Isar) làm nguồn dữ liệu duy nhất: `watchProducts()` trả stream từ database, còn `refresh()` gọi API, map DTO sang entity và ghi vào database, nên stream tự phát dữ liệu mới. UI mở ra thấy cache ngay, không cần biết dữ liệu đến từ mạng hay đĩa. Khi offline hoặc API lỗi, dữ liệu cũ vẫn còn và lỗi được trả qua `refresh()` để Cubit hiển thị thông báo nhẹ. Quyết định khi nào làm mới (TTL, khi resume, kéo để làm mới) đặt trong repository để mọi màn hình dùng chung một chính sách.",
+        "en": "A robust approach makes the local database (e.g. Drift, Isar) the single source of truth: `watchProducts()` returns a stream from the database, while `refresh()` calls the API, maps DTOs to entities and writes them to the database, so the stream emits the new data. The UI shows the cache immediately and never needs to know whether data came from network or disk. When offline or on API errors, old data stays and the error surfaces from `refresh()` so the Cubit can show a soft notice. Deciding when to refresh (TTL, on resume, pull-to-refresh) belongs in the repository so every screen shares one policy."
+      }
+    },
+    {
+      "id": "dart.future_stream.028",
+      "contentVersion": 1,
+      "trackId": "dart",
+      "topicId": "future_stream",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một worker isolate chạy lâu dài gửi các khối `Uint8List` 20 MB về isolate chính bằng `SendPort.send`, và UI bị giật mỗi lần nhận. Cách sửa tốt nhất là gì?",
+        "en": "A long-lived worker isolate sends 20 MB `Uint8List` chunks to the main isolate via `SendPort.send`, and the UI janks on every receipt. What is the best fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chuyển sang `ReceivePort.asBroadcastStream()` để nhiều listener chia nhau xử lý khối dữ liệu",
+            "en": "Switch to `ReceivePort.asBroadcastStream()` so several listeners share the work of handling chunks"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Gọi `compute` cho từng khối thay vì giữ worker, vì `compute` chia sẻ bộ nhớ với isolate chính",
+            "en": "Call `compute` per chunk instead of keeping a worker, because `compute` shares memory with the main isolate"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Gửi `TransferableTypedData.fromList([chunk])` rồi gọi `materialize()` ở isolate nhận để tránh copy",
+            "en": "Send `TransferableTypedData.fromList([chunk])` and call `materialize()` on the receiver to avoid the copy"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Khai báo khối dữ liệu là `const` để Dart chia sẻ cùng vùng nhớ giữa hai isolate mà không cần copy",
+            "en": "Declare the chunk as `const` so Dart shares the same memory region between both isolates without copying"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`SendPort.send` copy dữ liệu sang heap của isolate nhận, nên mỗi khối 20 MB tốn thời gian copy và tạo áp lực GC trên isolate chính. `TransferableTypedData` cho phép chuyển quyền sở hữu vùng byte: tạo ở bên gửi, gửi qua port, và bên nhận gọi `materialize()` một lần để lấy `ByteBuffer` mà không copy lại. `Isolate.run`/`compute` cũng chỉ tránh copy cho kết quả cuối (qua `Isolate.exit`), không chia sẻ bộ nhớ, còn broadcast stream hay `const` không thay đổi cách dữ liệu đi qua port.",
+        "en": "`SendPort.send` copies data into the receiving isolate's heap, so each 20 MB chunk costs copy time and adds GC pressure on the main isolate. `TransferableTypedData` transfers ownership of the bytes: create it on the sender, send it through the port, and the receiver calls `materialize()` once to get a `ByteBuffer` without another copy. `Isolate.run`/`compute` only avoids copying the final result (via `Isolate.exit`) and never shares memory, while a broadcast stream or `const` does not change how data crosses the port."
+      }
+    },
+    {
+      "id": "dart.language.023",
+      "contentVersion": 1,
+      "trackId": "dart",
+      "topicId": "language",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Vì sao Flutter không hỗ trợ `dart:mirrors` (reflection lúc chạy) và hệ sinh thái chuyển sang codegen như `json_serializable`, `freezed`?",
+        "en": "Why does Flutter not support `dart:mirrors` (runtime reflection), with the ecosystem moving to codegen such as `json_serializable` and `freezed`?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Vì `dart:mirrors` chỉ chạy trên web, còn Flutter mobile dùng VM nên API này không thể tồn tại",
+            "en": "Because `dart:mirrors` only runs on the web, while Flutter mobile uses the VM, so the API cannot exist there"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Bản AOT dựa vào tree shaking; reflection buộc giữ lại mọi class và metadata, làm app to hơn",
+            "en": "AOT builds rely on tree shaking; reflection would force keeping every class and its metadata in the app"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Vì reflection phá vỡ null safety nên Dart 3 đã xóa hẳn `dart:mirrors` khỏi mọi nền tảng, kể cả server",
+            "en": "Because reflection breaks null safety, Dart 3 removed `dart:mirrors` from every platform, including the server"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Vì hot reload cần biết trước toàn bộ class lúc compile, và reflection làm hot reload không thể hoạt động",
+            "en": "Because hot reload needs every class known at compile time, and reflection makes hot reload impossible"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Bản release của Flutter được biên dịch AOT và tree shaking loại bỏ code không dùng tới. Reflection cho phép truy cập bất kỳ class hay member nào qua tên lúc chạy, nên trình biên dịch không thể biết phần nào an toàn để bỏ, dẫn đến binary lớn và mất nhiều tối ưu. Codegen sinh code Dart bình thường lúc build, vẫn tree-shake được, có kiểm tra kiểu và chạy nhanh. `dart:mirrors` vẫn có trên Dart VM cho ứng dụng dòng lệnh, nhưng không có trong Flutter.",
+        "en": "Flutter release builds are compiled AOT, and tree shaking removes unused code. Reflection allows reaching any class or member by name at runtime, so the compiler cannot know what is safe to drop, leading to larger binaries and lost optimizations. Codegen produces ordinary Dart code at build time, which stays tree-shakable, type-checked and fast. `dart:mirrors` still exists on the Dart VM for command-line apps, but it is not available in Flutter."
+      }
+    },
+    {
+      "id": "dart.oop.034",
+      "contentVersion": 1,
+      "trackId": "dart",
+      "topicId": "oop",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Team bạn cần quy ước chung cho model bất biến (entity, state, DTO) trong một codebase Dart lớn. So sánh `freezed`, class viết tay, record và extension type. Bạn chọn gì cho từng trường hợp?",
+        "en": "Your team needs a shared convention for immutable models (entities, states, DTOs) in a large Dart codebase. Compare `freezed`, hand-written classes, records and extension types. What would you choose for each case?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`freezed`: `copyWith`, `==`, union/sealed sẵn có nhưng tốn thời gian build_runner và code sinh ra nhiều",
+          "en": "`freezed`: ready-made `copyWith`, `==` and unions, at the cost of build_runner time and lots of generated code"
+        },
+        {
+          "vi": "Class viết tay + `sealed`/`final`: không phụ thuộc codegen, phù hợp model nhỏ hoặc package lõi",
+          "en": "Hand-written classes with `sealed`/`final`: no codegen dependency, good for small models or core packages"
+        },
+        {
+          "vi": "Record cho giá trị tạm, nội bộ (trả nhiều giá trị), không dùng cho API công khai lâu dài",
+          "en": "Records for temporary, internal values (multiple returns), not for long-lived public APIs"
+        },
+        {
+          "vi": "Extension type cho kiểu bọc zero-cost như `UserId`, nhưng không có kiểm tra lúc chạy",
+          "en": "Extension types for zero-cost wrappers like `UserId`, but with no runtime checks"
+        },
+        {
+          "vi": "Chú ý collection bên trong: so sánh sâu và bất biến thật (`List.unmodifiable`), đo chi phí `==` với state lớn",
+          "en": "Watch nested collections: deep equality and real immutability (`List.unmodifiable`), and measure `==` cost on large states"
+        }
+      ],
+      "explanation": {
+        "vi": "`freezed` cho đầy đủ `copyWith`, value equality và union, rất hợp state của Bloc, nhưng làm build_runner chậm hơn và thêm nhiều file sinh ra. Class viết tay với `final`/`sealed` minh bạch, không phụ thuộc codegen, hợp với domain lõi có ít model. Record có value equality sẵn và rất gọn cho giá trị trả về nội bộ, nhưng thiếu tên kiểu và khó tiến hóa khi làm API công khai. Extension type bọc kiểu nguyên thủy mà không tốn chi phí lúc chạy, nhưng bị xóa khi chạy nên không phân biệt được bằng `is`. Dù chọn gì, cần quy định cách xử lý list/map bên trong để bất biến thật và so sánh đúng.",
+        "en": "`freezed` gives full `copyWith`, value equality and unions, a great fit for Bloc states, but slows build_runner and adds many generated files. Hand-written classes with `final`/`sealed` are transparent and codegen-free, fitting a core domain with few models. Records have built-in value equality and are concise for internal return values, but lack a type name and evolve poorly as public APIs. Extension types wrap primitives with zero runtime cost, but are erased at runtime, so `is` cannot tell them apart. Whatever you choose, define how nested lists/maps are handled so they are truly immutable and compared correctly."
+      }
+    },
+    {
+      "id": "dart.clean_architecture.012",
+      "contentVersion": 1,
+      "trackId": "dart",
+      "topicId": "clean_architecture",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Trong codebase Dart/Flutter có hơn 50 developer, quy tắc \"domain không import data/presentation\" liên tục bị vi phạm qua code review. Bạn thực thi quy tắc phụ thuộc giữa các tầng một cách tự động thế nào?",
+        "en": "In a Dart/Flutter codebase with more than 50 developers, the rule \"domain must not import data/presentation\" keeps being broken despite code review. How would you enforce layer dependency rules automatically?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Biến tầng/feature thành package riêng để `pubspec.yaml` chặn import trái phép ngay lúc biên dịch",
+          "en": "Turn layers/features into separate packages so `pubspec.yaml` blocks illegal imports at compile time"
+        },
+        {
+          "vi": "Trong cùng package, dùng custom lint (ví dụ `custom_lint`) kiểm tra đường dẫn import",
+          "en": "Within one package, use custom lints (e.g. `custom_lint`) that check import paths"
+        },
+        {
+          "vi": "Chạy `dart analyze` với lint đó trong CI và chặn merge khi vi phạm",
+          "en": "Run `dart analyze` with those lints in CI and block merges on violations"
+        },
+        {
+          "vi": "Domain package không phụ thuộc Flutter SDK; thêm test kiến trúc kiểm tra đồ thị phụ thuộc",
+          "en": "The domain package does not depend on the Flutter SDK; add architecture tests that check the dependency graph"
+        },
+        {
+          "vi": "Ghi lại quyết định (ADR), có ngoại lệ được duyệt và lộ trình sửa nợ cũ dần",
+          "en": "Record the decision (ADR), allow reviewed exceptions and pay down existing violations gradually"
+        }
+      ],
+      "explanation": {
+        "vi": "Code review không đủ ở quy mô lớn vì người review mệt và quy tắc chỉ nằm trong đầu một số người. Cách mạnh nhất là tách thành package: nếu `domain` không khai báo phụ thuộc vào `data` hay `flutter` trong `pubspec.yaml` thì import trái phép không biên dịch được. Khi chưa tách được, viết lint riêng bằng `custom_lint` để kiểm tra import theo đường dẫn thư mục và chạy trong CI như một bước bắt buộc. Kèm theo đó là ADR giải thích lý do, cơ chế ngoại lệ có duyệt, và kế hoạch sửa dần các vi phạm cũ thay vì chặn toàn bộ ngay.",
+        "en": "Code review does not scale, because reviewers get tired and the rules live only in a few people's heads. The strongest option is splitting into packages: if `domain` does not declare `data` or `flutter` as dependencies in `pubspec.yaml`, illegal imports do not compile. Until that split is possible, write your own lints with `custom_lint` that check imports by folder path, and run them in CI as a required step. Back this with an ADR explaining why, a reviewed exception process, and a plan to fix existing violations gradually rather than blocking everything at once."
+      }
     }
   ]
 }

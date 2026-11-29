@@ -3261,6 +3261,903 @@
         "vi": "Hydration mismatch xảy ra khi server và client cho ra kết quả render khác nhau, thường do giá trị không xác định, môi trường khác nhau hoặc dữ liệu không được truyền từ server sang client. Hậu quả là nháy giao diện, mất chi phí render lại, thậm chí gắn sự kiện sai node. Cách xử lý là làm cho lần render đầu ở hai phía là hàm thuần của cùng dữ liệu, và dời phần phụ thuộc trình duyệt sang sau khi mount.",
         "en": "A hydration mismatch happens when server and client produce different render output, usually because of non-deterministic values, differing environments or data not transferred from server to client. The result is UI flicker, wasted re-rendering and even event handlers attached to the wrong nodes. The fix is to make the first render on both sides a pure function of the same data, and to defer browser-dependent parts until after mounting."
       }
+    },
+    {
+      "id": "vue.template.010",
+      "contentVersion": 1,
+      "trackId": "vue",
+      "topicId": "template",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Biên dịch component sau báo lỗi `v-model cannot be used on a prop, because local prop bindings are not writable`. Cách sửa đúng là gì?",
+        "en": "Compiling the component below fails with `v-model cannot be used on a prop, because local prop bindings are not writable`. What is the right fix?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "<script setup>\ndefineProps(['modelValue'])\n</script>\n\n<template>\n  <input v-model=\"modelValue\" />\n</template>"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đổi `defineProps` thành `reactive` để prop có thể ghi được trực tiếp từ template của component con mà không cần emit sự kiện",
+            "en": "Replace `defineProps` with `reactive` so the prop becomes directly writable from the child template without emitting any event"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Prop chỉ đọc; dùng `const model = defineModel()` rồi `v-model=\"model\"` (hoặc `:value` + `emit('update:modelValue')`)",
+            "en": "Props are read-only; use `const model = defineModel()` and `v-model=\"model\"` (or `:value` + `emit('update:modelValue')`)"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thêm modifier `.sync` như Vue 2: `v-model.sync=\"modelValue\"`",
+            "en": "Add the Vue 2 `.sync` modifier: `v-model.sync=\"modelValue\"`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Sao chép prop vào `ref(props.modelValue)` một lần rồi `v-model` vào ref đó",
+            "en": "Copy the prop into `ref(props.modelValue)` once and `v-model` that ref"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Dữ liệu một chiều: prop thuộc về component cha, nên con không được ghi vào nó, và compiler chặn ngay `v-model` trên prop. Từ Vue 3.4, `defineModel()` trả về một ref hai chiều: đọc là prop `modelValue`, ghi sẽ emit `update:modelValue` cho cha. Sao chép prop vào `ref` một lần làm mất đồng bộ khi cha đổi giá trị, còn `.sync` đã bị bỏ trong Vue 3.",
+        "en": "Data flows one way: a prop belongs to the parent, so the child must not write to it, and the compiler rejects `v-model` on a prop outright. Since Vue 3.4, `defineModel()` returns a two-way ref: reading gives the `modelValue` prop, writing emits `update:modelValue` to the parent. Copying the prop into a `ref` once loses sync when the parent changes it, and `.sync` was removed in Vue 3."
+      }
+    },
+    {
+      "id": "vue.template.011",
+      "contentVersion": 1,
+      "trackId": "vue",
+      "topicId": "template",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Vì sao template của Vue 3 thường nhanh hơn render function/JSX viết tay? Khi nào bạn vẫn chọn render function?",
+        "en": "Why are Vue 3 templates usually faster than hand-written render functions/JSX? When would you still choose a render function?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Compiler phân tích tĩnh template: cache/hoist node tĩnh, không tạo lại mỗi lần render",
+          "en": "The compiler statically analyzes templates: static nodes are cached/hoisted, not recreated per render"
+        },
+        {
+          "vi": "Patch flag đánh dấu phần động (text, class, props) để diff chỉ kiểm tra đúng phần đó",
+          "en": "Patch flags mark dynamic parts (text, class, props) so diffing checks only those"
+        },
+        {
+          "vi": "Block tree gom node động vào mảng phẳng, bỏ qua duyệt cây tĩnh khi cập nhật",
+          "en": "Block trees collect dynamic nodes into a flat array, skipping static subtrees on update"
+        },
+        {
+          "vi": "Render function viết tay không có các gợi ý này nên phải diff đầy đủ",
+          "en": "Hand-written render functions lack these hints, so they need a full diff"
+        },
+        {
+          "vi": "Chọn render function khi logic tạo cây rất động: component đệ quy/thư viện tạo node theo cấu hình",
+          "en": "Choose render functions for highly dynamic trees: recursive or config-driven library components"
+        }
+      ],
+      "explanation": {
+        "vi": "Template có cú pháp giới hạn nên compiler biết chắc phần nào tĩnh, phần nào động và sinh code tối ưu cho từng trường hợp. Node tĩnh được tạo một lần và tái sử dụng, patch flag cho runtime biết chỉ cần so text hay class, còn block tree giúp cập nhật bỏ qua toàn bộ cấu trúc không đổi. Render function và JSX là JavaScript tuỳ ý nên runtime không có các gợi ý trên. Render function vẫn hữu ích khi cấu trúc phụ thuộc mạnh vào dữ liệu, ví dụ thư viện bảng hay form sinh từ schema.",
+        "en": "Templates have a constrained syntax, so the compiler knows exactly what is static and what is dynamic and generates optimized code for each case. Static nodes are created once and reused, patch flags tell the runtime to compare only text or class, and block trees let updates skip all unchanged structure. Render functions and JSX are arbitrary JavaScript, so the runtime gets none of these hints. Render functions remain useful when structure depends heavily on data, such as table libraries or schema-driven forms."
+      }
+    },
+    {
+      "id": "vue.reactivity.010",
+      "contentVersion": 1,
+      "trackId": "vue",
+      "topicId": "reactivity",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Đoạn code sau in ra gì (theo thứ tự)?",
+        "en": "What does the following code print (in order)?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "import { shallowRef, watchEffect, nextTick } from 'vue'\n\nconst state = shallowRef({ count: 0 })\nwatchEffect(() => console.log('effect', state.value.count))\n\nstate.value.count++\nawait nextTick()\n\nstate.value = { count: 5 }\nawait nextTick()"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`effect 0`, `effect 1`, `effect 5` (mọi thay đổi bên trong `.value` đều được theo dõi sâu)",
+            "en": "`effect 0`, `effect 1`, `effect 5` (every change inside `.value` is tracked deeply)"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`effect 0` rồi dừng, vì `shallowRef` không kích hoạt effect trong bất kỳ trường hợp nào",
+            "en": "`effect 0` and nothing else, because `shallowRef` never triggers effects in any case"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`effect 1`, `effect 5`, vì `watchEffect` chỉ chạy sau `nextTick` đầu tiên",
+            "en": "`effect 1`, `effect 5`, because `watchEffect` only runs after the first `nextTick`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`effect 0`, `effect 5`",
+            "en": "`effect 0`, `effect 5`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`shallowRef` chỉ theo dõi việc gán lại `.value`; object bên trong không được bọc proxy nên `state.value.count++` không kích hoạt gì. Khi gán object mới, effect chạy lại và đọc `5`. Đây là công cụ tối ưu cho dữ liệu lớn hoặc bất biến: thay cả object khi cần cập nhật, hoặc gọi `triggerRef(state)` sau khi mutate.",
+        "en": "`shallowRef` only tracks reassignment of `.value`; the inner object is not proxied, so `state.value.count++` triggers nothing. Assigning a new object re-runs the effect, which reads `5`. This is an optimization tool for large or immutable data: replace the whole object to update, or call `triggerRef(state)` after mutating."
+      }
+    },
+    {
+      "id": "vue.reactivity.011",
+      "contentVersion": 1,
+      "trackId": "vue",
+      "topicId": "reactivity",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn lưu instance bản đồ của một thư viện bên thứ ba vào `const map = ref(null)` rồi `map.value = new MapLibrary(el)`. Sau đó bản đồ báo lỗi lạ và rất chậm khi kéo. Cách xử lý phù hợp?",
+        "en": "You store a third-party map instance in `const map = ref(null)` and then `map.value = new MapLibrary(el)`. The map then throws odd errors and is very slow when dragging. What is the suitable fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Dùng `shallowRef` hoặc `markRaw` để Vue không bọc proxy sâu instance",
+            "en": "Use `shallowRef` or `markRaw` so Vue does not deeply proxy the instance"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Đổi `ref` thành `reactive`, vì `reactive` được thiết kế để xử lý object lớn và phức tạp tốt hơn `ref`",
+            "en": "Switch `ref` to `reactive`, since `reactive` is designed to handle large, complex objects better than `ref`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Gọi `map.value.update()` trong `onUpdated`",
+            "en": "Call `map.value.update()` in `onUpdated`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Tạo instance trong `computed` để Vue cache lại và không tạo proxy mới",
+            "en": "Create the instance inside a `computed` so Vue caches it and creates no new proxy"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`ref` với giá trị object sẽ chuyển nó sang `reactive`, tức là bọc proxy sâu mọi thuộc tính. Thư viện bên ngoài thì so sánh identity, dùng private field hoặc truy cập thuộc tính liên tục, nên proxy gây lỗi và tốn chi phí theo dõi vô ích. `shallowRef` chỉ theo dõi việc gán lại, còn `markRaw` đánh dấu object không bao giờ được proxy hoá. `toRaw` có thể dùng khi cần lấy lại object gốc từ proxy.",
+        "en": "A `ref` holding an object converts it with `reactive`, deeply proxying every property. External libraries compare identity, use private fields or access properties constantly, so the proxy causes errors and pointless tracking overhead. `shallowRef` only tracks reassignment, while `markRaw` marks an object so it is never proxied. `toRaw` can recover the original object from a proxy when needed."
+      }
+    },
+    {
+      "id": "vue.reactivity.012",
+      "contentVersion": 1,
+      "trackId": "vue",
+      "topicId": "reactivity",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Giải thích cách `computed` trong Vue 3 (từ 3.4) quyết định khi nào tính lại và khi nào báo cho nơi phụ thuộc. Vì sao không nên có side effect trong `computed`?",
+        "en": "Explain how `computed` in Vue 3 (since 3.4) decides when to recompute and when to notify its dependents. Why should `computed` have no side effects?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`computed` lười: chỉ tính khi được đọc, kết quả được cache",
+          "en": "`computed` is lazy: it evaluates only when read, and the result is cached"
+        },
+        {
+          "vi": "Dependency đổi chỉ đánh dấu “dirty”; lần đọc tiếp theo mới tính lại",
+          "en": "A dependency change only marks it “dirty”; the next read recomputes"
+        },
+        {
+          "vi": "Từ 3.4, nếu giá trị mới bằng giá trị cũ thì effect phụ thuộc không bị kích hoạt",
+          "en": "Since 3.4, if the new value equals the old one, dependent effects are not triggered"
+        },
+        {
+          "vi": "Side effect sẽ chạy không đoán trước được (chỉ khi đọc, có thể bỏ qua hoặc chạy nhiều lần)",
+          "en": "Side effects would run unpredictably (only when read, possibly skipped or repeated)"
+        },
+        {
+          "vi": "Giữ getter thuần; side effect đặt trong `watch`; trả object mới mỗi lần làm mất lợi ích so sánh",
+          "en": "Keep getters pure; put side effects in `watch`; returning a new object every time defeats the equality check"
+        }
+      ],
+      "explanation": {
+        "vi": "`computed` hoạt động theo mô hình push-pull: khi nguồn thay đổi, Vue chỉ đánh dấu nó cần tính lại, việc tính thật sự chỉ diễn ra khi có ai đọc giá trị. Từ Vue 3.4, sau khi tính lại, nếu kết quả giống hệt trước đó thì các effect và component phụ thuộc không bị chạy lại, giúp tránh render thừa. Vì thời điểm và số lần chạy getter phụ thuộc vào việc đọc, side effect như gọi API hay ghi state trong `computed` sẽ khó lường. Getter trả về object mới mỗi lần cũng làm phép so sánh luôn khác, mất tối ưu này.",
+        "en": "`computed` follows a push-pull model: when a source changes, Vue only marks it as needing recomputation, and the actual evaluation happens when someone reads the value. Since Vue 3.4, after recomputing, if the result is identical to the previous one, dependent effects and components are not re-run, avoiding needless renders. Because when and how often the getter runs depends on reads, side effects such as API calls or state writes in `computed` become unpredictable. A getter returning a new object every time also makes the comparison always differ, losing this optimization."
+      }
+    },
+    {
+      "id": "vue.reactivity.013",
+      "contentVersion": 1,
+      "trackId": "vue",
+      "topicId": "reactivity",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Đoạn code sau in ra gì (theo thứ tự)?",
+        "en": "What does the following code print (in order)?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "import { ref, watch, nextTick } from 'vue'\n\nconst count = ref(0)\nwatch(count, (n, o) => console.log('watch', n, o))\n\ncount.value++\ncount.value++\ncount.value++\nconsole.log('sync done')\n\nawait nextTick()"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`watch 1 0`, `watch 2 1`, `watch 3 2`, `sync done`, vì mỗi lần gán là một lần gọi callback ngay",
+            "en": "`watch 1 0`, `watch 2 1`, `watch 3 2`, `sync done`, since each assignment invokes the callback immediately"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`sync done`, `watch 1 0`, `watch 2 1`, `watch 3 2`, vì callback được xếp hàng theo từng lần gán",
+            "en": "`sync done`, `watch 1 0`, `watch 2 1`, `watch 3 2`, because callbacks are queued per assignment"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`sync done`, `watch 3 0`",
+            "en": "`sync done`, `watch 3 0`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chỉ `sync done`, vì `watch` không bao giờ chạy ngoài một component đang được mount trên trang",
+            "en": "Only `sync done`, because `watch` never runs outside a component that is mounted on the page"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Mặc định watcher có `flush: 'pre'`: callback không chạy đồng bộ mà được đưa vào hàng đợi của scheduler và gộp lại. Ba lần tăng trong cùng một tick chỉ tạo một lần chạy, với giá trị mới là `3` và giá trị cũ là `0` (giá trị tại lần chạy trước). Nếu cần phản ứng với từng lần gán thì dùng `flush: 'sync'`, nhưng cách này tốn kém và hiếm khi cần.",
+        "en": "By default watchers use `flush: 'pre'`: the callback does not run synchronously but is queued in the scheduler and deduplicated. Three increments in the same tick produce a single run, with new value `3` and old value `0` (the value at the previous run). If you must react to every assignment use `flush: 'sync'`, but it is costly and rarely needed."
+      }
+    },
+    {
+      "id": "vue.components.010",
+      "contentVersion": 1,
+      "trackId": "vue",
+      "topicId": "components",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Vue 3.5: viết `const { count } = defineProps(['count'])` rồi `watch(count, cb)` thì compiler báo lỗi. Vì sao, và cách đúng là gì?",
+        "en": "Vue 3.5: writing `const { count } = defineProps(['count'])` and then `watch(count, cb)` triggers a compiler error. Why, and what is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Từ 3.5 không được destructure props nữa, phải luôn dùng `props.count`",
+            "en": "Since 3.5 props can no longer be destructured; always use `props.count`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Compiler đổi `count` thành `props.count` khi truy cập, nên `watch(count)` nhận giá trị tĩnh; dùng `watch(() => count, cb)`",
+            "en": "The compiler rewrites `count` to `props.count` on access, so `watch(count)` gets a static value; use `watch(() => count, cb)`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`watch` chỉ nhận `reactive`, nên phải bọc `reactive({ count })`",
+            "en": "`watch` only accepts `reactive`, so wrap it as `reactive({ count })`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Cần thêm `toRefs(defineProps())` vì destructure luôn mất reactivity",
+            "en": "You must add `toRefs(defineProps())` because destructuring always loses reactivity"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Vue 3.5 hỗ trợ reactive props destructure: compiler viết lại mọi chỗ dùng `count` trong `<script setup>` thành `props.count`, nên trong template, `computed` hay getter, giá trị vẫn reactive. Nhưng `watch(count, cb)` sẽ đọc giá trị ngay lúc gọi và truyền một số thường, nên compiler chủ động báo lỗi. Giải pháp là bọc bằng getter `() => count`; tương tự khi truyền vào composable thì dùng `toRef(() => count)`.",
+        "en": "Vue 3.5 supports reactive props destructure: the compiler rewrites every use of `count` in `<script setup>` to `props.count`, so in the template, `computed` or getters the value stays reactive. But `watch(count, cb)` reads the value at call time and passes a plain number, so the compiler raises an error on purpose. The fix is wrapping it in a getter `() => count`; likewise, pass `toRef(() => count)` into composables."
+      }
+    },
+    {
+      "id": "vue.components.011",
+      "contentVersion": 1,
+      "trackId": "vue",
+      "topicId": "components",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "`BaseInput` có template `<label class=\"field\"><span>{{ label }}</span><input /></label>`. Khi dùng `<BaseInput placeholder=\"Email\" @focus=\"onFocus\" />`, `placeholder` và listener lại gắn vào `<label>`. Cách sửa chuẩn?",
+        "en": "`BaseInput` has the template `<label class=\"field\"><span>{{ label }}</span><input /></label>`. With `<BaseInput placeholder=\"Email\" @focus=\"onFocus\" />`, `placeholder` and the listener end up on `<label>`. What is the standard fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Tắt `inheritAttrs` (`defineOptions({ inheritAttrs: false })`) rồi `v-bind=\"$attrs\"` lên `<input>`",
+            "en": "Disable `inheritAttrs` (`defineOptions({ inheritAttrs: false })`) and put `v-bind=\"$attrs\"` on `<input>`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Khai báo `placeholder` và `onFocus` trong `defineProps`/`defineEmits` cho từng thuộc tính HTML có thể dùng",
+            "en": "Declare `placeholder` and `onFocus` in `defineProps`/`defineEmits` for every possible HTML attribute"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đổi root thành `<input>` và bỏ `<label>`, vì component chỉ được có một phần tử gốc",
+            "en": "Make `<input>` the root and drop `<label>`, because a component may only have one root element"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Dùng `@focus.native` như Vue 2",
+            "en": "Use `@focus.native` as in Vue 2"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Thuộc tính và listener không được khai báo là prop/emit sẽ “fallthrough” xuống phần tử gốc của component, ở đây là `<label>`. Đặt `inheritAttrs: false` tắt hành vi tự động này, rồi `v-bind=\"$attrs\"` cho phép chọn chính xác phần tử nhận chúng. Trong Vue 3, listener cũng nằm trong `$attrs` và modifier `.native` đã bị bỏ. Khai báo từng thuộc tính HTML làm prop là không khả thi và khó bảo trì.",
+        "en": "Attributes and listeners not declared as props/emits “fall through” to the component's root element, here the `<label>`. Setting `inheritAttrs: false` turns off this automatic behavior, and `v-bind=\"$attrs\"` lets you choose exactly which element receives them. In Vue 3, listeners are part of `$attrs` too and the `.native` modifier was removed. Declaring every HTML attribute as a prop is impractical and hard to maintain."
+      }
+    },
+    {
+      "id": "vue.components.012",
+      "contentVersion": 1,
+      "trackId": "vue",
+      "topicId": "components",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Trang dashboard Nuxt/Vue SSR có nhiều widget nặng (biểu đồ, bảng, bản đồ) làm chậm cả tải lẫn hydrate. Bạn dùng async component, Suspense và lazy hydration thế nào, và xử lý lỗi ra sao?",
+        "en": "An SSR Nuxt/Vue dashboard has many heavy widgets (charts, tables, maps) slowing both loading and hydration. How do you use async components, Suspense and lazy hydration, and how do you handle errors?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`defineAsyncComponent` tách widget thành chunk riêng, có `loadingComponent`, `delay`, `timeout`, `errorComponent`",
+          "en": "`defineAsyncComponent` splits widgets into chunks with `loadingComponent`, `delay`, `timeout`, `errorComponent`"
+        },
+        {
+          "vi": "Vue 3.5 lazy hydration: `hydrate: hydrateOnVisible()`/`hydrateOnIdle()` để widget dưới màn hình hydrate sau",
+          "en": "Vue 3.5 lazy hydration: `hydrate: hydrateOnVisible()`/`hydrateOnIdle()` so below-the-fold widgets hydrate later"
+        },
+        {
+          "vi": "`<Suspense>` gom nhiều `async setup` thành một trạng thái chờ, nhưng vẫn là tính năng thử nghiệm",
+          "en": "`<Suspense>` groups several `async setup`s into one pending state, but it is still experimental"
+        },
+        {
+          "vi": "`onErrorCaptured` hoặc error boundary bao từng widget để một widget lỗi không làm sập cả trang",
+          "en": "`onErrorCaptured` or an error boundary around each widget so one failure does not crash the page"
+        },
+        {
+          "vi": "Ưu tiên nội dung trên màn hình đầu; widget chỉ chạy ở client thì bọc `<ClientOnly>`",
+          "en": "Prioritize above-the-fold content; client-only widgets go inside `<ClientOnly>`"
+        }
+      ],
+      "explanation": {
+        "vi": "Mỗi widget nặng nên là một async component để code của nó chỉ tải khi cần, với component loading và lỗi riêng. Trong SSR, chi phí lớn còn nằm ở hydrate; Vue 3.5 cho phép async component chỉ hydrate khi hiện trong viewport hoặc khi trình duyệt rảnh, giảm áp lực lên main thread lúc tải. `<Suspense>` giúp điều phối nhiều phần chờ dữ liệu nhưng API vẫn được đánh dấu thử nghiệm nên cần cân nhắc. Bao từng widget bằng `onErrorCaptured` để cô lập lỗi và hiển thị fallback cục bộ.",
+        "en": "Each heavy widget should be an async component so its code loads only when needed, with its own loading and error components. In SSR, much of the cost is hydration; Vue 3.5 lets async components hydrate only when visible or when the browser is idle, easing main-thread pressure at load. `<Suspense>` helps coordinate several data-waiting parts, but the API is still marked experimental, so weigh it carefully. Wrap each widget with `onErrorCaptured` to isolate failures and show local fallbacks."
+      }
+    },
+    {
+      "id": "vue.composition_api.010",
+      "contentVersion": 1,
+      "trackId": "vue",
+      "topicId": "composition_api",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Console cảnh báo `onUnmounted is called when there is no active component instance` và interval vẫn chạy sau khi rời trang. Lỗi ở đâu?",
+        "en": "The console warns `onUnmounted is called when there is no active component instance` and the interval keeps running after leaving the page. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "import { ref, onUnmounted } from 'vue'\n\nexport async function useLiveData(url) {\n  const data = ref(null)\n  data.value = await (await fetch(url)).json()\n\n  const timer = setInterval(async () => {\n    data.value = await (await fetch(url)).json()\n  }, 5000)\n  onUnmounted(() => clearInterval(timer))\n\n  return { data }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`setInterval` không dùng được bên trong composable vì Vue không theo dõi được timer, phải chuyển sang `watchEffect`",
+            "en": "`setInterval` cannot be used inside a composable because Vue cannot track timers; switch to `watchEffect`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Phải dùng `onBeforeUnmount` vì `onUnmounted` chạy quá muộn, lúc đó instance đã bị huỷ nên không kịp dừng timer",
+            "en": "You must use `onBeforeUnmount` because `onUnmounted` runs too late, when the instance is already destroyed, so it cannot stop the timer"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`data` phải là `reactive` thì hook dọn dẹp mới được đăng ký vào component hiện tại",
+            "en": "`data` must be `reactive` for the cleanup hook to register on the current component"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Hook được gọi sau `await` nên không còn component instance; đăng ký hook đồng bộ trước `await` đầu tiên",
+            "en": "The hook runs after an `await`, so no component instance is active; register hooks synchronously before the first `await`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Lifecycle hook gắn vào component đang chạy `setup` thông qua một biến “instance hiện tại”, biến này chỉ được đặt trong phần chạy đồng bộ. Sau `await`, phần còn lại của composable chạy trong microtask khác nên `onUnmounted` không biết gắn vào đâu và interval không bao giờ bị dọn. Hãy đăng ký hook và tạo state ngay từ đầu, rồi mới tải dữ liệu bất đồng bộ; trong `<script setup>` compiler chỉ khôi phục instance sau `await` ở cấp top-level của chính component.",
+        "en": "Lifecycle hooks attach to the component running `setup` through a “current instance” variable that is only set during synchronous execution. After `await`, the rest of the composable runs in a later microtask, so `onUnmounted` has nothing to attach to and the interval is never cleared. Register hooks and create state up front, then load data asynchronously; in `<script setup>` the compiler restores the instance after `await` only at the component's own top level."
+      }
+    },
+    {
+      "id": "vue.composition_api.011",
+      "contentVersion": 1,
+      "trackId": "vue",
+      "topicId": "composition_api",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn có composable `useGeolocation()` tạo `watch` và listener, cần dùng chung một instance cho nhiều component và dọn dẹp khi component cuối cùng ngừng dùng. API nào của Vue hỗ trợ việc này?",
+        "en": "You have a `useGeolocation()` composable that creates `watch`es and listeners, and you need one shared instance for many components, cleaned up when the last component stops using it. Which Vue API supports this?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`provide`/`inject` ở `App.vue`, vì giá trị provide được dọn tự động khi component cuối cùng unmount",
+            "en": "`provide`/`inject` in `App.vue`, since provided values are cleaned up automatically when the last component unmounts"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Gọi composable một lần ở cấp module, watcher sẽ tự dừng khi không còn ai đọc giá trị",
+            "en": "Call the composable once at module level; watchers stop by themselves when nobody reads the values"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`effectScope()`: chạy composable trong `scope.run()`, đếm số component dùng và `scope.stop()` khi về 0",
+            "en": "`effectScope()`: run the composable inside `scope.run()`, count subscribers and call `scope.stop()` when it reaches 0"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`markRaw` kết quả để Vue không theo dõi nữa",
+            "en": "`markRaw` the result so Vue stops tracking it"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Watcher và computed tạo trong `setup` tự dừng vì chúng thuộc effect scope của component. Khi muốn chia sẻ ngoài vòng đời một component, `effectScope()` cho phép gom mọi effect tạo trong `scope.run()` và dừng tất cả bằng `scope.stop()`; `onScopeDispose` đăng ký cleanup cho listener. Kết hợp đếm số subscriber là cách các tiện ích như `createSharedComposable` của VueUse hoạt động. Gọi ở cấp module thì effect sống mãi, dễ rò bộ nhớ.",
+        "en": "Watchers and computeds created in `setup` stop automatically because they belong to the component's effect scope. To share beyond a single component's lifecycle, `effectScope()` collects every effect created inside `scope.run()` and stops them all with `scope.stop()`; `onScopeDispose` registers cleanup for listeners. Combined with subscriber counting, this is how helpers like VueUse's `createSharedComposable` work. Calling it at module level keeps effects alive forever and leaks memory."
+      }
+    },
+    {
+      "id": "vue.composition_api.012",
+      "contentVersion": 1,
+      "trackId": "vue",
+      "topicId": "composition_api",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một `watch(id, async (v) => { user.value = await fetchUser(v) })` đôi khi hiển thị người dùng cũ khi `id` đổi nhanh. Trong Vue 3.5, cách gọn để huỷ request cũ là gì?",
+        "en": "A `watch(id, async (v) => { user.value = await fetchUser(v) })` sometimes shows the old user when `id` changes quickly. In Vue 3.5, what is a concise way to cancel the old request?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Tạo `AbortController` trong callback và gọi `onWatcherCleanup(() => controller.abort())` trước `await`",
+            "en": "Create an `AbortController` in the callback and call `onWatcherCleanup(() => controller.abort())` before `await`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Thêm `{ flush: 'sync' }` để callback chạy ngay và luôn hoàn thành theo đúng thứ tự mà các giá trị `id` được gán",
+            "en": "Add `{ flush: 'sync' }` so the callback runs immediately and always finishes in the exact order the `id` values were assigned"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thêm `{ deep: true }` để Vue so sánh và bỏ kết quả cũ",
+            "en": "Add `{ deep: true }` so Vue compares and discards old results"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Dùng `watchEffect` vì nó tự huỷ promise đang chờ khi dependency thay đổi",
+            "en": "Use `watchEffect`, since it cancels pending promises automatically when dependencies change"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Đây là race condition: request của `id` cũ có thể về sau request mới và ghi đè kết quả. Vue 3.5 thêm `onWatcherCleanup`, đăng ký hàm dọn dẹp chạy trước lần chạy kế tiếp của watcher hoặc khi watcher dừng; nó phải được gọi đồng bộ, trước `await`. Phiên bản cũ hơn dùng tham số thứ ba `onCleanup` của callback. Không watcher nào tự huỷ promise, vì Vue không biết promise của bạn làm gì.",
+        "en": "This is a race condition: the old `id`'s request may return after the new one and overwrite the result. Vue 3.5 adds `onWatcherCleanup`, which registers a cleanup that runs before the watcher's next run or when it stops; it must be called synchronously, before `await`. Older versions use the callback's third `onCleanup` argument. No watcher cancels promises by itself, since Vue does not know what your promise does."
+      }
+    },
+    {
+      "id": "vue.lifecycle.010",
+      "contentVersion": 1,
+      "trackId": "vue",
+      "topicId": "lifecycle",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Component được render trên server bằng `renderToString(createSSRApp(App))`. Console của server in gì (theo thứ tự)?",
+        "en": "The component is rendered on the server with `renderToString(createSSRApp(App))`. What does the server console print (in order)?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "import { h, onMounted, onServerPrefetch } from 'vue'\n\nexport default {\n  setup() {\n    console.log('setup')\n    onMounted(() => console.log('mounted'))\n    onServerPrefetch(async () => {\n      console.log('serverPrefetch')\n    })\n    return () => h('p', 'hi')\n  },\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`setup`, `serverPrefetch`, `mounted`, vì server cũng mount component để sinh HTML trả về",
+            "en": "`setup`, `serverPrefetch`, `mounted`, because the server also mounts the component to produce the HTML"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`setup`, `serverPrefetch`",
+            "en": "`setup`, `serverPrefetch`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`setup`, `mounted`, `serverPrefetch`, vì `serverPrefetch` chỉ chạy sau khi DOM đã sẵn sàng",
+            "en": "`setup`, `mounted`, `serverPrefetch`, because `serverPrefetch` only runs once the DOM is ready"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chỉ `setup`, vì `onServerPrefetch` chỉ chạy khi có dữ liệu trả về",
+            "en": "Only `setup`, because `onServerPrefetch` only runs when it returns data"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Khi SSR, Vue chạy `setup` và chờ các hook `onServerPrefetch` (được phép async) xong rồi mới render ra chuỗi HTML. Không có DOM nào được mount trên server, nên `onMounted`, `onUpdated` và các hook liên quan DOM không bao giờ chạy ở đó; chúng chỉ chạy ở client sau hydrate. Vì vậy code truy cập `window` hay `document` phải nằm trong `onMounted`, không nằm ở thân `setup`.",
+        "en": "During SSR, Vue runs `setup` and waits for `onServerPrefetch` hooks (which may be async) before rendering the HTML string. Nothing is mounted on the server, so `onMounted`, `onUpdated` and other DOM-related hooks never run there; they only run on the client after hydration. That is why code touching `window` or `document` belongs in `onMounted`, not in the body of `setup`."
+      }
+    },
+    {
+      "id": "vue.lifecycle.011",
+      "contentVersion": 1,
+      "trackId": "vue",
+      "topicId": "lifecycle",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "SPA Vue dùng cả ngày (màn hình quầy bán hàng) bị tăng RAM liên tục và chậm dần. Bạn tìm và xử lý rò rỉ bộ nhớ thế nào, và những nguyên nhân nào đặc thù của Vue?",
+        "en": "A Vue SPA used all day (a point-of-sale screen) keeps growing in RAM and gets slower. How do you find and fix memory leaks, and which causes are Vue-specific?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Tái hiện bằng kịch bản lặp, so sánh heap snapshot, tìm detached DOM và retainer path",
+          "en": "Reproduce with a repeated scenario, compare heap snapshots, look for detached DOM and retainer paths"
+        },
+        {
+          "vi": "Listener toàn cục, timer, WebSocket, instance thư viện bên ngoài không được dọn trong `onUnmounted`",
+          "en": "Global listeners, timers, WebSockets and third-party instances not cleaned up in `onUnmounted`"
+        },
+        {
+          "vi": "Watcher/effect tạo bất đồng bộ hoặc ngoài `setup` không tự dừng; dùng `effectScope`/gọi hàm stop",
+          "en": "Watchers/effects created asynchronously or outside `setup` do not auto-stop; use `effectScope`/call stop"
+        },
+        {
+          "vi": "`<KeepAlive>` không đặt `max` giữ mọi trang đã mở; store/cache module-level tăng vô hạn",
+          "en": "`<KeepAlive>` without `max` keeps every visited page; module-level stores/caches grow unbounded"
+        },
+        {
+          "vi": "Thêm test hoặc giám sát bộ nhớ định kỳ trên thiết bị thật",
+          "en": "Add tests or periodic memory monitoring on real devices"
+        }
+      ],
+      "explanation": {
+        "vi": "Rò rỉ thường lộ ra khi lặp một thao tác nhiều lần, vì vậy hãy so sánh heap snapshot trước và sau và đọc retainer path để biết ai giữ object. Trong app Vue, nguyên nhân phổ biến là tài nguyên ngoài Vue (listener trên `window`, interval, socket, chart) không được dọn khi component unmount. Watcher tạo sau `await` hoặc ở cấp module không thuộc scope của component nên sống mãi. `<KeepAlive>` không giới hạn `max` và cache trong store không có chính sách xoá cũng khiến bộ nhớ tăng đều theo thời gian sử dụng.",
+        "en": "Leaks usually show up when repeating an action many times, so compare heap snapshots before and after and read retainer paths to see who holds objects. In Vue apps, common causes are resources outside Vue (listeners on `window`, intervals, sockets, charts) not cleaned up on unmount. Watchers created after `await` or at module level do not belong to the component scope and live forever. `<KeepAlive>` without a `max` and store caches without eviction also make memory grow steadily with usage."
+      }
+    },
+    {
+      "id": "vue.routing.010",
+      "contentVersion": 1,
+      "trackId": "vue",
+      "topicId": "routing",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trang soạn bài cần hỏi “Bạn có chắc muốn rời đi?” khi còn thay đổi chưa lưu, cả khi bấm link trong app lẫn khi đóng tab. Cách làm đúng là gì?",
+        "en": "An editor page must ask “Are you sure you want to leave?” when there are unsaved changes, both when clicking in-app links and when closing the tab. What is the right approach?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chỉ cần `router.beforeEach` toàn cục, vì nó cũng chặn được việc đóng tab hoặc tải lại trang khi được đăng ký sớm trong `main.js`",
+            "en": "A global `router.beforeEach` is enough, since it also intercepts closing or reloading the tab when registered early in `main.js`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Đặt `confirm()` trong `onBeforeUnmount`, vì hook này chạy trước khi rời trang và có thể trả `false` để huỷ điều hướng đang diễn ra",
+            "en": "Put `confirm()` in `onBeforeUnmount`, as this hook runs before leaving and can return `false` to cancel the navigation in progress"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Dùng `watch(route)` rồi gọi `router.back()` nếu người dùng chọn ở lại",
+            "en": "Use `watch(route)` and call `router.back()` if the user chooses to stay"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`onBeforeRouteLeave` trả `false` để huỷ điều hướng trong app, thêm listener `beforeunload` cho việc đóng tab",
+            "en": "`onBeforeRouteLeave` returning `false` cancels in-app navigation, plus a `beforeunload` listener for closing the tab"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Điều hướng trong SPA do router kiểm soát, nên guard `onBeforeRouteLeave` trong component có thể hỏi người dùng và trả `false` để huỷ. Đóng tab hay tải lại trang thì router không can thiệp được; chỉ sự kiện `beforeunload` của trình duyệt mới hiện hộp thoại xác nhận. `onBeforeUnmount` chạy khi điều hướng đã được xác nhận nên không huỷ được, còn `router.back()` sau khi đã rời trang gây nhảy URL và mất state.",
+        "en": "In-app navigation is controlled by the router, so a component's `onBeforeRouteLeave` guard can ask the user and return `false` to cancel. Closing or reloading the tab is out of the router's reach; only the browser's `beforeunload` event can show a confirmation dialog. `onBeforeUnmount` runs after navigation is confirmed so it cannot cancel, and calling `router.back()` after leaving causes URL jumps and lost state."
+      }
+    },
+    {
+      "id": "vue.routing.011",
+      "contentVersion": 1,
+      "trackId": "vue",
+      "topicId": "routing",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Quyền truy cập của route phụ thuộc vào `meta` khai báo trong component được lazy-load và cần đợi tải xong quyền người dùng. Guard toàn cục nào là nơi phù hợp nhất để kiểm tra trước khi điều hướng được xác nhận?",
+        "en": "Route access depends on `meta` declared inside lazy-loaded components and requires the user's permissions to be loaded first. Which global guard is the best place to check before the navigation is confirmed?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`router.afterEach`, vì lúc đó mọi component đã tải xong và có thể chuyển hướng an toàn",
+            "en": "`router.afterEach`, because by then every component has loaded and redirecting is safe"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`beforeEnter` trên từng route cha",
+            "en": "`beforeEnter` on each parent route"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`router.beforeResolve`: chạy sau guard trong component và sau khi async component đã resolve, ngay trước khi xác nhận điều hướng",
+            "en": "`router.beforeResolve`: runs after in-component guards and async components resolve, just before navigation is confirmed"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`router.onError`, vì lỗi phân quyền được router coi như lỗi điều hướng và tự động chuyển hướng người dùng về trang đăng nhập tại đây",
+            "en": "`router.onError`, since authorization failures are treated as navigation errors and users are automatically redirected to login there"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Thứ tự guard của Vue Router: `beforeEach` toàn cục, `beforeEnter` của route, tải async component, guard trong component, rồi `beforeResolve` và cuối cùng điều hướng được xác nhận trước `afterEach`. `beforeResolve` là thời điểm muộn nhất vẫn huỷ hoặc chuyển hướng được và mọi component đã được resolve, nên hợp để kiểm tra dựa trên thông tin chỉ có sau khi tải. `afterEach` chạy khi điều hướng đã xong nên không chặn được, dẫn tới nháy nội dung trái phép.",
+        "en": "Vue Router's guard order is: global `beforeEach`, the route's `beforeEnter`, async component loading, in-component guards, then `beforeResolve`, and finally confirmation before `afterEach`. `beforeResolve` is the latest point where you can still cancel or redirect and every component is resolved, so it suits checks that rely on information available only after loading. `afterEach` runs once navigation is done and cannot block, causing unauthorized content to flash."
+      }
+    },
+    {
+      "id": "vue.state.010",
+      "contentVersion": 1,
+      "trackId": "vue",
+      "topicId": "state",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn cần giữ giỏ hàng và một số tuỳ chọn người dùng qua lần tải lại trang cho nhiều store Pinia. Bạn thiết kế việc lưu trữ ra sao và cần lưu ý gì?",
+        "en": "You need cart contents and some user preferences to survive page reloads across several Pinia stores. How do you design persistence and what should you watch out for?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Viết (hoặc dùng) Pinia plugin: khôi phục khi store khởi tạo, ghi lại qua `store.$subscribe`",
+          "en": "Write (or use) a Pinia plugin: restore on store creation, save via `store.$subscribe`"
+        },
+        {
+          "vi": "Chỉ lưu phần cần thiết (whitelist), không lưu token nhạy cảm hay dữ liệu server cache",
+          "en": "Persist only what is needed (whitelist); never sensitive tokens or server-cache data"
+        },
+        {
+          "vi": "Có `version` + migration khi cấu trúc state đổi; parse lỗi thì bỏ dữ liệu cũ",
+          "en": "Add a `version` + migrations when the state shape changes; discard data that fails to parse"
+        },
+        {
+          "vi": "Bọc `localStorage` trong try/catch, debounce ghi; SSR thì chỉ đọc ở client",
+          "en": "Wrap `localStorage` in try/catch and debounce writes; with SSR read only on the client"
+        },
+        {
+          "vi": "Đồng bộ giữa các tab bằng sự kiện `storage` nếu cần",
+          "en": "Sync across tabs with the `storage` event if needed"
+        }
+      ],
+      "explanation": {
+        "vi": "Plugin Pinia chạy cho mọi store nên là nơi tập trung logic khôi phục và lưu, thay vì lặp code trong từng store. Chỉ nên lưu state thật sự thuộc về client như giỏ hàng hay tuỳ chọn, vì dữ liệu từ server lưu lại dễ cũ và token trong `localStorage` dễ bị XSS đánh cắp. Cấu trúc state thay đổi theo phiên bản nên cần số version và cách chuyển đổi hoặc bỏ dữ liệu cũ. Truy cập storage có thể ném lỗi (chế độ riêng tư, hết dung lượng) và không tồn tại trên server.",
+        "en": "A Pinia plugin runs for every store, so it is the central place for restore and save logic instead of duplicating code per store. Persist only state that truly belongs to the client, like the cart or preferences, since cached server data goes stale and tokens in `localStorage` are exposed to XSS. The state shape changes across versions, so keep a version number and a way to migrate or discard old data. Storage access can throw (private mode, quota) and does not exist on the server."
+      }
+    },
+    {
+      "id": "vue.state.011",
+      "contentVersion": 1,
+      "trackId": "vue",
+      "topicId": "state",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Store `cart` dùng `useUserStore()` để lấy hạng thành viên, và store `user` dùng `useCartStore()` để biết tổng tiền. Nhận định nào đúng về hai setup store phụ thuộc lẫn nhau này?",
+        "en": "The `cart` store uses `useUserStore()` for the membership tier, and the `user` store uses `useCartStore()` for the total. Which statement about these two mutually dependent setup stores is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Pinia cấm tuyệt đối việc hai store gọi lẫn nhau và báo lỗi ngay khi khởi động app",
+            "en": "Pinia strictly forbids two stores calling each other and errors as soon as the app starts"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Được, miễn là không cùng đọc state của nhau ngay trong thân hàm setup; chỉ đọc trong `computed` hoặc action",
+            "en": "It works as long as they do not both read each other's state directly in the setup body; read only inside `computed` or actions"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Mọi store phải được gộp thành một store lớn để tránh vòng phụ thuộc",
+            "en": "All stores must be merged into one big store to avoid the cycle"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Phải gọi `useUserStore()` bên trong từng action vì Pinia không cho gọi store khác ở cấp setup",
+            "en": "You must call `useUserStore()` inside each action, since Pinia does not allow using another store at setup level"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Pinia cho phép store dùng store khác, kể cả phụ thuộc vòng, vì `useXStore()` trả về instance đã tạo hoặc đang tạo. Vấn đề chỉ phát sinh khi cả hai cùng đọc state của nhau ngay lúc khởi tạo, vì một bên chưa setup xong. Đọc trong `computed`, getter hoặc action thì việc truy cập diễn ra sau, khi cả hai đã sẵn sàng. Dù vậy, vòng phụ thuộc thường là dấu hiệu nên tách phần chung ra store thứ ba.",
+        "en": "Pinia allows stores to use other stores, even cyclically, because `useXStore()` returns the instance that already exists or is being created. Problems arise only when both read each other's state directly during initialization, since one of them has not finished setup. Reading inside `computed`, getters or actions defers access until both are ready. Still, a cycle is often a sign that shared logic should move into a third store."
+      }
+    },
+    {
+      "id": "vue.tooling.010",
+      "contentVersion": 1,
+      "trackId": "vue",
+      "topicId": "tooling",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Dự án Vue 3 + Pinia + Vue Router chưa có test. Bạn đề xuất chiến lược kiểm thử thế nào để team viết test nhanh và ổn định?",
+        "en": "A Vue 3 + Pinia + Vue Router project has no tests. What testing strategy would you propose so the team can write fast, stable tests?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Unit test composable và logic thuần bằng Vitest, nhanh và không cần DOM",
+          "en": "Unit-test composables and pure logic with Vitest: fast and DOM-free"
+        },
+        {
+          "vi": "Component test bằng Vue Test Utils/Testing Library; `await` sau `trigger`/`setValue` để chờ DOM cập nhật",
+          "en": "Component tests with Vue Test Utils/Testing Library; `await` after `trigger`/`setValue` for DOM updates"
+        },
+        {
+          "vi": "Mock store bằng `createTestingPinia`, router bằng memory history; mock API ở tầng mạng (MSW)",
+          "en": "Mock stores with `createTestingPinia`, routers with memory history; mock APIs at the network layer (MSW)"
+        },
+        {
+          "vi": "Test hành vi người dùng thấy, tránh test chi tiết nội bộ",
+          "en": "Test user-visible behavior, not internal details"
+        },
+        {
+          "vi": "Vài e2e (Playwright) cho luồng chính, chạy tất cả trong CI",
+          "en": "A few e2e tests (Playwright) for critical flows, all running in CI"
+        }
+      ],
+      "explanation": {
+        "vi": "Một kim tự tháp hợp lý gồm nhiều unit test cho composable và hàm thuần, một lớp component test và vài e2e cho luồng quan trọng như đăng nhập hay thanh toán. Vue cập nhật DOM bất đồng bộ, nên trong component test phải `await` kết quả của `trigger` hoặc `setValue` (chúng trả về promise của `nextTick`). `createTestingPinia` và router dùng memory history giúp cô lập component, còn mock ở tầng mạng giữ test gần với thực tế. Test theo hành vi thay vì cấu trúc nội bộ giúp refactor không làm vỡ test hàng loạt.",
+        "en": "A sensible pyramid has many unit tests for composables and pure functions, a layer of component tests and a few e2e tests for critical flows like login or checkout. Vue updates the DOM asynchronously, so component tests must `await` `trigger` or `setValue` (they return the `nextTick` promise). `createTestingPinia` and a router with memory history isolate components, while network-level mocks keep tests realistic. Testing behavior instead of internal structure lets refactors happen without mass test breakage."
+      }
+    },
+    {
+      "id": "vue.tooling.011",
+      "contentVersion": 1,
+      "trackId": "vue",
+      "topicId": "tooling",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn phụ trách nâng cấp một ứng dụng Vue 2 (Options API, Vuex, 400 component) lên Vue 3 mà không đóng băng tính năng. Kế hoạch của bạn là gì?",
+        "en": "You are in charge of upgrading a Vue 2 app (Options API, Vuex, 400 components) to Vue 3 without freezing feature work. What is your plan?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Kiểm kê dependency (UI library, plugin) không hỗ trợ Vue 3 và tìm thay thế trước",
+          "en": "Inventory dependencies (UI libraries, plugins) lacking Vue 3 support and find replacements first"
+        },
+        {
+          "vi": "Chuyển sang Vite và dùng migration build `@vue/compat` để chạy được rồi sửa dần theo cảnh báo",
+          "en": "Move to Vite and use the `@vue/compat` migration build to run first, then fix warnings gradually"
+        },
+        {
+          "vi": "Xử lý breaking change: filters, `$listeners`, `v-model` trên component, event bus `$on`, `.native`",
+          "en": "Handle breaking changes: filters, `$listeners`, component `v-model`, `$on` event buses, `.native`"
+        },
+        {
+          "vi": "Options API vẫn chạy; chuyển Composition API/Pinia dần theo module, không viết lại hết",
+          "en": "The Options API still works; adopt Composition API/Pinia gradually per module, no big rewrite"
+        },
+        {
+          "vi": "Bảo vệ bằng e2e/visual test, phát hành theo giai đoạn và theo dõi lỗi",
+          "en": "Protect with e2e/visual tests, release in stages and monitor errors"
+        }
+      ],
+      "explanation": {
+        "vi": "Rủi ro lớn nhất thường nằm ở thư viện bên thứ ba chưa hỗ trợ Vue 3, nên cần kiểm kê và thay thế sớm. Migration build `@vue/compat` chạy được hầu hết code Vue 2 và in cảnh báo cho từng hành vi đã đổi, giúp team sửa dần trong khi vẫn phát hành tính năng. Options API vẫn được hỗ trợ trong Vue 3, nên không cần viết lại toàn bộ; Composition API và Pinia có thể áp dụng cho code mới và module được động tới. Test e2e trên luồng chính và phát hành theo từng giai đoạn giúp phát hiện hồi quy trước khi tới mọi người dùng.",
+        "en": "The biggest risk usually lies in third-party libraries without Vue 3 support, so inventory and replace them early. The `@vue/compat` migration build runs most Vue 2 code and warns about each changed behavior, letting the team fix things gradually while still shipping features. The Options API is still supported in Vue 3, so no full rewrite is needed; Composition API and Pinia can be adopted for new code and touched modules. E2e tests on critical flows and staged releases catch regressions before they reach every user."
+      }
     }
   ]
 }

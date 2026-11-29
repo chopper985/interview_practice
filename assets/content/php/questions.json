@@ -5777,6 +5777,533 @@
         "vi": "Eloquent là Active Record: model vừa chứa dữ liệu vừa biết cách tự lưu, nên dùng nó làm entity nghĩa là domain phụ thuộc framework, trái với dependency rule. Tách entity thuần giúp rule rõ ràng và test nhanh, nhưng phải trả giá bằng code mapping và mất nhiều tiện ích của Eloquent. Câu trả lời của senior thường là thực dụng: tách ở phần nghiệp vụ lõi, giữ Eloquent ở phần CRUD, và bảo vệ ranh giới bằng công cụ kiểm tra tự động.",
         "en": "Eloquent is Active Record: a model holds data and also knows how to persist itself, so using it as the entity makes the domain depend on the framework, against the dependency rule. Plain entities make rules explicit and tests fast, at the cost of mapping code and losing many Eloquent conveniences. A senior answer is usually pragmatic: separate the core business areas, keep Eloquent for CRUD, and guard the boundary with automated checks."
       }
+    },
+    {
+      "id": "php.basics.016",
+      "contentVersion": 1,
+      "trackId": "php",
+      "topicId": "basics",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trang dashboard của một app PHP thuần gọi song song 6 request AJAX. Mỗi request chỉ mất 200ms trên server, nhưng trình duyệt thấy chúng hoàn thành lần lượt, tổng hơn 1 giây. Mọi request đều gọi `session_start()`. Nguyên nhân và cách sửa?",
+        "en": "A plain PHP app's dashboard fires 6 AJAX requests in parallel. Each takes only 200ms on the server, yet the browser sees them finish one after another, over 1 second in total. Every request calls `session_start()`. What is the cause and the fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Handler `files` mặc định khóa file session suốt request nên các request cùng session xếp hàng; gọi `session_write_close()` sớm",
+            "en": "The default `files` handler locks the session file for the whole request, so same-session requests queue; call `session_write_close()` early"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "PHP-FPM chỉ có một worker cho mỗi địa chỉ IP, nên phải tăng `pm.max_children`",
+            "en": "PHP-FPM allows only one worker per client IP, so you must raise `pm.max_children`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Trình duyệt giới hạn một kết nối mỗi domain; cần bật HTTP/2 trên server",
+            "en": "Browsers allow one connection per domain; enable HTTP/2 on the server"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "OPcache khóa từng file PHP trong lúc đang thực thi, nên mọi request gọi cùng một endpoint phải lần lượt chờ request trước chạy xong rồi mới được bắt đầu",
+            "en": "OPcache locks each PHP file while it executes, so every request hitting the same endpoint has to wait for the previous one to finish before it can start"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Handler `files` dùng `flock` độc quyền lên file session từ lúc `session_start()` tới khi session đóng, thường là cuối request. Các request mang cùng cookie session vì thế bị tuần tự hóa dù server còn nhiều worker rảnh. Đọc xong dữ liệu cần thiết thì gọi `session_write_close()`, hoặc `session_start(['read_and_close' => true])` cho request chỉ đọc; chuyển sang Redis cũng giúp nếu handler đó không khóa.",
+        "en": "The `files` handler holds an exclusive `flock` on the session file from `session_start()` until the session closes, usually at the end of the request. Requests carrying the same session cookie are therefore serialised even when the server has idle workers. Call `session_write_close()` once you have read what you need, or `session_start(['read_and_close' => true])` for read-only requests; moving to Redis also helps if that handler does not lock."
+      }
+    },
+    {
+      "id": "php.modern.013",
+      "contentVersion": 1,
+      "trackId": "php",
+      "topicId": "modern",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Pipeline deploy thêm `composer install --no-dev --classmap-authoritative`. App chạy nhanh hơn, nhưng một tính năng sinh class proxy lúc runtime vào `storage/proxies` bắt đầu báo `Class not found`. Vì sao?",
+        "en": "The deploy pipeline adds `composer install --no-dev --classmap-authoritative`. The app gets faster, but a feature that generates proxy classes at runtime into `storage/proxies` starts failing with `Class not found`. Why?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`--no-dev` xóa luôn thư mục `storage`, nên các class proxy đã sinh bị mất sau mỗi lần deploy",
+            "en": "`--no-dev` also wipes the `storage` directory, so generated proxy classes are lost on every deploy"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Composer bỏ qua quy tắc PSR-4 cho mọi namespace bắt đầu bằng `App\\` mỗi khi cài đặt ở chế độ production với `--no-dev`",
+            "en": "Composer ignores PSR-4 rules for every namespace starting with `App\\` whenever it installs in production mode with `--no-dev`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Autoloader chỉ tra classmap dựng lúc build, bỏ qua PSR-4, nên class sinh sau không nạp được",
+            "en": "The autoloader only uses the build-time classmap and skips PSR-4, so later classes never load"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "OPcache không cho phép nạp file PHP được tạo sau khi PHP-FPM đã khởi động xong",
+            "en": "OPcache refuses to load PHP files created after PHP-FPM has finished starting up"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`--classmap-authoritative` (bao gồm cả `--optimize-autoloader`) bảo Composer rằng classmap là nguồn duy nhất: class không có trong map thì autoloader trả về thất bại ngay, không chạm filesystem. Nhờ vậy tiết kiệm các lần `file_exists`, nhưng class sinh động sau lúc build (proxy, code generation) sẽ không bao giờ được tìm thấy. Có thể dùng `--apcu-autoloader` hoặc chỉ `--optimize-autoloader`, hoặc sinh sẵn các class đó trong bước build.",
+        "en": "`--classmap-authoritative` (which implies `--optimize-autoloader`) tells Composer the classmap is the only source: a class missing from the map fails immediately without touching the filesystem. That saves `file_exists` calls, but classes generated after the build (proxies, code generation) will never be found. Use `--apcu-autoloader` or plain `--optimize-autoloader` instead, or generate those classes during the build step."
+      }
+    },
+    {
+      "id": "php.errors.015",
+      "contentVersion": 1,
+      "trackId": "php",
+      "topicId": "errors",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "`PaymentService` gọi API của cổng thanh toán. Thỉnh thoảng API timeout, trả `502`, hoặc trả `200` với body báo lỗi nghiệp vụ. Hiện code chỉ có một khối `try/catch (\\Exception $e)` ghi log rồi trả `500`. Bạn thiết kế lại phần xử lý lỗi thế nào?",
+        "en": "`PaymentService` calls a payment gateway API. Occasionally the API times out, returns `502`, or returns `200` with a body describing a business error. The code has a single `try/catch (\\Exception $e)` that logs and returns `500`. How do you redesign the error handling?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Phân loại lỗi: lỗi tạm thời (timeout, `5xx`, `429`) có thể retry, lỗi nghiệp vụ (thẻ bị từ chối) không retry, lỗi lập trình/cấu hình",
+          "en": "Classify failures: transient (timeouts, `5xx`, `429`) are retryable, business errors (card declined) are not, plus programming/config errors"
+        },
+        {
+          "vi": "Bọc thành exception của domain như `PaymentDeclined`, `PaymentGatewayUnavailable` để controller ánh xạ ra status phù hợp",
+          "en": "Wrap them in domain exceptions such as `PaymentDeclined` and `PaymentGatewayUnavailable` so the controller maps them to proper statuses"
+        },
+        {
+          "vi": "Đặt timeout kết nối/đọc rõ ràng, retry có backoff và jitter, gửi idempotency key để retry không trừ tiền hai lần",
+          "en": "Set explicit connect/read timeouts, retry with backoff and jitter, and send an idempotency key so retries never charge twice"
+        },
+        {
+          "vi": "Timeout không có nghĩa là thất bại: lưu trạng thái `pending` và đối soát qua webhook hoặc API tra cứu",
+          "en": "A timeout does not mean failure: store a `pending` status and reconcile via webhooks or a lookup API"
+        },
+        {
+          "vi": "Log có ngữ cảnh (order id, request id, mã lỗi cổng) nhưng không log số thẻ/token; thêm metric và circuit breaker",
+          "en": "Log with context (order id, request id, gateway error code) but never card numbers/tokens; add metrics and a circuit breaker"
+        }
+      ],
+      "explanation": {
+        "vi": "Một `catch (\\Exception)` chung gộp mọi loại lỗi làm một, nên không biết lúc nào nên retry, lúc nào báo người dùng và lúc nào phải đánh thức on-call. Với thanh toán, nguy hiểm nhất là timeout: tiền có thể đã bị trừ dù client không nhận được phản hồi, nên retry mù quáng hay báo thất bại ngay đều sai. Idempotency key cùng bước đối soát giúp hệ thống hội tụ về trạng thái đúng.",
+        "en": "A single `catch (\\Exception)` lumps every failure together, so you cannot tell when to retry, when to tell the user and when to page on-call. With payments the most dangerous case is a timeout: the money may have been taken even though no response arrived, so both blind retries and immediately reporting failure are wrong. Idempotency keys plus a reconciliation step let the system converge to the correct state."
+      }
+    },
+    {
+      "id": "php.oop.025",
+      "contentVersion": 1,
+      "trackId": "php",
+      "topicId": "oop",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Một base class dùng property `static` làm bộ đếm cho mọi model. Đoạn code sau in ra gì?",
+        "en": "A base class uses a `static` property as a counter for every model. What does the following code print?"
+      },
+      "code": {
+        "language": "php",
+        "source": "<?php\nclass Model\n{\n    public static int $count = 0;\n\n    public static function track(): void\n    {\n        static::$count++;\n    }\n}\n\nclass User extends Model {}\n\nclass Post extends Model\n{\n    public static int $count = 0;\n}\n\nUser::track();\nUser::track();\nPost::track();\n\necho Model::$count, User::$count, Post::$count;"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`021`",
+            "en": "`021`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`221`",
+            "en": "`221`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`201`",
+            "en": "`201`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`321`",
+            "en": "`321`"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Property `static` thuộc về class khai báo nó, và class con không khai báo lại sẽ dùng chung đúng biến đó. `User` không khai báo lại nên `static::$count` trỏ tới `Model::$count`, tăng lên 2, và `User::$count` cũng là 2. `Post` khai báo lại `$count` nên có biến riêng, chỉ tăng lên 1; đây là nguồn bug quen thuộc khi dùng static làm cache hay registry trong base class.",
+        "en": "A `static` property belongs to the class that declares it, and a subclass that does not redeclare it shares that very variable. `User` does not redeclare it, so `static::$count` points to `Model::$count`, which reaches 2, and `User::$count` is also 2. `Post` redeclares `$count`, so it has its own variable that only reaches 1; this is a classic source of bugs when static properties serve as caches or registries in a base class."
+      }
+    },
+    {
+      "id": "php.laravel_core.016",
+      "contentVersion": 1,
+      "trackId": "php",
+      "topicId": "laravel_core",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Route `Route::get('/users/{user}/posts/{post}', [PostController::class, 'show'])` dùng implicit binding. Pentest báo `GET /users/1/posts/999` vẫn trả bài 999 dù bài đó thuộc user 2. Cách sửa gọn và đúng nhất?",
+        "en": "The route `Route::get('/users/{user}/posts/{post}', [PostController::class, 'show'])` uses implicit binding. A pentest reports that `GET /users/1/posts/999` returns post 999 even though it belongs to user 2. What is the cleanest correct fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đổi thứ tự tham số trong `show(Post $post, User $user)` để Laravel resolve `Post` trước",
+            "en": "Swap the parameters to `show(Post $post, User $user)` so Laravel resolves `Post` first"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Thêm middleware `auth` cho route, vì binding chỉ kiểm tra quan hệ khi đã đăng nhập",
+            "en": "Add the `auth` middleware to the route, since bindings only check relations for logged-in users"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đổi `{post}` thành `{post:id}` là đủ, vì key `id` mặc định luôn được scope theo model cha",
+            "en": "Changing `{post}` to `{post:id}` is enough, as the default `id` key is always scoped to the parent"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Gọi `->scopeBindings()` cho route (hoặc group) để `Post` được tìm qua quan hệ `$user->posts()`; implicit binding mặc định resolve từng model độc lập",
+            "en": "Call `->scopeBindings()` on the route (or group) so `Post` is looked up through `$user->posts()`; implicit binding resolves each model independently by default"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Mặc định mỗi tham số implicit binding được tìm riêng bằng primary key, Laravel không kiểm tra `post` có thuộc `user` hay không. Laravel chỉ tự scope khi tham số con dùng custom key như `{post:slug}`, còn với `{post}` phải bật `scopeBindings()`, khi đó truy vấn đi qua quan hệ `posts()` của `User` và trả `404` nếu không khớp. Dù vậy vẫn nên có Policy để kiểm tra quyền xem bài.",
+        "en": "By default each implicitly bound parameter is resolved on its own by primary key; Laravel does not check that `post` belongs to `user`. Laravel only scopes automatically when the child parameter uses a custom key such as `{post:slug}`; for `{post}` you must enable `scopeBindings()`, which queries through the `User`'s `posts()` relation and returns `404` on a mismatch. A Policy is still worth having to authorise viewing the post."
+      }
+    },
+    {
+      "id": "php.eloquent.015",
+      "contentVersion": 1,
+      "trackId": "php",
+      "topicId": "eloquent",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Form đăng ký nhận bản tin bị người dùng bấm hai lần liên tiếp. Bảng `subscribers` thỉnh thoảng có hai dòng trùng email dù code dùng `firstOrCreate`. Lỗi ở đâu?",
+        "en": "Users sometimes double-click the newsletter sign-up form. The `subscribers` table occasionally gets two rows with the same email even though the code uses `firstOrCreate`. Where is the bug?"
+      },
+      "code": {
+        "language": "php",
+        "source": "// migration\nSchema::create('subscribers', function (Blueprint $table) {\n    $table->id();\n    $table->string('email');\n    $table->timestamps();\n});\n\n// controller\npublic function store(Request $request)\n{\n    $data = $request->validate(['email' => 'required|email']);\n\n    $subscriber = Subscriber::firstOrCreate(['email' => $data['email']]);\n\n    return response()->json($subscriber, 201);\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thiếu unique index trên `email`: hai request cùng không thấy dòng nào rồi cùng insert",
+            "en": "No unique index on `email`: both requests find no row, then both insert"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`firstOrCreate` luôn tạo dòng mới, phải đổi sang `updateOrCreate` để Laravel kiểm tra trùng trước khi insert vào bảng",
+            "en": "`firstOrCreate` always creates a new row; switch to `updateOrCreate` so Laravel checks for duplicates before inserting into the table"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Rule `email` trong `validate` chuẩn hóa chữ hoa/thường khác nhau giữa hai request, nên hai email trông giống nhau thật ra khác nhau",
+            "en": "The `email` validation rule normalises case differently between the two requests, so the two similar-looking emails are actually different"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Phải bọc `firstOrCreate` trong `Cache::remember()` để request thứ hai đọc lại kết quả của request đầu tiên",
+            "en": "You must wrap `firstOrCreate` in `Cache::remember()` so the second request reads the first request's result"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`firstOrCreate` là hai câu lệnh riêng: `SELECT` rồi `INSERT`, nên hai request song song có thể cùng thấy chưa có dòng và cùng insert. Chỉ ràng buộc unique ở database mới đảm bảo tuyệt đối; khi đã có index, dùng `createOrFirst` để insert trước và đọc lại khi gặp `UniqueConstraintViolationException`. Chống double-click ở frontend là tốt nhưng không thay được ràng buộc dữ liệu.",
+        "en": "`firstOrCreate` is two separate statements, a `SELECT` then an `INSERT`, so two parallel requests can both see no row and both insert. Only a unique constraint in the database gives a hard guarantee; once the index exists, use `createOrFirst` to insert first and re-read on `UniqueConstraintViolationException`. Preventing double clicks in the frontend is nice but never replaces a data constraint."
+      }
+    },
+    {
+      "id": "php.api.013",
+      "contentVersion": 1,
+      "trackId": "php",
+      "topicId": "api",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "App mobile gọi `POST /api/payments`; khi mạng chập chờn, client retry và người dùng bị trừ tiền hai lần. Bạn thiết kế API thế nào để retry an toàn?",
+        "en": "The mobile app calls `POST /api/payments`; on flaky networks the client retries and users get charged twice. How do you design the API so retries are safe?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đổi endpoint sang `PUT /api/payments` vì `PUT` theo chuẩn HTTP luôn idempotent, nên Laravel sẽ tự động chặn mọi request bị gửi trùng",
+            "en": "Change the endpoint to `PUT /api/payments`, because `PUT` is idempotent by HTTP spec, so Laravel automatically blocks any duplicate request"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Áp `throttle:1,1` cho route để mỗi người dùng chỉ thanh toán được một lần mỗi phút",
+            "en": "Apply `throttle:1,1` to the route so each user can pay only once per minute"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Client gửi `Idempotency-Key` cho mỗi giao dịch; server lưu key (unique) cùng response và trả lại response đó khi key lặp",
+            "en": "The client sends an `Idempotency-Key` per transaction; the server stores the key (unique) with its response and replays it on repeats"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Tắt retry ở client và yêu cầu người dùng tự kiểm tra lịch sử giao dịch",
+            "en": "Disable client retries and ask users to check their transaction history themselves"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Idempotency key biến một thao tác không idempotent như tạo thanh toán thành thao tác an toàn khi gửi lại: cùng key thì chỉ thực hiện một lần và trả cùng kết quả. Key cần ràng buộc unique (kèm user) để hai request song song không cùng chạy, nên kiểm tra payload trùng khớp và đặt thời hạn lưu. Đổi sang `PUT` không tự làm server idempotent, còn throttle chặn cả giao dịch hợp lệ.",
+        "en": "An idempotency key turns a non-idempotent operation like creating a payment into one that is safe to resend: the same key runs once and returns the same result. The key needs a unique constraint (scoped to the user) so two parallel requests cannot both run, the payload should be checked for a match, and keys need a retention period. Switching to `PUT` does not make the server idempotent by itself, and throttling also blocks legitimate payments."
+      }
+    },
+    {
+      "id": "php.performance.015",
+      "contentVersion": 1,
+      "trackId": "php",
+      "topicId": "performance",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Trang chủ dùng `Cache::remember('home:feed', 600, fn () => $this->buildFeed())`, mỗi lần build mất 3 giây. Cứ mỗi 10 phút, đúng lúc key hết hạn, CPU database vọt lên 100% và hàng trăm request bị chậm. Bạn giải thích và xử lý thế nào?",
+        "en": "The home page uses `Cache::remember('home:feed', 600, fn () => $this->buildFeed())`, and each build takes 3 seconds. Every 10 minutes, exactly when the key expires, database CPU jumps to 100% and hundreds of requests slow down. How do you explain and fix it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Đây là cache stampede: khi key hết hạn, mọi request cùng thấy cache miss và cùng chạy `buildFeed()`",
+          "en": "This is a cache stampede: when the key expires, every request sees a miss and runs `buildFeed()` at the same time"
+        },
+        {
+          "vi": "Chỉ cho một tiến trình build bằng `Cache::lock('home:feed:build')`, các request khác chờ ngắn hoặc dùng giá trị cũ",
+          "en": "Let only one process rebuild via `Cache::lock('home:feed:build')`, while other requests wait briefly or serve the old value"
+        },
+        {
+          "vi": "Stale-while-revalidate: `Cache::flexible()` (Laravel 11+) trả dữ liệu cũ và làm mới ở nền khi qua ngưỡng tươi",
+          "en": "Stale-while-revalidate: `Cache::flexible()` (Laravel 11+) serves stale data and refreshes in the background past the fresh window"
+        },
+        {
+          "vi": "Làm mới chủ động bằng scheduled job/queue cho key nóng, thêm jitter vào TTL để các key không hết hạn cùng lúc",
+          "en": "Refresh hot keys proactively with a scheduled job/queue, and add jitter to TTLs so keys do not expire together"
+        },
+        {
+          "vi": "Vẫn tối ưu chính `buildFeed()` (index, bớt query) và theo dõi tỉ lệ hit/miss",
+          "en": "Still optimise `buildFeed()` itself (indexes, fewer queries) and monitor the hit/miss ratio"
+        }
+      ],
+      "explanation": {
+        "vi": "`Cache::remember` không có cơ chế chống trùng: trong 3 giây build, mọi request tới đều miss và cùng đập vào database. Khóa phân tán hoặc chiến lược stale-while-revalidate bảo đảm chỉ một tiến trình tính lại, phần còn lại dùng bản cũ. Với key cực nóng, làm mới chủ động theo lịch còn giúp người dùng không bao giờ phải chịu cache miss.",
+        "en": "`Cache::remember` has no de-duplication: during the 3-second build, every incoming request misses and hits the database together. A distributed lock or a stale-while-revalidate strategy ensures only one process recomputes while the rest use the old copy. For extremely hot keys, proactive scheduled refreshes mean users never pay for a cache miss at all."
+      }
+    },
+    {
+      "id": "php.modern.014",
+      "contentVersion": 1,
+      "trackId": "php",
+      "topicId": "modern",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn phụ trách nâng một codebase Laravel 8 trên PHP 7.4 (khoảng 400 nghìn dòng, độ phủ test thấp) lên Laravel mới nhất trên PHP 8.3 mà không đóng băng phát triển tính năng. Bạn lập kế hoạch thế nào?",
+        "en": "You lead the upgrade of a Laravel 8 codebase on PHP 7.4 (about 400k lines, low test coverage) to the latest Laravel on PHP 8.3 without freezing feature work. How do you plan it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Dựng lưới an toàn trước: test cho luồng quan trọng, PHPStan/Larastan ở baseline rồi nâng dần level",
+          "en": "Build a safety net first: tests for critical flows, PHPStan/Larastan with a baseline, then raise the level gradually"
+        },
+        {
+          "vi": "Nâng từng bước nhỏ (PHP trước, rồi từng major Laravel), dùng Rector để tự sửa cú pháp, CI chạy song song nhiều phiên bản PHP",
+          "en": "Upgrade in small steps (PHP first, then one Laravel major at a time), use Rector for automated fixes, run CI on several PHP versions"
+        },
+        {
+          "vi": "Rà các thay đổi phá vỡ: dynamic property bị deprecated ở 8.2, kiểu trả về của interface nội bộ, hàm bị loại bỏ, package bị bỏ rơi",
+          "en": "Review breaking changes: deprecated dynamic properties in 8.2, return types of internal interfaces, removed functions, abandoned packages"
+        },
+        {
+          "vi": "Merge thường xuyên vào nhánh chính thay vì giữ nhánh nâng cấp dài; bật log deprecation ở production để tìm chỗ sót",
+          "en": "Merge into the main branch often instead of keeping a long-lived upgrade branch; log deprecations in production to find leftovers"
+        },
+        {
+          "vi": "Triển khai dần (canary), có kế hoạch rollback, và thống nhất quy ước cho team như `declare(strict_types=1)`, kiểu dữ liệu đầy đủ",
+          "en": "Roll out gradually (canary) with a rollback plan, and agree team conventions such as `declare(strict_types=1)` and full type declarations"
+        }
+      ],
+      "explanation": {
+        "vi": "Nâng cấp lớn thất bại thường vì làm một cú big bang trên nhánh riêng sống hàng tháng, rồi conflict và lỗi dồn lại lúc merge. Công cụ như Rector và PHPStan biến phần lớn việc thành tự động và đo được, còn test cho luồng chính giúp đổi tự tin. Với vai trò senior, bạn cũng phải quản lý rủi ro: chia nhỏ, đo deprecation thật ở production và luôn có đường lui.",
+        "en": "Big upgrades usually fail as a big-bang effort on a branch that lives for months, with conflicts and bugs piling up at merge time. Tools like Rector and PHPStan make most of the work automated and measurable, while tests on the main flows let you change things with confidence. As a senior you also manage risk: slice the work, measure real deprecations in production and always keep a way back."
+      }
+    },
+    {
+      "id": "php.eloquent.016",
+      "contentVersion": 1,
+      "trackId": "php",
+      "topicId": "eloquent",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một marketplace Laravel có bảng `orders` 300 triệu dòng, database chính đã quá tải ở giờ cao điểm. Bạn có quyền đề xuất thay đổi kiến trúc dữ liệu. Bạn sẽ làm gì, theo thứ tự nào?",
+        "en": "A Laravel marketplace has an `orders` table with 300 million rows, and the primary database is overloaded at peak hours. You may propose data architecture changes. What would you do, and in what order?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Đo trước: slow query log, `EXPLAIN`, Telescope/APM để tìm query tốn nhất thay vì đoán",
+          "en": "Measure first: slow query log, `EXPLAIN`, Telescope/APM to find the most expensive queries instead of guessing"
+        },
+        {
+          "vi": "Sửa phía ứng dụng: index phù hợp, bỏ N+1, chỉ `select` cột cần, phân trang bằng cursor thay vì offset",
+          "en": "Fix the application side: proper indexes, no N+1, `select` only needed columns, cursor pagination instead of offset"
+        },
+        {
+          "vi": "Tách đọc/ghi bằng cấu hình `read`/`write` và `sticky => true` để đảm bảo read-your-writes trong request",
+          "en": "Split reads and writes with the `read`/`write` config and `sticky => true` to keep read-your-writes within a request"
+        },
+        {
+          "vi": "Lưu trữ dữ liệu cũ (archiving/partitioning theo thời gian), đưa báo cáo sang warehouse hoặc bảng tổng hợp",
+          "en": "Archive old data (time-based partitioning/archiving), move reporting to a warehouse or summary tables"
+        },
+        {
+          "vi": "Chỉ cân nhắc sharding khi các bước trên đã cạn; chọn shard key (ví dụ `seller_id`) và chấp nhận chi phí truy vấn chéo shard",
+          "en": "Consider sharding only once the steps above are exhausted; choose a shard key (e.g. `seller_id`) and accept cross-shard query costs"
+        }
+      ],
+      "explanation": {
+        "vi": "Phần lớn database quá tải là do một nhóm nhỏ query tệ, nên đo và sửa ở tầng ứng dụng thường mang lại hiệu quả lớn nhất với chi phí thấp nhất. Read replica giảm tải đọc nhưng mang tới replication lag; tùy chọn `sticky` của Laravel giúp request vừa ghi đọc lại từ kết nối ghi. Partitioning, archiving và sharding là các bước đắt dần, chỉ nên dùng khi có số liệu chứng minh.",
+        "en": "Most overloaded databases are driven by a small set of bad queries, so measuring and fixing at the application layer usually gives the biggest gain for the least cost. Read replicas offload reads but bring replication lag; Laravel's `sticky` option makes a request that wrote read back from the write connection. Partitioning, archiving and sharding are increasingly expensive steps, only worth it when the numbers justify them."
+      }
+    },
+    {
+      "id": "php.api.014",
+      "contentVersion": 1,
+      "trackId": "php",
+      "topicId": "api",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Hệ thống của bạn nhận webhook từ cổng thanh toán tại `POST /webhooks/payments` để cập nhật trạng thái đơn. Đã có sự cố: webhook giả mạo, webhook trùng, và cổng ngừng gửi vì endpoint phản hồi chậm. Bạn thiết kế endpoint này thế nào?",
+        "en": "Your system receives payment-gateway webhooks at `POST /webhooks/payments` to update order status. There have been incidents: forged webhooks, duplicates, and the gateway stopped sending because the endpoint responded slowly. How do you design this endpoint?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Xác thực chữ ký HMAC trên raw body bằng `hash_equals`, kiểm tra timestamp để chống replay; route không dùng CSRF/session",
+          "en": "Verify the HMAC signature over the raw body with `hash_equals` and check the timestamp against replays; the route skips CSRF/session"
+        },
+        {
+          "vi": "Lưu event thô và trả `2xx` ngay, xử lý nghiệp vụ trong queue job để không vượt timeout của cổng",
+          "en": "Store the raw event and return `2xx` immediately, doing the business work in a queued job to stay within the gateway timeout"
+        },
+        {
+          "vi": "Khử trùng theo event id (unique constraint), job idempotent vì cổng giao ít nhất một lần",
+          "en": "Deduplicate by event id (unique constraint) and keep jobs idempotent, since the gateway delivers at least once"
+        },
+        {
+          "vi": "Không tin thứ tự event: cập nhật theo state machine, hoặc gọi API của cổng để lấy trạng thái mới nhất",
+          "en": "Do not trust event order: update through a state machine, or call the gateway API to fetch the latest status"
+        },
+        {
+          "vi": "Có giám sát, dead-letter và job đối soát định kỳ để bắt webhook bị lỡ",
+          "en": "Add monitoring, dead-lettering and a periodic reconciliation job to catch missed webhooks"
+        }
+      ],
+      "explanation": {
+        "vi": "Webhook là đầu vào từ bên ngoài, nên chữ ký là lớp bảo vệ duy nhất chống giả mạo và phải tính trên đúng raw body nhận được. Cổng thanh toán thường retry khi không nhận `2xx` kịp thời, dẫn tới trùng lặp, nên tách bước nhận (nhanh, bền) khỏi bước xử lý (queue, idempotent). Cuối cùng, không cơ chế giao nhận nào hoàn hảo, nên đối soát định kỳ là lưới an toàn bắt buộc cho dữ liệu tiền.",
+        "en": "Webhooks are external input, so the signature is the only protection against forgery and must be computed over the exact raw body received. Gateways usually retry when they do not get a timely `2xx`, which causes duplicates, so split receiving (fast, durable) from processing (queued, idempotent). Finally, no delivery mechanism is perfect, so periodic reconciliation is a mandatory safety net for money data."
+      }
+    },
+    {
+      "id": "php.clean_architecture.011",
+      "contentVersion": 1,
+      "trackId": "php",
+      "topicId": "clean_architecture",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Use case `PlaceOrder` lưu `Order`, trừ tồn kho qua `StockRepository` và ghi `OutboxMessage`, tất cả phải nguyên tử. Hiện mỗi repository tự mở `DB::transaction()` bên trong `save()`. Ranh giới transaction nên đặt ở đâu?",
+        "en": "The `PlaceOrder` use case saves an `Order`, deducts stock via `StockRepository` and writes an `OutboxMessage`, all of which must be atomic. Currently every repository opens its own `DB::transaction()` inside `save()`. Where should the transaction boundary live?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Giữ transaction trong từng repository, vì khi mỗi lệnh `save()` đã nguyên tử thì cả use case gồm nhiều lần `save()` cũng sẽ nguyên tử",
+            "en": "Keep transactions in each repository, because if every `save()` call is atomic then a use case made of several `save()` calls is atomic too"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Ở tầng application: use case mở một unit of work qua interface `TransactionManager`, repository không tự mở",
+            "en": "In the application layer: the use case opens one unit of work via a `TransactionManager` interface; repositories do not"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Ở controller, bọc toàn bộ action trong `DB::transaction()` vì đó là nơi biết request bắt đầu và kết thúc lúc nào",
+            "en": "In the controller, wrapping the whole action in `DB::transaction()`, since it knows when the request starts and ends"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Bên trong entity `Order`, để domain tự quyết định khi nào commit dữ liệu xuống database",
+            "en": "Inside the `Order` entity, so the domain itself decides when data is committed to the database"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Transaction là ranh giới của một use case nghiệp vụ, nên thuộc về tầng application chứ không phải từng repository: ba transaction nhỏ nối tiếp không cho tính nguyên tử khi bước thứ ba lỗi. Đặt ở controller làm logic nhất quán phụ thuộc vào HTTP, và use case gọi từ queue hay CLI sẽ thiếu transaction. Đưa vào entity thì domain dính vào hạ tầng; một interface `TransactionManager` giữ use case độc lập và dễ test.",
+        "en": "A transaction is the boundary of a business use case, so it belongs in the application layer, not in each repository: three small consecutive transactions are not atomic when the third step fails. Putting it in the controller ties consistency to HTTP, and the same use case called from a queue or CLI would run without one. Putting it in the entity couples the domain to infrastructure; a `TransactionManager` interface keeps the use case independent and testable."
+      }
     }
   ]
 }

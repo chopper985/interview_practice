@@ -1,0 +1,1316 @@
+{
+  "questions": [
+    {
+      "id": "elasticsearch.indexing.001",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "indexing",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Field `status` chỉ nhận vài giá trị như `PAID`, `PENDING`; bạn cần lọc chính xác và đếm số đơn theo từng trạng thái. Nên map field này kiểu gì?",
+        "en": "The `status` field only holds a few values like `PAID` and `PENDING`; you need exact filtering and counts per status. How should you map it?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`text`, vì analyzer tách từ giúp lọc chính xác hơn và aggregation nhanh hơn trên chuỗi",
+            "en": "`text`, because the analyzer's tokens make exact filters stricter and string aggregations faster"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`object`, để Elasticsearch tự tạo sub-field cho từng trạng thái",
+            "en": "`object`, so Elasticsearch creates a sub-field per status"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`keyword`, vì giá trị được index nguyên vẹn để lọc, sort và aggregation",
+            "en": "`keyword`, since the value is indexed as-is for filters, sorts and aggregations"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`long` là bắt buộc, vì Elasticsearch không aggregation được trên chuỗi",
+            "en": "`long` is required, since Elasticsearch can't aggregate on strings"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`keyword` index cả chuỗi thành một term duy nhất và có `doc_values` mặc định, nên `term` query, sort và `terms` aggregation đều chạy hiệu quả. `text` đi qua analyzer (ví dụ `PAID` thành `paid`) và không có `doc_values`, nên không hợp để lọc chính xác hay aggregation. Quy tắc nhanh: `text` cho full-text search, `keyword` cho mã định danh, enum, tag.",
+        "en": "`keyword` indexes the whole string as a single term and has `doc_values` by default, so `term` queries, sorting and `terms` aggregations are all efficient. `text` goes through an analyzer (e.g. `PAID` becomes `paid`) and has no `doc_values`, so it is a poor fit for exact filters or aggregations. Rule of thumb: `text` for full-text search, `keyword` for identifiers, enums and tags."
+      }
+    },
+    {
+      "id": "elasticsearch.indexing.002",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "indexing",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Inverted index — cấu trúc lõi giúp Elasticsearch full-text search nhanh — lưu thông tin gì?",
+        "en": "What does the inverted index, the core structure behind Elasticsearch's fast full-text search, store?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Ánh xạ từ mỗi term tới danh sách document chứa term đó",
+            "en": "A mapping from each term to the documents that contain it"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Bản sao các document theo thứ tự ngược của `_id` để đọc bản mới nhất trước",
+            "en": "Copies of documents in reverse `_id` order so the newest is read first"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Ánh xạ từ mỗi document tới toàn bộ term của nó, như một hàng trong bảng SQL",
+            "en": "A mapping from each document to all its terms, like a row in a SQL table"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Một B-tree trên chuỗi gốc để chạy `LIKE '%từ%'`",
+            "en": "A B-tree over raw strings to run `LIKE '%word%'`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Lucene giữ một từ điển các term đã sắp xếp, mỗi term trỏ tới posting list gồm ID các document chứa nó (kèm tần suất, vị trí nếu cần). Tìm `redis` chỉ là tra term rồi lấy danh sách document, không phải quét từng document. Chiều ngược lại (document → giá trị) là việc của `doc_values` dạng cột, dùng cho sort và aggregation.",
+        "en": "Lucene keeps a sorted dictionary of terms, each pointing to a postings list of the IDs of documents containing it (plus frequencies and positions when needed). Searching for `redis` is a term lookup followed by reading that list, not a scan of every document. The opposite direction (document → value) is what columnar `doc_values` provide for sorting and aggregations."
+      }
+    },
+    {
+      "id": "elasticsearch.indexing.003",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "indexing",
+      "level": "fresher",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "`_analyze` dưới đây trả về danh sách token (theo thứ tự) nào?",
+        "en": "Which tokens (in order) does the `_analyze` call below return?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "curl -s -X POST \"localhost:9200/_analyze\" \\\n  -H 'Content-Type: application/json' --data-binary @- <<'EOF'\n{\n  \"analyzer\": \"standard\",\n  \"text\": \"The 2 QUICK Brown-Foxes jumped over the lazy dog's bone.\"\n}\nEOF"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`[2, quick, brown, foxes, jumped, over, lazy, dog's, bone]`",
+            "en": "`[2, quick, brown, foxes, jumped, over, lazy, dog's, bone]`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`[the, 2, quick, brown, fox, jump, over, the, lazi, dog, bone]`",
+            "en": "`[the, 2, quick, brown, fox, jump, over, the, lazi, dog, bone]`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`[The, 2, QUICK, Brown-Foxes, jumped, over, the, lazy, dog's, bone.]`",
+            "en": "`[The, 2, QUICK, Brown-Foxes, jumped, over, the, lazy, dog's, bone.]`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`[the, 2, quick, brown, foxes, jumped, over, the, lazy, dog's, bone]`",
+            "en": "`[the, 2, quick, brown, foxes, jumped, over, the, lazy, dog's, bone]`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`standard` analyzer gồm `standard` tokenizer (tách theo Unicode Text Segmentation: tách ở dấu gạch nối, bỏ dấu câu, giữ `dog's` thành một từ) và filter `lowercase`. Mặc định nó không bỏ stopword (`stopwords` là `_none_`) và không stemming, nên `the` vẫn còn và `foxes` không thành `fox`. Muốn bỏ stopword hay stemming, bạn phải cấu hình analyzer riêng.",
+        "en": "The `standard` analyzer is the `standard` tokenizer (Unicode Text Segmentation: splits on hyphens, drops punctuation, keeps `dog's` as one word) plus the `lowercase` filter. By default it removes no stopwords (`stopwords` is `_none_`) and does no stemming, so `the` stays and `foxes` does not become `fox`. Stopword removal or stemming needs a custom analyzer."
+      }
+    },
+    {
+      "id": "elasticsearch.indexing.004",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "indexing",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Index `products` chưa có mapping. Document đầu tiên là `{\"price\": \"15.5\"}` (giá trị là chuỗi). Với dynamic mapping mặc định, `price` được map thành gì?",
+        "en": "The `products` index has no mapping yet. The first document is `{\"price\": \"15.5\"}` (a string value). With default dynamic mapping, what does `price` become?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`float`, vì Elasticsearch luôn đoán kiểu số từ nội dung của chuỗi",
+            "en": "`float`, since Elasticsearch always infers numbers from string content"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`keyword` thuần, không có sub-field nào đi kèm",
+            "en": "A plain `keyword` with no sub-fields at all"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`text` kèm sub-field `price.keyword`",
+            "en": "`text` with a `price.keyword` sub-field"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Không map gì; field bị bỏ qua cho tới khi bạn tự khai báo mapping",
+            "en": "Nothing; the field is ignored until you declare a mapping yourself"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Với chuỗi JSON, dynamic mapping thử nhận diện ngày (`date_detection` bật mặc định), rồi mới tới số nếu `numeric_detection` bật — nhưng tuỳ chọn này mặc định tắt. Vì vậy `price` thành `text` với sub-field `keyword` (`ignore_above: 256`), và các truy vấn `range`, sort hay `sum` theo số sẽ không chạy như mong đợi. Hãy khai báo mapping tường minh (hoặc index template) trước khi ghi dữ liệu.",
+        "en": "For a JSON string, dynamic mapping first tries date detection (`date_detection` is on by default), then numbers only if `numeric_detection` is on — and it is off by default. So `price` becomes `text` with a `keyword` sub-field (`ignore_above: 256`), and numeric `range` queries, sorting or `sum` will not behave as expected. Declare an explicit mapping (or an index template) before writing data."
+      }
+    },
+    {
+      "id": "elasticsearch.indexing.005",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "indexing",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Field `price` đã bị dynamic mapping map thành `text`. Bạn chạy lệnh sau để sửa thành `float` và nhận `illegal_argument_exception`. Vấn đề là gì?",
+        "en": "Dynamic mapping already mapped `price` as `text`. You run the command below to make it a `float` and get an `illegal_argument_exception`. What is wrong?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "# price is currently mapped as \"text\"\ncurl -s -X PUT \"localhost:9200/products/_mapping\" \\\n  -H 'Content-Type: application/json' --data-binary @- <<'EOF'\n{\n  \"properties\": {\n    \"price\": { \"type\": \"float\" }\n  }\n}\nEOF"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Phải `_close` index trước, khi đó `PUT _mapping` sẽ đổi được kiểu",
+            "en": "Close the index with `_close` first; then `PUT _mapping` can change the type"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Không thể đổi kiểu field đã tồn tại; cần index mới đúng mapping rồi `_reindex`",
+            "en": "An existing field's type can't change; create a new index and `_reindex`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Body thiếu `\"dynamic\": true` nên mapping mới bị từ chối",
+            "en": "The body lacks `\"dynamic\": true`, so the new mapping is rejected"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`float` không tồn tại; Elasticsearch chỉ có `double` cho số thực",
+            "en": "`float` doesn't exist; Elasticsearch only has `double` for decimals"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Dữ liệu cũ đã được ghi vào segment theo cấu trúc của kiểu `text`, nên Update mapping API chỉ cho thêm field mới hoặc đổi một số tham số an toàn, không cho đổi kiểu. Cách chuẩn là tạo index mới với mapping đúng, `_reindex` sang rồi chuyển alias. Phương án khác là thêm một multi-field mới (ví dụ `price.num`) rồi chạy `_update_by_query` để index lại document cũ.",
+        "en": "Existing data is already written into segments with the structure of a `text` field, so the Update mapping API only lets you add fields or change a few safe parameters, never the type. The standard fix is a new index with the right mapping, a `_reindex`, then an alias switch. Alternatively, add a new multi-field (e.g. `price.num`) and run `_update_by_query` to re-index the old documents."
+      }
+    },
+    {
+      "id": "elasticsearch.indexing.006",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "indexing",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một analyzer gồm những thành phần nào? Vì sao analyzer lúc index và lúc search phải khớp nhau, và bạn debug thế nào khi người dùng gõ `dien thoai` mà không ra sản phẩm `Điện thoại`?",
+        "en": "What is an analyzer made of? Why must index-time and search-time analysis line up, and how would you debug users typing `dien thoai` and not finding `Điện thoại` products?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Analyzer = 0..n `char_filter` → đúng 1 `tokenizer` → 0..n token `filter` (ví dụ `lowercase`, `asciifolding`)",
+          "en": "An analyzer = 0..n `char_filter`s → exactly 1 `tokenizer` → 0..n token `filter`s (e.g. `lowercase`, `asciifolding`)"
+        },
+        {
+          "vi": "`match` phân tích chuỗi tìm kiếm bằng `search_analyzer` (mặc định là `analyzer` của field), nên token phải trùng với term đã index",
+          "en": "`match` analyzes the query with the `search_analyzer` (the field's `analyzer` by default), so its tokens must equal the indexed terms"
+        },
+        {
+          "vi": "Tìm không dấu: thêm `asciifolding` (hoặc `icu_folding`) vào analyzer cho cả hai phía rồi reindex dữ liệu cũ",
+          "en": "Accent-insensitive search: add `asciifolding` (or `icu_folding`) to the analyzer on both sides, then reindex old data"
+        },
+        {
+          "vi": "Dùng API `_analyze` (theo `field` hoặc `analyzer`) để so sánh token thực tế lúc index và lúc search",
+          "en": "Use the `_analyze` API (by `field` or `analyzer`) to compare the actual index-time and search-time tokens"
+        }
+      ],
+      "explanation": {
+        "vi": "Câu trả lời tốt mô tả đúng pipeline char filter → tokenizer → token filter và hiểu rằng tìm kiếm full-text là so khớp token, không phải so chuỗi. Với tiếng Việt, `standard` analyzer chỉ lowercase nên `điện` và `dien` là hai term khác nhau; thêm `asciifolding` biến cả hai thành `dien`. Đổi analyzer của field đã có dữ liệu đòi hỏi reindex, và `_analyze` là công cụ debug đầu tiên.",
+        "en": "A good answer describes the char filter → tokenizer → token filter pipeline and understands that full-text search compares tokens, not strings. For Vietnamese, the `standard` analyzer only lowercases, so `điện` and `dien` are different terms; adding `asciifolding` turns both into `dien`. Changing the analyzer of a field that already holds data requires a reindex, and `_analyze` is the first debugging tool."
+      }
+    },
+    {
+      "id": "elasticsearch.indexing.007",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "indexing",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Hệ thống log đẩy JSON có key tự do (mỗi khách hàng một bộ key riêng) vào Elasticsearch. Sau vài tuần cluster chậm dần và ghi lỗi `Limit of total fields [1000] has been exceeded`. Bạn xử lý và thiết kế lại mapping thế nào?",
+        "en": "A logging system ships JSON with free-form keys (each customer has its own keys) into Elasticsearch. After a few weeks the cluster slows down and writes fail with `Limit of total fields [1000] has been exceeded`. How do you fix it and redesign the mapping?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Nhận diện mapping explosion: mỗi key mới thành một field, mapping và cluster state phình to; giới hạn `index.mapping.total_fields.limit` mặc định 1000",
+          "en": "Recognize a mapping explosion: every new key becomes a field, bloating the mapping and cluster state; `index.mapping.total_fields.limit` defaults to 1000"
+        },
+        {
+          "vi": "Đặt `dynamic: strict` (hoặc `false`) cho phần schema cố định để kiểm soát field mới",
+          "en": "Set `dynamic: strict` (or `false`) on the fixed part of the schema to control new fields"
+        },
+        {
+          "vi": "Gom key tự do vào một field kiểu `flattened`, hoặc mảng key/value dạng `nested`, thay vì mỗi key một field",
+          "en": "Put free-form keys into one `flattened` field, or a `nested` array of key/value pairs, instead of one field per key"
+        },
+        {
+          "vi": "Field chỉ cần lưu thì tắt index (`enabled: false` cho object, `index: false`); chỉ tăng limit khi có lý do rõ ràng",
+          "en": "Disable indexing for store-only data (`enabled: false` on objects, `index: false`); raise the limit only with a clear reason"
+        }
+      ],
+      "explanation": {
+        "vi": "Tăng `total_fields.limit` chỉ trì hoãn vấn đề: mapping lớn làm cluster state nặng, master cập nhật chậm và tốn heap trên mọi node. Ứng viên tốt kiểm soát schema bằng `dynamic`, dùng `flattened` (mọi giá trị lá được index như `keyword`) cho dữ liệu key tự do, và chấp nhận đánh đổi là các field đó không có truy vấn số hay full-text. Thiết kế mới áp dụng qua index template, cho các index mới.",
+        "en": "Raising `total_fields.limit` only postpones the problem: a huge mapping makes cluster state heavy, slows master updates and costs heap on every node. A strong candidate controls the schema with `dynamic`, uses `flattened` (every leaf value indexed as a `keyword`) for free-form keys, and accepts the trade-off that those fields lose numeric and full-text queries. The new design is applied through an index template for new indices."
+      }
+    },
+    {
+      "id": "elasticsearch.indexing.008",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "indexing",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Thiết kế mapping và analyzer cho ô tìm kiếm sản phẩm tiếng Việt: gõ không dấu vẫn ra, có gợi ý khi đang gõ, chịu được lỗi chính tả và hiểu từ đồng nghĩa (`đt` = `điện thoại`). Trình bày các lựa chọn và đánh đổi.",
+        "en": "Design mappings and analyzers for a Vietnamese product search box: accent-free typing still matches, suggestions appear while typing, typos are tolerated and synonyms work (`đt` = `điện thoại`). Explain the options and trade-offs."
+      },
+      "keyPoints": [
+        {
+          "vi": "Multi-field: bản `lowercase` + `asciifolding` để khớp không dấu, giữ bản có dấu để boost kết quả khớp đúng dấu",
+          "en": "Multi-fields: a `lowercase` + `asciifolding` version for accent-free matches, plus an accented version boosted for exact-accent hits"
+        },
+        {
+          "vi": "Autocomplete: `edge_ngram` lúc index với `search_analyzer` không ngram, hoặc kiểu `search_as_you_type`; đổi lại index lớn hơn",
+          "en": "Autocomplete: `edge_ngram` at index time with a non-ngram `search_analyzer`, or the `search_as_you_type` type; the cost is a bigger index"
+        },
+        {
+          "vi": "Lỗi chính tả: `fuzziness: \"AUTO\"` trong `match`/`multi_match`, không áp lên field ngram",
+          "en": "Typos: `fuzziness: \"AUTO\"` in `match`/`multi_match`, not applied to ngram fields"
+        },
+        {
+          "vi": "Đồng nghĩa: `synonym_graph` ở search time (`updateable`, reload analyzer) để sửa từ điển mà không reindex",
+          "en": "Synonyms: a search-time `synonym_graph` (`updateable`, reloadable) so the dictionary changes without a reindex"
+        },
+        {
+          "vi": "Đo chất lượng bằng bộ query mẫu (`_rank_eval`) và tỷ lệ zero-result, không dựa vào cảm tính",
+          "en": "Measure quality with a judged query set (`_rank_eval`) and the zero-result rate, not gut feeling"
+        }
+      ],
+      "explanation": {
+        "vi": "Không có analyzer nào giải quyết mọi yêu cầu, nên lời giải tốt dùng nhiều sub-field rồi kết hợp bằng `multi_match`/`bool` với boost khác nhau. Mỗi lựa chọn có giá: ngram tăng kích thước index, fuzzy tăng chi phí truy vấn và dễ ra kết quả nhiễu, synonym ở index time buộc phải reindex khi đổi từ điển. Ứng viên senior còn nói tới cách đo và cải tiến liên tục.",
+        "en": "No single analyzer covers every requirement, so a good solution uses several sub-fields combined through `multi_match`/`bool` with different boosts. Each choice has a price: ngrams grow the index, fuzziness costs query time and adds noise, and index-time synonyms force a reindex whenever the dictionary changes. A senior candidate also covers how quality is measured and improved over time."
+      }
+    },
+    {
+      "id": "elasticsearch.search.001",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "search",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Field `name` kiểu `text` (`standard` analyzer) chứa `iPhone 15 Pro`. Query `{\"term\": {\"name\": \"iPhone\"}}` trả về 0 kết quả. Vì sao?",
+        "en": "The `name` field is `text` (`standard` analyzer) and holds `iPhone 15 Pro`. The query `{\"term\": {\"name\": \"iPhone\"}}` returns 0 hits. Why?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`term` so khớp toàn bộ chuỗi gốc nên phải gõ đủ `iPhone 15 Pro`",
+            "en": "`term` matches the whole original string, so you must type `iPhone 15 Pro`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Document chưa được flush xuống đĩa, mà `term` chỉ đọc segment trên đĩa",
+            "en": "The doc isn't flushed to disk yet, and `term` only reads on-disk segments"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`term` chỉ chạy trên field số và ngày, không chạy trên chuỗi",
+            "en": "`term` only works on numeric and date fields, not strings"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`term` không phân tích input, còn token đã index là `iphone` viết thường",
+            "en": "`term` doesn't analyze its input, and the indexed token is lowercase `iphone`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Lúc index, `standard` analyzer biến `iPhone 15 Pro` thành các token `iphone`, `15`, `pro`. `term` tìm đúng term `iPhone` (có chữ hoa) nên không khớp; gõ đủ cả chuỗi cũng không khớp vì không có term nào chứa khoảng trắng. Với field `text` hãy dùng `match` (chuỗi tìm kiếm được phân tích như lúc index); `term` dành cho `keyword`, ví dụ `name.keyword`.",
+        "en": "At index time the `standard` analyzer turns `iPhone 15 Pro` into the tokens `iphone`, `15`, `pro`. `term` looks for the exact term `iPhone` (with capitals), so nothing matches; the full string would not match either, because no term contains spaces. Use `match` on `text` fields (the query is analyzed the same way); keep `term` for `keyword` fields such as `name.keyword`."
+      }
+    },
+    {
+      "id": "elasticsearch.search.002",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "search",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong `bool` query, điều kiện `status = active` chỉ để loại document chứ không nên ảnh hưởng điểm liên quan. Nên đặt nó vào clause nào?",
+        "en": "In a `bool` query, the `status = active` condition should only exclude documents and not affect relevance. Which clause should it go in?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`must`, vì chỉ `must` mới loại được document không khớp điều kiện",
+            "en": "`must`, because only `must` can exclude documents that don't match"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`filter`: bắt buộc khớp, không tính điểm, có thể cache",
+            "en": "`filter`: must match, isn't scored and can be cached"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`should` với `boost: 0` để vừa lọc vừa không cộng thêm điểm",
+            "en": "`should` with `boost: 0`, to filter without adding any score"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`must_not` bọc quanh `match_all` để giữ nguyên `_score`",
+            "en": "`must_not` around a `match_all` to keep `_score` intact"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`filter` và `must` đều bắt document phải khớp, nhưng `filter` chạy trong filter context: không tính điểm, và Elasticsearch có thể cache kết quả lọc dùng lại cho request sau. Điều kiện kiểu có/không như trạng thái, khoảng ngày, quyền truy cập nên đặt ở `filter`; còn `must` dành cho phần full-text cần xếp hạng. `should` khi đã có `filter` hay `must` chỉ cộng điểm chứ không loại document.",
+        "en": "Both `filter` and `must` require a match, but `filter` runs in filter context: no scoring, and Elasticsearch can cache the filter result for later requests. Yes/no conditions such as status, date ranges or permissions belong in `filter`; `must` is for the full-text part that needs ranking. `should` alongside a `filter` or `must` only adds score and excludes nothing."
+      }
+    },
+    {
+      "id": "elasticsearch.search.003",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "search",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong `multi_match`, `\"fields\": [\"title^3\", \"description\"]` có nghĩa gì?",
+        "en": "In a `multi_match`, what does `\"fields\": [\"title^3\", \"description\"]` mean?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Điểm khớp ở `title` được nhân 3 khi xếp hạng",
+            "en": "Scores from `title` matches are multiplied by 3"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chỉ trả về tối đa 3 kết quả khớp ở field `title`, phần còn lại lấy từ `description`",
+            "en": "Return at most 3 hits matching `title`; the rest come from `description`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`title` phải khớp ít nhất 3 từ của chuỗi tìm kiếm mới được tính",
+            "en": "`title` must match at least 3 words of the query to count"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Cho phép sai tối đa 3 ký tự khi so khớp với field `title`",
+            "en": "Allow up to 3 typo characters when matching `title`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Cú pháp `field^n` là boost theo field: điểm của phần khớp trên `title` được nhân với 3, nên document có từ khoá ở tiêu đề thường xếp trên document chỉ nhắc tới nó trong mô tả. Boost là hệ số tương đối, không phải giới hạn số kết quả hay độ sai chính tả (`fuzziness`) hay số từ phải khớp (`minimum_should_match`).",
+        "en": "The `field^n` syntax is a per-field boost: the score of a `title` match is multiplied by 3, so documents with the keyword in the title usually outrank those that only mention it in the description. A boost is a relative weight, not a limit on hits, typo tolerance (`fuzziness`) or the number of words that must match (`minimum_should_match`)."
+      }
+    },
+    {
+      "id": "elasticsearch.search.004",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "search",
+      "level": "junior",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "`status` là `keyword`, `title` là `text`. Index `posts` có 3 document như trong comment. Query sau trả về những document nào?",
+        "en": "`status` is a `keyword`, `title` is `text`. The `posts` index holds the 3 documents in the comments. Which documents does this query return?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "# 1: {\"status\": \"published\", \"title\": \"Redis caching guide\"}\n# 2: {\"status\": \"published\", \"title\": \"Kafka basics\"}\n# 3: {\"status\": \"draft\",     \"title\": \"Redis tips\"}\ncurl -s -X GET \"localhost:9200/posts/_search\" \\\n  -H 'Content-Type: application/json' --data-binary @- <<'EOF'\n{\n  \"query\": {\n    \"bool\": {\n      \"filter\": [ { \"term\":  { \"status\": \"published\" } } ],\n      \"should\": [ { \"match\": { \"title\": \"redis\" } } ]\n    }\n  }\n}\nEOF"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chỉ doc 1, vì phải khớp ít nhất một clause `should`",
+            "en": "Only doc 1, since at least one `should` clause must match"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Doc 1 và 3, vì document khớp `should` được thêm vào kết quả dù không qua `filter`",
+            "en": "Docs 1 and 3, because `should` matches are added even if they fail the `filter`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Cả 3 doc, vì `filter` chỉ ảnh hưởng tới điểm",
+            "en": "All 3 docs, since `filter` only affects scoring"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Doc 1 và 2; doc 1 xếp trên vì khớp thêm `should`",
+            "en": "Docs 1 and 2; doc 1 ranks first as it also matches `should`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`minimum_should_match` mặc định là 1 chỉ khi `bool` không có `must` hay `filter`. Ở đây đã có `filter`, nên `should` thành tuỳ chọn và chỉ cộng điểm: doc 1 và 2 qua `filter`, doc 1 có thêm điểm từ `redis`, doc 2 có `_score` bằng 0. Doc 3 bị `filter` loại. Muốn bắt buộc khớp `should`, đặt `\"minimum_should_match\": 1` rõ ràng.",
+        "en": "`minimum_should_match` defaults to 1 only when the `bool` has no `must` or `filter`. Here there is a `filter`, so `should` becomes optional and only adds score: docs 1 and 2 pass the `filter`, doc 1 gets extra score for `redis`, and doc 2 has a `_score` of 0. Doc 3 is removed by the `filter`. To require a `should` match, set `\"minimum_should_match\": 1` explicitly."
+      }
+    },
+    {
+      "id": "elasticsearch.search.005",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "search",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Người dùng tìm `giày đỏ` bằng `{\"match\": {\"name\": \"giày đỏ\"}}` và nhận rất nhiều sản phẩm chỉ chứa `đỏ`. Cách sửa đơn giản nhất để mọi từ đều phải xuất hiện?",
+        "en": "A user searches `giày đỏ` with `{\"match\": {\"name\": \"giày đỏ\"}}` and gets many products containing only `đỏ`. What is the simplest fix so every word must appear?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đổi sang `term` với chuỗi `giày đỏ` để khớp chính xác cả cụm từ",
+            "en": "Switch to `term` with `giày đỏ` to match the whole phrase exactly"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tăng `boost` của `name` để kết quả thiếu từ tự bị loại khỏi danh sách",
+            "en": "Raise the `boost` on `name` so results missing a word drop out"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thêm `\"operator\": \"and\"` (hoặc `minimum_should_match`)",
+            "en": "Add `\"operator\": \"and\"` (or `minimum_should_match`)"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đặt `\"fuzziness\": 0` để tắt cơ chế khớp một phần",
+            "en": "Set `\"fuzziness\": 0` to turn off partial matching"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`match` phân tích chuỗi thành các term (`giày`, `đỏ`) và mặc định nối chúng bằng `OR`, nên document chỉ có một term vẫn khớp. `\"operator\": \"and\"` bắt mọi term phải có; `minimum_should_match` (ví dụ `\"75%\"`) mềm hơn cho truy vấn dài. `term` không phân tích chuỗi nên gần như không bao giờ khớp field `text`, còn boost chỉ đổi thứ hạng chứ không loại kết quả.",
+        "en": "`match` analyzes the input into terms (`giày`, `đỏ`) and joins them with `OR` by default, so a document with only one term still matches. `\"operator\": \"and\"` requires every term; `minimum_should_match` (e.g. `\"75%\"`) is a softer option for long queries. `term` doesn't analyze its input, so it almost never matches a `text` field, and a boost only changes ranking, it removes nothing."
+      }
+    },
+    {
+      "id": "elasticsearch.search.006",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "search",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Elasticsearch tính `_score` như thế nào? Vì sao trên index ít dữ liệu nhưng nhiều shard, cùng một query lại cho thứ hạng \"lạ\"?",
+        "en": "How does Elasticsearch compute `_score`? Why can the same query produce \"odd\" rankings on a small index with many shards?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Similarity mặc định là BM25, dựa trên term frequency, inverse document frequency và độ dài field",
+          "en": "The default similarity is BM25, built on term frequency, inverse document frequency and field length"
+        },
+        {
+          "vi": "Term hiếm (IDF cao) và field ngắn được điểm cao hơn; TF tăng điểm nhưng bão hoà (tham số `k1`, `b`)",
+          "en": "Rare terms (high IDF) and short fields score higher; TF raises the score but saturates (parameters `k1`, `b`)"
+        },
+        {
+          "vi": "Thống kê IDF tính theo từng shard, nên dữ liệu ít hoặc lệch làm điểm khác nhau giữa shard; `dfs_query_then_fetch` dùng thống kê toàn cục",
+          "en": "IDF statistics are per shard, so small or skewed data scores differently per shard; `dfs_query_then_fetch` uses global statistics"
+        },
+        {
+          "vi": "Dùng `\"explain\": true` hoặc API `_explain` để xem điểm được cấu thành thế nào",
+          "en": "Use `\"explain\": true` or the `_explain` API to see how a score is built"
+        }
+      ],
+      "explanation": {
+        "vi": "BM25 thưởng cho term xuất hiện nhiều trong document (nhưng có bão hoà), term hiếm trong toàn bộ dữ liệu, và field ngắn. Vì mỗi shard tự tính IDF trên dữ liệu của mình, index nhỏ chia nhiều shard dễ cho điểm lệch; với dữ liệu lớn và phân bố đều thì sai lệch này không đáng kể. `dfs_query_then_fetch` sửa được nhưng tốn thêm một vòng request, còn `_explain` giúp giải thích thứ hạng cho team sản phẩm.",
+        "en": "BM25 rewards terms that appear often in a document (with saturation), terms that are rare across the data, and short fields. Since each shard computes IDF on its own data, a small index split into many shards easily scores unevenly; with large, evenly spread data the skew becomes negligible. `dfs_query_then_fetch` fixes it at the cost of an extra round trip, and `_explain` helps justify rankings to the product team."
+      }
+    },
+    {
+      "id": "elasticsearch.search.007",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "search",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "API tìm kiếm có P99 tăng lên 2 giây. Bạn điều tra và tối ưu query Elasticsearch theo những bước nào?",
+        "en": "A search API's P99 has climbed to 2 seconds. What steps do you take to investigate and optimize the Elasticsearch queries?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Đo trước: search slow log và Profile API (`\"profile\": true`) để biết phần nào của query tốn thời gian",
+          "en": "Measure first: the search slow log and the Profile API (`\"profile\": true`) show which part of the query is slow"
+        },
+        {
+          "vi": "Đưa điều kiện không cần điểm vào `filter` để được cache và bỏ qua tính điểm",
+          "en": "Move conditions that don't need scoring into `filter` so they are cached and skip scoring"
+        },
+        {
+          "vi": "Tránh `wildcard`/`regexp` bắt đầu bằng ký tự đại diện, script query và deep pagination; thay bằng `keyword`, ngram hoặc field tính sẵn lúc index",
+          "en": "Avoid leading-wildcard `wildcard`/`regexp`, script queries and deep pagination; use `keyword`, ngrams or fields precomputed at index time"
+        },
+        {
+          "vi": "Giảm dữ liệu trả về: lọc `_source`, `size` hợp lý, giữ `track_total_hits` mặc định thay vì `true`",
+          "en": "Return less: `_source` filtering, a sensible `size`, and the default `track_total_hits` instead of `true`"
+        },
+        {
+          "vi": "Kiểm tra phía cluster: số và kích thước shard, heap/GC, node nóng; thêm replica chỉ khi nút thắt là thông lượng đọc",
+          "en": "Check the cluster: shard count and size, heap/GC, hot nodes; add replicas only when read throughput is the bottleneck"
+        }
+      ],
+      "explanation": {
+        "vi": "Ứng viên tốt bắt đầu bằng dữ liệu (slow log, profile, metrics node) chứ không đoán. Các nguyên nhân phổ biến là truy vấn tốn kém (leading wildcard, script, aggregation lớn), tính điểm không cần thiết, trả về `_source` quá lớn, hoặc cluster mất cân bằng (quá nhiều shard nhỏ, một node quá tải). Mỗi thay đổi nên được đo lại bằng cùng bộ query để xác nhận hiệu quả.",
+        "en": "A strong candidate starts from data (slow log, profile, node metrics) instead of guessing. Common causes are expensive queries (leading wildcards, scripts, large aggregations), unnecessary scoring, oversized `_source` responses, or an unbalanced cluster (too many tiny shards, one overloaded node). Each change should be re-measured against the same query set to confirm it helped."
+      }
+    },
+    {
+      "id": "elasticsearch.search.008",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "search",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Sản phẩm muốn tìm kiếm \"hiểu ý\" (semantic) nhưng vẫn chính xác khi người dùng gõ đúng mã sản phẩm. Bạn thiết kế hybrid search trên Elasticsearch 8.x thế nào và đánh giá ra sao?",
+        "en": "The product wants \"understands what I mean\" (semantic) search that stays precise when users type an exact product code. How would you design hybrid search on Elasticsearch 8.x and evaluate it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Lưu embedding trong field `dense_vector`, tìm bằng `knn` (HNSW, gần đúng); `k` và `num_candidates` cân bằng tốc độ với độ chính xác",
+          "en": "Store embeddings in a `dense_vector` field and search with `knn` (approximate HNSW); `k` and `num_candidates` trade speed for accuracy"
+        },
+        {
+          "vi": "Kết hợp BM25 và kNN trong cùng request; trộn kết quả bằng boost hoặc Reciprocal Rank Fusion (`rrf`) vì hai thang điểm khác nhau",
+          "en": "Combine BM25 and kNN in one request; merge results with boosts or Reciprocal Rank Fusion (`rrf`), since the score scales differ"
+        },
+        {
+          "vi": "Đặt điều kiện lọc (quyền, tồn kho) trong `knn.filter` để không bị thiếu kết quả khi lọc sau",
+          "en": "Put filters (permissions, stock) inside `knn.filter` so results aren't lost by post-filtering"
+        },
+        {
+          "vi": "Chi phí: vector tốn RAM, cân nhắc quantization (`int8_hnsw`) và nơi sinh embedding (ingest pipeline hay ứng dụng)",
+          "en": "Costs: vectors need RAM, so consider quantization (`int8_hnsw`) and where embeddings are produced (ingest pipeline or app)"
+        },
+        {
+          "vi": "Đánh giá offline bằng judgement list (`_rank_eval`, nDCG) rồi A/B test online",
+          "en": "Evaluate offline with judgement lists (`_rank_eval`, nDCG), then A/B test online"
+        }
+      ],
+      "explanation": {
+        "vi": "Lexical search mạnh ở khớp chính xác (mã sản phẩm, tên riêng), semantic search mạnh ở câu hỏi diễn đạt tự nhiên; hybrid tận dụng cả hai. Điểm BM25 và điểm similarity không cùng thang nên trộn theo thứ hạng (RRF) thường ổn định hơn cộng điểm. Ứng viên senior nói được chi phí bộ nhớ, độ trễ của HNSW, cách lọc đúng chỗ và quy trình đo chất lượng trước khi bật cho người dùng.",
+        "en": "Lexical search excels at exact matches (product codes, proper names) and semantic search at naturally phrased questions; hybrid uses both. BM25 and similarity scores live on different scales, so rank-based fusion (RRF) is usually more stable than adding scores. A senior candidate covers memory cost, HNSW latency, filtering in the right place and a quality-measurement process before rolling out."
+      }
+    },
+    {
+      "id": "elasticsearch.aggregations.001",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "aggregations",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "`{\"aggs\": {\"by_cat\": {\"terms\": {\"field\": \"category\"}}}}` báo lỗi fielddata bị tắt trên `category`, field được dynamic mapping tạo từ chuỗi. Sửa thế nào?",
+        "en": "`{\"aggs\": {\"by_cat\": {\"terms\": {\"field\": \"category\"}}}}` fails because fielddata is disabled on `category`, a field dynamic mapping created from strings. How do you fix it?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Bật `fielddata: true` cho `category`, đây là cách được khuyến nghị",
+            "en": "Enable `fielddata: true` on `category`; it's the recommended fix"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Thêm `\"size\": 0` để aggregation chạy được trên field `text`",
+            "en": "Add `\"size\": 0` so aggregations can run on a `text` field"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đổi sang `cardinality` vì `terms` không hỗ trợ field chuỗi",
+            "en": "Use `cardinality` instead, since `terms` can't handle strings"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Aggregation trên `category.keyword`",
+            "en": "Aggregate on `category.keyword`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Field `text` không có `doc_values`, nên aggregation và sort trên nó bị tắt mặc định. Dynamic mapping đã tạo sẵn sub-field `category.keyword` có `doc_values`, đó là field đúng để group. Bật `fielddata` vừa tốn nhiều heap vừa group theo từng token (`Điện`, `thoại`) thay vì cả giá trị, nên hiếm khi là lựa chọn đúng.",
+        "en": "`text` fields have no `doc_values`, so aggregations and sorting on them are disabled by default. Dynamic mapping already created a `category.keyword` sub-field with `doc_values`, which is the right field to group on. Enabling `fielddata` costs a lot of heap and groups by individual tokens instead of whole values, so it is rarely the right choice."
+      }
+    },
+    {
+      "id": "elasticsearch.aggregations.002",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "aggregations",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Vì sao request chỉ cần số liệu thống kê thường đặt `\"size\": 0` ở cấp ngoài cùng?",
+        "en": "Why do requests that only need statistics usually set `\"size\": 0` at the top level?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Để aggregation trả về không giới hạn số bucket",
+            "en": "So aggregations return an unlimited number of buckets"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Để không trả hit nào, chỉ trả `aggs`; nhẹ hơn và được request cache",
+            "en": "To return no hits, only `aggs`; lighter, and eligible for the request cache"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Để Elasticsearch bỏ qua `query` và aggregation trên toàn bộ index",
+            "en": "So Elasticsearch ignores `query` and aggregates over the entire index"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Vì `size` khác 0 làm aggregation chỉ tính trên các hit được trả về trong trang",
+            "en": "Because a non-zero `size` makes aggregations count only the hits on that page"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Aggregation luôn chạy trên mọi document khớp `query`, không phụ thuộc `size`; `size` chỉ quyết định số hit trả về. Đặt `\"size\": 0` bỏ được bước fetch document, và shard request cache mặc định chỉ cache request có `size` bằng 0, nên dashboard lặp lại sẽ nhanh hơn. Số bucket vẫn do `size` bên trong từng aggregation và `search.max_buckets` quyết định.",
+        "en": "Aggregations always run over every document matching `query`, regardless of `size`; `size` only controls how many hits come back. `\"size\": 0` skips fetching documents, and the shard request cache by default only caches requests with `size` 0, so repeated dashboards get faster. Bucket counts are still governed by each aggregation's own `size` and `search.max_buckets`."
+      }
+    },
+    {
+      "id": "elasticsearch.aggregations.003",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "aggregations",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trang kết quả thứ 1001 (`from: 10000, size: 10`) trả lỗi `Result window is too large`. Nguyên nhân là gì?",
+        "en": "Results page 1001 (`from: 10000, size: 10`) fails with `Result window is too large`. What is the cause?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Index có ít hơn 10.000 document nên trang đó không tồn tại",
+            "en": "The index has fewer than 10,000 docs, so that page doesn't exist"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Mỗi shard chỉ giữ được 1.000 hit, cần tăng số primary shard",
+            "en": "Each shard only holds 1,000 hits, so you need more primary shards"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`from + size` vượt `index.max_result_window` (mặc định 10.000)",
+            "en": "`from + size` exceeds `index.max_result_window` (10,000 by default)"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Request cache đã đầy; gọi `_cache/clear` rồi thử lại sẽ chạy",
+            "en": "The request cache is full; call `_cache/clear` and retry"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Với `from`/`size`, mỗi shard phải lấy ra và sắp xếp `from + size` document rồi node điều phối gộp lại, nên chi phí tăng theo độ sâu trang. Elasticsearch chặn ở `index.max_result_window` (mặc định 10.000) để bảo vệ bộ nhớ. Nếu trang không tồn tại, kết quả chỉ là danh sách rỗng; muốn phân trang sâu hãy dùng `search_after`.",
+        "en": "With `from`/`size`, every shard must collect and sort `from + size` documents before the coordinating node merges them, so cost grows with page depth. Elasticsearch caps it at `index.max_result_window` (10,000 by default) to protect memory. A page past the end just returns an empty list; for deep pagination use `search_after`."
+      }
+    },
+    {
+      "id": "elasticsearch.aggregations.004",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "aggregations",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn cần cho người dùng cuộn vô hạn qua hàng triệu sự kiện sắp theo thời gian, ổn định cả khi dữ liệu mới liên tục được ghi. Elasticsearch 8.x khuyến nghị cách nào?",
+        "en": "Users need infinite scrolling through millions of time-ordered events, stable even while new data keeps arriving. What does Elasticsearch 8.x recommend?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`search_after` kết hợp point in time (PIT) và sort có tiebreaker",
+            "en": "`search_after` with a point in time (PIT) and a tiebreaker sort"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tăng `index.max_result_window` lên 10 triệu rồi tiếp tục dùng `from`/`size`",
+            "en": "Raise `index.max_result_window` to 10 million and keep using `from`/`size`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Mở một `scroll` riêng cho từng người dùng và giữ context vài giờ",
+            "en": "Open a `scroll` per user and keep its context alive for hours"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Dùng `terms` aggregation `size` lớn lấy hết ID rồi phân trang ở app",
+            "en": "Fetch all IDs with a big `terms` aggregation and page in the app"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`search_after` dùng giá trị sort của hit cuối trang trước làm điểm bắt đầu, nên chi phí mỗi trang không tăng theo độ sâu. PIT giữ một snapshot nhất quán để dữ liệu mới không làm xê dịch trang, và tự thêm tiebreaker `_shard_doc` vào sort. Tài liệu 8.x không còn khuyến nghị `scroll` cho phân trang sâu; scroll giữ tài nguyên trên cluster và hợp với job export hơn là người dùng cuối.",
+        "en": "`search_after` uses the sort values of the previous page's last hit as the starting point, so each page costs the same regardless of depth. A PIT keeps a consistent snapshot so new data doesn't shift pages, and it adds the `_shard_doc` tiebreaker to the sort automatically. The 8.x docs no longer recommend `scroll` for deep pagination; scrolls hold cluster resources and suit export jobs, not end users."
+      }
+    },
+    {
+      "id": "elasticsearch.aggregations.005",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "aggregations",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Hàm export đơn hàng thỉnh thoảng thiếu vài đơn so với DB, dù không có lỗi nào được ném ra. Nguyên nhân là gì?",
+        "en": "The order export sometimes misses a few orders compared with the DB, yet no error is raised. What is the cause?"
+      },
+      "code": {
+        "language": "python",
+        "source": "from elasticsearch import Elasticsearch\n\nes = Elasticsearch(\"http://localhost:9200\")\n\ndef export_orders():\n    after = None\n    while True:\n        resp = es.search(\n            index=\"orders\",\n            size=1000,\n            sort=[{\"created_at\": \"asc\"}],\n            search_after=after,\n        )\n        hits = resp[\"hits\"][\"hits\"]\n        if not hits:\n            break\n        yield from hits\n        after = hits[-1][\"sort\"]"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`size=1000` vượt mức tối đa của `search_after` nên hit bị cắt bớt âm thầm",
+            "en": "`size=1000` exceeds the `search_after` maximum, so hits are silently truncated"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chỉ sort theo `created_at`: đơn trùng timestamp ở ranh giới trang bị bỏ qua",
+            "en": "Sorting only on `created_at` skips orders sharing a timestamp at page edges"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Phải dùng `hits[-1][\"_id\"]` thay cho `hits[-1][\"sort\"]`",
+            "en": "It must use `hits[-1][\"_id\"]` instead of `hits[-1][\"sort\"]`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Phải gọi `es.indices.refresh` trước mỗi trang, nếu không trang sau đọc dữ liệu cũ",
+            "en": "It must call `es.indices.refresh` before each page, or later pages read stale data"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`search_after` trả các document có giá trị sort lớn hơn hẳn giá trị đã truyền vào. Nếu nhiều đơn cùng `created_at` và trang trước dừng giữa nhóm đó, các đơn còn lại của nhóm bị bỏ qua. Hãy thêm một field duy nhất (ví dụ `order_id` kiểu `keyword`) làm tiebreaker trong `sort`, hoặc mở PIT để có snapshot nhất quán và tiebreaker `_shard_doc` tự động.",
+        "en": "`search_after` returns documents whose sort values are strictly after the values passed in. If many orders share a `created_at` and the previous page ended inside that group, the rest of the group is skipped. Add a unique field (e.g. a `keyword` `order_id`) as a tiebreaker in `sort`, or open a PIT for a consistent snapshot and the automatic `_shard_doc` tiebreaker."
+      }
+    },
+    {
+      "id": "elasticsearch.aggregations.006",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "aggregations",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Vì sao kết quả `terms` aggregation và `cardinality` có thể không chính xác tuyệt đối? Khi nào điều đó chấp nhận được, và bạn giảm sai số thế nào?",
+        "en": "Why can `terms` and `cardinality` aggregation results be inexact? When is that acceptable, and how do you reduce the error?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`terms` lấy top bucket ở từng shard rồi gộp, nên term phân bố lệch giữa shard có thể bị đếm thiếu; xem `doc_count_error_upper_bound`",
+          "en": "`terms` takes the top buckets per shard and merges them, so terms spread unevenly can be undercounted; see `doc_count_error_upper_bound`"
+        },
+        {
+          "vi": "Tăng `shard_size` (hoặc dùng một shard) để chính xác hơn, đổi lại tốn bộ nhớ và CPU",
+          "en": "Raise `shard_size` (or use a single shard) for more accuracy, at the cost of memory and CPU"
+        },
+        {
+          "vi": "`cardinality` dùng HyperLogLog++ nên là ước lượng; dưới `precision_threshold` (tối đa 40000) kết quả gần như chính xác",
+          "en": "`cardinality` uses HyperLogLog++, so it is an estimate; below `precision_threshold` (max 40000) it is close to exact"
+        },
+        {
+          "vi": "Cần con số chính xác tuyệt đối (đối soát, tiền) thì tính ở DB nguồn hoặc duyệt hết bucket bằng `composite`",
+          "en": "When numbers must be exact (reconciliation, money), compute them in the source DB or walk every bucket with `composite`"
+        }
+      ],
+      "explanation": {
+        "vi": "Aggregation phân tán đánh đổi độ chính xác lấy tốc độ: mỗi shard chỉ gửi `shard_size` bucket đầu (mặc định lớn hơn `size` một chút), nên term đứng thấp ở một shard có thể bị thiếu khi gộp. Với dashboard xu hướng, sai số nhỏ là chấp nhận được; với báo cáo tài chính thì không. Ứng viên tốt biết đọc các chỉ số sai số và chọn công cụ theo yêu cầu độ chính xác.",
+        "en": "Distributed aggregations trade accuracy for speed: each shard sends only its top `shard_size` buckets (by default a bit more than `size`), so a term ranked low on one shard can be missing after the merge. For trend dashboards a small error is fine; for financial reports it is not. A good candidate knows how to read the error indicators and picks the tool by the required accuracy."
+      }
+    },
+    {
+      "id": "elasticsearch.aggregations.007",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "aggregations",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn cần dashboard doanh thu theo ngày (giờ Việt Nam) và một bản xuất toàn bộ khách hàng kèm tổng chi tiêu (khoảng 2 triệu khách) từ index đơn hàng vài trăm triệu document. Bạn thiết kế truy vấn và aggregation thế nào?",
+        "en": "You need a daily revenue dashboard (Vietnam time) and an export of every customer with their total spend (about 2 million customers) from an orders index with hundreds of millions of documents. How do you design the queries and aggregations?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`date_histogram` với `calendar_interval: day` và `time_zone: \"Asia/Ho_Chi_Minh\"`, nếu không ngày bị cắt theo UTC",
+          "en": "`date_histogram` with `calendar_interval: day` and `time_zone: \"Asia/Ho_Chi_Minh\"`, otherwise days are cut at UTC"
+        },
+        {
+          "vi": "Không dùng `terms` với `size` 2 triệu (vướng `search.max_buckets`, tốn heap); dùng `composite` aggregation phân trang bằng `after_key`",
+          "en": "Don't use `terms` with a `size` of 2 million (hits `search.max_buckets`, heavy on heap); page with a `composite` aggregation and `after_key`"
+        },
+        {
+          "vi": "Sub-aggregation `sum` cho tổng tiền, giới hạn khoảng thời gian bằng `range` trong `filter`",
+          "en": "A `sum` sub-aggregation for totals, with the time range as a `range` inside `filter`"
+        },
+        {
+          "vi": "Dashboard nặng thì tổng hợp trước bằng transform (hoặc job định kỳ) vào index tóm tắt thay vì aggregation trên dữ liệu thô mỗi lần",
+          "en": "For heavy dashboards, pre-aggregate with a transform (or a scheduled job) into a summary index instead of aggregating raw data every time"
+        }
+      ],
+      "explanation": {
+        "vi": "Hai yêu cầu cần hai công cụ khác nhau: `date_histogram` cho chuỗi thời gian, còn duyệt mọi khách hàng thì `composite` cho phép lấy từng trang bucket một cách ổn định. Lỗi kinh điển là quên `time_zone`, khiến doanh thu từ 0h tới 7h sáng giờ Việt Nam bị tính sang ngày hôm trước. Ứng viên middle còn cân nhắc tải lên cluster và tiền tổng hợp khi dashboard được mở thường xuyên.",
+        "en": "The two requirements need different tools: `date_histogram` for the time series, while walking every customer calls for `composite`, which pages through buckets reliably. The classic mistake is forgetting `time_zone`, so revenue from midnight to 7 a.m. Vietnam time lands on the previous day. A middle-level candidate also weighs cluster load and pre-aggregation when the dashboard is opened often."
+      }
+    },
+    {
+      "id": "elasticsearch.operations.001",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "operations",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Cluster một node, index có `number_of_replicas: 1`, và `GET _cluster/health` trả về `\"status\": \"yellow\"`. Điều đó có nghĩa gì?",
+        "en": "On a single-node cluster with an index set to `number_of_replicas: 1`, `GET _cluster/health` returns `\"status\": \"yellow\"`. What does that mean?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Một số primary shard bị mất nên một phần dữ liệu không tìm kiếm được",
+            "en": "Some primaries are missing, so part of the data can't be searched"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Mọi primary shard đã được gán, nhưng replica không có node để đặt",
+            "en": "All primaries are assigned, but replicas have no node to go to"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Cluster đang quá tải CPU, cần giảm tốc độ ghi",
+            "en": "The cluster's CPU is overloaded; slow down writes"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Index đã chuyển sang chỉ đọc vì ổ đĩa sắp đầy",
+            "en": "The index went read-only because the disk is nearly full"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Elasticsearch không bao giờ đặt replica trên cùng node với primary của nó, nên cluster một node không gán được replica và chuyển sang `yellow`: dữ liệu vẫn đọc ghi bình thường nhưng không có bản dự phòng. `red` mới là có primary chưa được gán. Môi trường dev một node có thể đặt `number_of_replicas: 0`; production nên có đủ node để gán replica.",
+        "en": "Elasticsearch never places a replica on the same node as its primary, so a single-node cluster can't assign replicas and turns `yellow`: data is readable and writable, but has no redundancy. `red` means a primary is unassigned. A single-node dev setup can use `number_of_replicas: 0`; production should have enough nodes to place replicas."
+      }
+    },
+    {
+      "id": "elasticsearch.operations.002",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "operations",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Index `logs` đang chạy production. Thiết lập nào bạn đổi được ngay bằng `PUT logs/_settings` mà không cần tạo index mới?",
+        "en": "The `logs` index is in production. Which setting can you change right away with `PUT logs/_settings`, without creating a new index?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`number_of_replicas`",
+            "en": "`number_of_replicas`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`number_of_shards`",
+            "en": "`number_of_shards`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Kiểu của một field đã có trong mapping",
+            "en": "The type of an already-mapped field"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Analyzer của field `text` khi index vẫn đang mở",
+            "en": "A `text` field's analyzer while the index is open"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`number_of_replicas` là setting động: tăng hay giảm thì Elasticsearch tự tạo hoặc xoá bản sao. `number_of_shards` cố định khi tạo index vì document được định tuyến theo `hash(_routing) % số shard`; muốn đổi phải dùng `_split`/`_shrink` hoặc reindex. Kiểu field không đổi được, còn analyzer chỉ đổi được khi đóng index và dữ liệu cũ không được phân tích lại.",
+        "en": "`number_of_replicas` is a dynamic setting: raise or lower it and Elasticsearch creates or removes copies. `number_of_shards` is fixed at creation because documents are routed by `hash(_routing) % number of shards`; changing it needs `_split`/`_shrink` or a reindex. Field types can't change, and an analyzer can only change on a closed index, without re-analyzing old data."
+      }
+    },
+    {
+      "id": "elasticsearch.operations.003",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "operations",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Integration test ghi một document rồi search ngay lập tức nhưng không thấy. Giải thích nào đúng nhất?",
+        "en": "An integration test indexes a document, searches immediately and doesn't find it. Which explanation is most accurate?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Ghi là bất đồng bộ nên document có thể đã bị mất nếu chưa `flush`",
+            "en": "Writes are asynchronous, so the document may be lost until a `flush`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Search chỉ đọc từ replica, mà replica được đồng bộ mỗi 30 giây",
+            "en": "Search only reads replicas, and replicas sync every 30 seconds"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Cache kết quả search giữ kết quả cũ trong 60 giây sau mỗi lần ghi mới",
+            "en": "The search result cache keeps old results for 60 seconds after every write"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Document chỉ search được sau lần refresh (mặc định mỗi giây)",
+            "en": "A document becomes searchable only after a refresh (every second by default)"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Elasticsearch là near real-time: document mới nằm trong buffer bộ nhớ và chỉ hiện ra với search sau khi refresh mở segment mới (`index.refresh_interval` mặc định 1 giây). Document không bị mất vì đã được ghi vào translog. Trong test, dùng `?refresh=wait_for` khi ghi hoặc gọi `_refresh` trước khi search; đừng đặt `refresh=true` cho mọi request ở production.",
+        "en": "Elasticsearch is near real-time: a new document sits in an in-memory buffer and only appears in search after a refresh opens a new segment (`index.refresh_interval` defaults to 1 second). The document isn't lost because it is already in the translog. In tests, use `?refresh=wait_for` on the write or call `_refresh` before searching; don't use `refresh=true` on every production request."
+      }
+    },
+    {
+      "id": "elasticsearch.operations.004",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "operations",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "File `bulk.ndjson` đúng định dạng và có ký tự xuống dòng ở cuối, nhưng lệnh sau luôn trả lỗi `The bulk request must be terminated by a newline [\\n]`. Vì sao?",
+        "en": "`bulk.ndjson` is well-formed and ends with a newline, yet this command always fails with `The bulk request must be terminated by a newline [\\n]`. Why?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "# bulk.ndjson:\n# {\"index\":{\"_index\":\"products\",\"_id\":\"1\"}}\n# {\"name\":\"Keyboard\"}\n# {\"index\":{\"_index\":\"products\",\"_id\":\"2\"}}\n# {\"name\":\"Mouse\"}\n\ncurl -s -X POST \"localhost:9200/_bulk\" \\\n  -H 'Content-Type: application/x-ndjson' \\\n  -d @bulk.ndjson"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Content-Type phải là `application/json`, Bulk API không nhận NDJSON",
+            "en": "Content-Type must be `application/json`; the Bulk API rejects NDJSON"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Mỗi action phải nằm cùng một dòng với document của nó",
+            "en": "Each action must sit on the same line as its document"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`-d` xoá ký tự xuống dòng khi đọc file; cần `--data-binary`",
+            "en": "`-d` strips newlines when reading the file; use `--data-binary`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Bulk API bắt buộc dùng `PUT` thay vì `POST`",
+            "en": "The Bulk API requires `PUT` instead of `POST`"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Bulk API dùng NDJSON: mỗi action và document trên một dòng riêng, và body phải kết thúc bằng `\\n`. Khi đọc file bằng `-d @file`, curl bỏ ký tự xuống dòng, nên toàn bộ body dính thành một dòng; tài liệu Elasticsearch nói rõ phải dùng `--data-binary`. Content-Type `application/x-ndjson` là đúng, và `_bulk` nhận cả `POST` lẫn `PUT`.",
+        "en": "The Bulk API uses NDJSON: each action and document on its own line, and the body must end with `\\n`. When reading a file with `-d @file`, curl strips newlines, so the whole body collapses into one line; the Elasticsearch docs explicitly say to use `--data-binary`. The `application/x-ndjson` Content-Type is correct, and `_bulk` accepts both `POST` and `PUT`."
+      }
+    },
+    {
+      "id": "elasticsearch.operations.005",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "operations",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn phải đổi analyzer của index `products` đang phục vụ traffic. Quy trình nào không gây downtime?",
+        "en": "You must change the analyzer of the `products` index while it serves traffic. Which process avoids downtime?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Tạo `products_v2` mapping mới, `_reindex`, rồi đổi alias trong một lệnh `_aliases`",
+            "en": "Create `products_v2` with the new mapping, `_reindex`, then swap the alias in one `_aliases` call"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`PUT products/_mapping` với analyzer mới; dữ liệu cũ tự được phân tích lại",
+            "en": "`PUT products/_mapping` with the new analyzer; old data is re-analyzed automatically"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Xoá `products`, tạo lại cùng tên với mapping mới rồi import lại từ DB",
+            "en": "Delete `products`, recreate it with the new mapping, then re-import from the DB"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Tăng số replica để các bản sao mới được build bằng analyzer mới",
+            "en": "Add replicas so the new copies get built with the new analyzer"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Ứng dụng nên luôn truy vấn qua alias. Tạo index mới, `_reindex` dữ liệu sang, rồi dùng `_aliases` với `remove` + `add` trong cùng một request để chuyển alias một cách atomic; nếu `products` đang là tên index thật, action `remove_index` trong cùng lệnh sẽ thay nó bằng alias. Đừng quên xử lý các bản ghi đến trong lúc reindex (ghi kép hoặc đồng bộ bù). Replica chỉ là bản sao byte của primary nên không đổi analyzer.",
+        "en": "The application should always query through an alias. Create the new index, `_reindex` the data into it, then use `_aliases` with `remove` + `add` in one request to switch atomically; if `products` is currently a concrete index, a `remove_index` action in the same call replaces it with the alias. Remember writes that arrive during the reindex (dual-write or a catch-up sync). Replicas are copies of the primary, so they never change the analyzer."
+      }
+    },
+    {
+      "id": "elasticsearch.operations.006",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "operations",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Dữ liệu gốc nằm trong PostgreSQL, Elasticsearch chỉ dùng để tìm kiếm. Bạn đồng bộ dữ liệu sang Elasticsearch thế nào để không lệch và không mất cập nhật?",
+        "en": "The source data lives in PostgreSQL and Elasticsearch is only for search. How do you sync data into Elasticsearch without drift or lost updates?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Tránh dual-write trong request (DB thành công nhưng ES lỗi sẽ lệch); dùng outbox hoặc CDC (ví dụ Debezium → Kafka → consumer)",
+          "en": "Avoid dual-writes in the request (DB succeeds, ES fails, data drifts); use an outbox or CDC (e.g. Debezium → Kafka → consumer)"
+        },
+        {
+          "vi": "Dùng khoá chính làm `_id` để ghi lại là idempotent, retry an toàn",
+          "en": "Use the primary key as `_id` so rewrites are idempotent and retries safe"
+        },
+        {
+          "vi": "Chống ghi sai thứ tự bằng `version_type: external` với version hoặc `updated_at` từ DB",
+          "en": "Guard against out-of-order writes with `version_type: external` using a version or `updated_at` from the DB"
+        },
+        {
+          "vi": "Có job reindex/backfill toàn bộ (qua alias) và đối soát định kỳ; DB luôn là source of truth",
+          "en": "Keep a full reindex/backfill job (via an alias) and periodic reconciliation; the DB stays the source of truth"
+        }
+      ],
+      "explanation": {
+        "vi": "Ghi DB rồi ghi ES ngay trong request trông đơn giản nhưng sẽ lệch khi một trong hai lỗi hoặc khi hai request ghi đè nhau sai thứ tự. Outbox/CDC biến thay đổi trong DB thành luồng sự kiện có thể retry; `_id` cố định cùng external versioning khiến việc xử lý lại hay xử lý trễ đều an toàn. Ứng viên tốt cũng chuẩn bị đường reindex toàn bộ khi đổi mapping hoặc khi phát hiện lệch.",
+        "en": "Writing to the DB and then to ES inside the request looks simple but drifts whenever either write fails or two requests land out of order. An outbox/CDC turns DB changes into a retryable event stream; a fixed `_id` plus external versioning makes replays and late events safe. A good candidate also keeps a full-reindex path for mapping changes or detected drift."
+      }
+    },
+    {
+      "id": "elasticsearch.operations.007",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "operations",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn lưu log ứng dụng khoảng 200 GB dữ liệu primary mỗi ngày, giữ 30 ngày, có 1 replica. Thiết kế index, số shard và vòng đời dữ liệu thế nào?",
+        "en": "You store about 200 GB of primary log data per day, keep it for 30 days, with 1 replica. How do you design the indices, shard counts and data lifecycle?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Dùng data stream + ILM: rollover theo `max_primary_shard_size` (khoảng 50 GB) hoặc `max_age`, xoá index sau 30 ngày thay vì `_delete_by_query`",
+          "en": "Use a data stream + ILM: roll over on `max_primary_shard_size` (around 50 GB) or `max_age`, and delete indices after 30 days instead of `_delete_by_query`"
+        },
+        {
+          "vi": "Ước lượng: 200 GB × 30 ngày = 6 TB primary, thêm 1 replica là 12 TB, cộng dư địa cho disk watermark",
+          "en": "Estimate: 200 GB × 30 days = 6 TB of primaries, 12 TB with 1 replica, plus headroom for disk watermarks"
+        },
+        {
+          "vi": "Giữ shard khoảng 10–50 GB: cỡ 4–5 primary shard mỗi ngày; tránh oversharding vì mỗi shard tốn heap và cluster state",
+          "en": "Keep shards around 10–50 GB: roughly 4–5 primary shards per day; avoid oversharding, as every shard costs heap and cluster state"
+        },
+        {
+          "vi": "Kiến trúc hot/warm (hoặc cold/frozen) để dữ liệu cũ nằm trên node rẻ hơn; replica cho HA và đọc song song",
+          "en": "A hot/warm (or cold/frozen) architecture keeps old data on cheaper nodes; replicas provide HA and parallel reads"
+        }
+      ],
+      "explanation": {
+        "vi": "Log là dữ liệu chuỗi thời gian chỉ thêm mới, nên data stream với ILM là mô hình chuẩn: rollover giữ shard trong khoảng kích thước khuyến nghị (10–50 GB), còn xoá cả index cũ rẻ hơn nhiều so với xoá từng document. Con số 6 TB primary (12 TB kèm replica) quyết định số node và loại đĩa. Ứng viên middle cũng biết rằng quá nhiều shard nhỏ là lỗi vận hành phổ biến hơn shard lớn.",
+        "en": "Logs are append-only time-series data, so a data stream with ILM is the standard model: rollover keeps shards within the recommended size (10–50 GB), and dropping whole old indices is far cheaper than deleting documents one by one. The 6 TB of primaries (12 TB with replicas) drives the node count and disk type. A middle-level candidate also knows that too many small shards is a more common operational mistake than large ones."
+      }
+    }
+  ]
+}

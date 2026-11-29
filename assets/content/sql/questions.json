@@ -4792,6 +4792,890 @@
         "vi": "Trong hệ phân tán, chờ mọi bản sao xác nhận trước khi trả lời làm hệ chậm và dễ ngừng phục vụ khi mạng lỗi, nên nhiều hệ thống chấp nhận nhất quán cuối cùng. Người dùng có thể thấy số lượt thích chậm cập nhật vài giây mà không gây hại. Với dữ liệu quan trọng như tiền, hãy dùng strong consistency (transaction trên primary) thay vì eventual consistency.",
         "en": "In a distributed system, waiting for every replica to acknowledge before replying makes it slow and prone to downtime on network faults, so many systems accept eventual consistency. Users seeing a like count lag by a few seconds is harmless. For critical data such as money, use strong consistency (transactions on the primary) instead."
       }
+    },
+    {
+      "id": "sql.indexes.015",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "indexes",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bảng `access_logs` chỉ ghi thêm (append-only), 2 TB, cột `created_at` tăng dần theo thứ tự ghi. Truy vấn chủ yếu lọc theo khoảng thời gian vài giờ. B-tree trên `created_at` đã lên tới 60 GB. Lựa chọn nào hợp lý nhất trên PostgreSQL?",
+        "en": "Table `access_logs` is append-only, 2 TB, and `created_at` increases in insertion order. Queries mostly filter on a time range of a few hours. The B-tree on `created_at` has grown to 60 GB. What is the most sensible option on PostgreSQL?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Hash index trên `created_at`, vì hash nhỏ hơn B-tree và tra cứu O(1)",
+            "en": "A hash index on `created_at`, since hash indexes are smaller than B-trees and look up in O(1)"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "GIN index trên `created_at`, vì GIN được thiết kế để nén tốt trên bảng rất lớn",
+            "en": "A GIN index on `created_at`, since GIN is designed to compress well on very large tables"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "BRIN index trên `created_at`: chỉ lưu min/max mỗi dải block nên rất nhỏ",
+            "en": "A BRIN index on `created_at`: it keeps min/max per block range, so it is tiny"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Bỏ index, vì với bảng 2 TB thì quét toàn bảng song song luôn nhanh hơn dùng index",
+            "en": "Drop the index, since for a 2 TB table a parallel full scan is always faster than an index"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "BRIN (Block Range INdex) chỉ ghi giá trị nhỏ nhất/lớn nhất của mỗi dải block, nên với dữ liệu có tương quan vật lý mạnh như log ghi theo thời gian, index chỉ vài MB mà vẫn bỏ qua hầu hết block không khớp. Hash index chỉ phục vụ phép `=` nên không dùng được cho truy vấn theo khoảng, còn GIN dành cho giá trị nhiều phần tử như mảng, `JSONB`, full-text. Đánh đổi của BRIN: kém chính xác hơn B-tree (phải đọc lại cả dải block) và mất tác dụng nếu dữ liệu bị cập nhật hoặc chèn lộn xộn.",
+        "en": "BRIN (Block Range INdex) only records the min/max value of each block range, so for data with strong physical correlation such as time-ordered logs the index is a few MB yet still skips most non-matching blocks. A hash index only serves `=`, so it cannot handle range queries, and GIN targets multi-element values such as arrays, `JSONB` and full-text. BRIN's trade-off: it is less precise than a B-tree (whole block ranges are re-checked) and loses its value if rows are updated or inserted out of order."
+      }
+    },
+    {
+      "id": "sql.transactions.015",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "transactions",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bảng `jobs` làm hàng đợi; 8 worker cùng chạy `SELECT id FROM jobs WHERE status = 'pending' ORDER BY id LIMIT 1 FOR UPDATE` rồi cập nhật `status`. Worker thường xếp hàng chờ nhau và throughput rất thấp. Cách sửa phù hợp nhất trên PostgreSQL/MySQL 8?",
+        "en": "Table `jobs` is used as a queue; 8 workers all run `SELECT id FROM jobs WHERE status = 'pending' ORDER BY id LIMIT 1 FOR UPDATE` and then update `status`. Workers keep queuing behind each other and throughput is very low. What is the most suitable fix on PostgreSQL/MySQL 8?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thêm `SKIP LOCKED` để mỗi worker bỏ qua các dòng đang bị khóa và lấy job kế tiếp",
+            "en": "Add `SKIP LOCKED` so each worker skips rows that are locked and takes the next job"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Bỏ `FOR UPDATE` để các worker không chờ khóa nữa",
+            "en": "Remove `FOR UPDATE` so workers no longer wait for locks"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chuyển transaction sang `READ UNCOMMITTED` để đọc được job vừa bị worker khác lấy",
+            "en": "Switch the transaction to `READ UNCOMMITTED` so workers can read jobs just taken by others"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Dùng `LOCK TABLE jobs` ở đầu mỗi transaction để tránh deadlock giữa các worker",
+            "en": "Use `LOCK TABLE jobs` at the start of each transaction to avoid deadlocks between workers"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Cả 8 worker cùng nhắm vào dòng `pending` đầu tiên, nên 7 worker phải chờ khóa của worker đầu rồi mới đi tiếp, biến hàng đợi thành tuần tự. `FOR UPDATE SKIP LOCKED` bỏ qua các dòng đang bị khóa và lấy ngay dòng kế tiếp, nên các worker nhận job khác nhau song song. Bỏ `FOR UPDATE` thì hai worker có thể xử lý trùng một job, còn `LOCK TABLE` chỉ làm mọi thứ tuần tự hơn. Nên có index phù hợp (ví dụ partial index theo `status = 'pending'`) để việc tìm job không quét cả bảng.",
+        "en": "All 8 workers target the first `pending` row, so 7 of them wait for the first worker's lock before moving on, which turns the queue into a serial one. `FOR UPDATE SKIP LOCKED` skips rows that are already locked and immediately takes the next one, so workers grab different jobs in parallel. Removing `FOR UPDATE` lets two workers process the same job, and `LOCK TABLE` only serialises everything further. Add a suitable index (e.g. a partial index on `status = 'pending'`) so finding a job does not scan the whole table."
+      }
+    },
+    {
+      "id": "sql.aggregation.016",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "aggregation",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Cột `running` trả về những giá trị nào, theo thứ tự dòng?",
+        "en": "What values does the `running` column return, in row order?"
+      },
+      "code": {
+        "language": "sql",
+        "source": "CREATE TABLE sales (day INT, amount INT);\nINSERT INTO sales VALUES (1, 10), (2, 20), (2, 5), (3, 30);\n\nSELECT day, amount,\n       SUM(amount) OVER (ORDER BY day) AS running\nFROM sales\nORDER BY day, amount;"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "10, 15, 35, 65",
+            "en": "10, 15, 35, 65"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "10, 30, 35, 65",
+            "en": "10, 30, 35, 65"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Lỗi, vì `ORDER BY day` trong `OVER` có giá trị trùng nên kết quả không xác định",
+            "en": "An error, because `ORDER BY day` inside `OVER` has duplicates, so the result is undefined"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "10, 35, 35, 65",
+            "en": "10, 35, 35, 65"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Khi có `ORDER BY` mà không ghi frame, mặc định là `RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`, tức là gộp cả các dòng ngang hàng (peer) có cùng `day`. Hai dòng `day = 2` vì thế cùng nhận 10 + 5 + 20 = 35 chứ không tăng dần từng dòng. Muốn tổng lũy kế theo từng dòng thì ghi rõ `ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW` và thêm khóa phụ vào `ORDER BY` (ví dụ `day, id`) để thứ tự xác định.",
+        "en": "With `ORDER BY` and no explicit frame, the default is `RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`, which includes all peer rows with the same `day`. Both `day = 2` rows therefore get 10 + 5 + 20 = 35 instead of increasing row by row. For a per-row running total, write `ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW` and add a tie-breaker to `ORDER BY` (e.g. `day, id`) so the order is deterministic."
+      }
+    },
+    {
+      "id": "sql.design.014",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "design",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn chọn kiểu khóa chính cho bảng `orders` sẽ có hàng trăm triệu dòng: `BIGINT` tự tăng, UUID v4 hay UUID v7/ULID? Phân tích các đánh đổi.",
+        "en": "You are choosing the primary key type for an `orders` table that will reach hundreds of millions of rows: auto-increment `BIGINT`, UUID v4 or UUID v7/ULID? Analyse the trade-offs."
+      },
+      "keyPoints": [
+        {
+          "vi": "`BIGINT` tự tăng nhỏ (8 byte), chèn tuần tự vào cuối B-tree nên nhanh và index gọn",
+          "en": "Auto-increment `BIGINT` is small (8 bytes) and inserts sequentially at the end of the B-tree, so it is fast and compact"
+        },
+        {
+          "vi": "UUID v4 ngẫu nhiên: chèn rải khắp B-tree gây page split, cache kém, index phình; đặc biệt tệ với clustered index của InnoDB",
+          "en": "Random UUID v4: inserts scatter across the B-tree, causing page splits, poor caching and index bloat; especially bad with InnoDB's clustered index"
+        },
+        {
+          "vi": "UUID v7/ULID có tiền tố thời gian nên gần tuần tự, vẫn sinh được ở client hoặc nhiều service mà không cần hỏi DB",
+          "en": "UUID v7/ULID have a time prefix, so they are nearly sequential and can still be generated by clients or many services without asking the DB"
+        },
+        {
+          "vi": "ID tuần tự lộ thông tin (số đơn mỗi ngày) và dễ đoán (IDOR) nếu đưa ra URL; có thể giữ `BIGINT` nội bộ và một mã công khai riêng",
+          "en": "Sequential IDs leak information (orders per day) and are guessable (IDOR) when exposed in URLs; you can keep an internal `BIGINT` plus a separate public ID"
+        },
+        {
+          "vi": "Cân nhắc nhu cầu merge dữ liệu, sharding, sinh ID offline và lưu UUID bằng kiểu nhị phân/`uuid` chứ không phải chuỗi 36 ký tự",
+          "en": "Weigh needs such as merging data, sharding and offline ID generation, and store UUIDs as binary/`uuid`, not 36-character strings"
+        }
+      ],
+      "explanation": {
+        "vi": "Không có lựa chọn đúng tuyệt đối: `BIGINT` tối ưu cho hiệu năng ghi và kích thước index, còn UUID tiện khi nhiều nơi cùng sinh ID hoặc cần gộp dữ liệu từ nhiều database. Điểm hay bị bỏ qua là UUID v4 ngẫu nhiên làm mỗi lần chèn rơi vào một trang index bất kỳ, gây page split và đẩy trang nóng ra khỏi bộ nhớ đệm. UUID v7/ULID khắc phục phần lớn nhờ sắp xếp theo thời gian, đổi lại lộ thời điểm tạo. Nhà tuyển dụng muốn nghe bạn gắn lựa chọn với yêu cầu cụ thể như bảo mật URL, sharding hay sinh ID ở client.",
+        "en": "There is no universally right choice: `BIGINT` is best for write performance and index size, while UUIDs help when many places generate IDs or data from several databases must be merged. The often-missed point is that random UUID v4 makes each insert land on an arbitrary index page, causing page splits and pushing hot pages out of the buffer cache. UUID v7/ULID fix most of this by being time-ordered, at the cost of revealing the creation time. Interviewers want you to tie the choice to concrete requirements such as URL security, sharding or client-side ID generation."
+      }
+    },
+    {
+      "id": "sql.transactions.016",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "transactions",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Quy định: mỗi ca luôn phải có ít nhất 1 bác sĩ trực. Hai bác sĩ cùng lúc xin nghỉ; mỗi transaction đếm thấy còn 2 người trực rồi cập nhật dòng của chính mình, kết quả ca không còn ai. Hiện tượng này là gì, vì sao `REPEATABLE READ` (snapshot isolation) không chặn được, và bạn xử lý thế nào?",
+        "en": "Rule: every shift must always have at least 1 doctor on call. Two doctors request leave at the same time; each transaction counts 2 doctors on call and then updates its own row, leaving the shift with nobody. What is this anomaly, why does `REPEATABLE READ` (snapshot isolation) not stop it, and how do you handle it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Đây là write skew: hai transaction đọc cùng một tập dữ liệu, rồi mỗi bên ghi vào một dòng khác nhau dựa trên điều kiện đã đọc",
+          "en": "This is write skew: two transactions read the same data set, then each writes a different row based on the condition it read"
+        },
+        {
+          "vi": "Snapshot isolation chỉ phát hiện xung đột khi hai bên ghi cùng một dòng; ở đây không có dòng nào bị ghi trùng nên cả hai đều commit",
+          "en": "Snapshot isolation only detects conflicts when both write the same row; here no row is written twice, so both commit"
+        },
+        {
+          "vi": "Dùng `SERIALIZABLE` (PostgreSQL dùng SSI) và retry khi gặp lỗi serialization",
+          "en": "Use `SERIALIZABLE` (PostgreSQL implements SSI) and retry on serialization failures"
+        },
+        {
+          "vi": "Hoặc khóa tường minh các dòng đã đọc bằng `SELECT ... FOR UPDATE`, hoặc materialize conflict (khóa một dòng đại diện cho ca trực)",
+          "en": "Or explicitly lock the rows you read with `SELECT ... FOR UPDATE`, or materialise the conflict (lock a row representing the shift)"
+        },
+        {
+          "vi": "Biết ràng buộc kiểu này không diễn đạt được bằng `CHECK`/`UNIQUE` thông thường nên phải giải ở tầng transaction",
+          "en": "Knows this kind of rule cannot be expressed with plain `CHECK`/`UNIQUE`, so it must be solved at the transaction level"
+        }
+      ],
+      "explanation": {
+        "vi": "Write skew là dị thường kinh điển của snapshot isolation: mỗi transaction thấy một snapshot nhất quán, kiểm tra điều kiện đúng, nhưng tổ hợp hai lần ghi lại vi phạm điều kiện. Vì hai bên cập nhật hai dòng khác nhau, cơ chế \"first updater wins\" của `REPEATABLE READ` không có gì để phát hiện. `SERIALIZABLE` trong PostgreSQL theo dõi phụ thuộc đọc-ghi và hủy một transaction, nên ứng dụng bắt buộc phải có vòng retry. Nếu không muốn nâng isolation, khóa tường minh các dòng điều kiện bằng `FOR UPDATE` cũng chặn được trường hợp này.",
+        "en": "Write skew is the classic snapshot isolation anomaly: each transaction sees a consistent snapshot and checks the condition correctly, yet the combination of both writes violates it. Because the two sides update different rows, the \"first updater wins\" mechanism of `REPEATABLE READ` has nothing to detect. PostgreSQL's `SERIALIZABLE` tracks read-write dependencies and aborts one transaction, so the application must have a retry loop. If you do not want to raise the isolation level, explicitly locking the condition rows with `FOR UPDATE` also prevents this case."
+      }
+    },
+    {
+      "id": "sql.joins.015",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "joins",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Truy vấn trả về những dòng nào (name, id)?",
+        "en": "Which rows (name, id) does the query return?"
+      },
+      "code": {
+        "language": "sql",
+        "source": "CREATE TABLE customers (id INT, name TEXT);\nCREATE TABLE orders (id INT, customer_id INT);\nINSERT INTO customers VALUES (1, 'An'), (2, 'Binh');\nINSERT INTO orders VALUES (10, 1), (11, 2);\n\nSELECT c.name, o.id\nFROM customers c\nLEFT JOIN orders o\n  ON o.customer_id = c.id AND c.name = 'An'\nORDER BY c.id;"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chỉ (An, 10), vì điều kiện trong `ON` loại Binh",
+            "en": "Only (An, 10), because the `ON` condition removes Binh"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "(An, 10), (Binh, NULL)",
+            "en": "(An, 10), (Binh, NULL)"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "(An, 10), (Binh, 11)",
+            "en": "(An, 10), (Binh, 11)"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "(An, 10), (An, 11), (Binh, NULL)",
+            "en": "(An, 10), (An, 11), (Binh, NULL)"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Với `LEFT JOIN`, điều kiện trong `ON` chỉ quyết định dòng bên phải nào được ghép, không bao giờ loại dòng của bảng bên trái. Binh không thỏa `c.name = 'An'` nên không ghép được đơn nào, nhưng vẫn xuất hiện với `id` là NULL. Muốn lọc khách hàng thì điều kiện trên bảng trái phải đặt ở `WHERE`; đặt nhầm vào `ON` là lỗi hay gặp khi viết báo cáo.",
+        "en": "With a `LEFT JOIN`, a condition in `ON` only decides which right-hand rows get matched; it never removes left-table rows. Binh fails `c.name = 'An'`, so no order matches, but Binh still appears with a NULL `id`. To filter customers, put the left-table condition in `WHERE`; putting it in `ON` by mistake is a common reporting bug."
+      }
+    },
+    {
+      "id": "sql.subqueries.014",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "subqueries",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Truy vấn đệ quy dưới đây trả về những dòng nào (name:depth), theo thứ tự?",
+        "en": "Which rows (name:depth) does this recursive query return, in order?"
+      },
+      "code": {
+        "language": "sql",
+        "source": "CREATE TABLE categories (id INT, parent_id INT, name TEXT);\nINSERT INTO categories VALUES\n  (1, NULL, 'Root'), (2, 1, 'Phones'), (3, 2, 'Android'),\n  (4, 2, 'iPhone'), (5, 1, 'Laptops'), (6, 3, 'Samsung');\n\nWITH RECURSIVE tree AS (\n  SELECT id, name, 0 AS depth FROM categories WHERE id = 2\n  UNION ALL\n  SELECT c.id, c.name, t.depth + 1\n  FROM categories c\n  JOIN tree t ON c.parent_id = t.id\n)\nSELECT name, depth FROM tree ORDER BY depth, name;"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Phones:0, Android:1, iPhone:1, Samsung:2",
+            "en": "Phones:0, Android:1, iPhone:1, Samsung:2"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Phones:0, Android:1, iPhone:1",
+            "en": "Phones:0, Android:1, iPhone:1"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Android:1, iPhone:1, Samsung:2",
+            "en": "Android:1, iPhone:1, Samsung:2"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Root:0, Phones:1, Laptops:1, Android:2, iPhone:2, Samsung:3",
+            "en": "Root:0, Phones:1, Laptops:1, Android:2, iPhone:2, Samsung:3"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Phần anchor lấy chính nút `Phones` với `depth = 0`, rồi phần đệ quy lặp lại việc tìm con của các dòng vừa sinh cho tới khi không còn dòng mới. Vòng 1 ra `Android` và `iPhone`, vòng 2 ra `Samsung` (con của `Android`), nên lấy được mọi cấp chứ không chỉ con trực tiếp. Với dữ liệu thật nên đề phòng chu trình (ví dụ giới hạn `depth` hoặc dùng `CYCLE` trên PostgreSQL 14+) để truy vấn không chạy vô hạn.",
+        "en": "The anchor part takes the `Phones` node itself with `depth = 0`, then the recursive part keeps finding children of the rows just produced until no new rows appear. Round 1 yields `Android` and `iPhone`, round 2 yields `Samsung` (a child of `Android`), so every level is returned, not just direct children. With real data, guard against cycles (e.g. cap `depth` or use `CYCLE` on PostgreSQL 14+) so the query cannot run forever."
+      }
+    },
+    {
+      "id": "sql.nosql.014",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "nosql",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Service đơn hàng ghi vào PostgreSQL rồi publish sự kiện lên Kafka để cập nhật Elasticsearch và cache. Thỉnh thoảng DB đã commit nhưng sự kiện bị mất (hoặc ngược lại). Bạn thiết kế lại thế nào?",
+        "en": "The order service writes to PostgreSQL and then publishes an event to Kafka to update Elasticsearch and the cache. Occasionally the DB commits but the event is lost (or vice versa). How do you redesign it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Nhận diện vấn đề dual write: hai hệ thống không cùng transaction nên không thể vừa ghi DB vừa publish một cách nguyên tử",
+          "en": "Recognise the dual-write problem: the two systems share no transaction, so writing the DB and publishing cannot be atomic"
+        },
+        {
+          "vi": "Transactional outbox: ghi dòng sự kiện vào bảng `outbox` trong cùng transaction với dữ liệu nghiệp vụ",
+          "en": "Transactional outbox: write the event row into an `outbox` table in the same transaction as the business data"
+        },
+        {
+          "vi": "Một relay đọc outbox (polling hoặc CDC như Debezium đọc WAL/binlog) rồi publish, chấp nhận at-least-once",
+          "en": "A relay reads the outbox (polling or CDC such as Debezium reading the WAL/binlog) and publishes, accepting at-least-once delivery"
+        },
+        {
+          "vi": "Consumer phải idempotent (khóa sự kiện, version/sequence) để chịu được trùng lặp và sai thứ tự",
+          "en": "Consumers must be idempotent (event keys, version/sequence numbers) to tolerate duplicates and reordering"
+        },
+        {
+          "vi": "Có cơ chế rebuild/reconcile index từ DB và giám sát độ trễ của pipeline",
+          "en": "Provide a way to rebuild/reconcile the index from the DB and monitor pipeline lag"
+        }
+      ],
+      "explanation": {
+        "vi": "Ghi DB rồi gọi Kafka luôn có khe hở: process chết giữa hai bước thì một bên có, một bên không, và retry ngây thơ dễ gây trùng. Outbox biến việc phát sự kiện thành một phần của transaction DB, còn việc đẩy ra ngoài được làm bất đồng bộ và có thể thử lại an toàn. CDC đọc log của database nên không cần sửa code ghi, nhưng tăng độ phức tạp vận hành. Ứng viên senior cần nói rõ mô hình giao hàng là at-least-once nên phía nhận phải idempotent, và DB vẫn là nguồn sự thật để dựng lại dữ liệu dẫn xuất.",
+        "en": "Writing the DB and then calling Kafka always leaves a gap: if the process dies between the steps, one side has the change and the other does not, and naive retries cause duplicates. The outbox makes emitting the event part of the DB transaction, while pushing it out happens asynchronously and can be retried safely. CDC reads the database log so the write path needs no changes, but it adds operational complexity. A senior candidate should state that delivery is at-least-once, so receivers must be idempotent, and that the DB stays the source of truth for rebuilding derived data."
+      }
+    },
+    {
+      "id": "sql.subqueries.015",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "subqueries",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Sau khi nâng PostgreSQL 11 lên 15, một truy vấn `WITH recent AS (SELECT ... FROM events WHERE ...) SELECT ... FROM recent JOIN users ...` thay đổi hẳn kế hoạch thực thi. Giải thích nào đúng?",
+        "en": "After upgrading PostgreSQL 11 to 15, a query `WITH recent AS (SELECT ... FROM events WHERE ...) SELECT ... FROM recent JOIN users ...` gets a completely different execution plan. Which explanation is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Từ bản 12, CTE luôn được lưu thành bảng tạm trên đĩa nên mọi truy vấn có CTE đều chậm hơn",
+            "en": "Since version 12, CTEs are always spilled to a temporary table on disk, so every CTE query is slower"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Từ bản 12, PostgreSQL không còn hỗ trợ CTE không đệ quy và tự đổi chúng thành view",
+            "en": "Since version 12, PostgreSQL no longer supports non-recursive CTEs and turns them into views"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "CTE chỉ được dùng index khi khai báo `WITH RECURSIVE`, nên kế hoạch đổi do mất index",
+            "en": "A CTE can only use indexes when declared `WITH RECURSIVE`, so the plan changed because indexes were lost"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Từ bản 12, CTE không đệ quy, không có side effect và chỉ được tham chiếu một lần sẽ được inline vào truy vấn chính; có thể ép hành vi cũ bằng `AS MATERIALIZED`",
+            "en": "Since version 12, a non-recursive, side-effect-free CTE referenced once is inlined into the main query; you can force the old behaviour with `AS MATERIALIZED`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Trước PostgreSQL 12, mọi CTE là \"optimization fence\": được tính riêng và materialize, planner không đẩy điều kiện từ ngoài vào trong được. Từ bản 12, CTE đủ điều kiện được inline như subquery thường, nên điều kiện và join có thể được tối ưu xuyên qua nó, thường nhanh hơn nhưng đôi khi tệ hơn với truy vấn từng dựa vào hàng rào này. `WITH x AS MATERIALIZED (...)` khôi phục hành vi cũ, còn `NOT MATERIALIZED` ép inline ngay cả khi CTE được tham chiếu nhiều lần. Bài học khi nâng cấp: chạy lại `EXPLAIN ANALYZE` cho các truy vấn quan trọng thay vì giả định kế hoạch giữ nguyên.",
+        "en": "Before PostgreSQL 12, every CTE was an \"optimisation fence\": computed separately and materialised, so the planner could not push outer conditions inside. Since 12, eligible CTEs are inlined like ordinary subqueries, so conditions and joins can be optimised through them, which is usually faster but occasionally worse for queries that relied on the fence. `WITH x AS MATERIALIZED (...)` restores the old behaviour, while `NOT MATERIALIZED` forces inlining even when the CTE is referenced several times. The upgrade lesson: re-run `EXPLAIN ANALYZE` on critical queries instead of assuming plans stay the same."
+      }
+    },
+    {
+      "id": "sql.nosql.015",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "nosql",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một cluster kiểu Cassandra/Dynamo lưu mỗi bản ghi trên N = 3 replica. Cấu hình nào đảm bảo mỗi lần đọc luôn chạm ít nhất một replica đã có bản ghi mới nhất (khi không có lỗi node)?",
+        "en": "A Cassandra/Dynamo-style cluster stores each record on N = 3 replicas. Which configuration guarantees every read touches at least one replica holding the latest write (when no nodes fail)?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "W = 1, R = 1, vì mọi replica cuối cùng cũng đồng bộ với nhau",
+            "en": "W = 1, R = 1, since all replicas eventually sync with each other"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "W = 1, R = 2, vì đọc từ hai replica là đủ để so sánh",
+            "en": "W = 1, R = 2, since reading from two replicas is enough to compare"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "W = 2, R = 2, vì R + W > N nên hai tập luôn giao nhau",
+            "en": "W = 2, R = 2, because R + W > N makes the sets overlap"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "W = 3, R = 3 là cấu hình duy nhất, vì mọi cấu hình khác đều chỉ là eventual consistency",
+            "en": "W = 3, R = 3 is the only option, since every other configuration is merely eventual consistency"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Điều kiện quorum là R + W > N: khi đó bất kỳ tập R replica nào được đọc cũng giao với tập W replica đã xác nhận ghi, nên luôn có ít nhất một bản mới nhất để chọn theo timestamp/version. W = 2, R = 2 với N = 3 thỏa điều kiện và vẫn chịu được một node chết, trong khi W = 3, R = 3 cũng đúng nhưng mất khả năng chịu lỗi. W = 1, R = 2 cho tổng bằng 3 = N nên vẫn có thể đọc trúng hai replica chưa nhận bản ghi. Cần nhớ quorum không tự biến hệ thống thành linearizable hoàn toàn khi có sloppy quorum, ghi lỗi một phần hay lệch đồng hồ.",
+        "en": "The quorum condition is R + W > N: any set of R replicas you read then overlaps the W replicas that acknowledged the write, so at least one copy is the latest and can be picked by timestamp/version. W = 2, R = 2 with N = 3 satisfies it and still tolerates one dead node, whereas W = 3, R = 3 is also correct but loses fault tolerance. W = 1, R = 2 sums to 3 = N, so a read can still hit two replicas that missed the write. Remember quorums alone do not make the system fully linearisable when sloppy quorums, partial write failures or clock skew are involved."
+      }
+    },
+    {
+      "id": "sql.aggregation.017",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "aggregation",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Dashboard cần hiển thị số người dùng hoạt động duy nhất (DAU/MAU) theo ngày, theo quốc gia, trên bảng `events` 5 tỷ dòng. `COUNT(DISTINCT user_id)` chạy hàng phút. Bạn thiết kế thế nào?",
+        "en": "A dashboard must show unique active users (DAU/MAU) per day and per country over an `events` table with 5 billion rows. `COUNT(DISTINCT user_id)` takes minutes. How do you design it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Tiền tổng hợp (rollup) theo ngày/chiều vào bảng tóm tắt, cập nhật theo lô hoặc incremental thay vì tính lại từ dữ liệu thô",
+          "en": "Pre-aggregate (roll up) by day/dimension into summary tables, updated in batches or incrementally instead of recomputing from raw data"
+        },
+        {
+          "vi": "Nhận ra distinct count không cộng dồn được: DAU của 30 ngày cộng lại không ra MAU",
+          "en": "Recognise distinct counts are not additive: summing 30 days of DAU does not give MAU"
+        },
+        {
+          "vi": "Dùng sketch xấp xỉ như HyperLogLog (lưu sketch mỗi ngày, merge để ra MAU) với sai số khoảng 1–2% nếu nghiệp vụ chấp nhận",
+          "en": "Use approximate sketches such as HyperLogLog (store a sketch per day, merge them for MAU) with about 1–2% error if the business accepts it"
+        },
+        {
+          "vi": "Đưa phân tích sang kho dữ liệu dạng cột (ClickHouse, BigQuery...) hoặc read replica thay vì chạy trên DB giao dịch",
+          "en": "Move analytics to a columnar warehouse (ClickHouse, BigQuery, ...) or a replica instead of running it on the OLTP database"
+        },
+        {
+          "vi": "Partition `events` theo thời gian và xác định rõ độ tươi dữ liệu (freshness) cùng cách xử lý dữ liệu đến muộn",
+          "en": "Partition `events` by time and define the data freshness and how late-arriving events are handled"
+        }
+      ],
+      "explanation": {
+        "vi": "Câu này kiểm tra bạn có tách OLTP khỏi OLAP và hiểu bản chất của phép đếm duy nhất hay không. Tổng `SUM` có thể rollup rồi cộng tiếp, nhưng `COUNT(DISTINCT)` thì không, nên hoặc phải lưu tập/sketch theo từng ô, hoặc chấp nhận tính lại. HyperLogLog cho phép lưu vài KB mỗi ngày và merge các ngày để ra MAU với sai số nhỏ, phù hợp dashboard nhưng không phù hợp số liệu tính tiền. Một câu trả lời tốt nêu rõ đánh đổi giữa độ chính xác, độ tươi và chi phí hạ tầng.",
+        "en": "This checks whether you separate OLTP from OLAP and understand the nature of distinct counting. A `SUM` can be rolled up and added further, but `COUNT(DISTINCT)` cannot, so you either store sets/sketches per cell or accept recomputation. HyperLogLog stores a few KB per day and merges days into MAU with a small error, which suits dashboards but not billing numbers. A good answer spells out the trade-off between accuracy, freshness and infrastructure cost."
+      }
+    },
+    {
+      "id": "sql.design.015",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "design",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn xây một SaaS B2B với vài nghìn khách hàng doanh nghiệp (tenant), vài khách rất lớn. So sánh các mô hình lưu dữ liệu multi-tenant và cách bạn chọn.",
+        "en": "You are building a B2B SaaS with a few thousand business customers (tenants), a few of them very large. Compare multi-tenant data models and explain how you would choose."
+      },
+      "keyPoints": [
+        {
+          "vi": "Bảng chung có cột `tenant_id`: rẻ, dễ vận hành và migrate, nhưng rủi ro lộ dữ liệu nếu quên lọc và có \"noisy neighbor\"",
+          "en": "Shared tables with a `tenant_id` column: cheap, easy to operate and migrate, but risks leaking data if a filter is forgotten and suffers noisy neighbours"
+        },
+        {
+          "vi": "Schema riêng cho mỗi tenant: cách ly tốt hơn nhưng migration và số lượng object tăng theo số tenant",
+          "en": "A schema per tenant: better isolation, but migrations and object counts grow with the number of tenants"
+        },
+        {
+          "vi": "Database riêng cho mỗi tenant: cách ly và tùy biến tối đa, chi phí và vận hành cao; hợp với khách lớn hoặc yêu cầu pháp lý",
+          "en": "A database per tenant: maximum isolation and customisation, but high cost and ops effort; suits large customers or regulatory needs"
+        },
+        {
+          "vi": "Bảo vệ ở tầng DB như Row-Level Security trên PostgreSQL, đưa `tenant_id` vào khóa chính/index để dễ shard theo tenant",
+          "en": "Enforce at the DB level with Row-Level Security on PostgreSQL, and put `tenant_id` in primary keys/indexes so you can shard by tenant"
+        },
+        {
+          "vi": "Thường dùng mô hình lai: đa số tenant dùng chung, tenant lớn được tách ra; tính tới backup/restore và xóa dữ liệu theo từng tenant",
+          "en": "A hybrid is common: most tenants share, large ones are split out; plan per-tenant backup/restore and data deletion"
+        }
+      ],
+      "explanation": {
+        "vi": "Không có mô hình nào thắng tuyệt đối; lựa chọn phụ thuộc số tenant, mức chênh lệch kích thước, yêu cầu cách ly và năng lực vận hành của team. Bảng chung mở rộng tốt nhất với hàng nghìn tenant nhỏ, nhưng một câu query thiếu `WHERE tenant_id = ?` là sự cố bảo mật, nên nên có RLS hoặc lớp truy cập dữ liệu bắt buộc. Database riêng cho mỗi tenant đơn giản hóa việc xóa, khôi phục và đặt dữ liệu theo vùng, đổi lại chi phí và thời gian migrate tăng tuyến tính. Thiết kế `tenant_id` xuất hiện trong mọi khóa ngay từ đầu giúp sau này chuyển tenant giữa các shard dễ hơn nhiều.",
+        "en": "No model wins outright; the choice depends on tenant count, size skew, isolation requirements and the team's operational capacity. Shared tables scale best for thousands of small tenants, but one query missing `WHERE tenant_id = ?` is a security incident, so add RLS or a mandatory data-access layer. A database per tenant simplifies deletion, restore and data residency, at the cost of spend and migration time growing linearly. Designing `tenant_id` into every key from day one makes moving tenants between shards much easier later."
+      }
+    },
+    {
+      "id": "sql.design.016",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "design",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Hệ thống deploy kiểu rolling (bản cũ và bản mới chạy song song vài phút). Migration dưới đây chạy trước khi deploy app v2.8. Vấn đề là gì?",
+        "en": "The system uses rolling deploys (old and new versions run side by side for a few minutes). The migration below runs before app v2.8 is deployed. What is the problem?"
+      },
+      "code": {
+        "language": "sql",
+        "source": "-- migration 042: run before deploying app v2.8\nALTER TABLE users RENAME COLUMN fullname TO full_name;\n\n-- query still used by app v2.7 during the rollout\nSELECT id, fullname FROM users WHERE id = $1;"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`RENAME COLUMN` sao chép toàn bộ dữ liệu sang cột mới nên khóa bảng `users` hàng giờ",
+            "en": "`RENAME COLUMN` copies all the data into a new column, so it locks `users` for hours"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Các instance v2.7 còn chạy sẽ lỗi ngay vì cột `fullname` không còn; cần làm theo expand/contract (thêm cột mới, ghi cả hai, chuyển đọc, rồi mới xóa cột cũ)",
+            "en": "Running v2.7 instances fail immediately because `fullname` no longer exists; use expand/contract (add the new column, write both, switch reads, drop the old one last)"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thiếu `IF EXISTS`, nên chạy lại migration lần hai sẽ làm hỏng dữ liệu cột",
+            "en": "It lacks `IF EXISTS`, so running the migration twice corrupts the column data"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Không có vấn đề; chỉ cần chạy migration sau khi deploy v2.8 thay vì trước",
+            "en": "Nothing; just run the migration after deploying v2.8 instead of before"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Đổi tên cột là thay đổi không tương thích ngược: ngay khi migration chạy, mọi truy vấn của v2.7 đang phục vụ người dùng đều lỗi `column does not exist`, và chạy sau deploy thì v2.8 lỗi theo chiều ngược lại. Cách an toàn là expand/contract: thêm `full_name`, ghi song song và backfill, chuyển code sang đọc cột mới, đợi mọi instance cũ biến mất rồi mới xóa `fullname`. Trên PostgreSQL, bản thân `RENAME COLUMN` chỉ sửa catalog nên rất nhanh; vấn đề nằm ở tính tương thích giữa schema và các phiên bản code.",
+        "en": "Renaming a column is a backward-incompatible change: as soon as the migration runs, every v2.7 query still serving users fails with `column does not exist`, and running it after the deploy breaks v2.8 the other way round. The safe approach is expand/contract: add `full_name`, dual-write and backfill, switch the code to read the new column, wait until every old instance is gone, then drop `fullname`. On PostgreSQL, `RENAME COLUMN` itself only edits the catalog and is fast; the problem is compatibility between the schema and code versions."
+      }
+    },
+    {
+      "id": "sql.transactions.017",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "transactions",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trên PostgreSQL, transaction ở mức `REPEATABLE READ` chạy `UPDATE wallets SET balance = balance - 50 WHERE id = 7` và nhận lỗi `could not serialize access due to concurrent update`. Ứng dụng nên xử lý thế nào?",
+        "en": "On PostgreSQL, a `REPEATABLE READ` transaction runs `UPDATE wallets SET balance = balance - 50 WHERE id = 7` and gets `could not serialize access due to concurrent update`. How should the application handle it?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Bỏ qua lỗi và `COMMIT`, vì các câu lệnh trước đó trong transaction vẫn hợp lệ",
+            "en": "Ignore the error and `COMMIT`, because the earlier statements in the transaction are still valid"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Hạ xuống `READ UNCOMMITTED`, vì PostgreSQL khi đó sẽ không bao giờ báo lỗi này",
+            "en": "Drop to `READ UNCOMMITTED`, since PostgreSQL then never raises this error"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chỉ chạy lại riêng câu `UPDATE` đó bên trong cùng transaction",
+            "en": "Re-run just that `UPDATE` inside the same transaction"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`ROLLBACK` rồi chạy lại toàn bộ transaction từ đầu (có giới hạn số lần, backoff)",
+            "en": "`ROLLBACK` and retry the whole transaction from the start (with a retry limit and backoff)"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Lỗi này (SQLSTATE `40001`) nghĩa là dòng đã bị transaction khác sửa và commit sau khi snapshot của bạn được chụp, nên PostgreSQL từ chối ghi đè dựa trên dữ liệu cũ. Transaction lúc này đã ở trạng thái aborted, mọi câu lệnh tiếp theo đều bị từ chối cho tới khi `ROLLBACK`. Cách đúng là thử lại cả transaction để đọc snapshot mới, vì các quyết định trước đó có thể đã dựa trên dữ liệu lỗi thời. `READ UNCOMMITTED` trên PostgreSQL thực chất hoạt động như `READ COMMITTED` nên không phải lời giải.",
+        "en": "This error (SQLSTATE `40001`) means the row was modified and committed by another transaction after your snapshot was taken, so PostgreSQL refuses to overwrite it based on stale data. The transaction is now aborted and every further statement is rejected until `ROLLBACK`. The right move is to retry the whole transaction with a fresh snapshot, because earlier decisions may have relied on outdated data. `READ UNCOMMITTED` on PostgreSQL actually behaves like `READ COMMITTED`, so it is not a fix."
+      }
+    },
+    {
+      "id": "sql.queries.015",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "queries",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Ứng dụng dùng prepared statement `SELECT * FROM orders WHERE status = $1`. 99% đơn có `status = 'done'`, chỉ 0,1% là `'pending'`. Sau vài lần chạy, truy vấn với `'pending'` bỗng quét toàn bảng dù có index trên `status`. Nguyên nhân khả dĩ nhất trên PostgreSQL?",
+        "en": "The app uses the prepared statement `SELECT * FROM orders WHERE status = $1`. 99% of orders have `status = 'done'`, only 0.1% are `'pending'`. After a few executions, the `'pending'` query suddenly does a full scan even though `status` is indexed. What is the most likely cause on PostgreSQL?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Planner chuyển sang generic plan dùng chung cho mọi giá trị tham số, ước lượng theo độ chọn lọc trung bình; có thể chỉnh `plan_cache_mode` hoặc tách truy vấn cho giá trị hiếm",
+            "en": "The planner switched to a generic plan shared by all parameter values, estimated on average selectivity; tune `plan_cache_mode` or split out the rare-value query"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Index trên `status` bị hỏng sau nhiều lần đọc và cần `REINDEX` định kỳ",
+            "en": "The index on `status` gets corrupted after many reads and needs a periodic `REINDEX`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Prepared statement không bao giờ dùng được index vì tham số chỉ biết lúc chạy",
+            "en": "Prepared statements can never use indexes because parameters are only known at run time"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Bộ đệm kết quả của PostgreSQL trả lại kết quả của lần chạy `'done'` trước đó",
+            "en": "PostgreSQL's result cache returns the result of the earlier `'done'` execution"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Với prepared statement, PostgreSQL lập custom plan theo giá trị thật trong 5 lần chạy đầu, sau đó có thể chuyển sang generic plan nếu ước lượng chi phí trung bình không tệ hơn. Generic plan không biết `$1` là giá trị hiếm, nên với dữ liệu lệch nặng nó chọn seq scan vốn hợp với `'done'`. Có thể đặt `plan_cache_mode = force_custom_plan` cho phiên/truy vấn đó, dùng partial index cho giá trị hiếm, hoặc viết truy vấn riêng với hằng số. PostgreSQL không có result cache cho truy vấn, và prepared statement vẫn dùng index bình thường.",
+        "en": "With prepared statements, PostgreSQL builds custom plans with the actual value for the first 5 executions, then may switch to a generic plan if its average estimated cost is not worse. A generic plan does not know `$1` is a rare value, so on heavily skewed data it picks the seq scan that suits `'done'`. You can set `plan_cache_mode = force_custom_plan` for that session/query, add a partial index for the rare value, or write a dedicated query with a literal. PostgreSQL has no query result cache, and prepared statements use indexes normally."
+      }
+    },
+    {
+      "id": "sql.indexes.016",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "indexes",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bảng `orders` có 14 index, mỗi giờ hàng triệu `UPDATE` và độ trễ ghi ngày càng tăng. Bạn rà soát và tối ưu bộ index thế nào?",
+        "en": "The `orders` table has 14 indexes, millions of `UPDATE`s per hour and steadily rising write latency. How do you review and optimise its indexes?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Mỗi index thêm chi phí cho mọi lần ghi (write amplification), tốn RAM cache và WAL/binlog",
+          "en": "Every index adds cost to every write (write amplification) and consumes cache memory and WAL/binlog volume"
+        },
+        {
+          "vi": "Tìm index không dùng bằng thống kê như `pg_stat_user_indexes.idx_scan` (hoặc `sys.schema_unused_indexes` trên MySQL) trong một khoảng đủ dài, kể cả trên replica",
+          "en": "Find unused indexes with stats such as `pg_stat_user_indexes.idx_scan` (or `sys.schema_unused_indexes` on MySQL) over a long enough window, including replicas"
+        },
+        {
+          "vi": "Gộp index trùng lặp/thừa, ví dụ `(customer_id)` đã nằm trong tiền tố của `(customer_id, created_at)`",
+          "en": "Merge duplicate/redundant indexes, e.g. `(customer_id)` is already the prefix of `(customer_id, created_at)`"
+        },
+        {
+          "vi": "Tránh index trên cột cập nhật liên tục; trên PostgreSQL điều đó chặn HOT update và làm bảng/index phình",
+          "en": "Avoid indexing constantly updated columns; on PostgreSQL that blocks HOT updates and bloats the table/indexes"
+        },
+        {
+          "vi": "Kiểm chứng trước khi xóa (ví dụ ẩn index bằng invisible index trên MySQL), xóa từng cái và theo dõi truy vấn chậm",
+          "en": "Verify before dropping (e.g. make the index invisible on MySQL), drop one at a time and watch slow queries"
+        }
+      ],
+      "explanation": {
+        "vi": "Index tăng tốc đọc nhưng mỗi `UPDATE` chạm cột được index phải sửa cả các cây index tương ứng, nên bảng ghi nhiều với 14 index trả giá rất đắt. Trên PostgreSQL, nếu cột được cập nhật không nằm trong index nào và trang còn chỗ trống, update có thể là HOT, không cần sửa index; thêm index lên cột như `updated_at` sẽ phá tối ưu này. Quy trình tốt là dựa vào số liệu sử dụng thật thay vì cảm tính, chú ý index phục vụ ràng buộc `UNIQUE` hoặc truy vấn hiếm nhưng quan trọng như báo cáo cuối tháng.",
+        "en": "Indexes speed up reads, but every `UPDATE` touching an indexed column must also modify the matching index trees, so a write-heavy table with 14 indexes pays a heavy price. On PostgreSQL, if the updated columns are in no index and the page has free space, the update can be HOT and skip index maintenance; indexing a column like `updated_at` breaks that optimisation. A good process relies on real usage stats rather than intuition, and watches for indexes backing `UNIQUE` constraints or rare-but-critical queries such as month-end reports."
+      }
+    },
+    {
+      "id": "sql.indexes.017",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "indexes",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn cần thêm index mới cho bảng `orders` 200 triệu dòng trên production đang nhận nhiều ghi. Làm thế nào để không gây downtime?",
+        "en": "You need to add a new index to a 200-million-row `orders` table in production that receives heavy writes. How do you do it without downtime?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Biết `CREATE INDEX` thường giữ khóa chặn ghi suốt thời gian build, có thể hàng chục phút",
+          "en": "Knows a plain `CREATE INDEX` holds a lock that blocks writes for the whole build, possibly tens of minutes"
+        },
+        {
+          "vi": "PostgreSQL: dùng `CREATE INDEX CONCURRENTLY` (không chạy trong transaction, chậm hơn, nếu lỗi để lại index `INVALID` cần xóa rồi tạo lại)",
+          "en": "PostgreSQL: use `CREATE INDEX CONCURRENTLY` (not inside a transaction, slower, and a failure leaves an `INVALID` index to drop and recreate)"
+        },
+        {
+          "vi": "MySQL InnoDB: online DDL `ALGORITHM=INPLACE, LOCK=NONE` hoặc công cụ như gh-ost/pt-online-schema-change",
+          "en": "MySQL InnoDB: online DDL with `ALGORITHM=INPLACE, LOCK=NONE` or tools like gh-ost/pt-online-schema-change"
+        },
+        {
+          "vi": "Đặt `lock_timeout`/`statement_timeout` để migration không xếp hàng sau transaction dài và chặn mọi truy vấn khác",
+          "en": "Set `lock_timeout`/`statement_timeout` so the migration does not queue behind a long transaction and block every other query"
+        },
+        {
+          "vi": "Chạy giờ thấp điểm, theo dõi I/O, độ trễ replica và dung lượng đĩa; thử trước trên bản sao dữ liệu thật",
+          "en": "Run off-peak, monitor I/O, replica lag and disk space; rehearse on a copy of real data first"
+        }
+      ],
+      "explanation": {
+        "vi": "Câu hỏi kiểm tra kinh nghiệm vận hành chứ không chỉ cú pháp: một lệnh `CREATE INDEX` vô hại ở môi trường dev có thể làm treo ghi trên production. `CONCURRENTLY` quét bảng hai lần và chờ các transaction đang chạy kết thúc, nên lâu hơn nhưng không chặn ghi. Cạm bẫy hay gặp là lệnh DDL chờ khóa sau một transaction dài và kéo theo hàng đợi các truy vấn khác, vì vậy cần `lock_timeout` và cơ chế thử lại.",
+        "en": "This tests operational experience, not just syntax: a `CREATE INDEX` that is harmless in dev can freeze writes in production. `CONCURRENTLY` scans the table twice and waits for running transactions to finish, so it takes longer but does not block writes. A common trap is the DDL waiting for a lock behind a long transaction and queueing every other query behind it, so you need `lock_timeout` and a retry mechanism."
+      }
+    },
+    {
+      "id": "sql.queries.016",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "queries",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn phải xóa 50 triệu dòng log cũ hơn 1 năm (hoặc cập nhật một cột cho 50 triệu dòng) trên database production. Bạn làm thế nào an toàn?",
+        "en": "You must delete 50 million log rows older than one year (or update a column on 50 million rows) in a production database. How do you do it safely?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Không chạy một câu `DELETE`/`UPDATE` khổng lồ: transaction dài giữ khóa, phình WAL/undo, làm replica trễ và rollback rất lâu nếu hủy",
+          "en": "Do not run one huge `DELETE`/`UPDATE`: a long transaction holds locks, bloats WAL/undo, lags replicas and takes ages to roll back if cancelled"
+        },
+        {
+          "vi": "Chia lô nhỏ (ví dụ 5.000–10.000 dòng) theo khóa chính/khoảng `id`, commit từng lô và nghỉ giữa các lô",
+          "en": "Split into small batches (e.g. 5,000–10,000 rows) by primary key/`id` range, committing each batch and pausing between them"
+        },
+        {
+          "vi": "Theo dõi độ trễ replica, tải I/O và khóa; có thể dừng và chạy tiếp (resumable)",
+          "en": "Monitor replica lag, I/O load and locks; make the job pausable and resumable"
+        },
+        {
+          "vi": "Với dữ liệu theo thời gian, dùng partition để xóa bằng `DROP`/`DETACH PARTITION` gần như tức thì",
+          "en": "For time-based data, use partitioning so deletion is a near-instant `DROP`/`DETACH PARTITION`"
+        },
+        {
+          "vi": "Sau khi xóa: để `VACUUM`/purge thu hồi chỗ, cập nhật thống kê; backup và thử trước trên staging",
+          "en": "Afterwards let `VACUUM`/purge reclaim space and refresh statistics; take a backup and rehearse on staging"
+        }
+      ],
+      "explanation": {
+        "vi": "Một câu lệnh chạm 50 triệu dòng chạy trong một transaction duy nhất, nên giữ khóa lâu, sinh lượng log khổng lồ khiến replica tụt lại, và nếu phải hủy giữa chừng thì rollback cũng mất thời gian tương đương. Chia lô theo khóa chính giữ mỗi transaction ngắn, giảm tranh chấp và cho phép dừng/tiếp tục an toàn. Về lâu dài, partition theo tháng biến việc dọn log thành thao tác metadata thay vì xóa từng dòng.",
+        "en": "A statement touching 50 million rows runs in a single transaction, so it holds locks for a long time, generates huge log volume that makes replicas fall behind, and cancelling midway means an equally long rollback. Batching by primary key keeps each transaction short, reduces contention and allows safe pause/resume. Longer term, monthly partitions turn log cleanup into a metadata operation instead of row-by-row deletes."
+      }
+    },
+    {
+      "id": "sql.joins.016",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "joins",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "`EXPLAIN ANALYZE` trên PostgreSQL cho thấy `Nested Loop` giữa `orders` (2 triệu dòng sau lọc) và `customers` (1 triệu dòng), không có index trên khóa join, chạy 40 phút. Thống kê đã được cập nhật. Kế hoạch tốt hơn thường là gì?",
+        "en": "On PostgreSQL, `EXPLAIN ANALYZE` shows a `Nested Loop` between `orders` (2 million rows after filtering) and `customers` (1 million rows) with no index on the join key, running for 40 minutes. Statistics are up to date. What would a better plan usually be?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Nested loop vẫn là tốt nhất, chỉ cần tăng `LIMIT` để giảm số vòng lặp",
+            "en": "Nested loop is still best; just raise `LIMIT` to reduce the number of loops"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Cartesian join rồi lọc bằng `WHERE`, vì nó tránh được chi phí sắp xếp",
+            "en": "A Cartesian join filtered in `WHERE`, since that avoids sorting costs"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Hash join: băm bảng nhỏ hơn rồi quét bảng kia một lần",
+            "en": "A hash join: hash the smaller input, then scan the other once"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Merge join luôn nhanh nhất với mọi kích thước, kể cả khi phải sắp xếp hai bảng hàng triệu dòng",
+            "en": "A merge join is always fastest for any size, even when two million-row tables must be sorted"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Nested loop không có index phải dò bảng trong một lần cho mỗi dòng bảng ngoài, tức cỡ 2 triệu × 1 triệu phép so sánh, chỉ hợp khi bảng ngoài rất nhỏ hoặc có index ở bảng trong. Hash join đọc mỗi bảng một lần, chi phí gần tuyến tính, nên là lựa chọn thông thường cho join bằng trên tập lớn nếu đủ `work_mem`. Merge join tốt khi hai đầu vào đã được sắp xếp sẵn (ví dụ theo index), còn nếu phải sort cả hai thì thường thua hash join. Khi planner vẫn chọn sai, cần kiểm tra ước lượng số dòng, kiểu dữ liệu khóa join có khớp nhau không, hoặc thêm index phù hợp.",
+        "en": "A nested loop without an index probes the inner table once per outer row, roughly 2 million × 1 million comparisons, which only suits a tiny outer side or an indexed inner side. A hash join reads each input once at near-linear cost, so it is the usual choice for equality joins on large sets given enough `work_mem`. A merge join shines when both inputs are already sorted (e.g. via an index), but if both must be sorted it usually loses to a hash join. If the planner still chooses badly, check row estimates, whether the join key types match, or add a suitable index."
+      }
+    },
+    {
+      "id": "sql.nosql.016",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "nosql",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Hai instance dùng Redis `SET lock:order:42 <token> NX PX 10000` làm khóa phân tán trước khi cập nhật đơn trong DB. Một instance bị GC pause 15 giây trong lúc giữ khóa. Rủi ro chính và cách khắc phục đúng?",
+        "en": "Two instances use Redis `SET lock:order:42 <token> NX PX 10000` as a distributed lock before updating an order in the DB. One instance hits a 15-second GC pause while holding the lock. What is the main risk and the right mitigation?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Redis sẽ chặn instance còn lại cho tới khi GC kết thúc, nên chỉ làm chậm chứ không sai dữ liệu",
+            "en": "Redis blocks the other instance until the GC pause ends, so it only slows things down without corrupting data"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Khóa hết hạn giữa chừng nên hai instance cùng ghi; cần fencing token mà DB kiểm tra",
+            "en": "The lock expires mid-pause, so both instances write; use a fencing token checked by the DB"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chỉ cần tăng `PX` lên 60000 là loại bỏ hoàn toàn rủi ro",
+            "en": "Raising `PX` to 60000 removes the risk completely"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Dùng `NX` nghĩa là Redis tự gia hạn khóa trong lúc client còn kết nối, nên không có rủi ro nào",
+            "en": "`NX` makes Redis auto-renew the lock while the client is still connected, so there is no risk at all"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Khóa có TTL không biết client còn đang làm việc hay không: sau 10 giây khóa hết hạn, instance thứ hai giành được, rồi instance đầu tỉnh dậy và vẫn tin mình giữ khóa nên ghi đè. Tăng TTL chỉ thu hẹp cửa sổ chứ không xóa được, vì pause, mạng chậm hay lệch đồng hồ đều có thể dài hơn bất kỳ TTL nào. Fencing token là số tăng dần cấp mỗi lần lấy khóa; tầng lưu trữ từ chối lần ghi mang token cũ hơn token đã thấy. Với yêu cầu tính đúng đắn nghiêm ngặt, nên dựa vào ràng buộc của chính DB (khóa dòng, optimistic version) hơn là khóa Redis.",
+        "en": "A TTL lock cannot tell whether the client is still working: after 10 seconds it expires, the second instance acquires it, then the first wakes up still believing it holds the lock and overwrites. Raising the TTL only narrows the window, since pauses, slow networks or clock skew can exceed any TTL. A fencing token is an increasing number issued on each acquisition; storage rejects writes carrying a token older than one it has already seen. When strict correctness matters, rely on the DB's own guarantees (row locks, optimistic versions) rather than a Redis lock."
+      }
     }
   ]
 }

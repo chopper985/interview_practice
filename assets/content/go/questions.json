@@ -4966,6 +4966,898 @@
         "vi": "Go không cần framework mock: vì interface được thỏa mãn ngầm định, test chỉ cần một struct có đúng method. Package `net/http/httptest` có sẵn công cụ để test cả phía client lẫn server mà không cần mạng thật. Kết hợp với table-driven test, bạn kiểm tra được cả nhánh thành công lẫn các nhánh lỗi như timeout hay `ErrNotFound`.",
         "en": "Go needs no mocking framework: since interfaces are satisfied implicitly, a test only needs a struct with the right methods. The `net/http/httptest` package provides tools to test both clients and servers without a real network. Combined with table-driven tests, you can cover the success path and error paths such as timeouts or `ErrNotFound`."
       }
+    },
+    {
+      "id": "go.basics.015",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "basics",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Với `users := map[int]User{}`, dòng `users[id].Name = \"An\"` báo lỗi biên dịch `cannot assign to struct field users[id].Name in map`. Vì sao, và cách sửa nào hợp lý trong code thật?",
+        "en": "With `users := map[int]User{}`, the line `users[id].Name = \"An\"` fails to compile with `cannot assign to struct field users[id].Name in map`. Why, and what is a sensible fix in real code?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Map trong Go là bất biến sau khi khởi tạo; phải tạo map mới mỗi lần đổi dữ liệu",
+            "en": "Go maps are immutable after creation; you must build a new map for every change"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Phần tử map không addressable vì map có thể rehash và dời phần tử; hãy đọc ra biến, sửa rồi gán lại, hoặc dùng `map[int]*User`",
+            "en": "Map elements are not addressable because the map may rehash and move them; read into a variable, modify and store back, or use `map[int]*User`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Do thiếu `sync.Mutex` bảo vệ map; compiler chặn mọi phép ghi trực tiếp vào field của phần tử map để ngăn data race giữa các goroutine, nên phải khóa trước rồi mới gán",
+            "en": "A `sync.Mutex` guarding the map is missing; the compiler blocks every direct write to a map element's field to prevent data races between goroutines, so you must lock before assigning"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chỉ cần khởi tạo bằng `make(map[int]User)` thay cho literal",
+            "en": "Just initialise it with `make(map[int]User)` instead of a literal"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Biểu thức `users[id]` trả về một bản sao không addressable: runtime có thể dời phần tử khi map tăng kích thước, nên Go không cho lấy địa chỉ hay gán vào field của nó. Cách sửa là `u := users[id]; u.Name = \"An\"; users[id] = u`, hoặc lưu con trỏ `map[int]*User` nếu cần sửa tại chỗ thường xuyên. Dùng con trỏ thì phải cân nhắc chia sẻ dữ liệu giữa goroutine và áp lực GC.",
+        "en": "The expression `users[id]` yields a non-addressable copy: the runtime may move elements as the map grows, so Go does not let you take its address or assign to its fields. The fix is `u := users[id]; u.Name = \"An\"; users[id] = u`, or store pointers in `map[int]*User` when in-place updates are frequent. With pointers you must then think about sharing between goroutines and GC pressure."
+      }
+    },
+    {
+      "id": "go.structs.015",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "structs",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một cache dùng `map[any]bool` để đánh dấu các khóa đã thấy. Chương trình sau kết thúc thế nào?",
+        "en": "A cache uses `map[any]bool` to mark keys it has seen. How does this program end?"
+      },
+      "code": {
+        "language": "go",
+        "source": "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tseen := map[any]bool{}\n\tseen[\"a\"] = true\n\tseen[[2]int{1, 2}] = true\n\tseen[[]int{1, 2}] = true\n\tfmt.Println(len(seen))\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "In `3`",
+            "en": "Prints `3`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Lỗi biên dịch: `[]int` không phải kiểu khóa hợp lệ của map, kể cả khi khóa khai báo là `any`",
+            "en": "Compile error: `[]int` is not a valid map key type, even when the declared key type is `any`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "In `2`, vì khóa slice bị bỏ qua khi không băm được",
+            "en": "Prints `2`, because the slice key is silently skipped when it cannot be hashed"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Panic lúc chạy: `runtime error: hash of unhashable type []int`",
+            "en": "Runtime panic: `runtime error: hash of unhashable type []int`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Kiểu khóa `any` là comparable nên code biên dịch được, và mảng `[2]int` cũng so sánh được. Nhưng giá trị động bên trong interface lại là `[]int`, không băm được, nên runtime panic ngay ở phép gán thứ ba. Khi thiết kế API nhận `any` làm khóa (hoặc so sánh `==` giữa hai interface), hãy nhớ lỗi này chỉ lộ ra lúc chạy; dùng type parameter `K comparable` giúp bắt nó từ lúc biên dịch.",
+        "en": "The key type `any` is comparable so the code compiles, and the array `[2]int` is comparable too. But the dynamic value inside the interface is a `[]int`, which cannot be hashed, so the runtime panics on the third assignment. When designing APIs that take `any` as a key (or compare two interfaces with `==`), remember this only fails at run time; a type parameter `K comparable` catches it at compile time instead."
+      }
+    },
+    {
+      "id": "go.errors.015",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "errors",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Package `repository` của bạn bọc lỗi `sql.ErrNoRows` bằng `fmt.Errorf(\"find user: %w\", err)`. Reviewer nói việc này làm rò rỉ chi tiết cài đặt. Khi nào nên dùng `%w`, khi nào `%v`, và nên thiết kế lỗi ở ranh giới package ra sao?",
+        "en": "Your `repository` package wraps `sql.ErrNoRows` with `fmt.Errorf(\"find user: %w\", err)`. A reviewer says this leaks an implementation detail. When should you use `%w` versus `%v`, and how should errors be designed at package boundaries?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`%w` biến lỗi gốc thành một phần API: caller có thể `errors.Is`/`errors.As` vào nó và sẽ phụ thuộc vào nó",
+          "en": "`%w` makes the underlying error part of your API: callers can `errors.Is`/`errors.As` into it and will depend on it"
+        },
+        {
+          "vi": "Ở ranh giới package, dịch lỗi hạ tầng sang lỗi miền như `ErrUserNotFound` thay vì để lộ `sql.ErrNoRows`",
+          "en": "At package boundaries, translate infrastructure errors into domain errors such as `ErrUserNotFound` instead of exposing `sql.ErrNoRows`"
+        },
+        {
+          "vi": "Dùng `%v` khi chỉ muốn giữ thông điệp để debug mà không cam kết kiểu lỗi; dùng `%w` khi muốn caller phân nhánh theo nó",
+          "en": "Use `%v` to keep the message for debugging without committing to the error type; use `%w` when callers are meant to branch on it"
+        },
+        {
+          "vi": "Có thể bọc cả lỗi miền lẫn nguyên nhân (Go 1.20+ cho phép nhiều `%w`) nếu cố ý công khai cả hai",
+          "en": "You can wrap both the domain error and the cause (Go 1.20+ allows multiple `%w`) if you deliberately expose both"
+        },
+        {
+          "vi": "Đổi DB (Postgres sang Mongo) không được làm vỡ caller: đó là phép thử cho thiết kế lỗi tốt",
+          "en": "Switching the database (Postgres to Mongo) must not break callers: that is the test of good error design"
+        }
+      ],
+      "explanation": {
+        "vi": "Mỗi lỗi được bọc bằng `%w` là một hợp đồng: caller bắt đầu viết `errors.Is(err, sql.ErrNoRows)` và service bị trói vào driver SQL. Cách bền vững là package hạ tầng trả lỗi miền ổn định, còn chi tiết kỹ thuật giữ lại trong thông điệp hoặc log. Quy tắc thực tế: chỉ `%w` những lỗi bạn sẵn sàng hỗ trợ lâu dài.",
+        "en": "Every error wrapped with `%w` is a contract: callers start writing `errors.Is(err, sql.ErrNoRows)` and the service becomes tied to the SQL driver. The durable approach is for infrastructure packages to return stable domain errors, keeping technical detail in the message or logs. A practical rule: only `%w` errors you are willing to support long term."
+      }
+    },
+    {
+      "id": "go.goroutines.016",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "goroutines",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Hãy mô tả cách dựng một pipeline fan-out/fan-in: N worker đọc từ `jobs`, ghi vào `results`, và main đọc hết kết quả. Ai đóng channel nào, khi nào, và làm sao để dừng sớm khi có lỗi?",
+        "en": "Describe how to build a fan-out/fan-in pipeline: N workers read from `jobs`, write to `results`, and main drains the results. Who closes which channel, when, and how do you stop early on error?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Chỉ bên gửi đóng channel: producer đóng `jobs` sau khi gửi xong, worker thoát khi `range jobs` kết thúc",
+          "en": "Only the sender closes a channel: the producer closes `jobs` after sending, and workers exit when `range jobs` ends"
+        },
+        {
+          "vi": "`results` có nhiều bên gửi nên đóng ở một goroutine riêng chạy `wg.Wait()` rồi `close(results)`",
+          "en": "`results` has many senders, so close it from a separate goroutine that runs `wg.Wait()` then `close(results)`"
+        },
+        {
+          "vi": "Gọi `wg.Wait()` ngay trong main trước khi đọc `results` sẽ deadlock nếu channel không đủ buffer",
+          "en": "Calling `wg.Wait()` in main before reading `results` deadlocks unless the channel is buffered enough"
+        },
+        {
+          "vi": "Dừng sớm bằng `context`: mọi lệnh gửi đều nằm trong `select` có nhánh `<-ctx.Done()` để không goroutine nào bị treo",
+          "en": "Stop early with a `context`: every send sits in a `select` with a `<-ctx.Done()` branch so no goroutine is left blocked"
+        },
+        {
+          "vi": "`errgroup` với `SetLimit` gói gọn cả giới hạn số worker, hủy khi lỗi và chờ hoàn tất",
+          "en": "`errgroup` with `SetLimit` bundles worker limits, cancel-on-error and waiting in one place"
+        }
+      ],
+      "explanation": {
+        "vi": "Lỗi thường gặp nhất của fan-in là đóng `results` quá sớm (panic khi gửi) hoặc không bao giờ đóng (main treo ở `range`). Mẫu chuẩn là một goroutine \"closer\" chờ `WaitGroup` rồi đóng channel kết quả. Khi caller bỏ cuộc giữa chừng, các worker phải thấy `ctx.Done()` trong mọi `select`, nếu không chúng rò rỉ vì bị chặn ở lệnh gửi.",
+        "en": "The most common fan-in bugs are closing `results` too early (panic on send) or never closing it (main hangs in `range`). The standard pattern is a \"closer\" goroutine that waits on the `WaitGroup` and then closes the results channel. When the caller gives up midway, workers must see `ctx.Done()` in every `select`, otherwise they leak blocked on a send."
+      }
+    },
+    {
+      "id": "go.sync.016",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "sync",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Service chạy ổn khi tải thấp, nhưng dưới tải cao thỉnh thoảng mọi request vào `Cache` đều treo vĩnh viễn. Lỗi nằm ở đâu?",
+        "en": "The service is fine under light load, but under heavy load every request into `Cache` occasionally hangs forever. Where is the bug?"
+      },
+      "code": {
+        "language": "go",
+        "source": "type Cache struct {\n\tmu sync.RWMutex\n\tm  map[string]string\n}\n\nfunc (c *Cache) Has(k string) bool {\n\tc.mu.RLock()\n\tdefer c.mu.RUnlock()\n\t_, ok := c.m[k]\n\treturn ok\n}\n\nfunc (c *Cache) Get(k string) (string, bool) {\n\tc.mu.RLock()\n\tdefer c.mu.RUnlock()\n\tif !c.Has(k) {\n\t\treturn \"\", false\n\t}\n\treturn c.m[k], true\n}\n\nfunc (c *Cache) Set(k, v string) {\n\tc.mu.Lock()\n\tdefer c.mu.Unlock()\n\tc.m[k] = v\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`Get` gọi `RLock` lồng nhau qua `Has`; nếu `Set` đang chờ `Lock` giữa hai lần đó, `RLock` thứ hai bị chặn và cả hai cùng treo",
+            "en": "`Get` takes a nested `RLock` via `Has`; if `Set` is waiting on `Lock` between them, the second `RLock` blocks and both hang"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`defer c.mu.RUnlock()` chạy trước `return` nên khóa được nhả quá sớm",
+            "en": "`defer c.mu.RUnlock()` runs before `return`, so the lock is released too early"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Map `m` không được khởi tạo trong constructor nên lần `Set` đầu tiên panic khi đang giữ `Lock`, và vì panic xảy ra trước khi `defer` kịp chạy nên khóa bị giữ mãi mãi",
+            "en": "Map `m` is never initialised in a constructor, so the first `Set` panics while holding `Lock`, and because the panic happens before the `defer` can run the lock is held forever"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`RWMutex` chỉ cho tối đa một reader, nên reader thứ hai luôn phải chờ",
+            "en": "`RWMutex` allows at most one reader, so a second reader always has to wait"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Tài liệu `sync.RWMutex` nói rõ: khi đã có goroutine gọi `Lock`, các lần `RLock` mới sẽ chờ writer, nên khóa đọc đệ quy bị cấm. `Get` đang giữ khóa đọc, `Set` xếp hàng chờ, rồi `Has` xin `RLock` lần nữa: `Get` chờ `Set`, `Set` chờ `Get` nhả khóa, deadlock. Cách sửa là tách hàm nội bộ không khóa (ví dụ `hasLocked`) và chỉ khóa ở API public.",
+        "en": "The `sync.RWMutex` docs are explicit: once a goroutine has called `Lock`, new `RLock` calls wait for that writer, so recursive read locking is forbidden. `Get` holds a read lock, `Set` queues up, then `Has` asks for `RLock` again: `Get` waits for `Set`, `Set` waits for `Get` to release, deadlock. The fix is an unlocked internal helper (e.g. `hasLocked`) with locking only in the public API."
+      }
+    },
+    {
+      "id": "go.memory.014",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "memory",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Chạy `go build -gcflags=-m` cho một hàm nóng, bạn thấy `x escapes to heap` ở dòng `fmt.Println(x)` dù `x` chỉ là một `int` cục bộ. Giải thích nào đúng?",
+        "en": "Running `go build -gcflags=-m` on a hot function shows `x escapes to heap` at the line `fmt.Println(x)`, even though `x` is just a local `int`. Which explanation is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Mọi biến được truyền vào một hàm thuộc package khác đều luôn bị đưa lên heap, vì compiler không phân tích được code xuyên package",
+            "en": "Every variable passed to a function in another package is always moved to the heap, because the compiler cannot analyse code across packages"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Đây là lỗi đã biết của compiler với kiểu số nguyên; bật `-gcflags=-l` để tắt cảnh báo và giữ `x` trên stack",
+            "en": "It is a known compiler bug with integer types; enable `-gcflags=-l` to silence the warning and keep `x` on the stack"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Tham số `...any` buộc `x` được đổi thành interface, và compiler không chứng minh được `fmt` không giữ lại nó",
+            "en": "The `...any` parameter forces `x` into an interface, and the compiler cannot prove `fmt` does not retain it"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`int` lớn hơn kích thước stack frame tối đa nên phải lên heap",
+            "en": "An `int` exceeds the maximum stack frame size, so it must go to the heap"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Escape analysis chỉ giữ giá trị trên stack khi chứng minh được nó không sống lâu hơn hàm. Truyền vào `...any` tạo interface trỏ tới bản sao của `x`, và vì `fmt` dùng reflection nên compiler phải giả định giá trị có thể thoát. Trong hot path, hãy tránh `fmt` (dùng `strconv.AppendInt` hoặc logger có field kiểu cụ thể) và kiểm chứng bằng benchmark với `-benchmem`.",
+        "en": "Escape analysis keeps a value on the stack only when it can prove it does not outlive the function. Passing to `...any` creates an interface pointing at a copy of `x`, and because `fmt` uses reflection the compiler must assume it may escape. In hot paths, avoid `fmt` (use `strconv.AppendInt` or a logger with typed fields) and confirm with benchmarks using `-benchmem`."
+      }
+    },
+    {
+      "id": "go.http.014",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "http",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn cần viết middleware `net/http` ghi log status code và latency cho mọi request. Cách bọc `http.ResponseWriter` thế nào cho đúng, và có những bẫy gì?",
+        "en": "You need a `net/http` middleware that logs the status code and latency of every request. How do you wrap `http.ResponseWriter` correctly, and what are the pitfalls?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Tạo struct nhúng `http.ResponseWriter`, ghi đè `WriteHeader` để lưu status; mặc định status là `200` nếu handler chỉ gọi `Write`",
+          "en": "Create a struct embedding `http.ResponseWriter` and override `WriteHeader` to record the status; default to `200` when the handler only calls `Write`"
+        },
+        {
+          "vi": "Wrapper làm mất các interface tùy chọn như `http.Flusher`, `http.Hijacker`, khiến SSE/WebSocket hỏng",
+          "en": "The wrapper hides optional interfaces such as `http.Flusher` and `http.Hijacker`, breaking SSE/WebSocket"
+        },
+        {
+          "vi": "Thêm method `Unwrap() http.ResponseWriter` để `http.ResponseController` (Go 1.20+) vẫn tìm được writer gốc",
+          "en": "Add an `Unwrap() http.ResponseWriter` method so `http.ResponseController` (Go 1.20+) can still reach the underlying writer"
+        },
+        {
+          "vi": "Đo latency bằng `time.Since` sau khi `next.ServeHTTP` trả về, và đọc giá trị theo request qua `r.Context()`",
+          "en": "Measure latency with `time.Since` after `next.ServeHTTP` returns, and read per-request values via `r.Context()`"
+        },
+        {
+          "vi": "Thứ tự middleware quan trọng: recover và logging nằm ngoài cùng để thấy cả request lỗi",
+          "en": "Middleware order matters: recovery and logging go outermost so they also see failed requests"
+        }
+      ],
+      "explanation": {
+        "vi": "Bọc `ResponseWriter` là cách duy nhất để biết status vì interface không có getter. Bẫy lớn nhất là wrapper che mất `Flusher`/`Hijacker`, làm streaming hay nâng cấp WebSocket âm thầm hỏng; `Unwrap` cùng `http.ResponseController` giải quyết việc này mà không phải cài đủ mọi tổ hợp interface. Cuối cùng, đặt middleware log ngoài cùng để đo cả thời gian của các middleware khác.",
+        "en": "Wrapping `ResponseWriter` is the only way to learn the status, since the interface has no getter. The biggest trap is hiding `Flusher`/`Hijacker`, which silently breaks streaming or WebSocket upgrades; `Unwrap` together with `http.ResponseController` solves this without implementing every interface combination. Finally, put the logging middleware outermost so it also times the other middleware."
+      }
+    },
+    {
+      "id": "go.tooling.013",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "tooling",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "CI chạy `go test -race ./...` và luôn xanh, nhưng production vẫn gặp data race. Phát biểu nào về race detector là đúng?",
+        "en": "CI runs `go test -race ./...` and is always green, yet production still hits data races. Which statement about the race detector is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Nó chỉ bắt race thực sự xảy ra lúc chạy; test phải có đồng thời thật",
+            "en": "It only catches races that actually occur at run time; tests need real concurrency"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Nó phân tích tĩnh toàn bộ mã nguồn, nên CI xanh nghĩa là không thể có race",
+            "en": "It statically analyses all source code, so a green CI means races are impossible"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Nó chỉ bắt race trên `map` và slice dùng chung, không bắt race trên biến thường hay field struct",
+            "en": "It only catches races on shared `map`s and slices, not on plain variables or struct fields"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Bật `-race` trong production là miễn phí, nên nên bật luôn cho mọi binary",
+            "en": "Enabling `-race` in production is free, so you should turn it on for every binary"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Race detector là công cụ động: nó theo dõi truy cập bộ nhớ lúc chạy, nên chỉ báo những race mà lịch chạy thực sự kích hoạt và không có false positive. Test đơn luồng hay mock quá kỹ sẽ không chạm tới race. Chi phí đáng kể (tài liệu Go nêu bộ nhớ có thể tăng 5–10 lần, thời gian 2–20 lần), nên thường chỉ bật ở CI, load test hoặc một canary nhỏ.",
+        "en": "The race detector is dynamic: it tracks memory accesses at run time, so it only reports races the actual schedule triggers, with no false positives. Single-threaded tests or heavy mocking will never reach the race. The overhead is significant (the Go docs cite 5–10x memory and 2–20x execution time), so it is usually enabled only in CI, load tests or a small canary."
+      }
+    },
+    {
+      "id": "go.basics.016",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "basics",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Repo Go của team đã lên 200k dòng với các package `models`, `utils`, `services` và thường xuyên gặp import cycle. Bạn sẽ tổ chức lại cấu trúc package thế nào?",
+        "en": "Your team's Go repo has grown to 200k lines with packages like `models`, `utils`, `services`, and keeps hitting import cycles. How would you restructure the packages?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Chia package theo năng lực nghiệp vụ (`billing`, `order`) thay vì theo tầng kỹ thuật; tránh package rác như `utils`, `common`",
+          "en": "Split packages by business capability (`billing`, `order`) rather than technical layer; avoid junk packages like `utils`, `common`"
+        },
+        {
+          "vi": "Import cycle là tín hiệu thiết kế: tách kiểu dùng chung ra package lá, hoặc định nghĩa interface ở phía tiêu thụ",
+          "en": "Import cycles are a design signal: move shared types into a leaf package, or define interfaces on the consumer side"
+        },
+        {
+          "vi": "Dùng `internal/` để compiler chặn package ngoài phụ thuộc vào chi tiết cài đặt",
+          "en": "Use `internal/` so the compiler stops outside packages depending on implementation details"
+        },
+        {
+          "vi": "`cmd/<app>/main.go` chỉ wiring phụ thuộc; logic nằm trong package có thể test độc lập",
+          "en": "`cmd/<app>/main.go` only wires dependencies; logic lives in independently testable packages"
+        },
+        {
+          "vi": "Áp quy tắc phụ thuộc bằng công cụ (ví dụ linter `depguard`) và refactor dần theo từng package, không big-bang",
+          "en": "Enforce dependency rules with tooling (e.g. the `depguard` linter) and refactor package by package, not big-bang"
+        }
+      ],
+      "explanation": {
+        "vi": "Go cấm import cycle, nên cấu trúc theo tầng kiểu `models`/`services` sớm muộn sẽ tạo vòng phụ thuộc khi nghiệp vụ đan xen. Tổ chức theo domain giữ cho mỗi package có tên nói lên nó cung cấp gì, và interface khai báo ở phía dùng giúp đảo chiều phụ thuộc. Với codebase lớn, quyết định quan trọng không kém là cách migrate: từng bước, có linter giữ ranh giới, để team vẫn ship được.",
+        "en": "Go forbids import cycles, so a layer-based layout like `models`/`services` eventually produces cycles as business logic intertwines. Organising by domain keeps each package named for what it provides, and consumer-side interfaces invert dependencies. For a large codebase the migration strategy matters just as much: incremental, with linters guarding boundaries, so the team keeps shipping."
+      }
+    },
+    {
+      "id": "go.goroutines.017",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "goroutines",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một service Go chạy trên Kubernetes với `limits.cpu: 2` trên node 64 core, build bằng Go 1.22. Dashboard cho thấy CPU throttling cao và p99 tăng vọt dù CPU trung bình thấp. Nguyên nhân và cách xử lý hợp lý nhất?",
+        "en": "A Go service runs on Kubernetes with `limits.cpu: 2` on a 64-core node, built with Go 1.22. Dashboards show heavy CPU throttling and p99 spikes despite low average CPU. What is the most likely cause and fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Goroutine quá nhiều; cần giới hạn tổng số goroutine dưới 64",
+            "en": "Too many goroutines; cap the total goroutine count below 64"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "GC chạy liên tục; đặt `GOGC=off` để tắt hẳn GC",
+            "en": "The GC runs constantly; set `GOGC=off` to disable it"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Kubernetes không hỗ trợ Go; nên chạy trên VM",
+            "en": "Kubernetes does not support Go; run it on VMs"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`GOMAXPROCS` mặc định bằng 64 theo số core của node, vượt quota CFS; đặt `GOMAXPROCS` theo limit (như `automaxprocs`) hoặc lên Go 1.25+ vốn tự đọc cgroup",
+            "en": "`GOMAXPROCS` defaults to the node's 64 cores, exceeding the CFS quota; set it to the limit (e.g. `automaxprocs`) or move to Go 1.25+, which reads the cgroup"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Trước Go 1.25, runtime lấy `GOMAXPROCS` theo số CPU logic của máy, không theo CPU quota của cgroup. Với 64 thread chạy song song, service tiêu hết quota 2 CPU chỉ trong vài mili giây đầu chu kỳ CFS rồi bị throttle phần còn lại, tạo đuôi latency rất dài. Đặt `GOMAXPROCS` khớp limit (biến môi trường, `go.uber.org/automaxprocs`) hoặc nâng lên Go 1.25, bản mặc định tôn trọng cgroup CPU limit trên Linux.",
+        "en": "Before Go 1.25 the runtime set `GOMAXPROCS` to the machine's logical CPU count, not the cgroup CPU quota. With 64 threads running in parallel, the service burns its 2-CPU quota in the first few milliseconds of each CFS period and is throttled for the rest, creating long latency tails. Set `GOMAXPROCS` to match the limit (env var, `go.uber.org/automaxprocs`) or upgrade to Go 1.25, which respects the cgroup CPU limit on Linux by default."
+      }
+    },
+    {
+      "id": "go.structs.016",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "structs",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Từ khi Go có generics, team bạn tranh luận nên viết `func Process[T Event](e T)` hay `func Process(e Event)` với `Event` là interface. Bạn chọn thế nào và dựa trên tiêu chí gì?",
+        "en": "Since Go gained generics, your team debates writing `func Process[T Event](e T)` versus `func Process(e Event)` with `Event` as an interface. How do you choose, and on what criteria?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Nếu hàm chỉ gọi method của giá trị, interface thường đơn giản và đủ dùng; generics không thêm giá trị",
+          "en": "If the function only calls methods on the value, an interface is usually simpler and enough; generics add nothing"
+        },
+        {
+          "vi": "Generics phù hợp khi cần giữ kiểu cụ thể xuyên suốt: container, `[]T` vào/ra, hàm như `Map`, `Filter`, hoặc ràng buộc toán tử",
+          "en": "Generics fit when the concrete type must be preserved: containers, `[]T` in/out, helpers like `Map`, `Filter`, or operator constraints"
+        },
+        {
+          "vi": "Go cài đặt generics bằng GC shape stenciling cộng dictionary, nên gọi method qua type parameter không chắc nhanh hơn interface",
+          "en": "Go implements generics with GC shape stenciling plus dictionaries, so calling methods via a type parameter is not guaranteed to beat an interface"
+        },
+        {
+          "vi": "Generics tránh được việc ép kiểu `any` và type assertion lúc chạy, đẩy lỗi về lúc biên dịch",
+          "en": "Generics avoid `any` plus runtime type assertions, moving errors to compile time"
+        },
+        {
+          "vi": "Bắt đầu từ code cụ thể, chỉ trừu tượng hóa khi thấy lặp lại thật; đo bằng benchmark trước khi tối ưu",
+          "en": "Start with concrete code and abstract only on real duplication; measure with benchmarks before optimising"
+        }
+      ],
+      "explanation": {
+        "vi": "Hướng dẫn chính thức của Go là: nếu thấy mình viết cùng một đoạn code nhiều lần chỉ khác kiểu, đó mới là lúc dùng type parameter. Interface vẫn là công cụ chính cho đa hình hành vi, còn generics mạnh ở cấu trúc dữ liệu và thuật toán trên nhiều kiểu. Vì cách cài đặt dùng dictionary cho các kiểu cùng shape (mọi con trỏ chung một shape), hiệu năng phải được đo chứ không suy diễn.",
+        "en": "The official Go guidance is: when you find yourself writing the same code several times differing only in types, that is the time for type parameters. Interfaces remain the primary tool for behavioural polymorphism, while generics shine for data structures and algorithms over many types. Because the implementation shares dictionaries across types with the same shape (all pointers share one shape), performance must be measured, not assumed."
+      }
+    },
+    {
+      "id": "go.errors.016",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "errors",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một panic trong goroutine nền vừa làm sập toàn bộ API service lúc cao điểm. Với vai trò tech lead, bạn đặt chính sách panic/recover cho codebase thế nào?",
+        "en": "A panic in a background goroutine just took down the whole API service at peak time. As tech lead, what panic/recover policy do you set for the codebase?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`net/http` đã recover panic trong handler (trừ `http.ErrAbortHandler`) nhưng không bảo vệ goroutine do handler tự spawn",
+          "en": "`net/http` already recovers handler panics (except `http.ErrAbortHandler`) but does not protect goroutines the handler spawns"
+        },
+        {
+          "vi": "Mọi goroutine nền phải khởi chạy qua một helper có `defer recover()`, ghi log kèm stack và metric",
+          "en": "Every background goroutine is started through a helper with `defer recover()`, logging the stack and a metric"
+        },
+        {
+          "vi": "Recover chỉ ở ranh giới (request, job, message), không rải `recover` khắp nơi để che lỗi logic",
+          "en": "Recover only at boundaries (request, job, message), not scattered everywhere to hide logic bugs"
+        },
+        {
+          "vi": "Sau recover, coi đơn vị công việc đó là thất bại: trả 500, nack message, không tiếp tục với trạng thái có thể đã hỏng",
+          "en": "After recovering, treat that unit of work as failed: return 500, nack the message, never continue with possibly corrupted state"
+        },
+        {
+          "vi": "Panic do invariant bị vi phạm khi khởi động (config sai) nên để crash sớm; lint/review để chặn `go func` trần",
+          "en": "Panics from violated invariants at startup (bad config) should crash early; use lint/review to block bare `go func`"
+        }
+      ],
+      "explanation": {
+        "vi": "Panic không được recover trong bất kỳ goroutine nào sẽ kết thúc cả process, nên một worker nhỏ có thể đánh sập toàn service. Chính sách tốt là đặt recover ở các ranh giới đơn vị công việc và bắt buộc dùng helper chung để spawn goroutine, kèm log stack và cảnh báo. Đồng thời không biến recover thành try/catch: lỗi dự kiến vẫn đi qua `error`, còn panic là bug cần sửa.",
+        "en": "An unrecovered panic in any goroutine terminates the whole process, so one small worker can take down the entire service. A good policy recovers at unit-of-work boundaries and mandates a shared helper for spawning goroutines, with stack logging and alerting. At the same time recover must not become try/catch: expected failures still flow through `error`, and a panic is a bug to fix."
+      }
+    },
+    {
+      "id": "go.sync.017",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "sync",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Khi một khóa cache nóng hết hạn, 500 request đồng thời cùng cache miss và cùng truy vấn DB, làm DB quá tải. Giải pháp gọn nhất trong hệ sinh thái Go là gì?",
+        "en": "When a hot cache key expires, 500 concurrent requests all miss and all query the DB, overloading it. What is the most concise solution in the Go ecosystem?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Bọc toàn bộ hàm đọc cache bằng một `sync.Mutex` toàn cục",
+            "en": "Wrap the whole cache-read function in one global `sync.Mutex`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`singleflight.Group` (`golang.org/x/sync/singleflight`): các lời gọi cùng khóa chờ chung một lần truy vấn và nhận cùng kết quả",
+            "en": "`singleflight.Group` (`golang.org/x/sync/singleflight`): concurrent calls with the same key share one query and get the same result"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Dùng một `sync.Once` cho từng khóa cache để dữ liệu chỉ được tải đúng một lần trong suốt vòng đời process, các request sau đọc thẳng từ bộ nhớ mà không cần chờ",
+            "en": "Use one `sync.Once` per cache key so the data is loaded exactly once for the whole process lifetime, and later requests read straight from memory without waiting"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Tăng `MaxOpenConns` của `database/sql` lên 500",
+            "en": "Raise `database/sql`'s `MaxOpenConns` to 500"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`singleflight` gộp các lời gọi trùng khóa đang diễn ra: chỉ một goroutine thực thi, những goroutine khác chờ và nhận kết quả đó (cờ `shared` cho biết). Mutex toàn cục tuần tự hóa cả những khóa không liên quan, còn `sync.Once` không bao giờ làm mới được dữ liệu. Lưu ý lỗi cũng được chia sẻ, nên kết hợp timeout và `Forget` khi cần thử lại.",
+        "en": "`singleflight` collapses in-flight calls with the same key: one goroutine executes, the others wait and receive that result (the `shared` flag reports it). A global mutex serialises unrelated keys too, and `sync.Once` can never refresh the data. Note that errors are shared too, so combine it with timeouts and `Forget` when a retry is needed."
+      }
+    },
+    {
+      "id": "go.memory.015",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "memory",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Để tránh lỗi ghi đè mảng nền khi `append`, một đồng nghiệp dùng full slice expression. Đoạn code sau in ra gì?",
+        "en": "To avoid clobbering the backing array on `append`, a colleague uses a full slice expression. What does this code print?"
+      },
+      "code": {
+        "language": "go",
+        "source": "package main\n\nimport \"fmt\"\n\nfunc main() {\n\ta := make([]int, 3, 10)\n\tb := append(a[:1], 4)\n\tc := append(a[:1:1], 5)\n\tfmt.Println(a, b, c)\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`[0 0 0] [0 4] [0 5]`",
+            "en": "`[0 0 0] [0 4] [0 5]`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`[0 5 0] [0 5] [0 5]`",
+            "en": "`[0 5 0] [0 5] [0 5]`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`[0 4 0] [0 4] [0 5]`",
+            "en": "`[0 4 0] [0 4] [0 5]`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Lỗi biên dịch",
+            "en": "Compile error"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`a[:1]` có cap 10, nên `append(a[:1], 4)` ghi thẳng vào phần tử thứ hai của mảng nền và `a` thành `[0 4 0]`. `a[:1:1]` giới hạn cap bằng 1, nên `append` buộc phải cấp phát mảng mới cho `c` và không đụng tới `a`. Chỉ số đầu được phép bỏ trống trong full slice expression (mặc định 0), chỉ chỉ số giữa và cuối là bắt buộc.",
+        "en": "`a[:1]` has cap 10, so `append(a[:1], 4)` writes straight into the second element of the backing array and `a` becomes `[0 4 0]`. `a[:1:1]` caps the capacity at 1, so `append` must allocate a new array for `c` and leaves `a` alone. The low index may be omitted in a full slice expression (it defaults to 0); only the middle and high indices are required."
+      }
+    },
+    {
+      "id": "go.http.015",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "http",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một gateway Go gọi một upstream duy nhất với khoảng 2.000 request đồng thời, dùng `&http.Client{Transport: &http.Transport{}}` với cấu hình mặc định. Bạn thấy hàng chục nghìn socket `TIME_WAIT` và latency TLS handshake cao. Nguyên nhân chính?",
+        "en": "A Go gateway calls a single upstream with about 2,000 concurrent requests, using `&http.Client{Transport: &http.Transport{}}` with default settings. You see tens of thousands of `TIME_WAIT` sockets and high TLS handshake latency. What is the main cause?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`MaxIdleConnsPerHost` để trống nghĩa là chỉ giữ 2 kết nối nhàn rỗi mỗi host, nên kết nối liên tục bị đóng rồi mở lại; tăng nó cùng `MaxIdleConns`",
+            "en": "An unset `MaxIdleConnsPerHost` means only 2 idle connections per host are kept, so connections are constantly closed and reopened; raise it along with `MaxIdleConns`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Go không hỗ trợ keep-alive cho HTTPS",
+            "en": "Go does not support keep-alive over HTTPS"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Cần gọi `runtime.GC()` thường xuyên hơn để thu hồi socket",
+            "en": "You need to call `runtime.GC()` more often to reclaim sockets"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Upstream chưa bật HTTP/3 nên mỗi request phải bắt tay lại",
+            "en": "The upstream has not enabled HTTP/3, so every request re-handshakes"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Khi `MaxIdleConnsPerHost` bằng 0, `http.Transport` dùng `DefaultMaxIdleConnsPerHost` là 2. Với hàng nghìn request song song tới cùng host, gần như mọi kết nối xong việc đều bị đóng thay vì quay về pool, sinh `TIME_WAIT` và buộc bắt tay TCP/TLS lại. Hãy chỉnh `MaxIdleConns`, `MaxIdleConnsPerHost`, cân nhắc `MaxConnsPerHost` làm backpressure, và tái sử dụng một `Transport` duy nhất.",
+        "en": "When `MaxIdleConnsPerHost` is 0, `http.Transport` uses `DefaultMaxIdleConnsPerHost`, which is 2. With thousands of parallel requests to the same host, almost every finished connection is closed instead of returning to the pool, creating `TIME_WAIT` and forcing new TCP/TLS handshakes. Tune `MaxIdleConns` and `MaxIdleConnsPerHost`, consider `MaxConnsPerHost` as backpressure, and reuse a single `Transport`."
+      }
+    },
+    {
+      "id": "go.tooling.014",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "tooling",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Team muốn giảm 15% chi phí CPU của fleet Go mà không viết lại code. Bạn xây dựng quy trình profiling và tối ưu dựa trên dữ liệu production thế nào?",
+        "en": "The team wants to cut the Go fleet's CPU cost by 15% without rewriting code. How do you build a profiling and optimisation process driven by production data?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Thu thập profile từ production qua `net/http/pprof` (cổng nội bộ) hoặc continuous profiling, không chỉ từ máy dev",
+          "en": "Collect profiles from production via `net/http/pprof` (internal port) or continuous profiling, not just from dev machines"
+        },
+        {
+          "vi": "Chọn đúng loại profile: CPU, heap (`alloc_space` vs `inuse_space`), goroutine, mutex và block cho tranh chấp khóa",
+          "en": "Pick the right profile: CPU, heap (`alloc_space` vs `inuse_space`), goroutine, and mutex/block for lock contention"
+        },
+        {
+          "vi": "Bật PGO (Go 1.21+): đặt CPU profile đại diện vào `default.pgo` cạnh package main để compiler inline/devirtualize theo dữ liệu thật",
+          "en": "Enable PGO (Go 1.21+): place a representative CPU profile as `default.pgo` in the main package so the compiler inlines/devirtualises from real data"
+        },
+        {
+          "vi": "Tối ưu các điểm nóng có trong flame graph, xác nhận bằng benchmark và `benchstat` thay vì cảm tính",
+          "en": "Optimise the hot spots seen in the flame graph and confirm with benchmarks and `benchstat` rather than intuition"
+        },
+        {
+          "vi": "Đưa vào quy trình: làm mới profile PGO định kỳ, theo dõi CPU/request như một SLO chi phí",
+          "en": "Make it a process: refresh the PGO profile regularly and track CPU per request as a cost SLO"
+        }
+      ],
+      "explanation": {
+        "vi": "Tối ưu hiệu quả bắt đầu từ dữ liệu production, vì phân bố tải thật khác xa benchmark cục bộ. PGO cho phép compiler dùng chính CPU profile đó để inline và devirtualize các lời gọi nóng; tài liệu Go nêu mức cải thiện điển hình khoảng 2–14% mà không đổi code. Phần còn lại đến từ việc sửa các điểm nóng thật trong flame graph và chứng minh bằng `benchstat`, rồi biến việc đó thành quy trình lặp lại thay vì một đợt tối ưu.",
+        "en": "Effective optimisation starts from production data, because real traffic differs greatly from local benchmarks. PGO lets the compiler use that same CPU profile to inline and devirtualise hot calls; the Go docs cite typical gains around 2–14% with no code changes. The rest comes from fixing real hot spots in the flame graph and proving it with `benchstat`, then turning that into a repeating process rather than a one-off push."
+      }
+    },
+    {
+      "id": "go.goroutines.018",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "goroutines",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Sau khi deploy consumer này, CPU của pod lên 100% một core ngay cả khi hàng đợi rỗng. Lỗi nằm ở đâu?",
+        "en": "After deploying this consumer, the pod's CPU sits at 100% of a core even when the queue is empty. Where is the bug?"
+      },
+      "code": {
+        "language": "go",
+        "source": "func consume(ctx context.Context, ch <-chan string) {\n\tfor {\n\t\tselect {\n\t\tcase <-ctx.Done():\n\t\t\treturn\n\t\tcase msg := <-ch:\n\t\t\thandle(msg)\n\t\tdefault:\n\t\t}\n\t}\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`ctx.Done()` phải đặt cuối cùng trong `select` thì mới không tốn CPU",
+            "en": "`ctx.Done()` must be the last case in the `select` to avoid burning CPU"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`handle(msg)` phải chạy trong goroutine riêng, nếu không vòng lặp bị chặn",
+            "en": "`handle(msg)` must run in its own goroutine, otherwise the loop blocks"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Channel `ch` là kiểu chỉ nhận (`<-chan`), nên `select` không thể chờ trên nó",
+            "en": "`ch` is receive-only (`<-chan`), so `select` cannot wait on it"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`default` rỗng làm vòng lặp busy-wait; bỏ `default`",
+            "en": "The empty `default` makes the loop busy-wait; remove it"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`select` có `default` sẽ chọn `default` ngay khi không nhánh nào sẵn sàng, nên vòng `for` quay liên tục mà không bao giờ nhường scheduler chờ. Bỏ `default` thì goroutine bị park cho tới khi `ch` có dữ liệu hoặc `ctx` bị hủy, gần như không tốn CPU. `default` chỉ hợp lý cho thao tác không chặn một lần, như thử gửi rồi bỏ qua nếu buffer đầy.",
+        "en": "A `select` with `default` picks `default` immediately when no case is ready, so the `for` loop spins without ever parking. Without `default`, the goroutine is parked until `ch` has data or `ctx` is cancelled, costing almost no CPU. `default` only makes sense for a one-off non-blocking operation, such as trying to send and dropping the value if the buffer is full."
+      }
+    },
+    {
+      "id": "go.http.016",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "http",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Handler trả `202` ngay rồi ghi audit log ở nền. Log của `audit.Write` liên tục báo `context canceled` và hầu như không bản ghi nào được lưu. Lỗi nằm ở đâu?",
+        "en": "The handler returns `202` immediately and writes an audit log in the background. `audit.Write` keeps logging `context canceled` and almost no records are saved. Where is the bug?"
+      },
+      "code": {
+        "language": "go",
+        "source": "func (h *Handler) CreateOrder(w http.ResponseWriter, r *http.Request) {\n\torder, err := h.svc.Create(r.Context(), r)\n\tif err != nil {\n\t\thttp.Error(w, err.Error(), http.StatusBadRequest)\n\t\treturn\n\t}\n\tgo h.audit.Write(r.Context(), order)\n\tw.WriteHeader(http.StatusAccepted)\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`w.WriteHeader` phải gọi trước `go h.audit.Write`, nếu không response bị hủy",
+            "en": "`w.WriteHeader` must be called before `go h.audit.Write`, otherwise the response is cancelled"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`r.Context()` bị hủy khi handler trả về; dùng `context.WithoutCancel`",
+            "en": "`r.Context()` is cancelled once the handler returns; use `context.WithoutCancel`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Không được dùng `go` trong handler vì `net/http` đã chạy handler trên một goroutine",
+            "en": "You must not use `go` inside a handler because `net/http` already runs it on a goroutine"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`order` bị garbage collect sau khi handler trả về nên `audit.Write` nhận dữ liệu rỗng",
+            "en": "`order` is garbage collected after the handler returns, so `audit.Write` gets empty data"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Context của request phía server bị hủy khi client ngắt kết nối hoặc khi `ServeHTTP` trả về, nên công việc nền kế thừa nó sẽ nhận `context canceled`. `context.WithoutCancel` giữ lại các value (trace ID, user) nhưng tách khỏi tín hiệu hủy; hãy bọc thêm `context.WithTimeout` để goroutine không chạy vô hạn. Với việc quan trọng như audit, cân nhắc đẩy vào queue bền vững thay vì goroutine trong bộ nhớ.",
+        "en": "A server request context is cancelled when the client disconnects or when `ServeHTTP` returns, so background work inheriting it gets `context canceled`. `context.WithoutCancel` keeps the values (trace ID, user) but detaches from cancellation; wrap it in `context.WithTimeout` so the goroutine cannot run forever. For important work like auditing, consider a durable queue instead of an in-memory goroutine."
+      }
+    },
+    {
+      "id": "go.sync.018",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "sync",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Mutex profile cho thấy 40% thời gian chờ nằm ở một `map` toàn cục bảo vệ bằng `sync.RWMutex`, phục vụ 50k lượt đọc/ghi mỗi giây trên 32 core. Bạn đánh giá các phương án thay thế thế nào?",
+        "en": "The mutex profile shows 40% of wait time on a global `map` guarded by a `sync.RWMutex`, serving 50k reads/writes per second on 32 cores. How do you evaluate the alternatives?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Đo trước: bật `runtime.SetMutexProfileFraction`, xem tỉ lệ đọc/ghi và thời gian giữ khóa; thu hẹp vùng găng (không I/O khi giữ khóa)",
+          "en": "Measure first: enable `runtime.SetMutexProfileFraction`, check the read/write ratio and hold times; shrink critical sections (no I/O under the lock)"
+        },
+        {
+          "vi": "`RWMutex` vẫn có chi phí cache-line cho bộ đếm reader, nên với nhiều core và vùng găng ngắn nó không giúp nhiều",
+          "en": "`RWMutex` still bounces a cache line for its reader count, so with many cores and short critical sections it helps little"
+        },
+        {
+          "vi": "Sharding: chia map thành N shard theo hash khóa, mỗi shard một mutex, giảm tranh chấp gần tuyến tính",
+          "en": "Sharding: split the map into N shards by key hash, one mutex each, cutting contention almost linearly"
+        },
+        {
+          "vi": "`sync.Map` hợp với khóa ghi một lần đọc nhiều hoặc các goroutine dùng tập khóa rời nhau; không phải thay thế chung",
+          "en": "`sync.Map` suits write-once read-many keys or goroutines with disjoint key sets; it is not a general replacement"
+        },
+        {
+          "vi": "Dữ liệu chủ yếu đọc có thể dùng snapshot bất biến qua `atomic.Pointer` (copy-on-write), đánh đổi bộ nhớ và chi phí ghi",
+          "en": "Mostly-read data can use an immutable snapshot via `atomic.Pointer` (copy-on-write), trading memory and write cost"
+        }
+      ],
+      "explanation": {
+        "vi": "Không có cấu trúc đồng bộ nào tốt nhất cho mọi trường hợp; lựa chọn phụ thuộc tỉ lệ đọc/ghi, phân bố khóa và độ dài vùng găng. Tài liệu `sync.Map` nói rõ nó chỉ tối ưu cho hai mẫu truy cập cụ thể, còn lại map thường kèm mutex dễ hiểu và nhanh hơn. Ở cấp senior, câu trả lời tốt luôn bắt đầu bằng profile, thử phương án đơn giản nhất (thu hẹp vùng găng, sharding) rồi chứng minh bằng benchmark song song `-cpu`.",
+        "en": "No synchronisation structure is best everywhere; the choice depends on the read/write ratio, key distribution and critical-section length. The `sync.Map` docs state it is optimised for only two specific access patterns; otherwise a plain map with a mutex is clearer and faster. At senior level a good answer starts from a profile, tries the simplest option (shorter critical sections, sharding) and proves it with parallel benchmarks using `-cpu`."
+      }
+    },
+    {
+      "id": "go.memory.016",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "memory",
+      "level": "senior",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Service giữ hàng chục triệu struct trong bộ nhớ, và bạn đang xem xét sắp xếp lại field. Trên nền tảng 64-bit (amd64/arm64), đoạn code sau in ra gì?",
+        "en": "The service keeps tens of millions of structs in memory, and you are considering reordering fields. On a 64-bit platform (amd64/arm64), what does this code print?"
+      },
+      "code": {
+        "language": "go",
+        "source": "package main\n\nimport (\n\t\"fmt\"\n\t\"unsafe\"\n)\n\ntype A struct {\n\ta bool\n\tb int64\n\tc bool\n}\n\ntype B struct {\n\tb int64\n\ta bool\n\tc bool\n}\n\nfunc main() {\n\tfmt.Println(unsafe.Sizeof(A{}), unsafe.Sizeof(B{}))\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`10 10`",
+            "en": "`10 10`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`24 24`",
+            "en": "`24 24`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`24 16`",
+            "en": "`24 16`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`16 16`, vì compiler Go tự sắp xếp lại field",
+            "en": "`16 16`, because the Go compiler reorders fields automatically"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`int64` cần căn lề 8 byte, nên trong `A` sau `a` có 7 byte đệm, rồi sau `c` lại thêm 7 byte để kích thước là bội của 8: tổng 24. Trong `B`, hai `bool` nằm liền nhau sau `b`, chỉ cần 6 byte đệm cuối: tổng 16. Compiler Go không tự sắp xếp lại field, nên với hàng chục triệu phần tử, việc xếp field từ lớn đến nhỏ (linter `fieldalignment` gợi ý) tiết kiệm đáng kể bộ nhớ và cache.",
+        "en": "`int64` needs 8-byte alignment, so in `A` there are 7 padding bytes after `a`, then 7 more after `c` to round the size to a multiple of 8: 24 in total. In `B` the two `bool`s sit together after `b`, needing only 6 bytes of tail padding: 16 in total. The Go compiler does not reorder fields, so with tens of millions of elements, ordering fields from largest to smallest (as the `fieldalignment` linter suggests) saves significant memory and cache."
+      }
     }
   ]
 }

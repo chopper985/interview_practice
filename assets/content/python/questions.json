@@ -5784,6 +5784,541 @@
         "vi": "Không có câu trả lời đúng tuyệt đối; người phỏng vấn senior muốn nghe bạn cân nhắc chi phí và lợi ích. Chống lại framework thường tạo nhiều lớp mapping mà không mang lại giá trị, nhưng để logic nghiệp vụ rải trong view và model cũng làm hệ thống khó thay đổi. Cách thực tế là giữ Django ở biên và tách lõi nghiệp vụ ở những nơi phức tạp nhất.",
         "en": "There is no absolute right answer; a senior interviewer wants to hear you weigh costs and benefits. Fighting the framework often creates mapping layers with little value, yet scattering business logic across views and models makes the system hard to change. The practical approach is to keep Django at the edges and extract a business core where the domain is most complex."
       }
+    },
+    {
+      "id": "python.basics.016",
+      "contentVersion": 1,
+      "trackId": "python",
+      "topicId": "basics",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Hàm `dedupe(order_ids)` dùng `if oid not in result: result.append(oid)` với `result` là `list`. Với 200.000 id, nó chạy mất cả phút. Cách sửa tốt nhất mà vẫn giữ thứ tự xuất hiện là gì?",
+        "en": "The `dedupe(order_ids)` function uses `if oid not in result: result.append(oid)` where `result` is a `list`. With 200,000 ids it takes a minute. What is the best fix that still keeps first-seen order?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đổi `result` sang `tuple` vì tuple nhỏ gọn hơn và duyệt nhanh hơn list",
+            "en": "Switch `result` to a `tuple`, since tuples are smaller and much faster to scan than lists"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chia danh sách cho `ThreadPoolExecutor` để kiểm tra trùng song song",
+            "en": "Split the list across a `ThreadPoolExecutor` to check duplicates in parallel"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Kiểm tra trùng bằng một `set` phụ, hoặc dùng `list(dict.fromkeys(order_ids))`",
+            "en": "Check membership in a helper `set`, or use `list(dict.fromkeys(order_ids))`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Dùng `list(set(order_ids))` vì `set` luôn giữ thứ tự chèn",
+            "en": "Use `list(set(order_ids))`, because a `set` always keeps insertion order"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Phép `in` trên `list` duyệt tuần tự nên cả vòng lặp là O(n²). Dùng thêm một `set` để kiểm tra (băm, trung bình O(1)) hoặc viết gọn `list(dict.fromkeys(order_ids))`, vì `dict` giữ thứ tự chèn từ Python 3.7. `list(set(...))` nhanh nhưng làm mất thứ tự; còn `sorted` hay chạy song song không giải quyết gốc vấn đề là độ phức tạp.",
+        "en": "`in` on a `list` scans linearly, so the whole loop is O(n²). Track seen ids in a `set` (hashing, O(1) on average) or simply write `list(dict.fromkeys(order_ids))`, since `dict` keeps insertion order as of Python 3.7. `list(set(...))` is fast but loses the order; sorting or parallelising does not fix the root cause, which is the complexity."
+      }
+    },
+    {
+      "id": "python.functions.016",
+      "contentVersion": 1,
+      "trackId": "python",
+      "topicId": "functions",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Đoạn code sau in ra gì?",
+        "en": "What does the following code print?"
+      },
+      "code": {
+        "language": "python",
+        "source": "def tag(name):\n    print(\"define\", name)\n    def deco(fn):\n        print(\"wrap\", name)\n        def wrapper():\n            return f\"<{name}>{fn()}</{name}>\"\n        return wrapper\n    return deco\n\n@tag(\"b\")\n@tag(\"i\")\ndef hello():\n    return \"hi\"\n\nprint(hello())"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`define b`, `define i`, `wrap i`, `wrap b`, `<b><i>hi</i></b>`",
+            "en": "`define b`, `define i`, `wrap i`, `wrap b`, `<b><i>hi</i></b>`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`define i`, `wrap i`, `define b`, `wrap b`, `<b><i>hi</i></b>`",
+            "en": "`define i`, `wrap i`, `define b`, `wrap b`, `<b><i>hi</i></b>`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`define b`, `define i`, `wrap b`, `wrap i`, `<i><b>hi</b></i>`",
+            "en": "`define b`, `define i`, `wrap b`, `wrap i`, `<i><b>hi</b></i>`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chỉ in `<b><i>hi</i></b>`, vì decorator chỉ chạy khi gọi `hello()`",
+            "en": "Only `<b><i>hi</i></b>`, because decorators run only when `hello()` is called"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Biểu thức sau `@` được tính từ trên xuống khi định nghĩa hàm, nên `tag(\"b\")` rồi `tag(\"i\")` chạy trước, in `define b`, `define i`. Sau đó decorator được áp dụng từ dưới lên (gần hàm nhất trước): `@tag(\"i\")` bọc `hello` trước, in `wrap i`, rồi `@tag(\"b\")` bọc kết quả, in `wrap b`. Vì `b` là lớp ngoài cùng nên lời gọi cho `<b><i>hi</i></b>`. Lưu ý mọi dòng `define`/`wrap` chạy lúc import module, không phải lúc gọi hàm.",
+        "en": "The expressions after `@` are evaluated top-down when the function is defined, so `tag(\"b\")` then `tag(\"i\")` run first, printing `define b`, `define i`. The decorators are then applied bottom-up (closest to the function first): `@tag(\"i\")` wraps `hello` first, printing `wrap i`, then `@tag(\"b\")` wraps the result, printing `wrap b`. Since `b` is the outermost layer, the call gives `<b><i>hi</i></b>`. Note that all `define`/`wrap` lines run at module import time, not at call time."
+      }
+    },
+    {
+      "id": "python.functions.017",
+      "contentVersion": 1,
+      "trackId": "python",
+      "topicId": "functions",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một đồng nghiệp gắn `@functools.lru_cache` lên method `get_rate(self, currency)` của một service sống lâu để giảm số lần gọi API tỷ giá. Bạn sẽ góp ý gì khi review?",
+        "en": "A teammate puts `@functools.lru_cache` on the method `get_rate(self, currency)` of a long-lived service to cut calls to an exchange-rate API. What feedback would you give in review?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`self` nằm trong khoá cache nên instance bị giữ lại (rò rỉ bộ nhớ)",
+          "en": "`self` is part of the cache key, so instances are kept alive (memory leak)"
+        },
+        {
+          "vi": "Không có TTL: dữ liệu như tỷ giá có thể cũ mãi",
+          "en": "No TTL: data such as rates can go stale forever"
+        },
+        {
+          "vi": "Cache chỉ trong một process, mỗi worker một bản, không đồng bộ",
+          "en": "Per-process only: each worker has its own unsynchronised copy"
+        },
+        {
+          "vi": "Thay bằng `cached_property`, `TTLCache` hoặc Redis tuỳ nhu cầu",
+          "en": "Use `cached_property`, a `TTLCache` or Redis depending on the need"
+        },
+        {
+          "vi": "Nhiều thread cùng miss vẫn có thể gọi API trùng lặp",
+          "en": "Concurrent misses on several threads can still duplicate API calls"
+        }
+      ],
+      "explanation": {
+        "vi": "`lru_cache` trên method dùng `self` làm một phần của khoá, nên cache cấp module giữ tham chiếu mạnh tới mọi instance và chúng không được giải phóng. Cache này cũng không có hạn sử dụng, nên tỷ giá cũ có thể được trả về mãi, và nó chỉ nằm trong một process, nên mỗi worker có một bản riêng. Có thể dùng `functools.cached_property` hoặc một dict theo instance cho giá trị cố định, `cachetools.TTLCache` khi cần TTL, hoặc Redis khi cần chia sẻ giữa nhiều process. Ngoài ra, khi nhiều thread cùng miss, `lru_cache` vẫn có thể gọi API nhiều lần.",
+        "en": "`lru_cache` on a method uses `self` as part of the key, so the module-level cache holds strong references to every instance and they are never freed. The cache also has no expiry, so stale rates can be served forever, and it lives in one process, so every worker has its own copy. Use `functools.cached_property` or a per-instance dict for fixed values, `cachetools.TTLCache` when you need a TTL, or Redis when the cache must be shared across processes. Also, when several threads miss at once, `lru_cache` can still call the API more than once."
+      }
+    },
+    {
+      "id": "python.errors.014",
+      "contentVersion": 1,
+      "trackId": "python",
+      "topicId": "errors",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trên staging hàm này chặn số tiền âm, nhưng trên production (chạy `python -O`) gọi `withdraw(100, -50)` lại trả về `150`. Vì sao?",
+        "en": "On staging this function rejects negative amounts, but in production (run with `python -O`) `withdraw(100, -50)` returns `150`. Why?"
+      },
+      "code": {
+        "language": "python",
+        "source": "def withdraw(balance, amount):\n    assert amount > 0, \"amount must be positive\"\n    return balance - amount\n\nprint(withdraw(100, -50))"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`-O` chuyển `AssertionError` thành cảnh báo ghi vào log thay vì ném lỗi",
+            "en": "`-O` turns `AssertionError` into a logged warning instead of raising it"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Thông điệp sau dấu phẩy làm `assert` luôn đúng vì chuỗi khác rỗng là truthy",
+            "en": "The message after the comma makes the `assert` always pass, since a non-empty string is truthy"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Production dùng phiên bản Python khác, ở đó phép so sánh với số âm hoạt động khác",
+            "en": "Production runs a different Python version where comparing negatives behaves differently"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`-O` loại bỏ mọi câu `assert`; phải kiểm tra bằng `if` và `raise ValueError`",
+            "en": "`-O` removes every `assert`; validate with `if` and `raise ValueError`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Với cờ `-O` (hoặc `PYTHONOPTIMIZE`), Python bỏ hẳn các câu lệnh `assert` khi biên dịch, nên điều kiện kiểm tra không bao giờ chạy. `assert` chỉ dành cho bất biến nội bộ và debug, không dùng để kiểm tra dữ liệu đầu vào. Hãy kiểm tra tường minh bằng `if amount <= 0: raise ValueError(...)` hoặc validate ở biên bằng Pydantic.",
+        "en": "With the `-O` flag (or `PYTHONOPTIMIZE`), Python strips `assert` statements at compile time, so the check never runs. `assert` is for internal invariants and debugging, not for validating input. Check explicitly with `if amount <= 0: raise ValueError(...)` or validate at the boundary with Pydantic."
+      }
+    },
+    {
+      "id": "python.tooling.013",
+      "contentVersion": 1,
+      "trackId": "python",
+      "topicId": "tooling",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Test bên dưới pass, nhưng trên production `register` ném `TypeError` vì `send_email` cần 3 tham số. Vì sao test không bắt được lỗi và sửa thế nào?",
+        "en": "The test below passes, yet in production `register` raises `TypeError` because `send_email` takes 3 arguments. Why does the test miss it and how do you fix it?"
+      },
+      "code": {
+        "language": "python",
+        "source": "# app/notify.py\ndef send_email(to, subject, body):\n    ...\n\n# app/signup.py\nfrom app import notify\n\ndef register(email):\n    notify.send_email(email, \"Welcome\")\n    return True\n\n# tests/test_signup.py\nfrom unittest.mock import patch\nfrom app.signup import register\n\n@patch(\"app.signup.notify.send_email\")\ndef test_register(mock_send):\n    assert register(\"an@example.com\")\n    mock_send.assert_called_once()"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Patch sai chỗ; phải patch `app.notify.send_email` mới đúng",
+            "en": "The patch target is wrong; it must be `app.notify.send_email`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`MagicMock` nhận mọi kiểu gọi; thêm `autospec=True` khi patch",
+            "en": "A `MagicMock` accepts any call; patch with `autospec=True`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`assert_called_once()` không bao giờ fail, nên phải đổi sang `assert mock_send.called`",
+            "en": "`assert_called_once()` never fails, so it must be replaced with `assert mock_send.called`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Test cần `@pytest.mark.asyncio` để mock kiểm tra tham số",
+            "en": "The test needs `@pytest.mark.asyncio` for the mock to check arguments"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`patch` mặc định thay hàm bằng `MagicMock`, vốn chấp nhận mọi kiểu gọi, nên lời gọi thiếu `body` vẫn được ghi nhận và `assert_called_once()` vẫn pass. Thêm `autospec=True` (hoặc dùng `create_autospec`) để mock có cùng chữ ký với `send_email` thật; khi đó lời gọi sai ném `TypeError` ngay trong test. Tốt hơn nữa là kiểm tra cả tham số bằng `assert_called_once_with(...)`.",
+        "en": "By default `patch` replaces the function with a `MagicMock`, which accepts any call, so the call missing `body` is still recorded and `assert_called_once()` passes. Add `autospec=True` (or use `create_autospec`) so the mock has the same signature as the real `send_email`; then the bad call raises `TypeError` inside the test. Even better, also check the arguments with `assert_called_once_with(...)`."
+      }
+    },
+    {
+      "id": "python.tooling.014",
+      "contentVersion": 1,
+      "trackId": "python",
+      "topicId": "tooling",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Profile cho thấy dòng `logger.debug(f\"payload: {order_to_dict(order)}\")` trong vòng lặp nóng tốn nhiều CPU dù production chỉ log từ mức `INFO`. Nhận định nào đúng?",
+        "en": "Profiling shows that `logger.debug(f\"payload: {order_to_dict(order)}\")` in a hot loop burns CPU even though production only logs at `INFO` and above. Which statement is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "f-string luôn được tính; dùng `%s` và `isEnabledFor`",
+            "en": "The f-string is always evaluated; use `%s` and `isEnabledFor`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`logging` tự bỏ qua f-string khi mức log bị tắt, nên chi phí nằm ở chỗ khác",
+            "en": "`logging` skips the f-string when the level is disabled, so the cost is elsewhere"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đổi sang `print` vì `print` không phải qua handler nên nhanh hơn",
+            "en": "Switch to `print`, which skips the handlers and is therefore faster"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Cứ hạ mức log của production xuống `WARNING` là hết chi phí",
+            "en": "Raising the production threshold to `WARNING` removes the cost"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "f-string được tính ngay trước khi `logger.debug` được gọi, nên `order_to_dict` và việc định dạng chuỗi luôn chạy dù bản ghi sau đó bị bỏ. Truyền tham số kiểu `logger.debug(\"payload: %s\", order)` giúp hoãn việc định dạng tới khi bản ghi thực sự được xuất. Nhưng tham số vẫn được tính khi gọi hàm, nên với phép tính đắt như `order_to_dict` cần bọc trong `if logger.isEnabledFor(logging.DEBUG):`.",
+        "en": "The f-string is evaluated before `logger.debug` is even called, so `order_to_dict` and the formatting always run even though the record is then dropped. Passing arguments, as in `logger.debug(\"payload: %s\", order)`, defers formatting until the record is actually emitted. Arguments are still evaluated at call time, though, so for expensive work like `order_to_dict` wrap it in `if logger.isEnabledFor(logging.DEBUG):`."
+      }
+    },
+    {
+      "id": "python.web.015",
+      "contentVersion": 1,
+      "trackId": "python",
+      "topicId": "web",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong một đợt flash sale, view Django dưới đây bán vượt tồn kho: `stock` chỉ giảm 1 dù có 2 đơn được tạo cùng lúc. Cách sửa đúng nhất là gì?",
+        "en": "During a flash sale this Django view oversells: `stock` drops by only 1 even though 2 orders were created at the same time. What is the right fix?"
+      },
+      "code": {
+        "language": "python",
+        "source": "product = Product.objects.get(pk=product_id)\nif product.stock > 0:\n    product.stock -= 1\n    product.save()\n    Order.objects.create(product=product)"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chỉ cần bọc đoạn code trong `transaction.atomic()` là hai request sẽ chạy tuần tự",
+            "en": "Just wrap the code in `transaction.atomic()` and the two requests will run one after another"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Gọi `product.refresh_from_db()` ngay trước `if` để luôn đọc giá trị mới nhất",
+            "en": "Call `product.refresh_from_db()` right before the `if` to always read the latest value"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Dùng `save(update_fields=[\"stock\"])` để Django chỉ ghi cột `stock`",
+            "en": "Use `save(update_fields=[\"stock\"])` so Django writes only the `stock` column"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Giảm nguyên tử trong DB bằng `filter(stock__gt=0).update(stock=F(\"stock\") - 1)` hoặc khoá dòng bằng `select_for_update()`",
+            "en": "Decrement atomically in the DB with `filter(stock__gt=0).update(stock=F(\"stock\") - 1)` or lock the row with `select_for_update()`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Hai request cùng đọc `stock = 1`, cùng thấy còn hàng và cùng ghi `0`: đây là lost update do đọc, sửa, ghi ở tầng Python. Cần để database xử lý nguyên tử, ví dụ `Product.objects.filter(pk=product_id, stock__gt=0).update(stock=F(\"stock\") - 1)` rồi chỉ tạo đơn khi số dòng cập nhật là 1, hoặc khoá dòng bằng `select_for_update()` trong `transaction.atomic()`. Chỉ bọc `transaction.atomic()` không đủ vì ở mức READ COMMITTED hai transaction vẫn đọc cùng giá trị.",
+        "en": "Both requests read `stock = 1`, both see stock left, and both write `0`: a lost update caused by read-modify-write in Python. Let the database do it atomically, e.g. `Product.objects.filter(pk=product_id, stock__gt=0).update(stock=F(\"stock\") - 1)` and create the order only if 1 row was updated, or lock the row with `select_for_update()` inside `transaction.atomic()`. Wrapping in `transaction.atomic()` alone is not enough, because under READ COMMITTED both transactions still read the same value."
+      }
+    },
+    {
+      "id": "python.iterators.015",
+      "contentVersion": 1,
+      "trackId": "python",
+      "topicId": "iterators",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn viết client cho một API phân trang (mỗi trang 100 đơn, khoảng 5.000 trang) dùng `httpx.AsyncClient`. Bạn thiết kế hàm duyệt toàn bộ đơn hàng thế nào để bộ nhớ ổn định và không làm quá tải API?",
+        "en": "You are writing a client for a paginated API (100 orders per page, about 5,000 pages) with `httpx.AsyncClient`. How would you design a function that iterates over all orders with flat memory and without overloading the API?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Async generator `yield` từng đơn, nơi gọi dùng `async for`",
+          "en": "An async generator `yield`s each order; the caller uses `async for`"
+        },
+        {
+          "vi": "Chỉ giữ một trang trong bộ nhớ, không `gather` toàn bộ trang",
+          "en": "Keep one page in memory; do not `gather` every page"
+        },
+        {
+          "vi": "Giới hạn song song bằng `Semaphore`, xử lý `429`/`Retry-After`",
+          "en": "Limit concurrency with a `Semaphore`; handle `429`/`Retry-After`"
+        },
+        {
+          "vi": "Dùng lại một `AsyncClient` (connection pool), đặt timeout",
+          "en": "Reuse one `AsyncClient` (connection pool) and set timeouts"
+        },
+        {
+          "vi": "Đóng generator bằng `aclosing` khi dừng sớm",
+          "en": "Close the generator with `aclosing` on early exit"
+        }
+      ],
+      "explanation": {
+        "vi": "Viết một async generator `async def iter_orders()` lấy từng trang rồi `yield` từng đơn, để nơi gọi dùng `async for` và chỉ một trang nằm trong bộ nhớ tại một thời điểm. Tránh `asyncio.gather` cho cả 5.000 trang vì sẽ mở hàng nghìn request và giữ toàn bộ kết quả. Nếu cần nhanh hơn, prefetch vài trang với `asyncio.Semaphore` và tôn trọng `429`/`Retry-After`. Khi nơi gọi `break` sớm, async generator nên được đóng bằng `contextlib.aclosing` để khối `finally` hay `async with` bên trong chạy ngay.",
+        "en": "Write an async generator `async def iter_orders()` that fetches one page at a time and `yield`s each order, so the caller uses `async for` and only one page is in memory at once. Avoid `asyncio.gather` over all 5,000 pages, which opens thousands of requests and keeps every result. If you need more speed, prefetch a few pages behind an `asyncio.Semaphore` and honour `429`/`Retry-After`. When the caller `break`s early, close the generator with `contextlib.aclosing` so the inner `finally` or `async with` runs promptly."
+      }
+    },
+    {
+      "id": "python.web.016",
+      "contentVersion": 1,
+      "trackId": "python",
+      "topicId": "web",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Task Celery `charge_order` được cấu hình `acks_late=True` để không mất task khi worker chết. Hệ quả quan trọng nhất mà team phải xử lý là gì?",
+        "en": "The Celery task `charge_order` is configured with `acks_late=True` so tasks are not lost when a worker dies. What is the most important consequence the team must handle?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Task chỉ chạy được sau khi các task trước trong queue đã hoàn tất",
+            "en": "The task can run only after every earlier task in the queue has finished"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Task có thể chạy lại sau khi đã charge một phần, nên phải thiết kế idempotent",
+            "en": "The task may rerun after a partial charge, so it must be designed to be idempotent"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Kết quả task không còn được lưu vào result backend",
+            "en": "Task results are no longer stored in the result backend"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Celery bảo đảm exactly-once nên có thể bỏ cơ chế retry thủ công",
+            "en": "Celery guarantees exactly-once, so manual retry logic can be dropped"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Với `acks_late`, message chỉ được ack sau khi task chạy xong, nên nếu worker chết giữa chừng (hoặc mất kết nối tới broker), broker giao lại và task có thể chạy hai lần. Đây là ngữ nghĩa at-least-once, nên task phải idempotent: dùng idempotency key gửi tới cổng thanh toán, unique constraint, hoặc kiểm tra trạng thái đơn trước khi charge. Với Redis/SQS còn phải để `visibility_timeout` lớn hơn thời gian chạy dài nhất, nếu không task bị giao lại ngay cả khi worker vẫn sống.",
+        "en": "With `acks_late`, the message is acked only after the task finishes, so if the worker dies midway (or loses its broker connection) the broker redelivers it and the task may run twice. That is at-least-once delivery, so the task must be idempotent: send an idempotency key to the payment gateway, use a unique constraint, or check the order status before charging. With Redis/SQS, `visibility_timeout` must also exceed the longest run time, or tasks get redelivered even while the worker is alive."
+      }
+    },
+    {
+      "id": "python.basics.017",
+      "contentVersion": 1,
+      "trackId": "python",
+      "topicId": "basics",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một worker Python chạy lâu (Celery hoặc Gunicorn) có RSS tăng dần từ 300 MB lên 2 GB sau vài ngày. Bạn điều tra và xử lý thế nào? Giải thích cách CPython quản lý bộ nhớ liên quan.",
+        "en": "A long-running Python worker (Celery or Gunicorn) grows from 300 MB to 2 GB RSS over a few days. How do you investigate and fix it? Explain the relevant parts of CPython memory management."
+      },
+      "keyPoints": [
+        {
+          "vi": "Reference counting là chính; GC chỉ dọn vòng tham chiếu",
+          "en": "Reference counting is primary; the GC only collects cycles"
+        },
+        {
+          "vi": "Nguồn rò rỉ thường gặp: cache/registry toàn cục, closure, list cấp module",
+          "en": "Common sources: global caches/registries, closures, module-level lists"
+        },
+        {
+          "vi": "So sánh snapshot `tracemalloc`; dùng `objgraph`/memray",
+          "en": "Diff `tracemalloc` snapshots; use `objgraph`/memray"
+        },
+        {
+          "vi": "Phân mảnh pymalloc: RSS không giảm dù object đã giải phóng",
+          "en": "pymalloc fragmentation: RSS may not drop after objects are freed"
+        },
+        {
+          "vi": "Giới hạn cache, `__slots__`, recycle worker (`max_requests`, `worker_max_tasks_per_child`)",
+          "en": "Bound caches, `__slots__`, recycle workers (`max_requests`, `worker_max_tasks_per_child`)"
+        }
+      ],
+      "explanation": {
+        "vi": "CPython giải phóng object chủ yếu bằng reference counting; GC thế hệ chỉ để dọn các vòng tham chiếu, nên rò rỉ thường là do tham chiếu còn sống: cache hay registry toàn cục, list cấp module, closure giữ object lớn. Dùng `tracemalloc` chụp hai snapshot và so sánh theo dòng code, kết hợp `gc.get_objects`/`objgraph` hay memray để tìm loại object tăng. Cần phân biệt rò rỉ thật với phân mảnh: pymalloc cấp phát theo arena và hiếm khi trả bộ nhớ cho OS, nên RSS có thể không giảm dù object đã được giải phóng. Giải pháp là sửa nguồn giữ tham chiếu, giới hạn cache, giảm chi phí mỗi object (`__slots__`, xử lý theo luồng), và dùng `max_requests` (Gunicorn) hoặc `worker_max_tasks_per_child` (Celery) như lưới an toàn.",
+        "en": "CPython frees objects mainly through reference counting; the generational GC only collects reference cycles, so leaks usually come from references that stay alive: global caches or registries, module-level lists, closures holding large objects. Take two `tracemalloc` snapshots and diff them by line, and use `gc.get_objects`/`objgraph` or memray to find which object types grow. Tell a real leak apart from fragmentation: pymalloc allocates in arenas and rarely returns memory to the OS, so RSS may not drop even after objects are freed. Fix the holder of the references, bound caches, cut per-object overhead (`__slots__`, streaming), and use `max_requests` (Gunicorn) or `worker_max_tasks_per_child` (Celery) as a safety net."
+      }
+    },
+    {
+      "id": "python.errors.015",
+      "contentVersion": 1,
+      "trackId": "python",
+      "topicId": "errors",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn được giao đưa type checking vào một codebase Python 300.000 dòng chưa có type hint, 15 người cùng phát triển. Bạn lập kế hoạch thế nào để không chặn team?",
+        "en": "You are asked to introduce type checking into a 300,000-line Python codebase with no type hints and 15 developers. How do you plan it without blocking the team?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Áp dụng dần: cấu hình lỏng toàn cục, siết theo từng package",
+          "en": "Gradual rollout: lenient globally, stricter per package"
+        },
+        {
+          "vi": "Code mới/file bị sửa phải có hint; baseline cho lỗi cũ trong CI",
+          "en": "New/touched code must be typed; baseline legacy errors in CI"
+        },
+        {
+          "vi": "Ưu tiên biên: `Protocol`, `TypedDict`, model Pydantic, domain",
+          "en": "Type boundaries first: `Protocol`, `TypedDict`, Pydantic models, domain"
+        },
+        {
+          "vi": "Cài stub, theo dõi `Any` và `# type: ignore`",
+          "en": "Install stubs; track `Any` and `# type: ignore`"
+        },
+        {
+          "vi": "Hint không kiểm tra lúc chạy; vẫn validate dữ liệu ngoài",
+          "en": "Hints are not enforced at run time; still validate external data"
+        }
+      ],
+      "explanation": {
+        "vi": "Áp dụng dần dần: bật `mypy` (hoặc pyright) trong CI với cấu hình lỏng toàn cục, rồi siết chặt từng package qua `[[tool.mypy.overrides]]`, bắt đầu từ code mới và các module lõi như domain, use case. Quy định code mới hoặc file bị sửa phải có hint, và dùng baseline để lỗi cũ không làm đỏ CI. Đặt type ở biên trước (port, `Protocol`, `TypedDict`, model Pydantic) vì đó là nơi giá trị cao nhất, cài stub (`types-requests`...) và theo dõi lượng `Any`/`# type: ignore`. Nhớ rằng type hint không được kiểm tra lúc chạy, nên dữ liệu từ bên ngoài vẫn phải validate ở runtime.",
+        "en": "Adopt it gradually: enable `mypy` (or pyright) in CI with a lenient global config, then tighten it per package via `[[tool.mypy.overrides]]`, starting with new code and core modules such as domain and use cases. Require hints on new or touched files, and use a baseline so legacy errors do not break CI. Type the boundaries first (ports, `Protocol`, `TypedDict`, Pydantic models), where the value is highest, install stubs (`types-requests`...) and track the amount of `Any`/`# type: ignore`. Remember that hints are not checked at run time, so external data must still be validated at runtime."
+      }
+    },
+    {
+      "id": "python.tooling.015",
+      "contentVersion": 1,
+      "trackId": "python",
+      "topicId": "tooling",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Công ty có 12 service Python và một thư viện nội bộ `common-auth` dùng chung. Bạn đề xuất chiến lược quản lý dependency và phát hành thế nào để build tái lập được mà vẫn cập nhật bảo mật kịp thời?",
+        "en": "The company has 12 Python services and a shared internal library, `common-auth`. What dependency-management and release strategy would you propose so builds are reproducible yet security updates land quickly?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Thư viện khai báo khoảng phiên bản; service khoá bằng lock file có hash",
+          "en": "Library declares ranges; services pin with a hashed lock file"
+        },
+        {
+          "vi": "`common-auth` theo semver, publish lên private index, có changelog",
+          "en": "`common-auth` uses semver, a private index and a changelog"
+        },
+        {
+          "vi": "Renovate/Dependabot mở PR cập nhật, CI kiểm tra",
+          "en": "Renovate/Dependabot open update PRs, gated by CI"
+        },
+        {
+          "vi": "Quét lỗ hổng bằng `pip-audit`, có quy trình vá khẩn",
+          "en": "Scan with `pip-audit`; have an urgent patch process"
+        },
+        {
+          "vi": "Chuẩn hoá phiên bản Python và công cụ build giữa các repo",
+          "en": "Standardise the Python version and build tooling across repos"
+        }
+      ],
+      "explanation": {
+        "vi": "Thư viện chỉ khai báo khoảng phiên bản rộng trong `pyproject.toml` (ví dụ `httpx>=0.27,<1`) để không xung đột với service, còn mỗi service khoá toàn bộ cây dependency bằng lock file (`uv.lock`, `poetry.lock` hoặc `requirements.txt` có hash) và build image từ đó. `common-auth` theo semver, được publish lên private index với changelog, thay vì cài từ nhánh git. Dùng Renovate hoặc Dependabot để mở PR cập nhật tự động, có CI chạy test, kèm `pip-audit` để quét lỗ hổng. Thống nhất phiên bản Python và công cụ build giữa các repo, thường bằng template chung, để giảm chi phí nâng cấp.",
+        "en": "The library declares only broad version ranges in `pyproject.toml` (e.g. `httpx>=0.27,<1`) so it does not conflict with services, while each service locks its whole dependency tree with a lock file (`uv.lock`, `poetry.lock` or a hashed `requirements.txt`) and builds its image from it. `common-auth` follows semver and is published to a private index with a changelog, instead of being installed from a git branch. Use Renovate or Dependabot to open automatic update PRs gated by CI tests, plus `pip-audit` for vulnerability scanning. Standardise the Python version and build tooling across repos, usually through a shared template, to keep upgrades cheap."
+      }
     }
   ]
 }

@@ -5177,6 +5177,890 @@
         "vi": "`~n` đi lùi n bước theo cha thứ nhất, nên `HEAD~1` là `m1` và `HEAD~2` là cha của `m1`. `^n` chọn cha thứ n của chính commit đó, nên `HEAD^2` là `f1`, đỉnh của nhánh được merge vào. Với commit thường chỉ có một cha thì `HEAD^` và `HEAD~` giống nhau, nhưng ở merge commit thì `^2` và `~2` khác hẳn.",
         "en": "`~n` walks back n steps along first parents, so `HEAD~1` is `m1` and `HEAD~2` is `m1`'s parent. `^n` picks the n-th parent of that commit itself, so `HEAD^2` is `f1`, the tip of the merged branch. For a regular single-parent commit `HEAD^` and `HEAD~` are the same, but on a merge commit `^2` and `~2` are very different."
       }
+    },
+    {
+      "id": "git.basics.016",
+      "contentVersion": 1,
+      "trackId": "git",
+      "topicId": "basics",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Team có người dùng Windows lẫn macOS. Mỗi khi một dev Windows sửa một dòng, diff trên PR lại báo thay đổi toàn bộ file vì ký tự xuống dòng (CRLF/LF). Cách khắc phục bền vững nhất?",
+        "en": "The team mixes Windows and macOS users. Whenever a Windows developer edits one line, the PR diff shows the whole file changed because of line endings (CRLF/LF). What is the most durable fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Yêu cầu mọi người tự đặt `core.autocrlf` đúng trên máy mình và nhắc lại trong onboarding",
+            "en": "Ask everyone to set `core.autocrlf` correctly on their own machine and repeat it in onboarding"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Bật `git diff -w` trên CI để bỏ qua khoảng trắng khi review",
+            "en": "Enable `git diff -w` on CI to ignore whitespace during review"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Commit `.gitattributes` (ví dụ `* text=auto`) rồi `git add --renormalize .`",
+            "en": "Commit `.gitattributes` (e.g. `* text=auto`), then `git add --renormalize .`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Cấm dev Windows commit trực tiếp từ Windows, chỉ cho phép commit qua WSL hoặc máy ảo Linux",
+            "en": "Forbid Windows developers from committing natively and only allow commits via WSL or a Linux VM"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`core.autocrlf` là cấu hình cá nhân, không đi theo repository, nên chỉ cần một máy đặt sai là lỗi quay lại. `.gitattributes` được version cùng code, áp dụng cho mọi người clone repo, quy định file nào là text và dùng ký tự xuống dòng gì khi lưu vào repository và khi checkout. Sau khi thêm, `git add --renormalize .` chuẩn hóa lại các file đã commit sai trong một commit riêng. Bỏ qua khoảng trắng khi review chỉ che triệu chứng, còn `git blame` vẫn bị hỏng.",
+        "en": "`core.autocrlf` is personal configuration that does not travel with the repository, so one misconfigured machine brings the problem back. `.gitattributes` is versioned with the code and applies to everyone who clones, declaring which files are text and which line endings to use in the repository and on checkout. After adding it, `git add --renormalize .` fixes already-committed files in a dedicated commit. Ignoring whitespace in review only hides the symptom, and `git blame` stays broken."
+      }
+    },
+    {
+      "id": "git.internals.014",
+      "contentVersion": 1,
+      "trackId": "git",
+      "topicId": "internals",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Git lưu \"snapshot\" toàn bộ project ở mỗi commit, vậy tại sao repository không phình to theo số commit? Giải thích cơ chế lưu trữ từ loose object tới packfile.",
+        "en": "Git stores a \"snapshot\" of the whole project in every commit, so why doesn't the repository grow in proportion to the number of commits? Explain the storage model from loose objects to packfiles."
+      },
+      "keyPoints": [
+        {
+          "vi": "Object được định danh theo nội dung (content-addressed): file hay thư mục không đổi giữa hai commit dùng lại đúng blob/tree cũ",
+          "en": "Objects are content-addressed: a file or directory unchanged between commits reuses exactly the same blob/tree"
+        },
+        {
+          "vi": "Object mới được ghi dạng loose object nén zlib trong `.git/objects`",
+          "en": "New objects are written as zlib-compressed loose objects under `.git/objects`"
+        },
+        {
+          "vi": "`git gc`/`repack` gom vào packfile và lưu nhiều object dưới dạng delta so với một object gốc chọn theo heuristic (tên, kích thước), không nhất thiết là phiên bản trước",
+          "en": "`git gc`/`repack` packs them into packfiles and stores many objects as deltas against a base chosen by heuristics (name, size), not necessarily the previous version"
+        },
+        {
+          "vi": "Độ sâu chuỗi delta có giới hạn (`--depth`, `--window`) để cân bằng dung lượng với tốc độ đọc; packfile có file `.idx` để tra nhanh",
+          "en": "Delta chain depth is bounded (`--depth`, `--window`) to balance size against read speed; each packfile has an `.idx` for fast lookup"
+        },
+        {
+          "vi": "Rename và diff không được lưu mà được tính lúc hiển thị (so độ tương đồng), nên mô hình lưu vẫn là snapshot",
+          "en": "Renames and diffs are not stored but computed at display time (similarity matching), so the storage model stays snapshot-based"
+        }
+      ],
+      "explanation": {
+        "vi": "Ở mức logic, mỗi commit trỏ tới một tree đầy đủ, nhưng nhờ định danh theo hash nội dung, phần không đổi chỉ là con trỏ tới object cũ. Ở mức vật lý, packfile mới là nơi tiết kiệm thật sự: delta compression giữa các object tương tự nhau, không phụ thuộc thứ tự lịch sử. Điều này giải thích vì sao file nhị phân lớn thay đổi liên tục vẫn làm repo phình, vì delta của chúng kém hiệu quả. Hiểu rõ phần này giúp bạn giải thích được hành vi của `gc`, clone và Git LFS.",
+        "en": "Logically every commit points to a full tree, but because objects are named by content hash, unchanged parts are just pointers to existing objects. Physically, packfiles are where the real savings happen: delta compression between similar objects, independent of history order. This explains why large binaries that change constantly still bloat a repo, since their deltas compress poorly. Understanding this lets you explain the behaviour of `gc`, cloning and Git LFS."
+      }
+    },
+    {
+      "id": "git.merging.015",
+      "contentVersion": 1,
+      "trackId": "git",
+      "topicId": "merging",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Chuỗi lệnh sau in ra gì? (các dòng output được nối bằng ` / `)",
+        "en": "What does this command sequence print? (output lines joined with ` / `)"
+      },
+      "code": {
+        "language": "bash",
+        "source": "git init -q -b main demo && cd demo\ngit commit -q --allow-empty -m c1\ngit switch -q -c feature\ngit commit -q --allow-empty -m f1\ngit commit -q --allow-empty -m f2\ngit switch -q main\ngit commit -q --allow-empty -m m1\ngit merge -q --no-ff feature -m \"merge feature\"\ngit rev-list --count HEAD\ngit rev-list --count --first-parent HEAD"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "5 / 3",
+            "en": "5 / 3"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "5 / 5",
+            "en": "5 / 5"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "4 / 2",
+            "en": "4 / 2"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "fatal: `--count` không dùng được cùng `--first-parent`",
+            "en": "fatal: `--count` cannot be combined with `--first-parent`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`git rev-list --count HEAD` đếm mọi commit với tới được từ `HEAD`: `c1`, `f1`, `f2`, `m1` và merge commit, tổng là 5. Với `--first-parent`, Git chỉ đi theo parent đầu tiên của mỗi merge, tức nhánh `main`: merge commit, `m1`, `c1`, nên ra 3. Đây là cách xem lịch sử \"mỗi PR một dòng\" trên `main` (ví dụ `git log --first-parent --oneline`) khi team dùng merge commit.",
+        "en": "`git rev-list --count HEAD` counts every commit reachable from `HEAD`: `c1`, `f1`, `f2`, `m1` and the merge commit, 5 in total. With `--first-parent`, Git only follows the first parent of each merge, i.e. the `main` line: the merge commit, `m1`, `c1`, giving 3. This is how you view a \"one line per PR\" history on `main` (e.g. `git log --first-parent --oneline`) when the team uses merge commits."
+      }
+    },
+    {
+      "id": "git.workflow.013",
+      "contentVersion": 1,
+      "trackId": "git",
+      "topicId": "workflow",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Team làm trunk-based trên `main` và phát hành app mobile mỗi 2 tuần. Bản `3.4.0` đã lên store thì phát hiện bug crash nghiêm trọng, trong khi `main` đã có nhiều tính năng cho bản sau. Bạn tổ chức nhánh release và hotfix thế nào?",
+        "en": "The team works trunk-based on `main` and ships a mobile app every 2 weeks. Version `3.4.0` is already in the store when a serious crash is found, while `main` already has many features for the next release. How do you organise release and hotfix branches?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Cắt nhánh `release/3.4` từ `main` khi đóng băng phiên bản; bản phát hành được tag (ví dụ `v3.4.0`) trên nhánh này",
+          "en": "Cut `release/3.4` from `main` at code freeze; releases are tagged (e.g. `v3.4.0`) on that branch"
+        },
+        {
+          "vi": "Sửa trên `main` trước (fix forward), rồi `git cherry-pick -x` sang `release/3.4` để không có fix nào bị quên ở bản sau",
+          "en": "Fix on `main` first (fix forward), then `git cherry-pick -x` onto `release/3.4` so no fix is forgotten in the next release"
+        },
+        {
+          "vi": "Tag `v3.4.1` trên nhánh release, build và phát hành từ chính tag đó để truy vết được",
+          "en": "Tag `v3.4.1` on the release branch and build/ship from that exact tag for traceability"
+        },
+        {
+          "vi": "Nhánh release chỉ nhận bug fix, không nhận tính năng; tính năng chưa xong nằm sau feature flag trên `main`",
+          "en": "The release branch only accepts bug fixes, never features; unfinished features sit behind feature flags on `main`"
+        },
+        {
+          "vi": "Có quy trình review/CI cho cả cherry-pick và xóa hoặc khóa nhánh release cũ khi không còn hỗ trợ",
+          "en": "Run review/CI on cherry-picks too, and delete or lock old release branches once they are no longer supported"
+        }
+      ],
+      "explanation": {
+        "vi": "Mobile khác web ở chỗ không rollback tức thì được, nên cần nhánh release để vá đúng bản đang nằm trên store mà không kéo theo tính năng dở dang. Nguyên tắc \"sửa trên `main` rồi cherry-pick\" đảm bảo bản sau không tái phát lỗi; `-x` ghi lại commit gốc vào message để truy vết. Ngược lại, sửa trên release rồi quên merge về `main` là lỗi quy trình rất phổ biến. Tag và build từ tag giúp biết chính xác code nào đang chạy trên máy người dùng.",
+        "en": "Mobile differs from web in that you cannot roll back instantly, so a release branch lets you patch exactly what is in the store without dragging in half-finished features. The \"fix on `main`, then cherry-pick\" rule ensures the bug does not return in the next release; `-x` records the original commit in the message for traceability. The opposite, fixing on the release branch and forgetting to bring it back to `main`, is a very common process failure. Tagging and building from tags tells you exactly which code runs on users' devices."
+      }
+    },
+    {
+      "id": "git.undo.016",
+      "contentVersion": 1,
+      "trackId": "git",
+      "topicId": "undo",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một AWS access key bị commit và push lên repository public từ 3 ngày trước, đã có vài chục commit đè lên sau đó. Bạn xử lý sự cố này thế nào?",
+        "en": "An AWS access key was committed and pushed to a public repository 3 days ago, with dozens of commits on top since then. How do you handle this incident?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Việc đầu tiên là thu hồi/xoay vòng key ngay và kiểm tra log truy cập, vì phải coi key đã bị lộ dù xóa khỏi history hay chưa",
+          "en": "First revoke/rotate the key immediately and review access logs, since the key must be treated as compromised whether or not it is removed from history"
+        },
+        {
+          "vi": "Xóa khỏi lịch sử bằng `git filter-repo` (hoặc BFG), không dùng commit xóa file thông thường vì key vẫn còn trong commit cũ",
+          "en": "Purge it from history with `git filter-repo` (or BFG); a normal delete commit is not enough because the key remains in old commits"
+        },
+        {
+          "vi": "Force push mọi nhánh/tag bị ảnh hưởng, phối hợp để mọi người clone lại, tránh ai đó push lại history cũ",
+          "en": "Force-push all affected branches/tags and coordinate fresh clones so nobody pushes the old history back"
+        },
+        {
+          "vi": "Biết bản sao vẫn có thể tồn tại: fork, ref của pull request, cache của hosting, máy cá nhân; liên hệ nhà cung cấp hosting nếu cần",
+          "en": "Know copies may persist: forks, pull request refs, hosting caches, personal machines; contact the hosting provider if needed"
+        },
+        {
+          "vi": "Phòng ngừa: secret scanning/push protection, pre-commit hook quét secret, dùng secret manager thay vì file cấu hình",
+          "en": "Prevent it: secret scanning/push protection, pre-commit secret scanners, and a secret manager instead of config files"
+        }
+      ],
+      "explanation": {
+        "vi": "Bot quét GitHub tìm key AWS chỉ trong vài phút sau khi push, nên sau 3 ngày phải giả định key đã bị dùng; thu hồi key là bước giảm thiệt hại thật sự, còn viết lại history chỉ là dọn dẹp. Viết lại history thay đổi SHA của mọi commit phía sau, nên cần thông báo và phối hợp với cả team. Ứng viên senior cũng cần nói tới các bản sao nằm ngoài tầm kiểm soát và biện pháp ngăn tái diễn ở tầng quy trình.",
+        "en": "Bots scan GitHub for AWS keys within minutes of a push, so after 3 days you must assume the key has been used; revoking it is the real damage control, while rewriting history is only cleanup. Rewriting history changes the SHA of every later commit, so the whole team must be informed and coordinated. A senior candidate should also mention copies outside your control and process-level measures to prevent a repeat."
+      }
+    },
+    {
+      "id": "git.conflicts.014",
+      "contentVersion": 1,
+      "trackId": "git",
+      "topicId": "conflicts",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Khi merge `feature` vào `main`, `git merge -X ours feature` khác `git merge -s ours feature` thế nào?",
+        "en": "When merging `feature` into `main`, how does `git merge -X ours feature` differ from `git merge -s ours feature`?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Hai lệnh giống hệt nhau, `-X` chỉ là cách viết tắt của `-s`",
+            "en": "They are identical; `-X` is just shorthand for `-s`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`-X ours` chỉ chọn bên mình ở hunk xung đột; `-s ours` bỏ hết thay đổi của `feature`",
+            "en": "`-X ours` picks our side only in conflicting hunks; `-s ours` drops all of `feature`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`-X ours` bỏ toàn bộ thay đổi của `feature`, còn `-s ours` chỉ áp dụng cho các file bị xung đột",
+            "en": "`-X ours` discards all of `feature`'s changes, while `-s ours` only applies to conflicting files"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`-s ours` chỉ dùng được khi rebase, còn `-X ours` chỉ dùng được khi merge một nhánh khác",
+            "en": "`-s ours` only works during rebase, and `-X ours` only when merging another branch"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`-s` chọn strategy, còn `-X` truyền tùy chọn cho strategy mặc định (`ort`). Với `-X ours`, Git vẫn three-way merge bình thường và chỉ tự giải các hunk xung đột theo phía `HEAD`, nên những thay đổi không đụng nhau của `feature` vẫn được đưa vào. Strategy `ours` thì giữ nguyên tree hiện tại, merge commit chỉ đánh dấu `feature` đã được \"merge\", thường dùng để chủ động bỏ một nhánh cũ. Nhầm hai thứ này có thể làm mất âm thầm cả một tính năng.",
+        "en": "`-s` selects the strategy, while `-X` passes an option to the default strategy (`ort`). With `-X ours`, Git still performs a normal three-way merge and only auto-resolves conflicting hunks in favour of `HEAD`, so `feature`'s non-overlapping changes still land. The `ours` strategy keeps the current tree untouched; the merge commit merely marks `feature` as \"merged\", typically to deliberately supersede an old branch. Confusing the two can silently drop an entire feature."
+      }
+    },
+    {
+      "id": "git.remote.015",
+      "contentVersion": 1,
+      "trackId": "git",
+      "topicId": "remote",
+      "level": "senior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Bạn dùng `--force-with-lease` cho an toàn, nhưng commit mà Lan vừa push lên `feature/cart` vẫn bị ghi đè. Chuyện gì đã xảy ra?",
+        "en": "You use `--force-with-lease` to be safe, yet the commit Lan just pushed to `feature/cart` still gets overwritten. What happened?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "git switch feature/cart\ngit rebase main\n# IDE chạy auto-fetch ngầm: origin/feature/cart giờ đã chứa commit mới của Lan\ngit push --force-with-lease origin feature/cart"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`--force-with-lease` chỉ có tác dụng với nhánh `main`, không áp dụng cho nhánh feature",
+            "en": "`--force-with-lease` only protects `main`, not feature branches"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Rebase đã tự động merge commit của Lan vào, nên không có gì bị mất",
+            "en": "The rebase automatically merged Lan's commit in, so nothing was lost"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Server GitHub bỏ qua lease khi nhánh không được bảo vệ (branch protection)",
+            "en": "GitHub ignores the lease when the branch has no branch protection"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Lease so với `origin/feature/cart` local, vốn đã được fetch ngầm cập nhật, nên kiểm tra luôn qua; dùng thêm `--force-if-includes` hoặc lease với SHA tường minh",
+            "en": "The lease compares against the local `origin/feature/cart`, which the background fetch refreshed, so the check passes; add `--force-if-includes` or lease against an explicit SHA"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`--force-with-lease` không có tham số chỉ kiểm tra rằng nhánh trên remote vẫn trỏ tới giá trị của remote-tracking ref `origin/feature/cart` trên máy bạn. Auto-fetch đã cập nhật ref đó thành bản có commit của Lan, nên Git tưởng bạn đã \"thấy\" commit này và cho phép ghi đè, dù rebase của bạn không hề chứa nó. `--force-if-includes` (Git 2.30+) kiểm tra thêm rằng bản remote đã được tích hợp vào nhánh local của bạn. Cách khác là chỉ định rõ `--force-with-lease=feature/cart:<sha>` lấy trước khi rebase.",
+        "en": "A bare `--force-with-lease` only checks that the remote branch still points to the value of your local remote-tracking ref `origin/feature/cart`. The auto-fetch updated that ref to include Lan's commit, so Git assumes you have \"seen\" it and allows the overwrite, even though your rebase never contained it. `--force-if-includes` (Git 2.30+) additionally checks that the remote state was integrated into your local branch. Alternatively, pass `--force-with-lease=feature/cart:<sha>` with a SHA captured before the rebase."
+      }
+    },
+    {
+      "id": "git.branching.015",
+      "contentVersion": 1,
+      "trackId": "git",
+      "topicId": "branching",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn đang giữa chừng một refactor lớn trên `feature/search` (nhiều file chưa commit, build mất 10 phút) thì cần sửa gấp một bug trên `main`. Cách nào tránh phải stash hay commit dở?",
+        "en": "You are midway through a large refactor on `feature/search` (many uncommitted files, a 10-minute build) when you must urgently fix a bug on `main`. Which approach avoids stashing or a half-done commit?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`git worktree add ../hotfix main` rồi sửa trong thư mục mới",
+            "en": "`git worktree add ../hotfix main`, then fix it in the new directory"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`git switch main`, vì Git luôn mang theo thay đổi chưa commit mà không bao giờ xung đột",
+            "en": "`git switch main`, because Git always carries uncommitted changes along without conflicts"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Clone lại repository vào thư mục khác, vì Git không hỗ trợ checkout hai nhánh cùng lúc",
+            "en": "Clone the repository again into another directory, since Git cannot check out two branches at once"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`git checkout --orphan hotfix` để tạo nhánh tách biệt hoàn toàn khỏi thay đổi hiện tại",
+            "en": "`git checkout --orphan hotfix` to create a branch fully isolated from the current changes"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`git worktree` tạo thêm một thư mục làm việc gắn với cùng một `.git`, mỗi worktree checkout một nhánh riêng, nên bạn sửa bug trên `main` mà không chạm vào refactor đang dở. So với clone lại, worktree dùng chung object và ref nên tạo gần như tức thì, commit ở bên này thấy ngay bên kia. Git không cho hai worktree cùng checkout một nhánh để tránh ghi đè lẫn nhau. Làm xong thì dọn bằng `git worktree remove ../hotfix`.",
+        "en": "`git worktree` adds another working directory attached to the same `.git`, each checking out its own branch, so you fix the bug on `main` without touching the unfinished refactor. Compared with a fresh clone, worktrees share objects and refs, so they are created almost instantly and commits made in one are visible in the other. Git prevents two worktrees from checking out the same branch so they cannot overwrite each other. Clean up afterwards with `git worktree remove ../hotfix`."
+      }
+    },
+    {
+      "id": "git.internals.015",
+      "contentVersion": 1,
+      "trackId": "git",
+      "topicId": "internals",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Chuỗi lệnh sau in ra gì? (các dòng output được nối bằng ` / `)",
+        "en": "What does this command sequence print? (output lines joined with ` / `)"
+      },
+      "code": {
+        "language": "bash",
+        "source": "git init -q -b main demo && cd demo\necho a > a.txt && git add a.txt && git commit -q -m first\nold=$(git rev-parse HEAD)\ngit commit -q --amend -m \"first (fixed)\"\ngit cat-file -t $old\ngit branch --contains $old | wc -l | tr -d ' '"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "fatal: Not a valid object name / 0",
+            "en": "fatal: Not a valid object name / 0"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "commit / 1",
+            "en": "commit / 1"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "commit / 0",
+            "en": "commit / 0"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "blob / 1",
+            "en": "blob / 1"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`--amend` không sửa commit cũ mà tạo một commit mới rồi chuyển `main` sang đó; commit cũ vẫn nằm nguyên trong object database nên `git cat-file -t` in ra `commit`. Không nhánh nào còn chứa nó nên `git branch --contains` trả về 0 dòng. Commit này chỉ còn được reflog giữ lại và sẽ bị `git gc` dọn khi reflog hết hạn, đó là lý do bạn có thể cứu lại commit vừa amend nhầm trong một khoảng thời gian.",
+        "en": "`--amend` does not modify the old commit; it creates a new one and moves `main` to it, while the old commit stays in the object database, so `git cat-file -t` prints `commit`. No branch contains it any more, so `git branch --contains` yields 0 lines. The commit is now kept only by the reflog and will be removed by `git gc` once the reflog entries expire, which is why you can rescue a mistaken amend for a while."
+      }
+    },
+    {
+      "id": "git.merging.016",
+      "contentVersion": 1,
+      "trackId": "git",
+      "topicId": "merging",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "`main` và `release` đã merge qua lại lẫn nhau nhiều lần (criss-cross merge), nên khi merge tiếp có hai merge base cùng hợp lệ. Strategy mặc định `ort` (trước đây là `recursive`) xử lý thế nào?",
+        "en": "`main` and `release` have merged into each other several times (criss-cross merges), so the next merge has two equally valid merge bases. How does the default `ort` strategy (formerly `recursive`) handle it?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chọn ngẫu nhiên một merge base, nên kết quả merge có thể khác nhau giữa các lần chạy",
+            "en": "It picks a merge base at random, so the merge result may differ between runs"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Dừng lại và báo lỗi, yêu cầu người dùng chỉ định merge base bằng tay",
+            "en": "It stops with an error and asks the user to specify the merge base manually"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Luôn dùng commit gốc đầu tiên của repository làm base",
+            "en": "It always uses the repository's first root commit as the base"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Merge các merge base thành một base ảo rồi dùng nó",
+            "en": "It merges the bases into a virtual base and uses that"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Khi có nhiều merge base tốt nhất, `ort`/`recursive` merge chính các base đó với nhau (đệ quy nếu cần) để tạo một commit ảo, rồi dùng nó làm tổ tiên chung. Cách này thường cho kết quả ít xung đột giả hơn so với chỉ chọn một base, vốn là cách của strategy `resolve`. Đánh đổi là xung đột có thể lồng nhau khó đọc khi chính các base cũng xung đột. `git merge-base --all main release` cho bạn thấy các base đó khi cần điều tra.",
+        "en": "When there are several best merge bases, `ort`/`recursive` merges those bases together (recursively if needed) into a virtual commit and uses it as the common ancestor. This usually produces fewer spurious conflicts than picking a single base, which is what the `resolve` strategy does. The trade-off is that conflicts can be nested and hard to read when the bases themselves conflict. `git merge-base --all main release` shows those bases when you need to investigate."
+      }
+    },
+    {
+      "id": "git.workflow.014",
+      "contentVersion": 1,
+      "trackId": "git",
+      "topicId": "workflow",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Công ty có 10 team và 40 repository (app, backend, thư viện dùng chung). Ban lãnh đạo hỏi có nên gộp thành monorepo không. Bạn phân tích và đề xuất thế nào?",
+        "en": "The company has 10 teams and 40 repositories (apps, backends, shared libraries). Leadership asks whether to consolidate into a monorepo. How do you analyse it and what do you recommend?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Lợi ích monorepo: thay đổi xuyên suốt nhiều project trong một commit/PR, dùng chung tooling, không phải quản lý version thư viện nội bộ",
+          "en": "Monorepo benefits: cross-project changes in one commit/PR, shared tooling, no internal library version juggling"
+        },
+        {
+          "vi": "Chi phí: cần build hệ thống chỉ build/test phần bị ảnh hưởng (Bazel, Nx, Turborepo...), nếu không CI sẽ chậm dần",
+          "en": "Costs: you need a build system that only builds/tests affected parts (Bazel, Nx, Turborepo, ...), or CI slows down steadily"
+        },
+        {
+          "vi": "Quản trị: `CODEOWNERS` theo thư mục, quy ước review, quyền truy cập khó tách nhỏ hơn mức repository",
+          "en": "Governance: per-directory `CODEOWNERS`, review conventions, and access control that is hard to split below repository level"
+        },
+        {
+          "vi": "Hiệu năng Git ở quy mô lớn: sparse checkout, partial clone, `scalar`/`git maintenance`",
+          "en": "Git performance at scale: sparse checkout, partial clone, `scalar`/`git maintenance`"
+        },
+        {
+          "vi": "Đề xuất dựa trên mức độ phụ thuộc giữa các repo và năng lực đầu tư tooling; có lộ trình migrate dần, giữ lịch sử (ví dụ `git filter-repo --to-subdirectory-filter`)",
+          "en": "Recommend based on how coupled the repos are and the capacity to invest in tooling; migrate incrementally while preserving history (e.g. `git filter-repo --to-subdirectory-filter`)"
+        }
+      ],
+      "explanation": {
+        "vi": "Đây là quyết định tổ chức nhiều hơn là kỹ thuật Git: monorepo đổi chi phí phối hợp version giữa các repo lấy chi phí đầu tư tooling và quy ước chung. Nếu các project hiếm khi thay đổi cùng nhau và có chu kỳ phát hành độc lập, polyrepo cùng package registry nội bộ có thể đơn giản hơn. Nếu thư viện dùng chung thường xuyên gây \"diamond dependency\" hay cập nhật chậm, monorepo giải quyết tận gốc. Câu trả lời senior nêu rõ tiêu chí, rủi ro và cách thử nghiệm với một nhóm repo trước khi áp dụng toàn bộ.",
+        "en": "This is more an organisational decision than a Git technicality: a monorepo trades cross-repo version coordination for tooling investment and shared conventions. If projects rarely change together and release independently, polyrepos with an internal package registry may be simpler. If shared libraries keep causing diamond dependencies or slow upgrades, a monorepo fixes that at the root. A senior answer states the criteria and risks, and pilots with a group of repos before rolling out everywhere."
+      }
+    },
+    {
+      "id": "git.remote.016",
+      "contentVersion": 1,
+      "trackId": "git",
+      "topicId": "remote",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Đồng nghiệp hỏi: \"Nhánh trên GitHub đã xóa từ lâu, sao `git branch -r` của tôi vẫn còn `origin/feature/old`? Và `git fetch` thực sự cập nhật những gì?\" Hãy giải thích.",
+        "en": "A colleague asks: \"The branch was deleted on GitHub long ago, so why does my `git branch -r` still list `origin/feature/old`? And what exactly does `git fetch` update?\" Explain."
+      },
+      "keyPoints": [
+        {
+          "vi": "`git fetch` tải object còn thiếu và cập nhật remote-tracking ref theo refspec, mặc định `+refs/heads/*:refs/remotes/origin/*`; không đụng tới nhánh local hay working tree",
+          "en": "`git fetch` downloads missing objects and updates remote-tracking refs per the refspec, by default `+refs/heads/*:refs/remotes/origin/*`; it does not touch local branches or the working tree"
+        },
+        {
+          "vi": "Mặc định fetch không xóa remote-tracking ref của nhánh đã bị xóa trên remote, nên ref cũ còn lại",
+          "en": "By default fetch does not delete remote-tracking refs of branches removed on the remote, so stale refs linger"
+        },
+        {
+          "vi": "Dùng `git fetch --prune` hoặc bật `fetch.prune true` (thêm `fetch.pruneTags` cho tag)",
+          "en": "Use `git fetch --prune` or set `fetch.prune true` (plus `fetch.pruneTags` for tags)"
+        },
+        {
+          "vi": "Dấu `+` trong refspec cho phép cập nhật không fast-forward, ví dụ sau khi ai đó force push",
+          "en": "The `+` in the refspec allows non-fast-forward updates, e.g. after someone force-pushes"
+        },
+        {
+          "vi": "Nhánh local từng theo dõi nhánh đó vẫn còn; `git branch -vv` hiện `[gone]` để biết nhánh nào có thể xóa",
+          "en": "Local branches that tracked it remain; `git branch -vv` shows `[gone]` so you know which can be deleted"
+        }
+      ],
+      "explanation": {
+        "vi": "Remote-tracking ref như `origin/feature/old` chỉ là bản ghi local về trạng thái remote ở lần fetch gần nhất, không phải liên kết trực tiếp. Fetch chỉ thêm và cập nhật theo refspec, còn việc xóa ref không còn trên remote phải bật prune. Hiểu refspec cũng giúp giải thích vì sao có thể fetch thêm những ref đặc biệt như `refs/pull/*/head` để xem PR trên máy local.",
+        "en": "A remote-tracking ref such as `origin/feature/old` is just a local record of the remote's state at the last fetch, not a live link. Fetch only adds and updates according to the refspec; deleting refs that vanished on the remote requires pruning. Understanding refspecs also explains how you can fetch special refs like `refs/pull/*/head` to inspect PRs locally."
+      }
+    },
+    {
+      "id": "git.undo.017",
+      "contentVersion": 1,
+      "trackId": "git",
+      "topicId": "undo",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Tính năng coupon gồm 5 commit liên tiếp `A` (cũ nhất) đến `E` (mới nhất) đã nằm trên `main` dùng chung. Bạn muốn gỡ toàn bộ tính năng bằng đúng một commit mới. Lệnh nào phù hợp?",
+        "en": "The coupon feature consists of 5 consecutive commits `A` (oldest) to `E` (newest), already on the shared `main`. You want to remove the whole feature with exactly one new commit. Which command fits?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`git reset --hard A^` rồi `git push --force`",
+            "en": "`git reset --hard A^` followed by `git push --force`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`git revert --no-commit A^..E` rồi `git commit -m \"Revert coupon feature\"`",
+            "en": "`git revert --no-commit A^..E` followed by `git commit -m \"Revert coupon feature\"`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`git revert A..E`, vì khoảng này tự gộp mọi commit đã revert thành một commit duy nhất",
+            "en": "`git revert A..E`, because the range automatically squashes every reverted commit into one"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`git rebase -i A^` rồi `drop` cả 5 commit",
+            "en": "`git rebase -i A^` and `drop` all 5 commits"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`git revert` tạo commit đảo ngược thay vì viết lại lịch sử, nên an toàn trên nhánh dùng chung; `--no-commit` gom các thay đổi đảo ngược vào index để bạn commit một lần. Khoảng `A^..E` bao gồm cả `A`, còn `A..E` bỏ sót `A` và mặc định tạo một commit revert riêng cho từng commit. `reset --hard` kèm force push hay `rebase -i` đều viết lại `main`, làm lệch lịch sử của cả team.",
+        "en": "`git revert` creates inverse commits instead of rewriting history, so it is safe on a shared branch; `--no-commit` stages the inverse changes so you commit once. The range `A^..E` includes `A`, whereas `A..E` misses `A` and by default creates a separate revert commit for each one. `reset --hard` with a force push or `rebase -i` both rewrite `main` and diverge the whole team's history."
+      }
+    },
+    {
+      "id": "git.internals.016",
+      "contentVersion": 1,
+      "trackId": "git",
+      "topicId": "internals",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Sau vụ SHAttered (2017) chứng minh có thể tạo hai file cùng SHA-1, nhận định nào về Git là đúng?",
+        "en": "After SHAttered (2017) showed two files can share a SHA-1, which statement about Git is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Git dùng SHA-1 có phát hiện va chạm (sha1dc) từ bản 2.13 và đã hỗ trợ repository định dạng SHA-256 (`--object-format=sha256`)",
+            "en": "Git has used collision-detecting SHA-1 (sha1dc) since 2.13 and supports SHA-256 repositories (`--object-format=sha256`)"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Git không bị ảnh hưởng vì hash chỉ dùng để đặt tên file, không dùng để kiểm tra toàn vẹn",
+            "en": "Git is unaffected because hashes only name files and are never used for integrity checks"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Git đã tự động chuyển mọi repository cũ sang SHA-256 khi người dùng nâng cấp",
+            "en": "Git automatically converted every existing repository to SHA-256 when users upgraded"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chữ ký GPG của commit không phụ thuộc vào hash nên hoàn toàn miễn nhiễm với va chạm",
+            "en": "GPG commit signatures do not depend on hashes, so they are fully immune to collisions"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Hash vừa là tên vừa là cơ chế toàn vẹn của mọi object: commit trỏ tới tree, tree trỏ tới blob, và chữ ký GPG ký lên nội dung commit chứa các hash đó. Vì vậy va chạm SHA-1 về lý thuyết cho phép tráo nội dung mà chữ ký vẫn hợp lệ. Git phản ứng bằng sha1dc, phát hiện các input mang dấu hiệu tấn công va chạm đã biết, và bổ sung định dạng SHA-256. Repository SHA-256 phải được tạo mới hoặc chuyển đổi chủ động, và khả năng tương tác với hosting vẫn còn hạn chế.",
+        "en": "The hash is both the name and the integrity mechanism of every object: commits point to trees, trees to blobs, and a GPG signature signs commit content containing those hashes. So a SHA-1 collision could in theory swap content while the signature stays valid. Git responded with sha1dc, which detects inputs bearing the signature of known collision attacks, and added the SHA-256 format. SHA-256 repositories must be created or converted deliberately, and interoperability with hosting services is still limited."
+      }
+    },
+    {
+      "id": "git.conflicts.015",
+      "contentVersion": 1,
+      "trackId": "git",
+      "topicId": "conflicts",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Khi merge, `git status` báo `deleted by them: src/legacy/cart.js` trong khi bạn vừa sửa file đó, và một file khác bị đổi tên trên nhánh kia nhưng Git không nhận ra. Bạn xử lý hai loại xung đột này thế nào?",
+        "en": "During a merge, `git status` reports `deleted by them: src/legacy/cart.js` while you just modified that file, and another file renamed on the other branch was not recognised as a rename. How do you handle these two kinds of conflict?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Modify/delete conflict không có marker trong file; phải quyết định giữ file (`git add`) hay chấp nhận xóa (`git rm`)",
+          "en": "A modify/delete conflict has no markers in the file; you decide to keep it (`git add`) or accept the deletion (`git rm`)"
+        },
+        {
+          "vi": "Tìm hiểu vì sao bên kia xóa: có thể code đã được chuyển sang file mới, khi đó phải port thay đổi của mình sang đó",
+          "en": "Find out why the other side deleted it: the code may have moved to a new file, in which case port your change there"
+        },
+        {
+          "vi": "Git phát hiện rename bằng độ tương đồng nội dung lúc merge, không lưu thông tin rename; file vừa đổi tên vừa sửa nhiều có thể không đạt ngưỡng",
+          "en": "Git detects renames by content similarity at merge time and stores no rename info; a file both renamed and heavily edited may miss the threshold"
+        },
+        {
+          "vi": "Có thể chỉnh ngưỡng bằng `-X find-renames=<n>` và tăng `merge.renameLimit` khi đổi tên hàng loạt",
+          "en": "You can tune the threshold with `-X find-renames=<n>` and raise `merge.renameLimit` for mass renames"
+        },
+        {
+          "vi": "Phòng ngừa: tách commit đổi tên/di chuyển file khỏi commit sửa nội dung và merge sớm",
+          "en": "Prevent it: separate rename/move commits from content changes and merge them early"
+        }
+      ],
+      "explanation": {
+        "vi": "Không phải xung đột nào cũng có `<<<<<<<`: modify/delete là xung đột ở cấp file, buộc bạn chọn giữa hai ý định trái ngược. Vì Git không ghi nhận rename, việc nhận ra một file là \"cùng file nhưng đổi tên\" phụ thuộc vào heuristic tương đồng, mặc định 50%. Tách commit đổi tên khỏi commit sửa nội dung giúp cả merge lẫn `git log --follow` và review hoạt động tốt hơn.",
+        "en": "Not every conflict has `<<<<<<<`: modify/delete is a file-level conflict that forces you to choose between two opposing intents. Because Git does not record renames, recognising that a file is \"the same file, renamed\" relies on a similarity heuristic, 50% by default. Keeping rename commits separate from content edits makes merges, `git log --follow` and reviews all work better."
+      }
+    },
+    {
+      "id": "git.branching.016",
+      "contentVersion": 1,
+      "trackId": "git",
+      "topicId": "branching",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Team cần viết lại module thanh toán trong khoảng 3 tháng, trong khi `main` vẫn phát hành hàng tuần. Chiến lược nhánh nào giảm rủi ro tích hợp nhiều nhất?",
+        "en": "The team must rewrite the payment module over about 3 months while `main` keeps shipping weekly. Which branching strategy minimises integration risk the most?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Một nhánh `rewrite/payment` sống 3 tháng, cuối kỳ merge một lần sau khi QA toàn bộ",
+            "en": "A `rewrite/payment` branch living for 3 months, merged once at the end after full QA"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Một nhánh dài hạn nhưng mỗi tuần rebase lên `main` để giảm xung đột",
+            "en": "A long-lived branch rebased onto `main` every week to reduce conflicts"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Merge từng phần nhỏ vào `main`, ẩn sau feature flag (branch by abstraction)",
+            "en": "Merge small slices into `main` behind feature flags (branch by abstraction)"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Fork repository riêng cho team thanh toán, xong thì copy code về",
+            "en": "Fork the repository for the payment team and copy the code back when done"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Nhánh sống lâu dồn toàn bộ rủi ro tích hợp vào cuối kỳ: xung đột lớn, review không nổi và lỗi chỉ lộ ra khi gặp code thật trên `main`. Rebase hàng tuần giảm xung đột về text nhưng vẫn không đưa code mới vào chạy thật. Branch by abstraction tạo một interface chung cho thanh toán cũ và mới, cho phép merge từng phần nhỏ, bật dần cho một nhóm người dùng và rollback bằng flag thay vì revert. Cái giá là phải quản lý flag và dọn dẹp code cũ sau khi chuyển xong.",
+        "en": "A long-lived branch pushes all integration risk to the end: huge conflicts, unreviewable diffs and bugs that only surface against real code on `main`. Weekly rebases reduce textual conflicts but still never run the new code for real. Branch by abstraction introduces a shared interface for old and new payments, so small slices can be merged, gradually enabled for a user cohort and rolled back via a flag instead of a revert. The cost is managing flags and cleaning up the old code after the switch."
+      }
+    },
+    {
+      "id": "git.basics.017",
+      "contentVersion": 1,
+      "trackId": "git",
+      "topicId": "basics",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn cần tìm vì sao một dòng tính phí ship trong `src/pricing.js` lại thành như hiện tại, nhưng `git blame` toàn trỏ vào commit \"format toàn bộ code bằng Prettier\". Bạn điều tra lịch sử thế nào?",
+        "en": "You need to find out why a shipping-fee line in `src/pricing.js` looks the way it does, but `git blame` keeps pointing at the \"format everything with Prettier\" commit. How do you investigate the history?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Thêm commit format vào `.git-blame-ignore-revs` và dùng `git blame --ignore-revs-file` (hoặc `blame.ignoreRevsFile`); GitHub cũng đọc file này",
+          "en": "Add the formatting commit to `.git-blame-ignore-revs` and use `git blame --ignore-revs-file` (or `blame.ignoreRevsFile`); GitHub reads this file too"
+        },
+        {
+          "vi": "`git blame -w` bỏ qua thay đổi khoảng trắng, `-M`/`-C` theo dấu code bị di chuyển hoặc copy từ file khác",
+          "en": "`git blame -w` ignores whitespace changes, and `-M`/`-C` follow code moved or copied from other files"
+        },
+        {
+          "vi": "`git log -L <start>,<end>:src/pricing.js` cho lịch sử của đúng một khoảng dòng hay một hàm",
+          "en": "`git log -L <start>,<end>:src/pricing.js` shows the history of a specific line range or function"
+        },
+        {
+          "vi": "Pickaxe `git log -S \"shippingFee\"` hoặc `-G <regex>` để tìm commit thêm/xóa một chuỗi",
+          "en": "The pickaxe `git log -S \"shippingFee\"` or `-G <regex>` finds commits that added/removed a string"
+        },
+        {
+          "vi": "Đọc message và PR liên kết của commit tìm được; vì thế commit message nên giải thích \"tại sao\"",
+          "en": "Read the message and linked PR of the commit you find, which is why commit messages should explain \"why\""
+        }
+      ],
+      "explanation": {
+        "vi": "`git blame` chỉ cho biết commit cuối cùng chạm vào dòng, nên các commit cơ học như format hay đổi tên hàng loạt sẽ che mất lịch sử thật. `.git-blame-ignore-revs` giải quyết điều đó cho cả team, còn `log -L` và pickaxe giúp đi ngược qua nhiều lần thay đổi. Câu trả lời tốt cũng nhắc tới việc tách commit format riêng để có thể bỏ qua nó một cách sạch sẽ.",
+        "en": "`git blame` only tells you the last commit that touched a line, so mechanical commits like formatting or mass renames hide the real history. `.git-blame-ignore-revs` fixes that for the whole team, while `log -L` and the pickaxe let you walk back through several changes. A good answer also mentions keeping formatting in its own commit so it can be cleanly ignored."
+      }
+    },
+    {
+      "id": "git.workflow.015",
+      "contentVersion": 1,
+      "trackId": "git",
+      "topicId": "workflow",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Script CI dưới đây tính số version từ tag, nhưng job luôn lỗi dù repository có tag `v1.0.0` trên một commit cũ hơn. Nguyên nhân là gì?",
+        "en": "The CI script below derives the version from tags, but the job always fails even though the repository has a `v1.0.0` tag on an older commit. What is the cause?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "git clone --depth 1 https://github.com/acme/app.git && cd app\nVERSION=$(git describe --tags --abbrev=0)\n# fatal: No names found, cannot describe anything.\necho \"Building $VERSION\""
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`git describe` chỉ đọc được lightweight tag, không đọc được annotated tag",
+            "en": "`git describe` only reads lightweight tags, not annotated tags"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Phải chạy `git pull` trước `git describe` thì tag mới có hiệu lực",
+            "en": "You must run `git pull` before `git describe` for tags to take effect"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`--abbrev=0` khiến Git không in được tên tag",
+            "en": "`--abbrev=0` prevents Git from printing the tag name"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Shallow clone chỉ có commit mới nhất nên không có tag trỏ vào lịch sử đã tải; cần clone đủ sâu (ví dụ `fetch-depth: 0`) hoặc fetch thêm tag",
+            "en": "A shallow clone has only the newest commit, so no tag points into the fetched history; clone deeply enough (e.g. `fetch-depth: 0`) or fetch the tags too"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`--depth 1` chỉ tải commit đầu nhánh, và tag trỏ vào commit không được tải cũng không được fetch theo. `git describe` cần đi ngược lịch sử để tìm tag gần nhất nên không tìm thấy gì và báo `No names found`. Nhiều CI như GitHub Actions `actions/checkout` mặc định clone shallow, nên cần `fetch-depth: 0` hoặc `git fetch --tags --unshallow` cho các bước dựa vào lịch sử như tính version, changelog hay `git merge-base`.",
+        "en": "`--depth 1` only downloads the tip commit, and tags pointing at commits that were not downloaded are not fetched either. `git describe` must walk back through history to find the nearest tag, so it finds nothing and reports `No names found`. Many CI systems, such as GitHub Actions' `actions/checkout`, clone shallowly by default, so steps relying on history like versioning, changelogs or `git merge-base` need `fetch-depth: 0` or `git fetch --tags --unshallow`."
+      }
+    },
+    {
+      "id": "git.merging.017",
+      "contentVersion": 1,
+      "trackId": "git",
+      "topicId": "merging",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Repo có hàng chục PR mỗi ngày. Hai PR đều xanh CI khi chạy riêng, nhưng sau khi cả hai được merge thì `main` bị đỏ (một PR đổi tên hàm mà PR kia mới gọi tới). Giải pháp phù hợp nhất?",
+        "en": "The repo gets dozens of PRs a day. Two PRs each pass CI on their own, but after both are merged `main` turns red (one renamed a function the other just started calling). What is the most suitable solution?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Bắt buộc mọi PR phải được ít nhất 2 người approve trước khi merge",
+            "en": "Require at least 2 approvals on every PR before it can be merged"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Dùng merge queue: test mỗi PR trên `main` cộng các PR xếp trước nó",
+            "en": "Use a merge queue: test each PR on `main` plus the PRs queued ahead"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chuyển từ merge commit sang squash merge để lịch sử `main` gọn và dễ revert hơn",
+            "en": "Switch from merge commits to squash merges so `main` history is cleaner and easier to revert"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chạy lại CI cho `main` mỗi đêm để phát hiện lỗi kết hợp vào sáng hôm sau",
+            "en": "Re-run CI on `main` every night to catch combined failures the next morning"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Đây là xung đột ngữ nghĩa: Git merge được về mặt text nhưng code kết hợp lại bị hỏng, và CI riêng của từng PR không thấy vì mỗi PR được test trên một `main` cũ. Yêu cầu nhánh \"phải cập nhật với `main`\" giải được nhưng buộc mọi người rebase và chạy lại CI tuần tự, không mở rộng được. Merge queue tự động hóa việc đó và có thể test nhiều PR theo lô. Review thêm hay đổi kiểu merge không chạm tới gốc vấn đề.",
+        "en": "This is a semantic conflict: Git merges the text fine but the combined code is broken, and each PR's CI missed it because it ran against an older `main`. Requiring branches to be \"up to date with `main`\" fixes it but forces everyone to rebase and re-run CI serially, which does not scale. A merge queue automates that and can test PRs in batches. Extra reviews or a different merge style do not address the root cause."
+      }
+    },
+    {
+      "id": "git.undo.018",
+      "contentVersion": 1,
+      "trackId": "git",
+      "topicId": "undo",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Tuần trước bạn đã revert merge commit của `feature/coupon` trên `main` vì gây lỗi. Team đã sửa bug trên nhánh đó và merge lại, nhưng `main` chỉ nhận được commit sửa lỗi, còn phần lớn tính năng vẫn biến mất. Vì sao, và làm đúng thế nào?",
+        "en": "Last week you reverted the `feature/coupon` merge commit on `main` because it caused bugs. The team fixed the bug on that branch and merged again, but `main` only received the fix commit while most of the feature is still missing. Why, and what is the right way?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Revert chỉ đảo ngược thay đổi trong tree, còn lịch sử vẫn ghi nhận các commit của nhánh đã được merge",
+          "en": "A revert only undoes the changes in the tree; history still records the branch's commits as merged"
+        },
+        {
+          "vi": "Merge lại chỉ mang vào các commit mới sau merge base, nên các commit cũ của tính năng không được áp dụng lại",
+          "en": "Merging again only brings in commits after the merge base, so the feature's old commits are not reapplied"
+        },
+        {
+          "vi": "Cách đúng: revert chính commit revert (\"revert the revert\") trước, rồi merge phần sửa lỗi",
+          "en": "The right way: revert the revert commit first, then merge the fixes"
+        },
+        {
+          "vi": "Hoặc tạo lại nhánh bằng cách rebase/cherry-pick các commit cũ thành commit mới (SHA mới)",
+          "en": "Alternatively recreate the branch by rebasing/cherry-picking the old commits into new commits (new SHAs)"
+        },
+        {
+          "vi": "Ghi chú rõ trong message commit revert và PR để người sau hiểu chuyện gì đã xảy ra",
+          "en": "Document it clearly in the revert commit message and PR so others understand what happened"
+        }
+      ],
+      "explanation": {
+        "vi": "Đây là bẫy kinh điển được nhắc trong tài liệu chính thức của Git: `git revert -m 1 <merge>` gỡ nội dung nhưng không \"hủy merge\" về mặt lịch sử. Khi merge lại, Git tính merge base là đầu nhánh cũ đã được merge, nên chỉ những commit sau đó được đưa vào. Revert commit revert khôi phục lại nội dung tính năng, sau đó phần sửa lỗi mới được áp lên đúng chỗ.",
+        "en": "This is a classic trap described in Git's own documentation: `git revert -m 1 <merge>` removes the content but does not \"unmerge\" in history. When merging again, Git takes the old merged branch tip as the merge base, so only commits after it come in. Reverting the revert restores the feature content, and the new fixes then apply on top correctly."
+      }
     }
   ]
 }

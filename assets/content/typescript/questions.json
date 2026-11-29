@@ -6135,6 +6135,541 @@
         "vi": "Người phỏng vấn muốn thấy bạn áp dụng dependency rule cụ thể: domain không biết NestJS hay Prisma, use case điều phối qua port, infrastructure cài port. Điểm khó thực tế là transaction trải qua nhiều repository và side effect bên ngoài, nên cần unit of work và outbox hoặc xử lý sau commit. Câu trả lời senior cũng nêu rõ khi nào nên dừng: module CRUD đơn giản không cần đủ bốn tầng.",
         "en": "The interviewer wants to see the dependency rule applied concretely: the domain knows nothing of NestJS or Prisma, use cases orchestrate through ports, infrastructure implements the ports. The hard practical part is transactions spanning several repositories plus external side effects, which call for a unit of work and an outbox or after-commit handling. A senior answer also says when to stop: a simple CRUD module does not need all four layers."
       }
+    },
+    {
+      "id": "typescript.basics.016",
+      "contentVersion": 1,
+      "trackId": "typescript",
+      "topicId": "basics",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một hàm `parse` nhận `string` thì trả `Date`, nhận `number` thì trả `Date[]`. Khi nào bạn dùng function overload, khi nào dùng union tham số hoặc generic có conditional type? Nêu đánh đổi.",
+        "en": "A `parse` function returns a `Date` for a `string` input and a `Date[]` for a `number` input. When would you use function overloads versus a union parameter or a generic with a conditional type? Discuss the trade-offs."
+      },
+      "keyPoints": [
+        {
+          "vi": "Overload: khai báo nhiều chữ ký công khai + một chữ ký cài đặt không lộ ra ngoài",
+          "en": "Overloads: several public signatures plus one implementation signature that callers cannot see"
+        },
+        {
+          "vi": "Overload hợp khi kiểu trả về phụ thuộc kiểu đầu vào và số trường hợp ít, cố định",
+          "en": "Overloads fit when the return type depends on the input type and cases are few and fixed"
+        },
+        {
+          "vi": "Union tham số đơn giản nhất khi kiểu trả về không đổi theo đầu vào",
+          "en": "A union parameter is simplest when the return type does not vary with the input"
+        },
+        {
+          "vi": "Generic + conditional type linh hoạt nhưng thân hàm thường phải ép kiểu, thông báo lỗi khó đọc",
+          "en": "Generic + conditional type is flexible, but the body usually needs casts and errors get harder to read"
+        },
+        {
+          "vi": "Overload không gọi được với giá trị kiểu union (`string | number`) trừ khi thêm chữ ký cho union",
+          "en": "Overloads cannot be called with a union value (`string | number`) unless a union signature is added"
+        }
+      ],
+      "explanation": {
+        "vi": "Overload cho caller kiểu trả về chính xác theo từng loại đầu vào, nhưng chữ ký cài đặt phải tương thích với tất cả và TypeScript không kiểm tra từng nhánh khớp đúng overload nào. Union tham số là lựa chọn mặc định khi kết quả không phụ thuộc đầu vào. Generic với conditional type như `T extends string ? Date : Date[]` biểu đạt được quan hệ tổng quát hơn, nhưng thân hàm thường cần `as` vì compiler không thu hẹp được conditional type chưa giải. Một điểm hay bị quên là overload không nhận đối số kiểu union nếu không có chữ ký riêng cho union.",
+        "en": "Overloads give callers an exact return type per input kind, but the implementation signature must be compatible with all of them and TypeScript does not check that each branch matches the right overload. A union parameter is the default choice when the result does not depend on the input. A generic with a conditional type such as `T extends string ? Date : Date[]` expresses more general relationships, but the body usually needs `as` because the compiler cannot narrow an unresolved conditional type. An often-forgotten point is that overloads reject a union-typed argument unless a dedicated union signature exists."
+      }
+    },
+    {
+      "id": "typescript.objects.015",
+      "contentVersion": 1,
+      "trackId": "typescript",
+      "topicId": "objects",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Project bật `exactOptionalPropertyTypes`. Dòng `const p: Profile = { name: undefined };` với `interface Profile { name?: string }` thì sao?",
+        "en": "The project enables `exactOptionalPropertyTypes`. What happens with `const p: Profile = { name: undefined };` given `interface Profile { name?: string }`?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Lỗi biên dịch: `name?` nghĩa là có thể vắng mặt, không phải nhận `undefined`",
+            "en": "Compile error: `name?` means it may be absent, not that it accepts `undefined`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Biên dịch được, vì thuộc tính optional luôn ngầm là `string | undefined` dù bật cờ nào đi nữa",
+            "en": "It compiles, because an optional property is always implicitly `string | undefined` regardless of flags"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Biên dịch được, nhưng lúc chạy TypeScript tự xoá key `name` khỏi object để giữ đúng ngữ nghĩa",
+            "en": "It compiles, but at runtime TypeScript deletes the `name` key from the object to preserve the semantics"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Lỗi biên dịch, vì khi bật cờ này mọi thuộc tính optional đều phải được gán giá trị khác `undefined`",
+            "en": "Compile error, because with this flag every optional property must be given a value other than `undefined`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Mặc định, `name?: string` được hiểu là `name?: string | undefined`, nên gán `undefined` tường minh vẫn hợp lệ. Với `exactOptionalPropertyTypes`, TypeScript phân biệt “không có key” với “key có giá trị `undefined`”, vì `'name' in p` hay `Object.keys` cho kết quả khác nhau. Muốn cho phép cả hai thì khai báo `name?: string | undefined`; bỏ hẳn key thì vẫn hợp lệ. TypeScript không thay đổi object lúc chạy.",
+        "en": "By default `name?: string` is treated as `name?: string | undefined`, so assigning `undefined` explicitly is allowed. With `exactOptionalPropertyTypes`, TypeScript distinguishes “key absent” from “key present with `undefined`”, because `'name' in p` or `Object.keys` behave differently. To allow both, declare `name?: string | undefined`; omitting the key is still fine. TypeScript never changes the object at runtime."
+      }
+    },
+    {
+      "id": "typescript.unions.014",
+      "contentVersion": 1,
+      "trackId": "typescript",
+      "topicId": "unions",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Kiểu `Handlers` dưới đây chấp nhận những giá trị nào?",
+        "en": "Which values does the `Handlers` type below accept?"
+      },
+      "code": {
+        "language": "typescript",
+        "source": "type Keys = \"click\" | \"focus\";\ntype Handlers = `on${Capitalize<Keys>}`;"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Mọi chuỗi bắt đầu bằng `on`, vì template literal type chỉ kiểm tra phần tiền tố cố định",
+            "en": "Any string starting with `on`, because template literal types only check the fixed prefix"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chỉ `\"onclick\"` và `\"onfocus\"`, vì `Capitalize` chỉ có tác dụng lúc chạy",
+            "en": "Only `\"onclick\"` and `\"onfocus\"`, because `Capitalize` only has an effect at runtime"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đúng hai literal `\"onClick\"` và `\"onFocus\"`, được tính hoàn toàn lúc biên dịch",
+            "en": "Exactly the two literals `\"onClick\"` and `\"onFocus\"`, computed entirely at compile time"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Lỗi biên dịch: không thể dùng union bên trong template literal type",
+            "en": "Compile error: a union cannot be used inside a template literal type"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Template literal type phân phối qua từng thành viên của union và tạo union các literal tương ứng. `Capitalize` là intrinsic type chạy hoàn toàn ở tầng kiểu, nên `Handlers` là `\"onClick\" | \"onFocus\"`; gán `\"onclick\"` sẽ lỗi. Kỹ thuật này hay dùng để sinh tên event handler, getter hay route key từ một nguồn kiểu duy nhất.",
+        "en": "A template literal type distributes over each union member and produces a union of the resulting literals. `Capitalize` is an intrinsic type that works entirely at the type level, so `Handlers` is `\"onClick\" | \"onFocus\"`; assigning `\"onclick\"` fails. This technique is commonly used to derive event handler names, getters or route keys from a single type source."
+      }
+    },
+    {
+      "id": "typescript.unions.015",
+      "contentVersion": 1,
+      "trackId": "typescript",
+      "topicId": "unions",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Đoạn code sau biên dịch được với `strict: true`. Khi chạy, nó in ra gì?",
+        "en": "The following code compiles with `strict: true`. What does it print when run?"
+      },
+      "code": {
+        "language": "typescript",
+        "source": "type Event =\n  | { kind: \"click\"; x: number }\n  | { kind: \"key\"; code: string };\n\nfunction describe(e: Event): string {\n  switch (e.kind) {\n    case \"click\":\n      return `click ${e.x}`;\n    case \"key\":\n      return `key ${e.code}`;\n    default: {\n      const unreachable: never = e;\n      return `unknown ${JSON.stringify(unreachable)}`;\n    }\n  }\n}\n\nconst raw = JSON.parse('{\"kind\":\"scroll\",\"y\":10}') as Event;\nconsole.log(describe(raw));"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`click undefined`",
+            "en": "`click undefined`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`unknown {\"kind\":\"scroll\",\"y\":10}`",
+            "en": "`unknown {\"kind\":\"scroll\",\"y\":10}`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Ném `TypeError` vì biến kiểu `never` không thể nhận giá trị lúc chạy",
+            "en": "It throws a `TypeError` because a `never` variable cannot hold a value at runtime"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Không in gì vì nhánh `default` bị xoá khi biên dịch",
+            "en": "Nothing, because the `default` branch is removed during compilation"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Kiểm tra `never` ở nhánh `default` chỉ đảm bảo lúc biên dịch rằng mọi `kind` đã được xử lý; nó không bị xoá và không kiểm tra gì lúc chạy. Dữ liệu từ `JSON.parse` được ép bằng `as Event` nên compiler tin nó hợp lệ, nhưng thực tế `kind` là `\"scroll\"` và rơi vào `default`. Vì vậy cần validate dữ liệu ngoài ở ranh giới, và nhánh `default` nên ném lỗi hoặc log thay vì im lặng.",
+        "en": "The `never` check in `default` only guarantees at compile time that every `kind` is handled; it is not removed and checks nothing at runtime. The `JSON.parse` result is cast with `as Event`, so the compiler trusts it, but the real `kind` is `\"scroll\"` and lands in `default`. That is why external data must be validated at the boundary, and the `default` branch should throw or log rather than stay silent."
+      }
+    },
+    {
+      "id": "typescript.generics.015",
+      "contentVersion": 1,
+      "trackId": "typescript",
+      "topicId": "generics",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Đoạn code sau không biên dịch được với `strict: true`. Nguyên nhân và cách sửa đúng là gì?",
+        "en": "The following code does not compile with `strict: true`. What is the cause and the right fix?"
+      },
+      "code": {
+        "language": "typescript",
+        "source": "interface Base {\n  id: number;\n}\n\nfunction create<T extends Base>(): T {\n  return { id: 1 };\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`interface` không dùng làm constraint được; hãy đổi `Base` thành `type`",
+            "en": "An `interface` cannot be a constraint; change `Base` to a `type`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Thiếu `as const` sau object literal nên `id` bị nới thành `number`",
+            "en": "The object literal lacks `as const`, so `id` is widened to `number`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Phải gọi `create<Base>()` thì lỗi mới biến mất, vì TypeScript không suy luận được `T`",
+            "en": "You must call `create<Base>()` for the error to go away, because TypeScript cannot infer `T`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Caller chọn `T` (có thể là subtype nhiều field hơn), nên `{ id: 1 }` không chắc là `T`; trả về `Base` hoặc nhận factory/giá trị kiểu `T`",
+            "en": "The caller picks `T` (maybe a subtype with more fields), so `{ id: 1 }` is not necessarily `T`; return `Base` or accept a factory/value of type `T`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Tham số kiểu do caller quyết định: `create<{ id: number; name: string }>()` là hợp lệ, nhưng hàm chỉ trả `{ id: 1 }`, thiếu `name`. Vì vậy compiler báo `'{ id: number; }' is assignable to the constraint of type 'T', but 'T' could be instantiated with a different subtype`. Nếu hàm chỉ tạo được `Base` thì kiểu trả về nên là `Base`; nếu cần `T` thật sự thì phải nhận dữ liệu hoặc factory kiểu `T` từ caller. Ép `as T` chỉ che lỗi.",
+        "en": "Type parameters are chosen by the caller: `create<{ id: number; name: string }>()` is valid, yet the function only returns `{ id: 1 }`, missing `name`. Hence the error `'{ id: number; }' is assignable to the constraint of type 'T', but 'T' could be instantiated with a different subtype`. If the function can only build a `Base`, its return type should be `Base`; if a real `T` is needed, accept data or a factory of type `T` from the caller. Casting `as T` just hides the bug."
+      }
+    },
+    {
+      "id": "typescript.generics.016",
+      "contentVersion": 1,
+      "trackId": "typescript",
+      "topicId": "generics",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Thiết kế một event bus type-safe dùng chung cho nhiều team: `emit(\"order.paid\", payload)` phải bắt lỗi sai tên event hoặc sai payload. Bạn mô hình hoá kiểu ra sao và giới hạn độ phức tạp kiểu thế nào?",
+        "en": "Design a type-safe event bus shared by many teams: `emit(\"order.paid\", payload)` must catch wrong event names or payloads. How do you model the types and how do you keep type complexity in check?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Một map kiểu trung tâm `interface Events { \"order.paid\": { orderId: string } }`",
+          "en": "A central type map `interface Events { \"order.paid\": { orderId: string } }`"
+        },
+        {
+          "vi": "API generic `emit<K extends keyof Events>(name: K, payload: Events[K])`, tương tự cho `on`",
+          "en": "Generic API `emit<K extends keyof Events>(name: K, payload: Events[K])`, same for `on`"
+        },
+        {
+          "vi": "Cho các module mở rộng map bằng declaration merging/module augmentation thay vì sửa file trung tâm",
+          "en": "Let modules extend the map via declaration merging/module augmentation instead of editing a central file"
+        },
+        {
+          "vi": "Tránh kiểu đệ quy/điều kiện quá sâu: thông báo lỗi khó đọc, tsc chậm",
+          "en": "Avoid deep recursive/conditional types: unreadable errors and slow tsc"
+        },
+        {
+          "vi": "Payload đi qua mạng/queue vẫn cần validate lúc chạy (schema), kiểu chỉ bảo vệ trong process",
+          "en": "Payloads crossing a network/queue still need runtime validation (schema); types only protect in-process"
+        }
+      ],
+      "explanation": {
+        "vi": "Cốt lõi là một interface ánh xạ tên event sang kiểu payload, và các hàm generic dùng `K extends keyof Events` để TypeScript liên kết tên với payload tương ứng. Vì là `interface`, từng module có thể bổ sung event của mình bằng module augmentation, giúp nhiều team làm song song mà không tranh sửa một file. Ở quy mô lớn, nên giữ kiểu ở mức indexed access đơn giản thay vì kiểu điều kiện đệ quy, vì chúng làm chậm compiler và khiến lỗi khó hiểu. Khi event rời process, kiểu không còn tác dụng nên cần schema validate ở đầu nhận.",
+        "en": "The core is an interface mapping event names to payload types, with generic functions using `K extends keyof Events` so TypeScript ties each name to its payload. Because it is an `interface`, each module can add its own events via module augmentation, letting teams work in parallel without fighting over one file. At scale, keep the types to simple indexed access rather than recursive conditional types, which slow the compiler and produce confusing errors. Once events leave the process the types no longer help, so a schema must validate on the receiving side."
+      }
+    },
+    {
+      "id": "typescript.utility.016",
+      "contentVersion": 1,
+      "trackId": "typescript",
+      "topicId": "utility",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Với `Store` dưới đây, `keyof OnlyFns<Store>` là gì?",
+        "en": "Given the `Store` below, what is `keyof OnlyFns<Store>`?"
+      },
+      "code": {
+        "language": "typescript",
+        "source": "interface Store {\n  count: number;\n  label: string;\n  inc(): void;\n  reset: (to: number) => void;\n}\n\ntype OnlyFns<T> = {\n  [K in keyof T as T[K] extends (...args: any[]) => any ? K : never]: T[K];\n};"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`\"inc\" | \"reset\"`",
+            "en": "`\"inc\" | \"reset\"`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chỉ `\"reset\"`, vì method khai báo kiểu `inc(): void` không được coi là thuộc tính kiểu function",
+            "en": "Only `\"reset\"`, because a method declared as `inc(): void` is not treated as a function-typed property"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`\"count\" | \"label\" | \"inc\" | \"reset\"`, các key không khớp vẫn còn nhưng có kiểu `never`",
+            "en": "`\"count\" | \"label\" | \"inc\" | \"reset\"`, with non-matching keys kept but typed as `never`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`never`, vì mệnh đề `as` không được phép dùng conditional type",
+            "en": "`never`, because an `as` clause is not allowed to use a conditional type"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Mệnh đề `as` trong mapped type (key remapping) cho phép đổi hoặc lọc key: khi biểu thức trả `never`, key đó bị loại khỏi kết quả. Cả method `inc(): void` lẫn thuộc tính `reset: (to: number) => void` đều có kiểu function nên được giữ lại. Điều này khác với cách cũ `{ [K in keyof T]: ... ? K : never }[keyof T]`: key remapping lọc trực tiếp, không để lại key kiểu `never`.",
+        "en": "The `as` clause in a mapped type (key remapping) can rename or filter keys: when the expression yields `never`, that key is dropped from the result. Both the `inc(): void` method and the `reset: (to: number) => void` property have function types, so both are kept. This differs from the older `{ [K in keyof T]: ... ? K : never }[keyof T]` trick: key remapping filters directly without leaving `never`-typed keys behind."
+      }
+    },
+    {
+      "id": "typescript.utility.017",
+      "contentVersion": 1,
+      "trackId": "typescript",
+      "topicId": "utility",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "CI của monorepo mất 9 phút cho `tsc`, editor cũng lag khi gõ. `--extendedDiagnostics` cho thấy “Instantiations” lên hàng chục triệu. Hướng xử lý hiệu quả nhất là gì?",
+        "en": "In a monorepo, CI spends 9 minutes on `tsc` and the editor lags while typing. `--extendedDiagnostics` shows tens of millions of “Instantiations”. What is the most effective approach?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Tắt `strict` để compiler bỏ qua các bước kiểm tra tốn kém nhất",
+            "en": "Turn off `strict` so the compiler skips the most expensive checks"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Thêm `skipLibCheck: true` là đủ, vì số instantiation lớn luôn đến từ file `.d.ts` của thư viện bên ngoài",
+            "en": "Adding `skipLibCheck: true` is enough, because huge instantiation counts always come from external library `.d.ts` files"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Dùng `--generateTrace` tìm kiểu “nóng”, rồi đơn giản hoá chúng và chú thích kiểu trả về cho API export",
+            "en": "Use `--generateTrace` to find the hot types, then simplify them and annotate return types on exported APIs"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chuyển toàn bộ `interface` sang `type` alias, vì alias được compiler cache nên luôn kiểm tra nhanh hơn",
+            "en": "Convert every `interface` to a `type` alias, because aliases are cached by the compiler and always check faster"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Số instantiation khổng lồ thường do vài kiểu generic đệ quy hoặc conditional phân phối trên union lớn (ví dụ deep path type, schema inference) bị dùng ở khắp nơi. `--generateTrace` cho biết file và kiểu nào tốn thời gian để xử lý đúng chỗ. Hướng dẫn hiệu năng chính thức của TypeScript khuyên ưu tiên `interface` kế thừa hơn intersection lớn, đặt tên cho kiểu phức tạp và chú thích kiểu trả về để tránh suy luận lại. Kết hợp project references để build tăng dần; tắt `strict` chỉ đánh đổi an toàn lấy tốc độ.",
+        "en": "Huge instantiation counts usually come from a few recursive generics or conditionals distributing over large unions (for example deep path types or schema inference) used everywhere. `--generateTrace` shows which files and types are expensive so you fix the right spot. TypeScript's official performance guide recommends preferring extended `interface`s over large intersections, naming complex types, and annotating return types to avoid re-inference. Combine with project references for incremental builds; disabling `strict` just trades safety for speed."
+      }
+    },
+    {
+      "id": "typescript.classes.025",
+      "contentVersion": 1,
+      "trackId": "typescript",
+      "topicId": "classes",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Từ TypeScript 5.0 có decorator chuẩn (TC39) bên cạnh `experimentalDecorators` cũ. Chúng khác nhau thế nào, và điều đó ảnh hưởng gì khi codebase dùng NestJS hoặc Angular?",
+        "en": "Since TypeScript 5.0 there are standard (TC39) decorators alongside the old `experimentalDecorators`. How do they differ, and how does that affect a codebase using NestJS or Angular?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Decorator chuẩn có chữ ký `(value, context)` với `context.kind`, `addInitializer`; bản cũ nhận `(target, key, descriptor)`",
+          "en": "Standard decorators take `(value, context)` with `context.kind` and `addInitializer`; legacy ones take `(target, key, descriptor)`"
+        },
+        {
+          "vi": "Decorator chuẩn chưa hỗ trợ decorator cho tham số; bản cũ có, và DI theo constructor dựa vào nó",
+          "en": "Standard decorators do not support parameter decorators; legacy ones do, and constructor DI relies on them"
+        },
+        {
+          "vi": "`emitDecoratorMetadata` (kiểu tham số qua `reflect-metadata`) chỉ chạy với `experimentalDecorators`",
+          "en": "`emitDecoratorMetadata` (parameter types via `reflect-metadata`) only works with `experimentalDecorators`"
+        },
+        {
+          "vi": "Framework DI như NestJS vẫn cần bật `experimentalDecorators`; hai hệ không trộn được trong cùng file",
+          "en": "DI frameworks like NestJS still need `experimentalDecorators`; the two systems cannot be mixed in one file"
+        },
+        {
+          "vi": "Thư viện mới nên viết theo chuẩn để chạy được với bundler/runtime không phụ thuộc TS",
+          "en": "New libraries should target the standard so they work with bundlers/runtimes independent of TS"
+        }
+      ],
+      "explanation": {
+        "vi": "Decorator chuẩn theo đề xuất TC39 nhận giá trị được trang trí cùng một object `context` mô tả loại phần tử, tên và cho phép đăng ký initializer, khác hẳn chữ ký `(target, key, descriptor)` của bản thử nghiệm. Bản chuẩn không có decorator cho tham số và không hỗ trợ `emitDecoratorMetadata`, mà đây chính là nền tảng cho DI theo constructor của NestJS và Angular. Vì vậy các dự án dùng những framework này vẫn bật `experimentalDecorators`; còn code mới không phụ thuộc DI có thể dùng decorator chuẩn.",
+        "en": "Standard TC39 decorators receive the decorated value plus a `context` object describing the element kind and name and allowing initializers, quite unlike the experimental `(target, key, descriptor)` signature. The standard version has no parameter decorators and does not support `emitDecoratorMetadata`, which is exactly what NestJS and Angular constructor DI build on. So projects on those frameworks keep `experimentalDecorators` enabled, while new code that does not depend on that DI can use standard decorators."
+      }
+    },
+    {
+      "id": "typescript.async.013",
+      "contentVersion": 1,
+      "trackId": "typescript",
+      "topicId": "async",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn viết `withRetry` bọc bất kỳ hàm async nào mà vẫn giữ nguyên kiểu tham số và kiểu kết quả. Chữ ký nào đúng nhất?",
+        "en": "You are writing `withRetry` to wrap any async function while preserving its parameter and result types. Which signature is best?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`function withRetry(fn: (...args: any[]) => Promise<any>): (...args: any[]) => Promise<any>`, vì `any` khớp mọi hàm",
+            "en": "`function withRetry(fn: (...args: any[]) => Promise<any>): (...args: any[]) => Promise<any>`, since `any` fits every function"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`function withRetry<A extends unknown[], R>(fn: (...args: A) => Promise<R>): (...args: A) => Promise<R>`",
+            "en": "`function withRetry<A extends unknown[], R>(fn: (...args: A) => Promise<R>): (...args: A) => Promise<R>`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`function withRetry<F extends Function>(fn: F): F`, vì `Function` giữ được mọi chữ ký",
+            "en": "`function withRetry<F extends Function>(fn: F): F`, since `Function` preserves any signature"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`function withRetry<T>(fn: () => T): () => Promise<T>`, vì hầu hết hàm async không có tham số",
+            "en": "`function withRetry<T>(fn: () => T): () => Promise<T>`, since most async functions take no arguments"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Tách tham số thành tuple generic `A extends unknown[]` và kết quả thành `R` giúp TypeScript suy luận chính xác cả tên, số lượng tham số và kiểu `Promise<R>`; hàm bọc trả về có đúng chữ ký đó. Dùng `any` làm mất toàn bộ kiểm tra, còn `F extends Function` buộc phải ép kiểu trong thân hàm vì `Function` không gọi an toàn được và chẳng đảm bảo hàm trả promise. Phiên bản `() => T` thì bỏ mất tham số.",
+        "en": "Splitting parameters into a generic tuple `A extends unknown[]` and the result into `R` lets TypeScript infer the exact parameter list and `Promise<R>`; the returned wrapper has the same signature. Using `any` loses all checking, while `F extends Function` forces casts inside the body because `Function` is not safely callable and does not guarantee a promise. The `() => T` version drops the parameters entirely."
+      }
+    },
+    {
+      "id": "typescript.config.014",
+      "contentVersion": 1,
+      "trackId": "typescript",
+      "topicId": "config",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Monorepo có 40 package TypeScript, mỗi lần CI chạy `tsc` cho cả repo mất rất lâu và IDE chậm. Bạn tổ chức cấu hình và build thế nào?",
+        "en": "A monorepo has 40 TypeScript packages; each CI run of `tsc` over the whole repo is slow and the IDE is sluggish. How do you organize configuration and builds?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Project references: mỗi package `composite: true`, khai báo `references`, build bằng `tsc -b` tăng dần",
+          "en": "Project references: each package `composite: true` with `references`, built incrementally via `tsc -b`"
+        },
+        {
+          "vi": "Một `tsconfig.base.json` chung qua `extends` để thống nhất `strict`, `target`, `moduleResolution`",
+          "en": "A shared `tsconfig.base.json` via `extends` to unify `strict`, `target`, `moduleResolution`"
+        },
+        {
+          "vi": "Tách transpile (esbuild/swc, `isolatedModules`) khỏi type-check; cân nhắc `isolatedDeclarations` để sinh `.d.ts` song song",
+          "en": "Separate transpiling (esbuild/swc, `isolatedModules`) from type-checking; consider `isolatedDeclarations` for parallel `.d.ts` emit"
+        },
+        {
+          "vi": "Cache kết quả theo package bị ảnh hưởng (Nx/Turborepo), chỉ check phần thay đổi",
+          "en": "Cache per affected package (Nx/Turborepo) and only check what changed"
+        },
+        {
+          "vi": "Ranh giới package rõ ràng, tránh import sâu vào `src` của package khác",
+          "en": "Keep clear package boundaries; avoid deep imports into another package's `src`"
+        }
+      ],
+      "explanation": {
+        "vi": "Project references chia repo thành các project nhỏ có `.d.ts` và `.tsbuildinfo` riêng, nên `tsc -b` chỉ build lại phần thay đổi và IDE không phải nạp toàn bộ source. Cấu hình gốc dùng chung qua `extends` tránh mỗi package lệch tuỳ chọn. Bundler chỉ cần transpile từng file nên chạy nhanh, còn type-check chạy riêng và có thể cache theo package bằng công cụ monorepo. `isolatedDeclarations` buộc export có chú thích kiểu tường minh, đổi lại có thể sinh declaration song song mà không cần type-check toàn bộ.",
+        "en": "Project references split the repo into small projects with their own `.d.ts` and `.tsbuildinfo`, so `tsc -b` rebuilds only what changed and the IDE does not load every source file. A shared root config via `extends` keeps packages from drifting. Bundlers only need per-file transpiling, which is fast, while type-checking runs separately and can be cached per package by monorepo tools. `isolatedDeclarations` requires explicit types on exports, in exchange for generating declarations in parallel without a full type-check."
+      }
+    },
+    {
+      "id": "typescript.clean_architecture.011",
+      "contentVersion": 1,
+      "trackId": "typescript",
+      "topicId": "clean_architecture",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Frontend React và backend Node đều viết TypeScript, hay lệch hợp đồng API sau mỗi release. So sánh các cách chia sẻ kiểu giữa hai bên và cách bạn chọn.",
+        "en": "A React frontend and a Node backend are both in TypeScript, and the API contract keeps drifting after releases. Compare ways to share types between them and how you would choose."
+      },
+      "keyPoints": [
+        {
+          "vi": "Package kiểu dùng chung trong monorepo: nhanh, nhưng chỉ là kiểu, không validate lúc chạy",
+          "en": "A shared types package in a monorepo: quick, but types only, no runtime validation"
+        },
+        {
+          "vi": "Schema làm nguồn sự thật (zod/valibot) để vừa suy ra kiểu vừa validate ở ranh giới",
+          "en": "A schema as the source of truth (zod/valibot) to both infer types and validate at the boundary"
+        },
+        {
+          "vi": "OpenAPI/GraphQL + codegen: hợp khi nhiều client hoặc khác ngôn ngữ",
+          "en": "OpenAPI/GraphQL + codegen: fits multiple or non-TS clients"
+        },
+        {
+          "vi": "tRPC: end-to-end type-safe nhưng gắn chặt client-server TS",
+          "en": "tRPC: end-to-end type safety but tightly couples a TS client and server"
+        },
+        {
+          "vi": "Dù chọn cách nào vẫn cần versioning/tương thích ngược, vì client cũ còn chạy sau deploy",
+          "en": "Whatever you choose, keep versioning/backward compatibility, since old clients keep running after a deploy"
+        }
+      ],
+      "explanation": {
+        "vi": "Chia sẻ file kiểu đơn thuần giúp compiler bắt lỗi khi build, nhưng không bảo vệ được khi dữ liệu thực tế lệch, ví dụ backend deploy trước frontend. Dùng schema làm nguồn duy nhất cho phép suy ra kiểu và đồng thời validate request/response lúc chạy. Nếu API phục vụ nhiều client hoặc client không dùng TypeScript, đặc tả OpenAPI hay GraphQL cùng codegen là hợp đồng trung lập hơn; tRPC tiện nhất nhưng ràng buộc hai bên cùng stack. Quan trọng không kém là quy tắc thay đổi tương thích ngược, vì app cũ và tab mở lâu vẫn gọi API cũ.",
+        "en": "Sharing plain type files lets the compiler catch mismatches at build time, but offers no protection when real data drifts, for example when the backend deploys before the frontend. Using a schema as the single source lets you infer types and also validate requests/responses at runtime. If the API serves several clients or non-TypeScript clients, an OpenAPI or GraphQL spec with codegen is a more neutral contract; tRPC is the most convenient but binds both sides to the same stack. Equally important are backward-compatible change rules, since old apps and long-open tabs still call the old API."
+      }
     }
   ]
 }

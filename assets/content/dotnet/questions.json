@@ -6086,6 +6086,546 @@
         "vi": "Không thể commit nguyên tử vào database và broker cùng lúc nếu không có distributed transaction, thứ mà hầu hết broker hiện đại không hỗ trợ. Outbox pattern ghi message vào cùng transaction với dữ liệu nghiệp vụ, rồi worker publish và đánh dấu đã gửi, chấp nhận at-least-once nên consumer cần idempotent. Publish trước khi lưu có thể báo một thanh toán chưa từng được lưu, còn publish sau khi lưu có thể làm mất message.",
         "en": "You cannot atomically commit to a database and a broker without a distributed transaction, which most modern brokers do not support. The outbox pattern writes the message in the same transaction as the business data, then a worker publishes it and marks it sent, giving at-least-once delivery, so consumers must be idempotent. Publishing before saving can announce a payment that was never stored, and publishing after saving can lose the message."
       }
+    },
+    {
+      "id": "dotnet.async.015",
+      "contentVersion": 1,
+      "trackId": "dotnet",
+      "topicId": "async",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một API nhận event và đẩy vào `Channel.CreateBounded<OrderEvent>(new BoundedChannelOptions(1000) { FullMode = BoundedChannelFullMode.Wait })`, một `BackgroundService` đọc ra để xử lý. Khi producer nhanh hơn consumer và channel đã đầy, điều gì xảy ra?",
+        "en": "An API receives events and pushes them into `Channel.CreateBounded<OrderEvent>(new BoundedChannelOptions(1000) { FullMode = BoundedChannelFullMode.Wait })`; a `BackgroundService` reads and processes them. When producers outpace the consumer and the channel is full, what happens?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`WriteAsync` ném `ChannelClosedException` ngay để báo producer rằng channel đã đầy",
+            "en": "`WriteAsync` throws `ChannelClosedException` right away to tell producers the channel is full"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`WriteAsync` chờ tới khi có chỗ, `TryWrite` trả `false`",
+            "en": "`WriteAsync` awaits free space; `TryWrite` returns `false`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Phần tử cũ nhất bị ghi đè để luôn nhận được event mới",
+            "en": "The oldest item is overwritten so new events are always accepted"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Channel tự tăng gấp đôi dung lượng như `List<T>`, chỉ tốn thêm bộ nhớ",
+            "en": "The channel doubles its capacity like `List<T>`, costing only extra memory"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Với `FullMode = Wait`, channel đầy thì `WriteAsync` không hoàn thành cho tới khi consumer đọc bớt, tạo backpressure ngược về producer; còn `TryWrite` trả về `false` ngay. Không có phần tử nào bị bỏ hay ghi đè, đó là hành vi của `DropOldest`/`DropNewest`/`DropWrite`. Channel không tự mở rộng dung lượng; vì vậy cần truyền `CancellationToken` (ví dụ `HttpContext.RequestAborted`) để request không chờ vô hạn và theo dõi độ dài hàng đợi.",
+        "en": "With `FullMode = Wait`, a full channel makes `WriteAsync` not complete until the consumer drains items, which pushes backpressure back to producers; `TryWrite` returns `false` immediately. No item is dropped or overwritten; that is what `DropOldest`/`DropNewest`/`DropWrite` do. The channel never grows its capacity, so pass a `CancellationToken` (e.g. `HttpContext.RequestAborted`) so requests do not wait forever, and monitor the queue length."
+      }
+    },
+    {
+      "id": "dotnet.csharp_basics.015",
+      "contentVersion": 1,
+      "trackId": "dotnet",
+      "topicId": "csharp_basics",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Đoạn code sau in ra gì?",
+        "en": "What does the following code print?"
+      },
+      "code": {
+        "language": "csharp",
+        "source": "var h = new Holder();\nh.C.Increment();\nh.M.Increment();\nConsole.WriteLine($\"{h.C.Value} {h.M.Value}\");\n\nstruct Counter\n{\n  public int Value;\n  public void Increment() => Value++;\n}\n\nclass Holder\n{\n  public readonly Counter C;\n  public Counter M;\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`1 1`",
+            "en": "`1 1`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Lỗi biên dịch vì không được gọi method trên field `readonly`",
+            "en": "Compile error because you cannot call a method on a `readonly` field"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`InvalidOperationException` lúc chạy khi sửa field `readonly`",
+            "en": "`InvalidOperationException` at runtime when mutating a `readonly` field"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`0 1`",
+            "en": "`0 1`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`C` là field `readonly` kiểu struct, nên khi gọi một method có thể thay đổi state trên nó, compiler tạo một bản sao phòng vệ (defensive copy) và gọi `Increment()` trên bản sao; field gốc vẫn là `0`. `M` không `readonly` nên method chạy trực tiếp trên field và tăng lên `1`. Đây là lý do nên khai báo struct là `readonly struct` hoặc đánh dấu method `readonly`, tránh struct mutable.",
+        "en": "`C` is a `readonly` struct field, so when you call a possibly-mutating method on it the compiler makes a defensive copy and calls `Increment()` on that copy; the original field stays `0`. `M` is not `readonly`, so the method runs on the field itself and it becomes `1`. This is why structs should be `readonly struct` or have `readonly` members, and mutable structs avoided."
+      }
+    },
+    {
+      "id": "dotnet.di.014",
+      "contentVersion": 1,
+      "trackId": "dotnet",
+      "topicId": "di",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Token mà `AuthHandler` làm mới không bao giờ được các controller inject `TokenCache` nhìn thấy, và build có cảnh báo ASP0000. Bug nằm ở đâu?",
+        "en": "Tokens refreshed by `AuthHandler` are never seen by controllers that inject `TokenCache`, and the build shows warning ASP0000. Where is the bug?"
+      },
+      "code": {
+        "language": "csharp",
+        "source": "builder.Services.AddSingleton<IClock, SystemClock>();\nbuilder.Services.AddSingleton<TokenCache>();\n\nvar sp = builder.Services.BuildServiceProvider();\nvar cache = sp.GetRequiredService<TokenCache>();\n\nbuilder.Services.AddHttpClient(\"auth\")\n  .AddHttpMessageHandler(() => new AuthHandler(cache));"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`BuildServiceProvider()` tạo container thứ hai nên `TokenCache` ở đó là một singleton khác",
+            "en": "`BuildServiceProvider()` builds a second container, so its `TokenCache` is a different singleton"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`TokenCache` phải đăng ký `Scoped` để mỗi request thấy token mới nhất",
+            "en": "`TokenCache` must be `Scoped` so each request sees the latest token"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`AddHttpClient` phải được gọi trước mọi lệnh `AddSingleton`",
+            "en": "`AddHttpClient` must be called before any `AddSingleton`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`IClock` chưa được dùng nên container bỏ qua cả `TokenCache` khi build",
+            "en": "`IClock` is unused, so the container skips `TokenCache` too when building"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Gọi `BuildServiceProvider()` trong lúc đăng ký tạo ra một container thứ hai với bộ singleton riêng, nên `AuthHandler` giữ một `TokenCache` khác với instance mà app dùng; đó là nội dung cảnh báo ASP0000. Ngoài ra container phụ không bao giờ được dispose. Cách sửa là dùng overload nhận `IServiceProvider`: `AddHttpMessageHandler(sp => new AuthHandler(sp.GetRequiredService<TokenCache>()))`, hoặc đăng ký `AuthHandler` là transient rồi `AddHttpMessageHandler<AuthHandler>()`.",
+        "en": "Calling `BuildServiceProvider()` during registration builds a second container with its own singletons, so `AuthHandler` holds a different `TokenCache` from the instance the app uses; that is what warning ASP0000 is about. The extra container is also never disposed. Fix it with the overload that takes an `IServiceProvider`: `AddHttpMessageHandler(sp => new AuthHandler(sp.GetRequiredService<TokenCache>()))`, or register `AuthHandler` as transient and use `AddHttpMessageHandler<AuthHandler>()`."
+      }
+    },
+    {
+      "id": "dotnet.ef_core.015",
+      "contentVersion": 1,
+      "trackId": "dotnet",
+      "topicId": "ef_core",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Query `db.Orders.Include(o => o.Items).Include(o => o.Payments).Include(o => o.Notes)` trả về rất chậm và tốn RAM dù chỉ có 200 order. Vì sao, và bạn xử lý thế nào? `AsSplitQuery()` có đánh đổi gì?",
+        "en": "The query `db.Orders.Include(o => o.Items).Include(o => o.Payments).Include(o => o.Notes)` is very slow and memory-hungry even for 200 orders. Why, and how do you fix it? What are the trade-offs of `AsSplitQuery()`?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Nhiều `Include` collection ngang hàng gây cartesian explosion",
+          "en": "Several sibling collection `Include`s cause cartesian explosion"
+        },
+        {
+          "vi": "`AsSplitQuery()` tách mỗi collection thành một query riêng",
+          "en": "`AsSplitQuery()` runs one query per collection"
+        },
+        {
+          "vi": "Đánh đổi: nhiều round-trip, không cùng snapshot nếu không có transaction",
+          "en": "Trade-off: more round-trips, no shared snapshot without a transaction"
+        },
+        {
+          "vi": "Split query phân trang cần `OrderBy` ổn định, duy nhất",
+          "en": "Paged split queries need a stable, unique `OrderBy`"
+        },
+        {
+          "vi": "Ưu tiên projection `Select` chỉ lấy cột cần thiết",
+          "en": "Prefer a `Select` projection of only the needed columns"
+        }
+      ],
+      "explanation": {
+        "vi": "Mặc định EF Core gom mọi `Include` thành một câu SQL với các `JOIN`; nhiều collection ngang hàng tạo tích Descartes, ví dụ 20 item × 10 payment × 5 note thành 1000 dòng cho mỗi order, kèm cột của order lặp lại. `AsSplitQuery()` (hoặc `UseQuerySplittingBehavior` toàn cục) tách thành một query cho mỗi collection, giảm hẳn dữ liệu truyền về. Đổi lại là nhiều round-trip và các query không chạy trong cùng một snapshot, nên dữ liệu có thể lệch nếu có ghi xen giữa, trừ khi dùng transaction mức snapshot/serializable; phân trang cũng cần `OrderBy` ổn định. Thường tốt nhất là chỉ `Select` những gì màn hình cần.",
+        "en": "By default EF Core turns all `Include`s into one SQL statement with `JOIN`s; several sibling collections produce a Cartesian product, e.g. 20 items × 10 payments × 5 notes is 1000 rows per order, with the order columns repeated. `AsSplitQuery()` (or a global `UseQuerySplittingBehavior`) issues one query per collection, cutting the transferred data dramatically. The cost is more round-trips and the queries do not share one snapshot, so data can be inconsistent if writes happen in between, unless you use a snapshot/serializable transaction; paging also needs a stable `OrderBy`. Often the best option is to `Select` only what the screen needs."
+      }
+    },
+    {
+      "id": "dotnet.aspnet.015",
+      "contentVersion": 1,
+      "trackId": "dotnet",
+      "topicId": "aspnet",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "API chạy 3 instance sau load balancer. Bạn dùng rate limiter có sẵn (`AddRateLimiter` + `AddFixedWindowLimiter`, 100 request/phút, partition theo user id). Một user thực tế bị giới hạn ở mức nào?",
+        "en": "The API runs as 3 instances behind a load balancer. You use the built-in rate limiter (`AddRateLimiter` + `AddFixedWindowLimiter`, 100 requests/minute, partitioned by user id). What limit does a user actually get?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đúng 100 request/phút vì limiter tự đồng bộ bộ đếm giữa các instance qua cookie",
+            "en": "Exactly 100 requests/minute, because the limiter syncs counters across instances via cookies"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Khoảng 33 request/phút vì giới hạn được chia đều cho 3 instance",
+            "en": "About 33 requests/minute, because the limit is split evenly across 3 instances"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Có thể gần 300 request/phút vì mỗi instance đếm riêng trong bộ nhớ",
+            "en": "Up to about 300 requests/minute, since each instance counts in its own memory"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Không giới hạn, vì limiter chỉ hoạt động khi chạy một instance",
+            "en": "Unlimited, because the limiter only works with a single instance"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Middleware rate limiting của ASP.NET Core lưu bộ đếm trong bộ nhớ của từng process, nên mỗi instance tự đếm 100 request/phút; qua load balancer round-robin một user có thể đạt gần 300. Muốn giới hạn chính xác trên toàn hệ thống thì đặt rate limit ở API gateway/reverse proxy hoặc dùng bộ đếm phân tán như Redis. Bộ limiter in-memory vẫn hữu ích để bảo vệ từng instance khỏi quá tải.",
+        "en": "ASP.NET Core's rate limiting middleware keeps its counters in each process's memory, so each instance counts 100 requests/minute on its own; through a round-robin load balancer a user can reach about 300. For an accurate system-wide limit, enforce it at the API gateway/reverse proxy or use a distributed counter such as Redis. The in-memory limiter is still useful to protect each instance from overload."
+      }
+    },
+    {
+      "id": "dotnet.linq.015",
+      "contentVersion": 1,
+      "trackId": "dotnet",
+      "topicId": "linq",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "`orders` là `List<Order>` 200.000 phần tử trong bộ nhớ, `vipIds` là `List<int>` 50.000 phần tử. `orders.Where(o => vipIds.Contains(o.CustomerId)).ToList()` mất vài giây. Cách sửa hợp lý nhất?",
+        "en": "`orders` is an in-memory `List<Order>` with 200,000 items and `vipIds` is a `List<int>` with 50,000 items. `orders.Where(o => vipIds.Contains(o.CustomerId)).ToList()` takes several seconds. What is the most sensible fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Tạo `HashSet<int>` từ `vipIds` một lần và dùng nó trong `Where`",
+            "en": "Build a `HashSet<int>` from `vipIds` once and use it in `Where`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Đổi thành `vipIds.Any(id => id == o.CustomerId)` vì `Any` dừng sớm hơn `Contains`",
+            "en": "Use `vipIds.Any(id => id == o.CustomerId)` because `Any` stops earlier than `Contains`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Gọi `orders.ToList()` trước `Where` để tránh deferred execution",
+            "en": "Call `orders.ToList()` before `Where` to avoid deferred execution"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Thêm `AsParallel()` vì PLINQ giảm độ phức tạp xuống O(n)",
+            "en": "Add `AsParallel()`, since PLINQ reduces the complexity to O(n)"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`List<int>.Contains` duyệt tuần tự nên cả query là O(n × m), khoảng 10 tỷ phép so sánh trong trường hợp xấu. Tạo `var vipSet = vipIds.ToHashSet();` một lần ngoài lambda đưa mỗi lần tra cứu về O(1) trung bình, tổng chỉ còn O(n + m). `Any(id => id == ...)` vẫn là quét tuyến tính, `ToList()` trước không đổi độ phức tạp, còn `AsParallel()` chỉ chia việc O(n × m) cho nhiều core.",
+        "en": "`List<int>.Contains` scans linearly, so the whole query is O(n × m), roughly 10 billion comparisons in the worst case. Building `var vipSet = vipIds.ToHashSet();` once outside the lambda makes each lookup O(1) on average, for O(n + m) overall. `Any(id => id == ...)` is still a linear scan, calling `ToList()` first does not change the complexity, and `AsParallel()` merely spreads the O(n × m) work over more cores."
+      }
+    },
+    {
+      "id": "dotnet.delegates.014",
+      "contentVersion": 1,
+      "trackId": "dotnet",
+      "topicId": "delegates",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Event `OrderPlaced` có 3 handler đăng ký theo thứ tự A, B, C. Handler B ném exception. Khi code gọi `OrderPlaced?.Invoke(this, args)`, điều gì xảy ra?",
+        "en": "The `OrderPlaced` event has 3 handlers subscribed in order A, B, C. Handler B throws. When the code calls `OrderPlaced?.Invoke(this, args)`, what happens?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "A, B, C đều chạy; runtime gom lỗi của B vào `AggregateException` sau khi C xong",
+            "en": "A, B and C all run; the runtime collects B's error into an `AggregateException` after C"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Exception của B bị nuốt im lặng và C vẫn chạy bình thường",
+            "en": "B's exception is silently swallowed and C runs normally"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "B bị tự động gỡ khỏi event, sau đó C chạy",
+            "en": "B is unsubscribed automatically, then C runs"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "A chạy xong, B ném lỗi lan ra chỗ gọi `Invoke` và C không được gọi",
+            "en": "A completes, B's exception propagates to `Invoke` and C is never called"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Multicast delegate gọi lần lượt từng handler trên cùng thread; khi một handler ném exception, việc gọi dừng lại và exception lan ra chỗ `Invoke`, nên C không chạy. Nếu cần cô lập lỗi, duyệt `GetInvocationList()` và bọc từng handler trong `try/catch`, rồi gom lỗi (ví dụ `AggregateException`) hoặc ghi log. Với logic quan trọng như gửi email sau khi đặt hàng, cân nhắc dùng hàng đợi/outbox thay vì event in-process.",
+        "en": "A multicast delegate calls each handler in turn on the same thread; when one throws, invocation stops and the exception propagates to the `Invoke` call, so C never runs. To isolate failures, iterate `GetInvocationList()` and wrap each handler in `try/catch`, then aggregate (e.g. `AggregateException`) or log the errors. For important work such as sending emails after an order, consider a queue/outbox instead of in-process events."
+      }
+    },
+    {
+      "id": "dotnet.clean_architecture.011",
+      "contentVersion": 1,
+      "trackId": "dotnet",
+      "topicId": "clean_architecture",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Entity `Order` hiện chỉ là các property `public get; set;` và mọi quy tắc nằm rải rác trong service (anemic model). Bạn refactor thành rich domain model thế nào để bảo vệ invariant, mà vẫn map được bằng EF Core?",
+        "en": "The `Order` entity is just `public get; set;` properties and all rules are scattered across services (an anemic model). How would you refactor it into a rich domain model that protects invariants while still being mappable by EF Core?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Setter `private`, đổi state qua method nghiệp vụ",
+          "en": "`private` setters; change state through domain methods"
+        },
+        {
+          "vi": "Method kiểm tra invariant trước khi đổi state",
+          "en": "Methods check invariants before changing state"
+        },
+        {
+          "vi": "Collection `IReadOnlyCollection` + backing field cho EF Core",
+          "en": "`IReadOnlyCollection` plus a backing field for EF Core"
+        },
+        {
+          "vi": "Factory/constructor bắt buộc; constructor `private` cho EF",
+          "en": "Factory/required constructor; `private` constructor for EF"
+        },
+        {
+          "vi": "Value object (`Money`) map bằng owned/complex type",
+          "en": "Value objects (`Money`) mapped as owned/complex types"
+        }
+      ],
+      "explanation": {
+        "vi": "Rich model đặt hành vi cạnh dữ liệu: setter `private`, thay đổi state qua method có tên nghiệp vụ như `AddLine`, `Pay`, `Cancel`, và method kiểm tra invariant (không thêm dòng khi đã thanh toán, số lượng > 0) trước khi đổi state. Collection lộ ra dạng `IReadOnlyCollection<OrderLine>` với backing field `_lines`, EF Core map được qua field access. Dùng factory method hoặc constructor bắt buộc tham số, cộng constructor `private` không tham số cho EF Core; khái niệm như tiền tệ, email thành value object (`Money`, owned type hoặc complex type). Service ứng dụng khi đó chỉ điều phối: tải aggregate, gọi method, lưu.",
+        "en": "A rich model puts behaviour next to data: `private` setters, state changes through intention-revealing methods such as `AddLine`, `Pay`, `Cancel`, and each method checks invariants (no lines after payment, quantity > 0) before changing state. Collections are exposed as `IReadOnlyCollection<OrderLine>` backed by a `_lines` field, which EF Core maps through field access. Use factory methods or constructors with required parameters, plus a parameterless `private` constructor for EF Core; concepts like money or email become value objects (`Money`, as an owned or complex type). Application services then only orchestrate: load the aggregate, call a method, save."
+      }
+    },
+    {
+      "id": "dotnet.aspnet.016",
+      "contentVersion": 1,
+      "trackId": "dotnet",
+      "topicId": "aspnet",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Service thanh toán của bạn gọi một API đối tác hay chập chờn: lúc chậm 30 giây, lúc trả `503`. Bạn thiết kế lớp gọi HTTP trong ASP.NET Core thế nào để hệ thống của mình không sập theo?",
+        "en": "Your payment service calls a flaky partner API: sometimes it takes 30 seconds, sometimes it returns `503`. How do you design the HTTP calling layer in ASP.NET Core so your own system does not go down with it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`IHttpClientFactory` + typed client, timeout từng lần và tổng",
+          "en": "`IHttpClientFactory` + typed client, per-attempt and total timeouts"
+        },
+        {
+          "vi": "Retry backoff + jitter, chỉ lỗi tạm thời và thao tác idempotent",
+          "en": "Retry with backoff + jitter, only transient errors and idempotent calls"
+        },
+        {
+          "vi": "Circuit breaker và bulkhead để fail fast, không dồn tài nguyên",
+          "en": "Circuit breaker and bulkhead to fail fast and avoid resource pile-up"
+        },
+        {
+          "vi": "Truyền `CancellationToken`; fallback hoặc đẩy vào hàng đợi",
+          "en": "Propagate `CancellationToken`; fallback or offload to a queue"
+        },
+        {
+          "vi": "Metrics/tracing để quan sát và chỉnh ngưỡng",
+          "en": "Metrics/tracing to observe and tune thresholds"
+        }
+      ],
+      "explanation": {
+        "vi": "Dùng `IHttpClientFactory` với typed client, cộng pipeline resilience (`Microsoft.Extensions.Http.Resilience`/Polly): timeout cho từng lần thử và tổng thời gian, retry có exponential backoff + jitter chỉ cho lỗi tạm thời và thao tác idempotent (tạo thanh toán cần idempotency key). Circuit breaker ngắt sớm khi tỉ lệ lỗi cao để không dồn thread và connection vào một dependency đang chết, bulkhead/concurrency limiter giới hạn số request song song. Truyền `CancellationToken` từ request xuống, có fallback hoặc chuyển sang xử lý bất đồng bộ qua hàng đợi khi đối tác lỗi, và đo đạc (metrics, tracing) để chỉnh ngưỡng.",
+        "en": "Use `IHttpClientFactory` with a typed client plus a resilience pipeline (`Microsoft.Extensions.Http.Resilience`/Polly): per-attempt and total timeouts, retries with exponential backoff + jitter only for transient errors and idempotent operations (creating a payment needs an idempotency key). A circuit breaker fails fast when the error rate is high so threads and connections do not pile up on a dying dependency, and a bulkhead/concurrency limiter caps parallel calls. Propagate the request's `CancellationToken`, provide a fallback or switch to asynchronous processing via a queue when the partner fails, and instrument it (metrics, tracing) to tune the thresholds."
+      }
+    },
+    {
+      "id": "dotnet.ef_core.016",
+      "contentVersion": 1,
+      "trackId": "dotnet",
+      "topicId": "ef_core",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn xây SaaS B2B dùng EF Core cho hàng trăm khách hàng (tenant). So sánh các mô hình cô lập dữ liệu và cách hiện thực bằng EF Core. Rủi ro lớn nhất cần phòng là gì?",
+        "en": "You are building a B2B SaaS on EF Core for hundreds of customers (tenants). Compare the data isolation models and how to implement them with EF Core. What is the biggest risk to guard against?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Chung DB + `TenantId`, schema riêng, DB riêng: đánh đổi chi phí và cô lập",
+          "en": "Shared DB + `TenantId`, schema per tenant, DB per tenant: cost vs isolation"
+        },
+        {
+          "vi": "Global query filter `HasQueryFilter` với tenant từ service scoped",
+          "en": "Global query filter `HasQueryFilter` with tenant from a scoped service"
+        },
+        {
+          "vi": "Gán `TenantId` tự động khi `SaveChanges`",
+          "en": "Stamp `TenantId` automatically in `SaveChanges`"
+        },
+        {
+          "vi": "Rủi ro rò dữ liệu: raw SQL, `IgnoreQueryFilters`, job nền; test + RLS",
+          "en": "Leak risk: raw SQL, `IgnoreQueryFilters`, background jobs; tests + RLS"
+        },
+        {
+          "vi": "DB riêng: chọn connection string theo tenant, migration hàng loạt",
+          "en": "DB per tenant: per-tenant connection string, fleet-wide migrations"
+        }
+      ],
+      "explanation": {
+        "vi": "Ba mô hình chính: chung database có cột `TenantId` (rẻ, dễ vận hành nhưng cô lập yếu), schema riêng mỗi tenant, và database riêng mỗi tenant (cô lập, backup/restore và scale riêng tốt nhất nhưng tốn chi phí, migration phải chạy cho hàng trăm DB). Với cột `TenantId`, dùng global query filter `HasQueryFilter(e => e.TenantId == _tenantId)` lấy tenant từ một service scoped, và tự gán `TenantId` khi `SaveChanges`. Rủi ro lớn nhất là rò dữ liệu chéo tenant: `IgnoreQueryFilters()`, raw SQL hay job nền không có tenant đều bỏ qua filter, nên cần test tự động và có thể thêm Row-Level Security ở database. Với DB riêng, chọn connection string theo tenant khi tạo `DbContext` và cẩn thận vì context pooling giữ state.",
+        "en": "The three main models: a shared database with a `TenantId` column (cheap and easy to operate but weak isolation), a schema per tenant, and a database per tenant (best isolation, per-tenant backup/restore and scaling, but costly, and migrations must run across hundreds of DBs). With a `TenantId` column, use a global query filter `HasQueryFilter(e => e.TenantId == _tenantId)` fed by a scoped tenant service, and stamp `TenantId` in `SaveChanges`. The biggest risk is cross-tenant data leaks: `IgnoreQueryFilters()`, raw SQL or background jobs without a tenant all bypass the filter, so add automated tests and possibly database Row-Level Security. With a database per tenant, choose the connection string per tenant when creating the `DbContext`, and be careful because context pooling keeps state."
+      }
+    },
+    {
+      "id": "dotnet.csharp_basics.016",
+      "contentVersion": 1,
+      "trackId": "dotnet",
+      "topicId": "csharp_basics",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Để giảm áp lực GC trên hot path, team dùng `ArrayPool<byte>.Shared.Rent(4096)`. Phát biểu nào đúng?",
+        "en": "To reduce GC pressure on a hot path, the team uses `ArrayPool<byte>.Shared.Rent(4096)`. Which statement is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Mảng trả về luôn dài đúng 4096 byte và đã được xoá về 0",
+            "en": "The returned array is always exactly 4096 bytes long and zeroed"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Quên gọi `Return` sẽ gây memory leak vĩnh viễn vì pool giữ tham chiếu tới mảng",
+            "en": "Forgetting `Return` leaks memory forever because the pool keeps a reference to the array"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Có thể dài hơn 4096, chứa dữ liệu cũ; cấm dùng sau `Return`",
+            "en": "May exceed 4096, hold stale data; never use after `Return`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`ArrayPool<T>.Shared` không thread-safe nên mỗi thread phải tự tạo pool",
+            "en": "`ArrayPool<T>.Shared` is not thread-safe, so each thread needs its own pool"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`Rent(minimumLength)` đảm bảo mảng dài ít nhất bằng yêu cầu, thường lớn hơn (làm tròn theo bucket), nên phải tự lưu độ dài thực sự dùng, ví dụ cắt bằng `AsSpan(0, length)`. Mảng không được xoá mặc định nên có thể chứa dữ liệu cũ; truyền `clearArray: true` khi `Return` nếu từng chứa dữ liệu nhạy cảm. Sau khi `Return`, không được giữ hay dùng tham chiếu đó nữa vì nơi khác có thể đã thuê lại; quên `Return` không gây leak bộ nhớ thật sự nhưng làm mất lợi ích pooling.",
+        "en": "`Rent(minimumLength)` guarantees an array at least as long as requested, often longer (rounded up to a bucket size), so you must track the length you actually use, e.g. slicing with `AsSpan(0, length)`. Arrays are not cleared by default and may hold stale data; pass `clearArray: true` to `Return` if they held sensitive data. After `Return`, never keep or use that reference because someone else may have rented it; forgetting to `Return` is not a real memory leak but loses the benefit of pooling."
+      }
+    },
+    {
+      "id": "dotnet.async.016",
+      "contentVersion": 1,
+      "trackId": "dotnet",
+      "topicId": "async",
+      "level": "senior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Cache tỉ giá dưới đây chạy tốt nhiều ngày, nhưng sau một lần API tỉ giá lỗi 5 giây, mọi lệnh gọi `GetAsync(\"USD\")` đều lỗi cho tới khi restart app. Vì sao?",
+        "en": "The exchange-rate cache below works for days, but after the rate API fails for 5 seconds, every `GetAsync(\"USD\")` call fails until the app restarts. Why?"
+      },
+      "code": {
+        "language": "csharp",
+        "source": "public class RateCache(IRateApi api)\n{\n  private readonly ConcurrentDictionary<string, Task<Rate>> _cache = new();\n\n  public Task<Rate> GetAsync(string code) =>\n    _cache.GetOrAdd(code, c => api.FetchAsync(c));\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`ConcurrentDictionary` bị hỏng cấu trúc khi nhiều thread cùng gọi `GetOrAdd`",
+            "en": "`ConcurrentDictionary` gets corrupted when many threads call `GetOrAdd` at once"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Task faulted được cache vĩnh viễn, mọi lần `await` sau đều ném lại lỗi cũ",
+            "en": "The faulted Task is cached forever, so every later `await` rethrows the old error"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thiếu `ConfigureAwait(false)` nên continuation bị deadlock sau lần lỗi đầu tiên",
+            "en": "Missing `ConfigureAwait(false)` makes continuations deadlock after the first failure"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Factory chạy nhiều lần nên API chặn IP của server",
+            "en": "The factory runs many times, so the API bans the server's IP"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Cache lưu `Task<Rate>` chứ không lưu kết quả, nên nếu `FetchAsync` lỗi thì một Task ở trạng thái faulted nằm trong dictionary mãi mãi và mọi lần `await` sau đều ném lại cùng exception. Cache Task giúp gộp các lệnh gọi đồng thời (tránh stampede), nhưng phải gỡ entry khi Task lỗi, ví dụ `TryRemove` trong `catch`, và nên có thời hạn hết hạn; dùng `IMemoryCache` với expiration hoặc `HybridCache` (.NET 9) là lựa chọn an toàn hơn. `GetOrAdd` có thể gọi factory nhiều lần khi tranh chấp nhưng chỉ một giá trị được lưu, nên đó không phải nguyên nhân ở đây.",
+        "en": "The cache stores a `Task<Rate>` rather than the result, so if `FetchAsync` fails, a faulted Task stays in the dictionary forever and every later `await` rethrows the same exception. Caching the Task coalesces concurrent calls (avoiding a stampede), but you must evict the entry when the Task faults, e.g. `TryRemove` in a `catch`, and add an expiry; `IMemoryCache` with expiration or `HybridCache` (.NET 9) is a safer choice. `GetOrAdd` may run the factory more than once under contention but only one value is stored, so that is not the cause here."
+      }
     }
   ]
 }

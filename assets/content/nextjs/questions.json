@@ -3237,6 +3237,899 @@
         "vi": "Hai triệu chứng có chung gốc rễ: trạng thái mà Next.js mặc định coi là cục bộ (cache, khoá action) nhưng thực tế cần dùng chung giữa nhiều instance và nhiều phiên bản. Giải pháp là đưa cache ra kho chung và cố định các giá trị phải giống nhau giữa các build. Câu trả lời tốt cũng nêu cách kiểm chứng, ví dụ test revalidate qua load balancer trước khi đưa lên production.",
         "en": "Both symptoms share one root cause: state that Next.js treats as local by default (caches, action keys) actually has to be shared across instances and versions. The fix is to move caching to a shared store and pin values that must match across builds. A good answer also explains how to verify it, such as testing revalidation through the load balancer before going live."
       }
+    },
+    {
+      "id": "nextjs.routing.010",
+      "contentVersion": 1,
+      "trackId": "nextjs",
+      "topicId": "routing",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong khu `/onboarding/*`, mỗi lần chuyển bước bạn muốn chạy lại animation xuất hiện và reset state của form phía client. Khi chuyển giữa các trang con, `layout.tsx` lại giữ nguyên state. Nên dùng file nào?",
+        "en": "In the `/onboarding/*` section you want the enter animation to replay and client form state to reset on every step change. When navigating between child pages, `layout.tsx` keeps its state. Which file should you use?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`loading.tsx`, vì nó luôn được render lại ở mỗi lần điều hướng giữa các trang con",
+            "en": "`loading.tsx`, because it is always re-rendered on each navigation between child pages"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`template.tsx`: bọc trang như layout nhưng mount lại mỗi lần điều hướng",
+            "en": "`template.tsx`: wraps pages like a layout but remounts on every navigation"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thêm `export const dynamic = \"force-dynamic\"` vào layout",
+            "en": "Add `export const dynamic = \"force-dynamic\"` to the layout"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đổi mọi `<Link>` thành thẻ `<a>` thường để trình duyệt tải lại toàn bộ trang",
+            "en": "Change every `<Link>` into a plain `<a>` so the browser reloads the whole page"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Layout được giữ nguyên khi điều hướng giữa các route con, nên state và DOM của nó không đổi; đó là lý do soft navigation nhanh. `template.tsx` cũng bọc layout hoặc page con nhưng được gán key duy nhất theo route, nên mỗi lần điều hướng các Client Component bên trong bị mount lại, state được reset và effect chạy lại. `force-dynamic` chỉ ảnh hưởng cách render trên server, còn dùng `<a>` làm mất toàn bộ lợi ích điều hướng phía client.",
+        "en": "Layouts persist across navigations between child routes, so their state and DOM stay the same; that is why soft navigation is fast. `template.tsx` also wraps child layouts or pages but gets a unique key per route, so on each navigation its Client Components remount, state resets and effects run again. `force-dynamic` only affects server rendering, and using `<a>` throws away client-side navigation entirely."
+      }
+    },
+    {
+      "id": "nextjs.routing.011",
+      "contentVersion": 1,
+      "trackId": "nextjs",
+      "topicId": "routing",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "`next build` báo lỗi “useSearchParams() should be wrapped in a suspense boundary” ở trang `/products` (trang tĩnh). Nguyên nhân và cách sửa?",
+        "en": "`next build` fails with “useSearchParams() should be wrapped in a suspense boundary” on the `/products` page (a static page). What is the cause and the fix?"
+      },
+      "code": {
+        "language": "tsx",
+        "source": "// app/products/Filters.tsx\n\"use client\";\nimport { useSearchParams } from \"next/navigation\";\n\nexport function Filters() {\n  const params = useSearchParams();\n  return <p>Sort: {params.get(\"sort\") ?? \"newest\"}</p>;\n}\n\n// app/products/page.tsx\nimport { Filters } from \"./Filters\";\n\nexport default function ProductsPage() {\n  return (\n    <main>\n      <h1>Products</h1>\n      <Filters />\n    </main>\n  );\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`useSearchParams` chỉ dùng được trong Server Component, nên phải bỏ `\"use client\"`",
+            "en": "`useSearchParams` only works in Server Components, so remove `\"use client\"`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Phải chuyển sang `useRouter().query` như Pages Router",
+            "en": "You must switch to `useRouter().query` as in the Pages Router"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thiếu `export const revalidate = 0` trong `page.tsx`",
+            "en": "`page.tsx` is missing `export const revalidate = 0`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Lúc prerender chưa có query string nên phần dùng `useSearchParams` phải render ở client; bọc `<Filters />` trong `<Suspense>`",
+            "en": "No query string exists at prerender time, so that part must render on the client; wrap `<Filters />` in `<Suspense>`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Trang `/products` được prerender lúc build, khi đó chưa có query string nào. Component gọi `useSearchParams` vì vậy phải render ở client, và Next.js cần một ranh giới `<Suspense>` để biết phạm vi phần bị đẩy sang client; thiếu ranh giới thì build báo lỗi. Bọc `<Filters />` trong `<Suspense fallback={...}>` giúp phần còn lại của trang vẫn là HTML tĩnh. Cách khác là đọc `searchParams` trong page, nhưng như vậy route trở thành dynamic.",
+        "en": "The `/products` page is prerendered at build time, when no query string exists. A component calling `useSearchParams` must therefore render on the client, and Next.js needs a `<Suspense>` boundary to know how much is deferred to the client; without one the build fails. Wrapping `<Filters />` in `<Suspense fallback={...}>` keeps the rest of the page as static HTML. Alternatively read `searchParams` in the page, but that makes the route dynamic."
+      }
+    },
+    {
+      "id": "nextjs.routing.012",
+      "contentVersion": 1,
+      "trackId": "nextjs",
+      "topicId": "routing",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Site thương mại cần hỗ trợ 5 ngôn ngữ với URL dạng `/vi/...`, `/en/...`, tối ưu SEO và vẫn tận dụng trang tĩnh. Bạn thiết kế routing i18n trong App Router thế nào?",
+        "en": "A commerce site must support 5 languages with URLs like `/vi/...`, `/en/...`, be SEO-friendly and still benefit from static pages. How do you design i18n routing in the App Router?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Segment động `app/[locale]/...` với `generateStaticParams` trả về danh sách locale để prerender",
+          "en": "A dynamic `app/[locale]/...` segment with `generateStaticParams` returning the locales to prerender"
+        },
+        {
+          "vi": "Middleware/proxy chỉ chuyển hướng `/` theo cookie hoặc `Accept-Language`, không đọc header trong từng page để giữ trang tĩnh",
+          "en": "Middleware/proxy only redirects `/` using a cookie or `Accept-Language`; pages do not read headers, so they stay static"
+        },
+        {
+          "vi": "Từ điển dịch nạp trên server theo locale, chỉ gửi xuống client phần cần cho Client Component",
+          "en": "Load translation dictionaries on the server per locale and send only what Client Components need"
+        },
+        {
+          "vi": "SEO: `<html lang>`, `alternates.languages` (hreflang) và canonical trong `generateMetadata`",
+          "en": "SEO: `<html lang>`, `alternates.languages` (hreflang) and canonical URLs in `generateMetadata`"
+        },
+        {
+          "vi": "Cache và revalidate theo từng locale; 404 cho locale không hỗ trợ (`dynamicParams = false`)",
+          "en": "Cache and revalidate per locale; 404 unsupported locales (`dynamicParams = false`)"
+        }
+      ],
+      "explanation": {
+        "vi": "Đặt locale vào segment đầu của URL giúp mỗi ngôn ngữ có trang riêng để prerender và để công cụ tìm kiếm index. Phát hiện ngôn ngữ nên làm một lần ở middleware (gọi là `proxy.ts` từ Next.js 16) để chuyển hướng, vì nếu page đọc `headers()` thì route trở thành dynamic. Dịch thuật nạp trên server tránh đẩy toàn bộ từ điển vào bundle. `generateMetadata` khai báo hreflang và canonical để tránh nội dung trùng lặp giữa các ngôn ngữ.",
+        "en": "Putting the locale in the first URL segment gives each language its own pages to prerender and for search engines to index. Language detection should happen once in middleware (called `proxy.ts` from Next.js 16) to redirect, because a page reading `headers()` becomes dynamic. Loading translations on the server avoids pushing every dictionary into the bundle. `generateMetadata` declares hreflang and canonical URLs to avoid duplicate content across languages."
+      }
+    },
+    {
+      "id": "nextjs.rendering.010",
+      "contentVersion": 1,
+      "trackId": "nextjs",
+      "topicId": "rendering",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "`app/blog/[slug]/page.tsx` có `generateStaticParams` trả về 50 slug và `export const dynamicParams = false`. Người dùng mở `/blog/bai-moi` (không nằm trong 50 slug). Kết quả?",
+        "en": "`app/blog/[slug]/page.tsx` has `generateStaticParams` returning 50 slugs and `export const dynamicParams = false`. A user opens `/blog/new-post` (not among the 50). What happens?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Trả về 404",
+            "en": "A 404 is returned"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Trang được render lúc request rồi cache lại cho các lần sau, giống ISR theo yêu cầu",
+            "en": "The page is rendered at request time and cached for later requests, like on-demand ISR"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Next.js chuyển hướng về slug gần giống nhất trong danh sách đã prerender",
+            "en": "Next.js redirects to the most similar slug among the prerendered ones"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Build lần sau tự động thêm slug đó vào danh sách, còn lần này hiển thị `loading.tsx`",
+            "en": "The next build adds that slug automatically, and this time `loading.tsx` is shown"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Mặc định `dynamicParams` là `true`: slug ngoài danh sách được render khi có request đầu tiên rồi lưu như trang tĩnh. Đặt `dynamicParams = false` nghĩa là chỉ những tham số từ `generateStaticParams` hợp lệ, các giá trị khác trả 404. Tuỳ chọn này hợp với tập nội dung đóng, còn blog thường xuyên có bài mới thì nên để `true` kết hợp revalidate.",
+        "en": "By default `dynamicParams` is `true`: slugs outside the list are rendered on the first request and then stored like static pages. Setting `dynamicParams = false` means only params from `generateStaticParams` are valid and everything else returns 404. This suits a closed set of content, whereas a blog that keeps getting new posts should keep `true` together with revalidation."
+      }
+    },
+    {
+      "id": "nextjs.rendering.011",
+      "contentVersion": 1,
+      "trackId": "nextjs",
+      "topicId": "rendering",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Next.js 16 bật `cacheComponents` (Partial Prerendering). Trang sản phẩm có header, mô tả tĩnh và `<Suspense fallback={<CartSkeleton />}><Cart /></Suspense>`, trong đó `Cart` đọc `cookies()`. Người dùng nhận được gì?",
+        "en": "Next.js 16 with `cacheComponents` (Partial Prerendering) enabled. A product page has a header, a static description and `<Suspense fallback={<CartSkeleton />}><Cart /></Suspense>`, where `Cart` reads `cookies()`. What does the user receive?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Cả trang render động ở mỗi request, vì chỉ cần một lần gọi `cookies()` ở bất kỳ đâu là toàn bộ route thành dynamic, kể cả phần header tĩnh",
+            "en": "The whole page renders dynamically per request, because a single `cookies()` call anywhere makes the entire route dynamic, static header included"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Trang tĩnh hoàn toàn; `Cart` được render lúc build với cookie rỗng rồi hydrate ở client",
+            "en": "A fully static page; `Cart` is rendered at build time with empty cookies and hydrated on the client"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Shell tĩnh prerender sẵn (header, mô tả, skeleton) trả về ngay; `Cart` render theo request và stream vào cùng response",
+            "en": "A prerendered static shell (header, description, skeleton) is sent immediately; `Cart` renders per request and streams into the same response"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Build thất bại vì `cookies()` không được dùng trong `<Suspense>`",
+            "en": "The build fails because `cookies()` cannot be used inside `<Suspense>`"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Với Partial Prerendering, Next.js prerender mọi thứ có thể tĩnh thành một shell, còn các phần dùng API theo request như `cookies()` phải nằm trong `<Suspense>` và trở thành “lỗ” động. Khi có request, shell được trả ngay (có thể từ CDN) cùng fallback, rồi kết quả của `Cart` được stream vào trong cùng một HTTP response. Nhờ vậy một trang có thể vừa có TTFB của trang tĩnh vừa cá nhân hoá được.",
+        "en": "With Partial Prerendering, Next.js prerenders everything that can be static into a shell, while parts using request-time APIs such as `cookies()` must sit inside `<Suspense>` and become dynamic “holes”. On a request, the shell is sent immediately (possibly from a CDN) with the fallbacks, and `Cart`'s output is streamed into the same HTTP response. This gives one page static-like TTFB while still being personalized."
+      }
+    },
+    {
+      "id": "nextjs.server_components.010",
+      "contentVersion": 1,
+      "trackId": "nextjs",
+      "topicId": "server_components",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Module `lib/billing.ts` chứa `STRIPE_SECRET_KEY` và chỉ được dùng trên server. Bạn muốn build thất bại ngay nếu ai đó vô tình import nó vào Client Component. Cách nào phù hợp?",
+        "en": "The `lib/billing.ts` module holds `STRIPE_SECRET_KEY` and must only run on the server. You want the build to fail immediately if someone accidentally imports it into a Client Component. What fits?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đặt tên biến môi trường không có tiền tố `NEXT_PUBLIC_` là đủ, vì Next.js sẽ báo lỗi khi build",
+            "en": "Naming the env variable without the `NEXT_PUBLIC_` prefix is enough, because Next.js reports a build error"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Thêm `import \"server-only\"` ở đầu module để import từ client gây lỗi lúc build",
+            "en": "Add `import \"server-only\"` at the top so importing it from the client fails at build time"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đặt `\"use server\"` ở đầu file để mọi export trở thành code chỉ chạy trên server",
+            "en": "Put `\"use server\"` at the top so every export becomes server-only code"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Di chuyển file vào thư mục `app/api` để nó không bao giờ được bundle cho client",
+            "en": "Move the file into `app/api` so it is never bundled for the client"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Package `server-only` khiến bundler báo lỗi khi module bị kéo vào bundle client, nên lỗi được phát hiện lúc build thay vì rò rỉ âm thầm. Thiếu tiền tố `NEXT_PUBLIC_` chỉ làm biến trở thành `undefined` ở client chứ không báo lỗi. `\"use server\"` biến các export async thành Server Action có thể gọi từ client qua mạng, tức là mở endpoint, hoàn toàn khác với ý đồ. Thư mục `app/api` không có ý nghĩa đặc biệt với import.",
+        "en": "The `server-only` package makes the bundler error when the module is pulled into a client bundle, so the mistake is caught at build time instead of leaking silently. Missing the `NEXT_PUBLIC_` prefix only makes the variable `undefined` on the client without any error. `\"use server\"` turns async exports into Server Actions callable from the client over the network, i.e. it opens endpoints, the opposite of the intent. The `app/api` folder has no special meaning for imports."
+      }
+    },
+    {
+      "id": "nextjs.server_components.011",
+      "contentVersion": 1,
+      "trackId": "nextjs",
+      "topicId": "server_components",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Khi review, bạn thấy Server Component truyền nguyên object `user` lấy từ ORM (có `passwordHash`, `stripeCustomerId`) xuống một Client Component chỉ cần `name`. Vì sao nghiêm trọng, và bạn đặt quy ước gì cho cả team?",
+        "en": "In review you find a Server Component passing the whole ORM `user` object (with `passwordHash`, `stripeCustomerId`) to a Client Component that only needs `name`. Why is this serious, and what conventions would you set for the team?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Mọi prop qua ranh giới client đều được serialize vào RSC payload/HTML, ai cũng đọc được",
+          "en": "Every prop crossing the client boundary is serialized into the RSC payload/HTML, readable by anyone"
+        },
+        {
+          "vi": "Tạo Data Access Layer: chỉ module server (`server-only`) truy cập DB và kiểm tra quyền",
+          "en": "Create a Data Access Layer: only server modules (`server-only`) touch the DB and check authorization"
+        },
+        {
+          "vi": "DAL trả về DTO tối thiểu thay vì model ORM thô",
+          "en": "The DAL returns minimal DTOs instead of raw ORM models"
+        },
+        {
+          "vi": "Có thể dùng taint API của React (`experimental_taintObjectReference`) để chặn object nhạy cảm",
+          "en": "React's taint APIs (`experimental_taintObjectReference`) can block sensitive objects"
+        },
+        {
+          "vi": "Bổ sung lint rule/checklist review và test kiểm tra payload",
+          "en": "Add lint rules/review checklists and tests that inspect the payload"
+        }
+      ],
+      "explanation": {
+        "vi": "Props truyền từ Server Component sang Client Component phải được serialize và gửi xuống trình duyệt, nên toàn bộ object, kể cả trường không hiển thị, đều nằm trong payload và có thể xem bằng DevTools. Cách phòng ngừa bền vững là Data Access Layer: chỉ một lớp server-only truy cập DB, kiểm tra quyền và trả về DTO chỉ chứa trường cần thiết. Taint API của React là lưới an toàn bổ sung, không thay được thiết kế đúng. Review và test payload giúp quy ước được thực thi.",
+        "en": "Props passed from a Server Component to a Client Component must be serialized and sent to the browser, so the whole object, including fields never displayed, sits in the payload and is visible in DevTools. The durable prevention is a Data Access Layer: one server-only layer touches the DB, checks authorization and returns DTOs containing only the needed fields. React's taint APIs are an extra safety net, not a substitute for proper design. Reviews and payload tests keep the convention enforced."
+      }
+    },
+    {
+      "id": "nextjs.data_fetching.010",
+      "contentVersion": 1,
+      "trackId": "nextjs",
+      "topicId": "data_fetching",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Với Cache Components (Next.js 16), hàm `getRecommendations()` có `\"use cache\"` và gọi `cookies()` bên trong để lấy `userId`. Điều gì xảy ra và nên sửa thế nào?",
+        "en": "With Cache Components (Next.js 16), `getRecommendations()` has `\"use cache\"` and calls `cookies()` inside to get `userId`. What happens and how should you fix it?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Không có vấn đề gì: Next.js tự thêm cookie vào cache key nên mỗi người dùng có bản cache riêng",
+            "en": "No issue: Next.js adds cookies to the cache key automatically, so every user gets their own cached copy"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Cache bị bỏ qua lặng lẽ và hàm chạy lại ở mỗi request",
+            "en": "The cache is silently skipped and the function runs on every request"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Mọi người dùng nhận chung kết quả của người gọi đầu tiên",
+            "en": "Every user gets the first caller's result"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Báo lỗi: không dùng `cookies()` trong phạm vi cache; đọc bên ngoài rồi truyền `userId` làm tham số",
+            "en": "It errors: `cookies()` is not allowed in a cached scope; read it outside and pass `userId` as an argument"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Phạm vi `\"use cache\"` phải cho ra kết quả chỉ phụ thuộc vào tham số và dữ liệu nó tự lấy, nên Next.js cấm gọi API theo request như `cookies()`, `headers()` bên trong và báo lỗi. Cách đúng là đọc cookie ở component hoặc hàm bên ngoài, rồi truyền giá trị như `userId` vào hàm cache; tham số được serialize vào cache key nên mỗi người dùng có entry riêng. Kết hợp `cacheLife` và `cacheTag` để kiểm soát thời gian sống và invalidate.",
+        "en": "A `\"use cache\"` scope must produce output that depends only on its arguments and the data it fetches itself, so Next.js forbids request-time APIs such as `cookies()` and `headers()` inside it and raises an error. The right way is to read the cookie in an outer component or function and pass a value like `userId` into the cached function; arguments are serialized into the cache key, so each user gets their own entry. Combine with `cacheLife` and `cacheTag` to control lifetime and invalidation."
+      }
+    },
+    {
+      "id": "nextjs.data_fetching.011",
+      "contentVersion": 1,
+      "trackId": "nextjs",
+      "topicId": "data_fetching",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Bạn mong trang `/deals` được tạo tĩnh và làm mới mỗi 60 giây, nhưng log cho thấy query DB (qua ORM) chạy ở mọi request. Nguyên nhân?",
+        "en": "You expect `/deals` to be statically generated and refreshed every 60 seconds, but logs show the DB query (via an ORM) runs on every request. What is the cause?"
+      },
+      "code": {
+        "language": "tsx",
+        "source": "// app/deals/page.tsx\nimport { cookies } from \"next/headers\";\n\nexport const revalidate = 60;\n\nexport default async function DealsPage() {\n  const region = (await cookies()).get(\"region\")?.value ?? \"vn\";\n  const deals = await db.deal.findMany({ where: { region } });\n  return <DealList deals={deals} />;\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Gọi `cookies()` khiến route render động ở mỗi request, nên `revalidate` không tạo được trang tĩnh",
+            "en": "Calling `cookies()` makes the route render dynamically per request, so `revalidate` cannot produce a static page"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`revalidate` chỉ áp dụng cho `fetch`, còn query ORM không bao giờ được cache dưới bất kỳ cấu hình nào của Next.js",
+            "en": "`revalidate` only applies to `fetch`; ORM queries can never be cached under any Next.js configuration"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`revalidate` phải đặt trong `next.config` thay vì export từ page",
+            "en": "`revalidate` must be set in `next.config` instead of being exported from the page"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Giá trị `60` tính bằng mili giây chứ không phải giây, nên trang được tạo lại gần như liên tục ở mỗi request",
+            "en": "The value `60` is in milliseconds rather than seconds, so the page is regenerated almost continuously on every request"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`cookies()` là API theo request: kết quả phụ thuộc người gửi, nên Next.js không thể prerender trang và chuyển route sang render động ở mỗi request; `revalidate` khi đó không có trang tĩnh nào để làm mới. Cách sửa là bỏ phụ thuộc cookie khỏi trang tĩnh, ví dụ đưa vùng vào URL (`/deals/[region]` với `generateStaticParams`), hoặc tách phần cá nhân hoá ra Client Component/vùng `<Suspense>` riêng. Query ORM có thể được cache bằng `unstable_cache` hoặc `\"use cache\"`.",
+        "en": "`cookies()` is a request-time API: its result depends on the requester, so Next.js cannot prerender the page and renders the route dynamically per request; `revalidate` then has no static page to refresh. The fix is removing the cookie dependency from the static page, for example moving the region into the URL (`/deals/[region]` with `generateStaticParams`), or moving the personalized part into a Client Component or a separate `<Suspense>` area. ORM queries can be cached with `unstable_cache` or `\"use cache\"`."
+      }
+    },
+    {
+      "id": "nextjs.data_fetching.012",
+      "contentVersion": 1,
+      "trackId": "nextjs",
+      "topicId": "data_fetching",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Thiết kế trang danh sách sản phẩm có filter và cuộn vô hạn trong App Router: trang đầu phải tốt cho SEO, các trang sau tải mượt, nút Back quay lại đúng vị trí. Bạn chia việc giữa server và client thế nào?",
+        "en": "Design a product listing with filters and infinite scroll in the App Router: the first page must be SEO-friendly, later pages must load smoothly, and Back must return to the same position. How do you split work between server and client?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Filter và trang đầu nằm trên URL (`searchParams`), Server Component render trang đầu cho SEO",
+          "en": "Filters and the first page live in the URL (`searchParams`); a Server Component renders page one for SEO"
+        },
+        {
+          "vi": "Trang tiếp theo tải ở client qua Route Handler/Server Action hoặc TanStack Query với cursor",
+          "en": "Later pages load on the client via a Route Handler/Server Action or TanStack Query with a cursor"
+        },
+        {
+          "vi": "Phân trang theo cursor thay vì offset để không trùng/thiếu khi dữ liệu thay đổi",
+          "en": "Cursor-based rather than offset pagination to avoid duplicates/gaps when data changes"
+        },
+        {
+          "vi": "Cache theo bộ filter (key gồm filter + cursor); đổi filter thì reset danh sách",
+          "en": "Cache per filter set (key includes filter + cursor); reset the list when filters change"
+        },
+        {
+          "vi": "Giữ dữ liệu đã tải và vị trí cuộn khi Back (cache client, scroll restoration), cân nhắc virtualization",
+          "en": "Keep loaded data and scroll position on Back (client cache, scroll restoration); consider virtualization"
+        }
+      ],
+      "explanation": {
+        "vi": "Đặt filter trên URL giúp chia sẻ link, bookmark và để server render đúng trang đầu, tốt cho SEO và LCP. Các trang tiếp theo là tương tác thuần của người dùng nên tải ở client bằng cursor, qua Route Handler hoặc Server Action, kèm thư viện cache để dedupe và giữ dữ liệu khi quay lại. Phân trang cursor tránh lỗi trùng hoặc mất sản phẩm khi danh sách thay đổi giữa hai lần tải. Danh sách rất dài nên dùng virtualization để giữ DOM nhỏ.",
+        "en": "Putting filters in the URL enables sharing and bookmarking, and lets the server render the correct first page, good for SEO and LCP. Later pages are purely user-driven, so they load on the client with a cursor via a Route Handler or Server Action, plus a caching library that dedupes and keeps data when coming back. Cursor pagination avoids duplicated or missing products when the list changes between loads. Very long lists should use virtualization to keep the DOM small."
+      }
+    },
+    {
+      "id": "nextjs.server_actions.010",
+      "contentVersion": 1,
+      "trackId": "nextjs",
+      "topicId": "server_actions",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Server Action tạo bài viết thành công nhưng người dùng không được chuyển tới trang bài viết; form hiện “Không thể lưu bài viết”. Lỗi ở đâu?",
+        "en": "The Server Action creates the post successfully, but the user is not redirected to the post page; the form shows “Could not save the post”. Where is the bug?"
+      },
+      "code": {
+        "language": "tsx",
+        "source": "\"use server\";\nimport { redirect } from \"next/navigation\";\n\nexport async function createPost(prev: State, formData: FormData) {\n  try {\n    const post = await db.post.create({\n      data: { title: String(formData.get(\"title\")) },\n    });\n    redirect(`/posts/${post.id}`);\n  } catch (e) {\n    return { error: \"Could not save the post\" };\n  }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`redirect` không dùng được trong Server Action, chỉ dùng được trong Route Handler hoặc middleware",
+            "en": "`redirect` cannot be used in Server Actions, only in Route Handlers or middleware"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Phải `await redirect(...)` vì nó trả về promise, nếu không thì action kết thúc trước khi chuyển hướng",
+            "en": "You must `await redirect(...)` because it returns a promise, otherwise the action ends before redirecting"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`redirect` ném lỗi đặc biệt mà `catch` đã nuốt; gọi nó sau khối `try/catch`",
+            "en": "`redirect` throws a special error that `catch` swallows; call it after the `try/catch`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`db.post.create` chạy ngoài transaction nên Next.js huỷ lệnh chuyển hướng để bảo toàn dữ liệu",
+            "en": "`db.post.create` runs outside a transaction, so Next.js cancels the redirect to protect data"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`redirect()` hoạt động bằng cách ném một lỗi đặc biệt để Next.js dừng thực thi và trả về chỉ dẫn chuyển hướng. Khối `catch` bắt mọi lỗi nên nuốt luôn tín hiệu này và trả object lỗi, dù bài viết đã được tạo. Cách sửa là chỉ bọc phần truy cập DB trong `try/catch`, rồi gọi `redirect` sau khối đó; `notFound()` cũng có hành vi tương tự.",
+        "en": "`redirect()` works by throwing a special error so Next.js stops execution and returns a redirect instruction. The `catch` block catches everything, so it swallows that signal and returns the error object even though the post was created. The fix is wrapping only the DB access in `try/catch` and calling `redirect` after it; `notFound()` behaves the same way."
+      }
+    },
+    {
+      "id": "nextjs.server_actions.011",
+      "contentVersion": 1,
+      "trackId": "nextjs",
+      "topicId": "server_actions",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Nút Like dùng `useOptimistic(likes, (n) => n + 1)` và gọi Server Action `likePost`. Server Action ném lỗi (ví dụ mất kết nối DB). Màn hình hiển thị gì sau khi action kết thúc?",
+        "en": "A Like button uses `useOptimistic(likes, (n) => n + 1)` and calls the `likePost` Server Action. The action throws (for example, the DB is down). What does the screen show after the action finishes?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Quay về giá trị `likes` thật (không tăng), vì state lạc quan chỉ tồn tại khi action còn chạy",
+            "en": "It returns to the real `likes` (not incremented), because optimistic state only lives while the action is pending"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Giữ số đã tăng mãi cho tới khi người dùng tải lại trang, vì `useOptimistic` lưu giá trị vào state cục bộ",
+            "en": "It keeps the incremented number until the user reloads, because `useOptimistic` stores it in local state"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Tự động gọi lại action cho tới khi thành công",
+            "en": "It automatically retries the action until it succeeds"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Hiển thị `NaN` vì reducer nhận `undefined` khi có lỗi",
+            "en": "It shows `NaN` because the reducer receives `undefined` on error"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`useOptimistic` hiển thị giá trị lạc quan trong lúc transition/action đang chạy; khi kết thúc, giá trị quay về state gốc truyền vào (`likes`). Nếu action thành công và gọi `revalidatePath`/`revalidateTag`, `likes` mới từ server sẽ phản ánh lượt like; nếu thất bại, số tự quay lại như cũ. Bạn vẫn cần bắt lỗi để thông báo cho người dùng, vì việc rollback diễn ra lặng lẽ.",
+        "en": "`useOptimistic` shows the optimistic value while the transition/action is pending; once it finishes, the value falls back to the source state passed in (`likes`). If the action succeeds and calls `revalidatePath`/`revalidateTag`, the fresh `likes` from the server reflects the like; if it fails, the number simply reverts. You still need to catch the error to inform the user, since the rollback happens silently."
+      }
+    },
+    {
+      "id": "nextjs.server_actions.012",
+      "contentVersion": 1,
+      "trackId": "nextjs",
+      "topicId": "server_actions",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Server Action `placeOrder` trừ tiền và tạo đơn. Có báo cáo khách bị trừ tiền hai lần khi mạng chập chờn hoặc bấm liên tục. Thiết kế lại để an toàn ra sao?",
+        "en": "The `placeOrder` Server Action charges money and creates an order. Customers report double charges on flaky networks or repeated clicks. How do you redesign it to be safe?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Vô hiệu hoá nút khi pending chỉ là UX, không phải bảo đảm; request có thể bị gửi lại",
+          "en": "Disabling the button while pending is only UX, not a guarantee; requests can be resent"
+        },
+        {
+          "vi": "Idempotency key sinh ở client cho mỗi lần checkout, lưu với unique constraint ở DB",
+          "en": "A client-generated idempotency key per checkout, stored with a DB unique constraint"
+        },
+        {
+          "vi": "Truyền idempotency key sang cổng thanh toán; tạo đơn và ghi trạng thái trong transaction",
+          "en": "Pass the idempotency key to the payment provider; create the order and record status in a transaction"
+        },
+        {
+          "vi": "Xác thực người dùng, kiểm tra quyền và validate input ngay trong action (action là endpoint công khai)",
+          "en": "Authenticate, authorize and validate input inside the action (actions are public endpoints)"
+        },
+        {
+          "vi": "Webhook xác nhận thanh toán xử lý idempotent; trả về kết quả đơn cũ nếu key đã tồn tại",
+          "en": "Payment-confirmation webhooks are idempotent; return the existing order if the key already exists"
+        }
+      ],
+      "explanation": {
+        "vi": "Mạng chập chờn, retry hoặc người dùng mở hai tab đều có thể gửi cùng một yêu cầu nhiều lần, nên chống trùng phải nằm ở server. Một idempotency key gắn với phiên checkout, được bảo vệ bằng unique constraint, đảm bảo lần gửi thứ hai chỉ nhận lại kết quả của lần đầu. Hầu hết cổng thanh toán hỗ trợ idempotency key để không tạo charge trùng. Server Action là endpoint POST công khai nên vẫn phải xác thực, kiểm tra quyền và validate như mọi API.",
+        "en": "Flaky networks, retries or a user with two tabs can all send the same request several times, so deduplication must live on the server. An idempotency key tied to the checkout session and protected by a unique constraint ensures a second submission just gets the first one's result. Most payment providers accept an idempotency key so they never create duplicate charges. A Server Action is a public POST endpoint, so it still needs authentication, authorization and validation like any API."
+      }
+    },
+    {
+      "id": "nextjs.api_routes.010",
+      "contentVersion": 1,
+      "trackId": "nextjs",
+      "topicId": "api_routes",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trên Next.js 15 trở lên, Route Handler `GET /api/countries` trả danh sách quốc gia gần như không đổi, nhưng mỗi request đều chạy lại query. Muốn kết quả được tạo tĩnh lúc build, bạn làm gì?",
+        "en": "On Next.js 15 or later, the `GET /api/countries` Route Handler returns an almost-never-changing country list, yet every request reruns the query. To have it generated statically at build time, what do you do?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Không cần làm gì, vì handler `GET` không đọc request luôn được cache mặc định ở mọi phiên bản Next.js",
+            "en": "Nothing, because a `GET` handler that does not read the request is always cached by default in every Next.js version"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Thêm `export const dynamic = \"force-static\"` (hoặc `revalidate`) vào file `route.ts`",
+            "en": "Add `export const dynamic = \"force-static\"` (or `revalidate`) to the `route.ts` file"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đổi tên hàm thành `POST`, vì chỉ `POST` mới được cache",
+            "en": "Rename the function to `POST`, because only `POST` is cached"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Trả về `new Response()` thay vì `Response.json()`, vì `Response.json()` luôn tắt cache của route",
+            "en": "Return `new Response()` instead of `Response.json()`, because `Response.json()` always disables route caching"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Từ Next.js 15, handler `GET` mặc định không còn được cache; điều này tránh việc API vô tình trả dữ liệu cũ. Muốn prerender lúc build thì phải chủ động opt-in bằng `export const dynamic = \"force-static\"`, hoặc đặt `revalidate` để làm mới định kỳ. Handler đọc request (header, cookie, query) thì không nên ép tĩnh vì kết quả phụ thuộc từng request.",
+        "en": "Since Next.js 15, `GET` handlers are no longer cached by default; this avoids APIs accidentally serving stale data. To prerender at build time you must opt in with `export const dynamic = \"force-static\"`, or set `revalidate` for periodic refreshes. Handlers that read the request (headers, cookies, query) should not be forced static because their output depends on each request."
+      }
+    },
+    {
+      "id": "nextjs.api_routes.011",
+      "contentVersion": 1,
+      "trackId": "nextjs",
+      "topicId": "api_routes",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn viết Route Handler nhận webhook thanh toán (ví dụ Stripe) tại `app/api/webhooks/stripe/route.ts`. Những điểm nào cần làm đúng?",
+        "en": "You are writing a Route Handler that receives payment webhooks (e.g. Stripe) at `app/api/webhooks/stripe/route.ts`. What must you get right?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Đọc raw body bằng `await req.text()` để verify chữ ký; parse JSON trước sẽ làm chữ ký sai",
+          "en": "Read the raw body with `await req.text()` to verify the signature; parsing JSON first breaks it"
+        },
+        {
+          "vi": "Từ chối request có chữ ký sai (400), không tin dữ liệu chưa xác minh",
+          "en": "Reject requests with invalid signatures (400); never trust unverified data"
+        },
+        {
+          "vi": "Xử lý idempotent theo `event.id`, vì nhà cung cấp có thể gửi lại cùng event",
+          "en": "Process idempotently by `event.id`, since providers may resend the same event"
+        },
+        {
+          "vi": "Trả 2xx nhanh; việc nặng đẩy vào queue/background job",
+          "en": "Return 2xx quickly; push heavy work to a queue/background job"
+        },
+        {
+          "vi": "Dùng runtime Node.js nếu SDK cần, loại route khỏi middleware xác thực",
+          "en": "Use the Node.js runtime if the SDK needs it; exclude the route from auth middleware"
+        }
+      ],
+      "explanation": {
+        "vi": "Chữ ký webhook được tính trên đúng chuỗi byte gửi tới, nên phải lấy raw body bằng `req.text()` rồi verify với secret trước khi làm gì khác. Nhà cung cấp gửi lại event khi không nhận được 2xx kịp thời, vì vậy handler phải trả lời nhanh và xử lý idempotent dựa trên `event.id`. Công việc tốn thời gian như gửi email hay cập nhật nhiều bảng nên đưa vào queue. Route webhook không có session người dùng nên phải được loại khỏi middleware xác thực.",
+        "en": "Webhook signatures are computed over the exact bytes sent, so you must take the raw body via `req.text()` and verify it with the secret before anything else. Providers resend events when they do not get a timely 2xx, so the handler must respond quickly and process idempotently based on `event.id`. Slow work such as sending emails or updating many tables belongs in a queue. The webhook route has no user session, so it must be excluded from authentication middleware."
+      }
+    },
+    {
+      "id": "nextjs.performance.009",
+      "contentVersion": 1,
+      "trackId": "nextjs",
+      "topicId": "performance",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trên production, bấm `<Link href=\"/orders/42\">` (route động) mất khoảng 1 giây mà màn hình không phản hồi gì. Cải thiện hiệu quả nhất là gì?",
+        "en": "In production, clicking `<Link href=\"/orders/42\">` (a dynamic route) takes about 1 second with no visual feedback. What is the most effective improvement?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đặt `prefetch={false}` cho mọi `<Link>` để trình duyệt không phải tải trước quá nhiều thứ",
+            "en": "Set `prefetch={false}` on every `<Link>` so the browser does not prefetch too much"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Gọi `router.refresh()` ngay khi bấm để Next.js tải lại dữ liệu nhanh hơn",
+            "en": "Call `router.refresh()` on click so Next.js reloads data faster"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đổi sang `<a>` để trình duyệt tự hiển thị thanh tiến trình tải trang mặc định",
+            "en": "Switch to `<a>` so the browser shows its default page-loading progress bar"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Thêm `loading.tsx` cho segment `orders/[id]`",
+            "en": "Add `loading.tsx` to the `orders/[id]` segment"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Với route động, prefetch của `<Link>` chỉ tải trước phần dùng chung tới ranh giới `loading.tsx` gần nhất; không có ranh giới này thì phải chờ server render xong mới đổi màn hình. Thêm `loading.tsx` giúp fallback được prefetch, nên khi bấm, giao diện chuyển ngay và nội dung được stream vào sau. Tắt prefetch hay dùng `<a>` chỉ làm điều hướng chậm hơn.",
+        "en": "For dynamic routes, `<Link>` prefetching only loads the shared part down to the nearest `loading.tsx` boundary; without that boundary, the screen changes only after the server finishes rendering. Adding `loading.tsx` lets the fallback be prefetched, so the UI switches immediately on click and the content streams in afterwards. Disabling prefetch or using `<a>` only makes navigation slower."
+      }
+    },
+    {
+      "id": "nextjs.performance.010",
+      "contentVersion": 1,
+      "trackId": "nextjs",
+      "topicId": "performance",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Sau mỗi sprint, Core Web Vitals của app Next.js lại xấu đi mà không ai biết do thay đổi nào. Bạn xây quy trình giám sát và ngăn hồi quy hiệu năng ra sao?",
+        "en": "After every sprint, the Next.js app's Core Web Vitals get worse and nobody knows which change caused it. How do you build a process to monitor and prevent performance regressions?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Thu dữ liệu thực (RUM) bằng `useReportWebVitals` hoặc dịch vụ analytics, phân theo route và thiết bị",
+          "en": "Collect field data (RUM) via `useReportWebVitals` or analytics, segmented by route and device"
+        },
+        {
+          "vi": "Lab test tự động trong CI (Lighthouse CI) trên các trang chính, so với baseline",
+          "en": "Automated lab tests in CI (Lighthouse CI) on key pages against a baseline"
+        },
+        {
+          "vi": "Ngân sách bundle (First Load JS theo route) chặn PR vượt ngưỡng",
+          "en": "Bundle budgets (First Load JS per route) that block PRs over the limit"
+        },
+        {
+          "vi": "Kiểm soát script bên thứ ba bằng `next/script` (`lazyOnload`/`afterInteractive`) và review khi thêm mới",
+          "en": "Govern third-party scripts with `next/script` (`lazyOnload`/`afterInteractive`) and review additions"
+        },
+        {
+          "vi": "Gắn release/commit vào số liệu để truy ra thay đổi gây hồi quy; có người sở hữu chỉ số",
+          "en": "Tag metrics with release/commit to trace regressions; assign owners to the metrics"
+        }
+      ],
+      "explanation": {
+        "vi": "Không đo liên tục thì hồi quy chỉ được phát hiện khi người dùng phàn nàn. Dữ liệu thực từ người dùng phản ánh đúng thiết bị và mạng, còn lab test trong CI giúp chặn thay đổi xấu trước khi merge. Ngân sách bundle theo route và quy trình duyệt script bên thứ ba xử lý hai nguyên nhân phổ biến nhất. Gắn số liệu với phiên bản phát hành và giao người chịu trách nhiệm biến hiệu năng thành một phần của định nghĩa hoàn thành.",
+        "en": "Without continuous measurement, regressions are only discovered when users complain. Field data reflects real devices and networks, while lab tests in CI block bad changes before merge. Per-route bundle budgets and a review process for third-party scripts address the two most common causes. Tagging metrics with release versions and assigning owners makes performance part of the definition of done."
+      }
+    },
+    {
+      "id": "nextjs.performance.011",
+      "contentVersion": 1,
+      "trackId": "nextjs",
+      "topicId": "performance",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Lưới sản phẩm hiển thị 2 cột trên điện thoại, nhưng mỗi ảnh vẫn tải bản rộng 1920px. Lỗi ở đâu?",
+        "en": "The product grid shows 2 columns on phones, yet each image still downloads the 1920px version. Where is the bug?"
+      },
+      "code": {
+        "language": "tsx",
+        "source": "<div className=\"relative aspect-square\">\n  <Image src={product.imageUrl} alt={product.name} fill />\n</div>"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thiếu `priority` nên Next.js bỏ qua tối ưu kích thước ảnh",
+            "en": "Missing `priority`, so Next.js skips image size optimization"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`fill` không dùng được trong phần tử có `aspect-square`",
+            "en": "`fill` cannot be used inside an element with `aspect-square`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thiếu `sizes`: với `fill`, trình duyệt giả định ảnh rộng `100vw` nên chọn file lớn; thêm `sizes` theo bố cục",
+            "en": "Missing `sizes`: with `fill` the browser assumes `100vw` and picks a large file; add `sizes` matching the layout"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Phải đặt `width` và `height` cùng với `fill` thì Next.js mới tạo được srcset đúng cho từng kích thước màn hình khác nhau",
+            "en": "You must set `width` and `height` together with `fill` for Next.js to build the right srcset for each different screen size"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Với `fill`, `next/image` sinh srcset gồm nhiều độ rộng, còn việc chọn file là do trình duyệt dựa trên thuộc tính `sizes`. Không có `sizes`, trình duyệt coi ảnh rộng bằng toàn màn hình (`100vw`), nhân với mật độ điểm ảnh, nên tải bản lớn hơn rất nhiều so với ô 50% màn hình. Khai báo `sizes` đúng bố cục có thể giảm đáng kể dung lượng tải. `priority` chỉ ảnh hưởng việc tải sớm ảnh LCP, còn `width`/`height` không dùng chung với `fill`.",
+        "en": "With `fill`, `next/image` generates a srcset of several widths, and the browser chooses the file based on the `sizes` attribute. Without `sizes`, the browser assumes the image spans the full viewport (`100vw`), multiplied by pixel density, so it downloads a far larger file than a 50%-width cell needs. Declaring `sizes` to match the layout can cut download size significantly. `priority` only affects early loading of the LCP image, and `width`/`height` are not used together with `fill`."
+      }
+    },
+    {
+      "id": "nextjs.deployment.009",
+      "contentVersion": 1,
+      "trackId": "nextjs",
+      "topicId": "deployment",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trang `/pricing` là trang tĩnh, Server Component đọc `process.env.PRICING_API_URL` (không có tiền tố `NEXT_PUBLIC_`). Bạn đổi biến này trên server rồi restart container mà không build lại. Trang hiển thị dữ liệu từ đâu?",
+        "en": "The `/pricing` page is static, and its Server Component reads `process.env.PRICING_API_URL` (no `NEXT_PUBLIC_` prefix). You change the variable on the server and restart the container without rebuilding. Where does the page's data come from?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Từ URL mới, vì biến không có tiền tố `NEXT_PUBLIC_` luôn được đọc lại lúc chạy",
+            "en": "From the new URL, because variables without `NEXT_PUBLIC_` are always read at runtime"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Từ URL cũ: trang đã prerender lúc build nên giá trị cũ nằm sẵn trong HTML; cần build lại hoặc revalidate",
+            "en": "From the old URL: the page was prerendered at build time, so the old value is baked in; rebuild or revalidate"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Trang lỗi 500 vì biến môi trường bị thay đổi sau khi build",
+            "en": "The page errors with 500 because an env variable changed after the build"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Từ URL mới ở server, nhưng client hydrate lại bằng URL cũ",
+            "en": "From the new URL on the server, but the client re-hydrates with the old one"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Biến không có `NEXT_PUBLIC_` không bị nhúng vào bundle client và được đọc lúc chạy bởi code server. Nhưng trang tĩnh chỉ chạy code server một lần lúc build; HTML và RSC payload tạo ra lúc đó được phục vụ cho mọi request, nên đổi biến rồi restart không ảnh hưởng. Muốn cấu hình theo môi trường mà vẫn dùng chung một image, hãy để route render động, dùng revalidate, hoặc build riêng cho từng môi trường.",
+        "en": "Variables without `NEXT_PUBLIC_` are not inlined into the client bundle and are read at runtime by server code. But a static page runs its server code only once at build time; the HTML and RSC payload produced then are served for every request, so changing the variable and restarting has no effect. To configure per environment while sharing one image, render the route dynamically, use revalidation, or build per environment."
+      }
+    },
+    {
+      "id": "nextjs.deployment.010",
+      "contentVersion": 1,
+      "trackId": "nextjs",
+      "topicId": "deployment",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn rolling deploy Next.js self-host trên nhiều instance. Ngay sau mỗi lần deploy, một số người dùng gặp lỗi `ChunkLoadError` hoặc “Failed to find Server Action”. Giải thích nguyên nhân và cách thiết kế deploy không gián đoạn.",
+        "en": "You rolling-deploy self-hosted Next.js across several instances. Right after each deploy, some users hit `ChunkLoadError` or “Failed to find Server Action”. Explain the cause and how to design zero-downtime deploys."
+      },
+      "keyPoints": [
+        {
+          "vi": "Version skew: tab mở từ bản cũ gọi chunk hoặc Server Action ID không còn tồn tại ở bản mới (hoặc ngược lại)",
+          "en": "Version skew: tabs opened on the old build request chunks or Server Action IDs that no longer exist in the new one (or vice versa)"
+        },
+        {
+          "vi": "Mọi instance cùng phiên bản phải có cùng build ID và cùng `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY`",
+          "en": "All instances of a version must share the same build ID and `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY`"
+        },
+        {
+          "vi": "Giữ asset tĩnh của các bản cũ trên CDN/storage một thời gian thay vì xoá ngay",
+          "en": "Keep previous builds' static assets on the CDN/storage for a while instead of deleting them"
+        },
+        {
+          "vi": "Dùng `deploymentId` để phát hiện lệch phiên bản và cho client tải lại trang cứng",
+          "en": "Use `deploymentId` to detect skew and make clients do a hard reload"
+        },
+        {
+          "vi": "Sticky routing hoặc chuyển traffic theo phiên bản, cache handler dùng chung giữa các instance",
+          "en": "Sticky routing or version-aware traffic shifting, plus a shared cache handler across instances"
+        }
+      ],
+      "explanation": {
+        "vi": "Trong lúc rolling deploy, instance cũ và mới cùng phục vụ traffic, còn tab trình duyệt có thể đang chạy code của bản cũ. Khi tab đó tải chunk JS hay gọi Server Action có ID chỉ tồn tại ở bản cũ, request rơi vào instance mới và thất bại. Cần đảm bảo build nhất quán giữa các instance (build ID, khoá mã hoá Server Action), giữ lại asset cũ đủ lâu và dùng `deploymentId` để Next.js phát hiện lệch phiên bản và tải lại cứng thay vì lỗi. Cache handler dùng chung tránh mỗi instance giữ dữ liệu khác nhau.",
+        "en": "During a rolling deploy, old and new instances serve traffic together, and browser tabs may be running old-build code. When such a tab loads a JS chunk or calls a Server Action whose ID exists only in the old build, the request lands on a new instance and fails. You need consistent builds across instances (build ID, Server Action encryption key), old assets kept long enough, and `deploymentId` so Next.js detects skew and hard-reloads instead of erroring. A shared cache handler keeps instances from holding different data."
+      }
     }
   ]
 }

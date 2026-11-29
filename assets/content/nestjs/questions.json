@@ -3269,6 +3269,890 @@
         "vi": "Logic nghiệp vụ thuần (tính giá, kiểm tra trạng thái) nên unit test với repository mock vì nhanh và chính xác. Nhưng mock không bắt được lỗi query, constraint, transaction hay migration, nên tầng repository cần integration test với PostgreSQL thật (Testcontainers hoặc service container trên CI) chạy migration thật. E2E test dùng `createNestApplication` + `supertest` cho vài luồng chính, `overrideProvider` cho dịch vụ bên ngoài như email, thanh toán. Cô lập dữ liệu bằng transaction rollback hoặc truncate giữa các test, database riêng cho mỗi worker để chạy song song.",
         "en": "Pure business logic (pricing, state checks) should be unit-tested with mocked repositories because it is fast and precise. But mocks cannot catch query, constraint, transaction or migration bugs, so the repository layer needs integration tests against a real PostgreSQL (Testcontainers or a CI service container) running the real migrations. E2E tests use `createNestApplication` + `supertest` for a few key flows, with `overrideProvider` for external services such as email and payments. Isolate data with transaction rollback or truncation between tests, and a database per worker for parallel runs."
       }
+    },
+    {
+      "id": "nestjs.modules.010",
+      "contentVersion": 1,
+      "trackId": "nestjs",
+      "topicId": "modules",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Để giảm cold start khi chạy NestJS trên serverless, bạn chuyển `ReportsModule` sang nạp lười bằng `LazyModuleLoader.load(() => ReportsModule)`. Hạn chế nào bạn phải biết trước?",
+        "en": "To cut cold starts when running NestJS on serverless, you switch `ReportsModule` to lazy loading via `LazyModuleLoader.load(() => ReportsModule)`. Which limitation must you know about up front?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Module nạp lười bị dựng lại từ đầu ở mỗi lần gọi `load()`, nên provider trong đó không bao giờ là singleton và mọi kết nối database phải mở lại cho từng lần gọi",
+            "en": "A lazy module is rebuilt from scratch on every `load()` call, so its providers are never singletons and every database connection has to be reopened per call"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Controller, gateway, resolver trong module nạp lười không được đăng ký, và lifecycle hook không chạy",
+            "en": "Controllers, gateways and resolvers in a lazy module are not registered, and lifecycle hooks do not run"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Module nạp lười không được import module khác, kể cả `ConfigModule` hay `TypeOrmModule`",
+            "en": "A lazy module may not import other modules, not even `ConfigModule` or `TypeOrmModule`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chỉ dùng được khi app chạy bằng Fastify adapter",
+            "en": "It only works when the app runs on the Fastify adapter"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`LazyModuleLoader` cache module sau lần nạp đầu, nên các lần `load()` sau rất nhanh và provider vẫn là singleton trong module đó. Đổi lại, route của controller (cũng như gateway, resolver) không được đăng ký vì router đã dựng xong lúc bootstrap, và các hook như `onModuleInit` không chạy cho module nạp lười. Vì vậy lazy loading hợp với service nặng dùng thỉnh thoảng (xuất PDF, xử lý ảnh), không hợp để chứa endpoint.",
+        "en": "`LazyModuleLoader` caches the module after the first load, so later `load()` calls are fast and providers stay singletons within that module. In exchange, controller routes (and gateways, resolvers) are not registered because the router was built at bootstrap, and hooks such as `onModuleInit` do not run for lazy modules. Lazy loading therefore suits heavy, rarely used services (PDF export, image processing), not modules that hold endpoints."
+      }
+    },
+    {
+      "id": "nestjs.providers.010",
+      "contentVersion": 1,
+      "trackId": "nestjs",
+      "topicId": "providers",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Khi Kubernetes rolling update, pod nhận `SIGTERM` và bị dừng ngay: request đang xử lý bị cắt, connection pool PostgreSQL không được đóng. `PrismaService` đã có `onModuleDestroy() { return this.$disconnect(); }`. Thiếu gì?",
+        "en": "During a Kubernetes rolling update, the pod receives `SIGTERM` and stops immediately: in-flight requests are cut and the PostgreSQL pool is never closed. `PrismaService` already has `onModuleDestroy() { return this.$disconnect(); }`. What is missing?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Phải chuyển `PrismaService` sang `Scope.REQUEST` để mỗi request tự đóng connection",
+            "en": "`PrismaService` must become `Scope.REQUEST` so each request closes its own connection"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Đổi `onModuleDestroy` thành `onModuleInit`, vì hook hủy chỉ chạy khi gọi `process.exit()`",
+            "en": "Rename `onModuleDestroy` to `onModuleInit`, because destroy hooks only run on `process.exit()`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Bắt `process.on('exit')` rồi gọi `$disconnect()` đồng bộ trong callback",
+            "en": "Listen to `process.on('exit')` and call `$disconnect()` synchronously in the callback"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Gọi `app.enableShutdownHooks()` trong `main.ts`; mặc định Nest không nghe `SIGTERM`",
+            "en": "Call `app.enableShutdownHooks()` in `main.ts`; Nest ignores `SIGTERM` by default"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Mặc định Nest không đăng ký listener cho `SIGTERM`, nên `onModuleDestroy`, `beforeApplicationShutdown` và `onApplicationShutdown` chỉ chạy khi bạn tự gọi `app.close()`. `app.enableShutdownHooks()` bật việc nghe tín hiệu, lúc đó Nest đóng HTTP server rồi gọi lần lượt các hook. Nên kết hợp `terminationGracePeriodSeconds` và readiness probe để pod ngừng nhận traffic trước khi tắt. Listener `exit` không dùng được vì callback của nó không chờ được tác vụ bất đồng bộ.",
+        "en": "By default Nest registers no `SIGTERM` listener, so `onModuleDestroy`, `beforeApplicationShutdown` and `onApplicationShutdown` only run when you call `app.close()` yourself. `app.enableShutdownHooks()` turns on signal listening; Nest then closes the HTTP server and calls the hooks in order. Pair it with `terminationGracePeriodSeconds` and a readiness probe so the pod stops receiving traffic before it exits. An `exit` listener does not help because its callback cannot wait for async work."
+      }
+    },
+    {
+      "id": "nestjs.pipes.010",
+      "contentVersion": 1,
+      "trackId": "nestjs",
+      "topicId": "pipes",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Global pipe là `new ValidationPipe()`. `POST /users/bulk` với body `[{ \"email\": \"nope\" }]` vẫn trả `201` và lưu email rác vào database. Lỗi ở đâu?",
+        "en": "The global pipe is `new ValidationPipe()`. `POST /users/bulk` with the body `[{ \"email\": \"nope\" }]` still returns `201` and saves the junk email. Where is the bug?"
+      },
+      "code": {
+        "language": "typescript",
+        "source": "export class CreateUserDto {\n  @IsEmail()\n  email: string;\n}\n\n@Controller('users')\nexport class UsersController {\n  constructor(private readonly usersService: UsersService) {}\n\n  @Post('bulk')\n  bulk(@Body() dtos: CreateUserDto[]) {\n    return this.usersService.createMany(dtos);\n  }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Metadata kiểu của `CreateUserDto[]` chỉ là `Array`, nên `ValidationPipe` không biết class phần tử; dùng `@Body(new ParseArrayPipe({ items: CreateUserDto }))` hoặc bọc mảng trong một DTO có `@ValidateNested({ each: true })` và `@Type`",
+            "en": "The type metadata for `CreateUserDto[]` is just `Array`, so `ValidationPipe` does not know the element class; use `@Body(new ParseArrayPipe({ items: CreateUserDto }))` or wrap the array in a DTO with `@ValidateNested({ each: true })` and `@Type`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`@IsEmail()` chỉ chạy khi bật `forbidNonWhitelisted: true` trong global pipe",
+            "en": "`@IsEmail()` only runs when `forbidNonWhitelisted: true` is enabled on the global pipe"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Global pipe không áp dụng cho route có path con như `'bulk'`, phải gắn `@UsePipes()` riêng cho handler",
+            "en": "Global pipes do not apply to routes with a sub-path such as `'bulk'`; the handler needs its own `@UsePipes()`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Body là mảng JSON nên Express không parse, `dtos` thực ra là chuỗi thô và validation bị bỏ qua",
+            "en": "The body is a JSON array, so Express does not parse it; `dtos` is really a raw string and validation is skipped"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "TypeScript chỉ phát `design:paramtypes` là `Array` cho `CreateUserDto[]`, thông tin về kiểu phần tử bị mất khi biên dịch. `ValidationPipe` thấy metatype `Array` (kiểu native) nên bỏ qua, mọi phần tử đi thẳng vào service. `ParseArrayPipe({ items: CreateUserDto })` biến từng phần tử thành instance rồi validate, trả `400` khi sai; cách khác là DTO bọc ngoài với `@ValidateNested({ each: true })` và `@Type(() => CreateUserDto)`.",
+        "en": "TypeScript only emits `design:paramtypes` as `Array` for `CreateUserDto[]`; the element type is lost at compile time. `ValidationPipe` sees the native `Array` metatype and skips it, so every element goes straight to the service. `ParseArrayPipe({ items: CreateUserDto })` turns each element into an instance and validates it, returning `400` on failure; the alternative is a wrapper DTO with `@ValidateNested({ each: true })` and `@Type(() => CreateUserDto)`."
+      }
+    },
+    {
+      "id": "nestjs.guards_interceptors.010",
+      "contentVersion": 1,
+      "trackId": "nestjs",
+      "topicId": "guards_interceptors",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Dashboard latency được dựng từ log của `LoggingInterceptor`. Nhóm vận hành thấy tỉ lệ lỗi gần như bằng 0 và latency đẹp bất thường, trong khi client báo nhiều request `500` chậm. Lỗi ở đâu?",
+        "en": "The latency dashboard is built from `LoggingInterceptor` logs. Ops sees an error rate close to zero and suspiciously good latency, while clients report many slow `500` responses. Where is the bug?"
+      },
+      "code": {
+        "language": "typescript",
+        "source": "@Injectable()\nexport class LoggingInterceptor implements NestInterceptor {\n  intercept(ctx: ExecutionContext, next: CallHandler) {\n    const start = Date.now();\n    return next.handle().pipe(\n      tap(() => log.push(`done ${Date.now() - start}ms`)),\n    );\n  }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`Date.now()` bị gọi ở thời điểm module khởi tạo, nên mọi request dùng chung một giá trị `start`",
+            "en": "`Date.now()` is evaluated when the module initialises, so every request shares the same `start`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Interceptor chạy trước guard, nên request bị guard chặn vẫn được ghi log là thành công",
+            "en": "Interceptors run before guards, so requests rejected by a guard are still logged as successes"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`tap(fn)` chỉ chạy khi thành công; lỗi đi nhánh `error` nên không được log",
+            "en": "`tap(fn)` only runs on success; errors take the `error` path and are never logged"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Phải `await next.handle()` bên trong `intercept` thì mới đo được thời gian của handler bất đồng bộ",
+            "en": "You must `await next.handle()` inside `intercept` to measure how long an async handler takes"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Truyền một hàm cho `tap` tương đương chỉ đăng ký callback `next`; khi handler ném lỗi, stream kết thúc bằng `error` nên request lỗi không bao giờ được log. Dashboard vì thế chỉ thấy request thành công, thường là request nhanh. Dùng `tap({ next: ..., error: ... })` hoặc `finalize()` (chạy cả khi complete lẫn error) để ghi đủ, kèm status code lấy từ response hay từ lỗi.",
+        "en": "Passing a single function to `tap` only registers the `next` callback; when the handler throws, the stream ends with `error`, so failed requests are never logged. The dashboard therefore only sees successful requests, which tend to be fast. Use `tap({ next: ..., error: ... })` or `finalize()` (which runs on both complete and error) to capture everything, including the status code from the response or the error."
+      }
+    },
+    {
+      "id": "nestjs.database.010",
+      "contentVersion": 1,
+      "trackId": "nestjs",
+      "topicId": "database",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Khi tải tăng, API NestJS dùng TypeORM bắt đầu trả lỗi `timeout exceeded when trying to connect` dù CPU database còn thấp. Bạn điều tra và xử lý thế nào?",
+        "en": "Under higher load, a NestJS API on TypeORM starts failing with `timeout exceeded when trying to connect` even though database CPU is low. How do you investigate and fix it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Đây là dấu hiệu cạn connection pool: đo số connection đang dùng/đang chờ và xem `pg_stat_activity` (trạng thái `idle in transaction`)",
+          "en": "This signals pool exhaustion: measure active/waiting connections and check `pg_stat_activity` (the `idle in transaction` state)"
+        },
+        {
+          "vi": "Tìm transaction giữ connection quá lâu, đặc biệt là gọi HTTP bên ngoài hay đẩy queue bên trong `dataSource.transaction()`",
+          "en": "Look for transactions holding connections too long, especially external HTTP calls or queue pushes inside `dataSource.transaction()`"
+        },
+        {
+          "vi": "Tính pool theo công thức: số pod × `extra.max` phải nhỏ hơn `max_connections`; cân nhắc PgBouncer khi scale ngang",
+          "en": "Size the pool: pods × `extra.max` must stay below `max_connections`; consider PgBouncer when scaling horizontally"
+        },
+        {
+          "vi": "Đặt timeout cho query và cho việc chờ connection để lỗi nhanh thay vì treo cả request",
+          "en": "Set timeouts for queries and for acquiring connections so requests fail fast instead of hanging"
+        },
+        {
+          "vi": "Sửa query chậm (index, N+1) và thêm metric/alert cho pool để phát hiện sớm",
+          "en": "Fix slow queries (indexes, N+1) and add pool metrics/alerts to catch it early"
+        }
+      ],
+      "explanation": {
+        "vi": "CPU database thấp mà vẫn timeout thường là ứng dụng chờ connection trong pool chứ database không quá tải. Nguyên nhân phổ biến là transaction mở quá lâu vì chen tác vụ I/O bên ngoài, hoặc tổng pool của mọi pod vượt giới hạn server. Cách xử lý bền vững là rút ngắn transaction, tính kích thước pool theo số pod, dùng connection pooler, và giám sát pool như một tài nguyên quan trọng.",
+        "en": "Low database CPU with timeouts usually means the app is waiting for a pooled connection, not that the database is overloaded. Common causes are long transactions that wrap external I/O, or the combined pools of all pods exceeding the server limit. The durable fix is to keep transactions short, size pools by pod count, use a connection pooler and monitor the pool as a critical resource."
+      }
+    },
+    {
+      "id": "nestjs.modules.011",
+      "contentVersion": 1,
+      "trackId": "nestjs",
+      "topicId": "modules",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một monolith NestJS 4 năm tuổi có 60 module, `forwardRef` khắp nơi và module nào cũng import module khác. Ban lãnh đạo muốn tách microservice. Bạn đề xuất lộ trình nào?",
+        "en": "A 4-year-old NestJS monolith has 60 modules, `forwardRef` everywhere and every module importing every other. Leadership wants to split it into microservices. What roadmap do you propose?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Trước tiên biến nó thành modular monolith: vẽ bounded context, gom module theo domain thay vì theo tầng kỹ thuật",
+          "en": "First turn it into a modular monolith: map bounded contexts and group modules by domain rather than technical layer"
+        },
+        {
+          "vi": "Mỗi domain chỉ `exports` một facade/public API; cấm import sâu bằng lint rule (ví dụ eslint boundaries hoặc dependency-cruiser) trong CI",
+          "en": "Each domain `exports` only a facade/public API; forbid deep imports with lint rules (e.g. eslint boundaries or dependency-cruiser) in CI"
+        },
+        {
+          "vi": "Gỡ vòng phụ thuộc thay vì dùng `forwardRef`: đảo chiều bằng interface/token, hoặc giao tiếp qua domain event",
+          "en": "Remove cycles instead of using `forwardRef`: invert them with interfaces/tokens or communicate through domain events"
+        },
+        {
+          "vi": "Tách quyền sở hữu dữ liệu: mỗi domain có bảng/schema riêng, không join chéo domain",
+          "en": "Separate data ownership: each domain has its own tables/schema with no cross-domain joins"
+        },
+        {
+          "vi": "Chỉ tách thành service khi ranh giới đã ổn định và có lý do rõ (scale, deploy độc lập, team riêng), dùng strangler pattern",
+          "en": "Only extract a service once a boundary is stable and has a clear reason (scaling, independent deploys, its own team), using the strangler pattern"
+        }
+      ],
+      "explanation": {
+        "vi": "Tách microservice từ một khối rối chỉ biến lời gọi hàm thành lời gọi mạng mà vẫn giữ nguyên độ ghép chặt, thành ra một distributed monolith. Module của Nest là công cụ tốt để vạch ranh giới trước: `exports` hẹp, không vòng phụ thuộc, dữ liệu tách theo domain. Khi ranh giới đã sạch, tách một module ra service riêng chủ yếu là đổi adapter giao tiếp, rủi ro thấp hơn nhiều.",
+        "en": "Splitting microservices out of a tangle just turns function calls into network calls while keeping the coupling, giving you a distributed monolith. Nest modules are a good tool for drawing boundaries first: narrow `exports`, no cycles, data split by domain. Once the boundaries are clean, extracting a module into its own service is mostly a matter of swapping the communication adapter, which is far less risky."
+      }
+    },
+    {
+      "id": "nestjs.controllers.009",
+      "contentVersion": 1,
+      "trackId": "nestjs",
+      "topicId": "controllers",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "`GET /reports/:id/download` phải trả file CSV vài trăm MB từ S3. Bản hiện tại đọc toàn bộ vào `Buffer` rồi `res.send()` qua `@Res()`, làm RAM tăng vọt và `LoggingInterceptor` không còn chạy. Cách làm nào hợp lý nhất?",
+        "en": "`GET /reports/:id/download` must return a CSV of several hundred MB from S3. The current version reads it all into a `Buffer` and calls `res.send()` via `@Res()`, which spikes memory and stops `LoggingInterceptor` from running. Which approach fits best?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Trả `new StreamableFile(stream, { type: 'text/csv' })` từ handler, bỏ `@Res()`",
+            "en": "Return `new StreamableFile(stream, { type: 'text/csv' })` from the handler and drop `@Res()`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Giữ `Buffer` nhưng bật nén gzip toàn cục để file nhỏ lại đáng kể trước khi gửi xuống client",
+            "en": "Keep the `Buffer` but enable global gzip compression so the file is much smaller before it reaches the client"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Tăng `--max-old-space-size` cho Node và chuyển sang `@Res({ passthrough: true })` để interceptor chạy lại",
+            "en": "Raise Node's `--max-old-space-size` and switch to `@Res({ passthrough: true })` so interceptors run again"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chuyển chuỗi CSV sang JSON để interceptor serialize được",
+            "en": "Convert the CSV to JSON so the interceptor can serialise it"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`StreamableFile` cho phép handler trả về một stream mà vẫn đi qua pipeline chuẩn của Nest, nên interceptor vẫn chạy và không cần tự thao tác `res`. Dữ liệu được pipe từng chunk từ S3 tới client, bộ nhớ chỉ giữ một phần nhỏ thay vì cả file. Dùng `@Res()` chế độ thường sẽ tắt cơ chế xử lý response của Nest, còn tăng heap chỉ dời điểm sập chứ không giải quyết gốc.",
+        "en": "`StreamableFile` lets the handler return a stream while still going through Nest's standard pipeline, so interceptors keep running and you do not touch `res` yourself. Data is piped chunk by chunk from S3 to the client, so memory holds only a small part instead of the whole file. Using `@Res()` in normal mode switches off Nest's response handling, and raising the heap only postpones the crash rather than fixing the root cause."
+      }
+    },
+    {
+      "id": "nestjs.microservices.009",
+      "contentVersion": 1,
+      "trackId": "nestjs",
+      "topicId": "microservices",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "App `orders` vừa phục vụ HTTP vừa nghe message RabbitMQ (hybrid app qua `connectMicroservice`). Guard, pipe và exception filter đang viết cho HTTP. Bạn cần lưu ý gì để chúng chạy đúng ở cả hai ngữ cảnh?",
+        "en": "The `orders` app serves HTTP and also consumes RabbitMQ messages (a hybrid app via `connectMicroservice`). Guards, pipes and exception filters were written for HTTP. What do you need to watch for so they work correctly in both contexts?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Enhancer global mặc định không áp dụng cho microservice trong hybrid app; cần `inheritAppConfig: true` hoặc đăng ký riêng",
+          "en": "Global enhancers do not apply to connected microservices by default; use `inheritAppConfig: true` or register them separately"
+        },
+        {
+          "vi": "Guard/interceptor kiểm tra `context.getType()` (`'http'` hay `'rpc'`) và đọc dữ liệu qua `switchToRpc().getData()` thay vì `request`",
+          "en": "Guards/interceptors check `context.getType()` (`'http'` vs `'rpc'`) and read data through `switchToRpc().getData()` instead of `request`"
+        },
+        {
+          "vi": "Ở ngữ cảnh RPC ném `RpcException` và dùng filter kế thừa `BaseRpcExceptionFilter`; `HttpException` không có ý nghĩa với broker",
+          "en": "In the RPC context throw `RpcException` and use filters based on `BaseRpcExceptionFilter`; `HttpException` means nothing to a broker"
+        },
+        {
+          "vi": "`ValidationPipe` vẫn dùng được cho payload, nhưng nên cấu hình `exceptionFactory` trả `RpcException`",
+          "en": "`ValidationPipe` still works for payloads, but configure `exceptionFactory` to produce an `RpcException`"
+        },
+        {
+          "vi": "Quyết định rõ message lỗi thì ack, retry hay đẩy sang dead-letter, và có test cho cả hai transport",
+          "en": "Decide explicitly whether a failing message is acked, retried or dead-lettered, and test both transports"
+        }
+      ],
+      "explanation": {
+        "vi": "Cùng một class guard hay filter có thể chạy ở nhiều transport, nhưng `ExecutionContext` khác nhau: HTTP có request/response, còn RPC có data và context của broker. Nếu guard cứ gọi `switchToHttp().getRequest()` thì ở ngữ cảnh RPC sẽ đọc phải giá trị sai. Ngoài ra global pipe/filter đăng ký bằng `app.useGlobal*` không tự áp cho microservice đã connect, nên lỗi validation ở consumer dễ bị bỏ sót.",
+        "en": "The same guard or filter class can run across transports, but the `ExecutionContext` differs: HTTP has a request/response, while RPC has the data and broker context. A guard that always calls `switchToHttp().getRequest()` reads the wrong value in an RPC context. Also, global pipes/filters registered with `app.useGlobal*` do not automatically apply to a connected microservice, so validation failures in consumers are easy to miss."
+      }
+    },
+    {
+      "id": "nestjs.testing.010",
+      "contentVersion": 1,
+      "trackId": "nestjs",
+      "topicId": "testing",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "`AppModule` đăng ký `{ provide: APP_GUARD, useClass: JwtAuthGuard }`. Trong e2e test, `.overrideGuard(JwtAuthGuard).useValue({ canActivate: () => true })` không có tác dụng, mọi request vẫn bị `401`. Cách sửa đúng là gì?",
+        "en": "`AppModule` registers `{ provide: APP_GUARD, useClass: JwtAuthGuard }`. In the e2e test, `.overrideGuard(JwtAuthGuard).useValue({ canActivate: () => true })` has no effect and every request still gets `401`. What is the correct fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Gọi `overrideGuard` sau `compile()` để nó ghi đè instance đã được tạo",
+            "en": "Call `overrideGuard` after `compile()` so it replaces the already created instance"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Đặt biến môi trường `NODE_ENV=test` để Nest bỏ qua toàn bộ guard global",
+            "en": "Set `NODE_ENV=test` so Nest skips all global guards"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Xóa `APP_GUARD` và chuyển sang `app.useGlobalGuards()` trong `main.ts`, vì test không chạy file đó nên guard tự biến mất",
+            "en": "Drop `APP_GUARD` and use `app.useGlobalGuards()` in `main.ts`, since tests never run that file and the guard disappears"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đổi thành `useExisting: JwtAuthGuard`, thêm `JwtAuthGuard` vào `providers` rồi dùng `overrideProvider(JwtAuthGuard)`",
+            "en": "Use `useExisting: JwtAuthGuard`, add `JwtAuthGuard` to `providers`, then call `overrideProvider(JwtAuthGuard)`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Với `useClass`, Nest tạo một instance gắn với token `APP_GUARD`, không gắn với class `JwtAuthGuard`, nên ghi đè theo class không trúng. Tài liệu Nest khuyên dùng `useExisting` để `APP_GUARD` trỏ tới provider `JwtAuthGuard`, khi đó `overrideProvider(JwtAuthGuard)` thay được guard thật. Chuyển sang `useGlobalGuards` trong `main.ts` thì test không còn kiểm tra guard thật nữa, làm e2e lệch khỏi production.",
+        "en": "With `useClass`, Nest creates an instance bound to the `APP_GUARD` token, not to the `JwtAuthGuard` class, so overriding by class misses it. The Nest docs recommend `useExisting` so `APP_GUARD` points to the `JwtAuthGuard` provider; `overrideProvider(JwtAuthGuard)` can then replace the real guard. Moving to `useGlobalGuards` in `main.ts` means tests no longer exercise the real guard at all, so e2e drifts away from production."
+      }
+    },
+    {
+      "id": "nestjs.providers.011",
+      "contentVersion": 1,
+      "trackId": "nestjs",
+      "topicId": "providers",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Sau khi bật lint rule `consistent-type-imports` và chạy `--fix`, app báo `Nest can't resolve dependencies of the OrdersService (?)` với tham số index [0] là `Object` hoặc `Function` (tùy phiên bản TypeScript) thay vì `UsersService`. Vì sao?",
+        "en": "After enabling the `consistent-type-imports` lint rule and running `--fix`, the app reports `Nest can't resolve dependencies of the OrdersService (?)` with the argument at index [0] shown as `Object` or `Function` (depending on the TypeScript version) instead of `UsersService`. Why?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Lint rule đã đổi thứ tự import, khiến `OrdersService` được nạp trước `UsersService` và tạo ra vòng phụ thuộc giữa hai file",
+            "en": "The lint rule reordered the imports so `OrdersService` loads before `UsersService`, creating a circular dependency between the two files"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`import type` bị xóa khi biên dịch, nên `design:paramtypes` không còn tham chiếu tới class `UsersService`",
+            "en": "`import type` is erased at compile time, so `design:paramtypes` no longer references the `UsersService` class"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`UsersService` giờ cần thêm `@Inject()` vì từ TypeScript 5 trở đi Nest đã bỏ hẳn cơ chế inject dựa trên kiểu của tham số constructor",
+            "en": "`UsersService` now needs `@Inject()` because since TypeScript 5 Nest has dropped injection based on constructor parameter types"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Jest và `tsc` dùng hai bản `reflect-metadata` khác nhau nên metadata ghi ở bản này không đọc được ở bản kia",
+            "en": "Jest and `tsc` load two different copies of `reflect-metadata`, so metadata written by one cannot be read by the other"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Nest đọc kiểu tham số constructor từ metadata `design:paramtypes` mà TypeScript sinh ra; metadata này tham chiếu tới giá trị class lúc runtime. `import type` chỉ tồn tại ở bước kiểm tra kiểu và bị xóa hoàn toàn, nên compiler đành ghi một kiểu chung chung như `Object`/`Function`. Cách sửa là giữ import giá trị cho các class được inject (cấu hình rule bỏ qua file có decorator, hoặc dùng `@Inject(UsersService)`).",
+        "en": "Nest reads constructor parameter types from the `design:paramtypes` metadata that TypeScript emits; this metadata references the class value at runtime. `import type` only exists for type checking and is erased completely, so the compiler falls back to a generic `Object`/`Function`. The fix is to keep value imports for injected classes (configure the rule to ignore decorated files, or use `@Inject(UsersService)`)."
+      }
+    },
+    {
+      "id": "nestjs.providers.012",
+      "contentVersion": 1,
+      "trackId": "nestjs",
+      "topicId": "providers",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Đoạn code sau in ra gì?",
+        "en": "What does the following code print?"
+      },
+      "code": {
+        "language": "typescript",
+        "source": "@Injectable()\nexport class AppLogger {\n  static created = 0;\n  constructor() {\n    AppLogger.created++;\n  }\n}\n\n@Module({\n  providers: [\n    AppLogger,\n    { provide: 'LOGGER', useClass: AppLogger },\n    { provide: 'ALIAS', useExisting: AppLogger },\n  ],\n})\nexport class AppModule {}\n\nconst app = await NestFactory.createApplicationContext(AppModule);\nconst base = app.get(AppLogger);\nconsole.log(app.get('LOGGER') === base, app.get('ALIAS') === base, AppLogger.created);"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`true true 1`",
+            "en": "`true true 1`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`false false 3`",
+            "en": "`false false 3`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`false true 2`",
+            "en": "`false true 2`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`true false 2`",
+            "en": "`true false 2`"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`useClass` đăng ký một provider mới dưới token `'LOGGER'`, Nest tạo instance riêng cho nó dù class trùng với provider `AppLogger`. `useExisting` chỉ là alias trỏ tới provider sẵn có nên trả về đúng instance `base`. Vì thế constructor chạy hai lần; khi cần một logger dùng chung dưới nhiều token, hãy dùng `useExisting` để tránh trạng thái bị tách đôi.",
+        "en": "`useClass` registers a new provider under the `'LOGGER'` token, and Nest creates a separate instance for it even though the class is the same as the `AppLogger` provider. `useExisting` is just an alias to the existing provider, so it returns the very same `base` instance. The constructor therefore runs twice; when you need one shared logger under several tokens, use `useExisting` to avoid split state."
+      }
+    },
+    {
+      "id": "nestjs.pipes.011",
+      "contentVersion": 1,
+      "trackId": "nestjs",
+      "topicId": "pipes",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Team mobile phàn nàn lỗi validation của API là mảng chuỗi tiếng Anh như `email must be an email`, không biết lỗi thuộc field nào và không dịch được. Bạn thiết kế lại phản hồi lỗi validation ra sao?",
+        "en": "The mobile team complains that API validation errors are an array of English strings like `email must be an email`, with no field mapping and no way to translate them. How do you redesign the validation error response?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Dùng `exceptionFactory` của `ValidationPipe` để biến `ValidationError[]` thành cấu trúc riêng, giữ status `400` hoặc `422` thống nhất",
+          "en": "Use `ValidationPipe`'s `exceptionFactory` to turn `ValidationError[]` into your own structure, with a consistent `400` or `422` status"
+        },
+        {
+          "vi": "Mỗi lỗi có `field` (đường dẫn đầy đủ cho DTO lồng nhau như `items[0].qty`) và `code` ổn định như `IS_EMAIL`",
+          "en": "Each error carries a `field` (full path for nested DTOs such as `items[0].qty`) and a stable `code` such as `IS_EMAIL`"
+        },
+        {
+          "vi": "Client dịch theo `code`, server chỉ gửi `message` để debug; không phụ thuộc vào chuỗi mặc định của class-validator",
+          "en": "Clients translate by `code`; the server sends `message` only for debugging and does not depend on class-validator's default strings"
+        },
+        {
+          "vi": "Định dạng chung cho mọi lỗi (validation, nghiệp vụ, hệ thống), cân nhắc chuẩn RFC 9457 Problem Details",
+          "en": "One shape for all errors (validation, business, system), possibly following RFC 9457 Problem Details"
+        },
+        {
+          "vi": "Ghi format vào OpenAPI và có e2e test khóa hợp đồng lỗi để không vô tình đổi",
+          "en": "Document the format in OpenAPI and lock the error contract with e2e tests so it does not change by accident"
+        }
+      ],
+      "explanation": {
+        "vi": "Mặc định `ValidationPipe` chỉ ném `BadRequestException` với mảng message, tiện khi phát triển nhưng không phải hợp đồng API tốt. `exceptionFactory` nhận nguyên danh sách `ValidationError` có `property`, `constraints` và `children`, đủ để dựng đường dẫn field và mã lỗi. Mã lỗi ổn định cho phép client hiển thị đa ngôn ngữ và tự đánh dấu đúng ô nhập.",
+        "en": "By default `ValidationPipe` throws a `BadRequestException` with an array of messages, handy during development but a poor API contract. `exceptionFactory` receives the full `ValidationError` list with `property`, `constraints` and `children`, enough to build field paths and error codes. Stable codes let clients localise messages and highlight the right input field."
+      }
+    },
+    {
+      "id": "nestjs.guards_interceptors.011",
+      "contentVersion": 1,
+      "trackId": "nestjs",
+      "topicId": "guards_interceptors",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Để giảm tải, team gắn `CacheInterceptor` của `@nestjs/cache-manager` lên `ProfileController`. Ngay sau deploy, người dùng B mở `GET /profile/me` lại thấy thông tin của người dùng A. Vì sao?",
+        "en": "To reduce load, the team puts `@nestjs/cache-manager`'s `CacheInterceptor` on `ProfileController`. Right after deploy, user B opens `GET /profile/me` and sees user A's data. Why?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Key mặc định chỉ là URL, nên `/profile/me` của mọi người dùng chung một entry; cần override `trackBy()`",
+            "en": "The default key is just the URL, so everyone's `/profile/me` shares one entry; override `trackBy()`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`CacheInterceptor` chạy trước guard nên `request.user` lúc đó luôn là người dùng đầu tiên đã đăng nhập vào hệ thống",
+            "en": "`CacheInterceptor` runs before guards, so at that point `request.user` is always the first user who logged into the system"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Cache store in-memory được chia sẻ giữa các pod, nên dữ liệu của các instance khác nhau bị trộn lẫn vào nhau",
+            "en": "The in-memory cache store is shared across pods, so data from different instances gets mixed together"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "TTL mặc định là vô hạn nên entry cũ không bao giờ hết hạn",
+            "en": "The default TTL is infinite, so stale entries never expire"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`CacheInterceptor` chỉ cache request `GET` và mặc định dựng key từ URL, không biết gì về người gửi request. Route phụ thuộc người dùng như `/me` vì thế trả response của người đầu tiên cho mọi người, một lỗ hổng lộ dữ liệu nghiêm trọng. Chỉ cache dữ liệu công khai, hoặc kế thừa `CacheInterceptor` và override `trackBy()` để key gồm user/tenant; bộ nhớ in-memory vốn tách riêng từng pod chứ không dùng chung.",
+        "en": "`CacheInterceptor` only caches `GET` requests and builds the key from the URL by default, knowing nothing about who sent the request. A user-specific route like `/me` therefore serves the first user's response to everyone, a serious data leak. Cache only public data, or extend `CacheInterceptor` and override `trackBy()` so the key includes the user/tenant; an in-memory store is per pod, not shared."
+      }
+    },
+    {
+      "id": "nestjs.database.011",
+      "contentVersion": 1,
+      "trackId": "nestjs",
+      "topicId": "database",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Hai admin cùng mở form sửa một `Product` rồi lưu; bản lưu sau ghi đè im lặng thay đổi của người trước. Form có thể mở hàng phút, nên không muốn giữ lock trong database. Giải pháp TypeORM nào phù hợp?",
+        "en": "Two admins open the edit form for the same `Product` and save; the later save silently overwrites the earlier one. The form can stay open for minutes, so you do not want to hold database locks. Which TypeORM solution fits?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Bọc `findOne` và `save` trong `dataSource.transaction()` là đủ, vì transaction ngăn ghi đè",
+            "en": "Wrapping `findOne` and `save` in `dataSource.transaction()` is enough, because a transaction prevents overwrites"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Đọc bằng `lock: { mode: 'pessimistic_write' }` khi mở form và giữ transaction cho tới lúc admin bấm lưu",
+            "en": "Read with `lock: { mode: 'pessimistic_write' }` when the form opens and keep the transaction open until the admin saves"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đặt isolation `SERIALIZABLE` cho toàn bộ kết nối của app",
+            "en": "Set `SERIALIZABLE` isolation for every connection in the app"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Optimistic locking: thêm `@VersionColumn()`, client gửi lại `version` đã đọc, cập nhật kèm `WHERE version = :v` và trả `409` khi không có dòng nào bị ảnh hưởng",
+            "en": "Optimistic locking: add `@VersionColumn()`, have the client send back the `version` it read, update with `WHERE version = :v` and return `409` when no row is affected"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Đây là bài toán lost update kéo dài qua nhiều request, nên transaction trong một request không bảo vệ được và lock bi quan giữ hàng phút sẽ làm nghẽn hệ thống. Với optimistic locking, mỗi lần cập nhật tăng `version`; câu `UPDATE ... WHERE id = :id AND version = :v` chỉ thành công nếu chưa ai sửa. Khi `affected` bằng 0, trả `409 Conflict` để client tải lại và cho người dùng hợp nhất thay đổi.",
+        "en": "This is a lost-update problem that spans several requests, so a transaction inside one request cannot help, and a pessimistic lock held for minutes would choke the system. With optimistic locking, every update bumps `version`; `UPDATE ... WHERE id = :id AND version = :v` only succeeds if nobody else has changed the row. When `affected` is 0, return `409 Conflict` so the client reloads and lets the user merge changes."
+      }
+    },
+    {
+      "id": "nestjs.controllers.010",
+      "contentVersion": 1,
+      "trackId": "nestjs",
+      "topicId": "controllers",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "API NestJS của bạn phục vụ app mobile mà người dùng có thể không cập nhật trong nhiều tháng. Bạn cần đổi cấu trúc response của `GET /orders`. Bạn đặt chiến lược versioning và tiến hóa API thế nào cho cả team?",
+        "en": "Your NestJS API serves a mobile app whose users may not update for months. You need to change the response shape of `GET /orders`. What versioning and API evolution strategy do you set for the team?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Ưu tiên thay đổi tương thích ngược (chỉ thêm field, không đổi nghĩa/xóa field) để khỏi cần version mới",
+          "en": "Prefer backward-compatible changes (add fields, never repurpose or remove them) so no new version is needed"
+        },
+        {
+          "vi": "Khi buộc phải phá vỡ, dùng `app.enableVersioning()` (URI hoặc header) và `@Version('2')`, tái sử dụng service, chỉ tách controller/DTO",
+          "en": "When a break is unavoidable, use `app.enableVersioning()` (URI or header) with `@Version('2')`, sharing services and splitting only controllers/DTOs"
+        },
+        {
+          "vi": "Có chính sách deprecation: header `Deprecation`/`Sunset`, đo traffic theo version, thông báo và hạn tắt rõ ràng",
+          "en": "Have a deprecation policy: `Deprecation`/`Sunset` headers, per-version traffic metrics, announcements and a clear shutdown date"
+        },
+        {
+          "vi": "Bắt buộc phiên bản app tối thiểu (force update) cho trường hợp bảo mật, gửi version app trong header",
+          "en": "Enforce a minimum app version (force update) for security cases, with the app version sent in a header"
+        },
+        {
+          "vi": "Khóa hợp đồng bằng OpenAPI và contract test trong CI để phát hiện thay đổi phá vỡ trước khi merge",
+          "en": "Lock the contract with OpenAPI and contract tests in CI to catch breaking changes before merge"
+        }
+      ],
+      "explanation": {
+        "vi": "Với client mobile, bạn không kiểm soát được lúc người dùng cập nhật, nên mọi thay đổi phá vỡ phải sống song song với bản cũ một thời gian. Nest hỗ trợ versioning theo URI, header hoặc media type, cho phép cùng route có nhiều handler. Điều khó hơn là kỷ luật của team: quy tắc thế nào là breaking change, công cụ tự phát hiện và quy trình khai tử version cũ.",
+        "en": "With mobile clients you do not control when users update, so any breaking change must live alongside the old version for a while. Nest supports versioning by URI, header or media type, letting one route have several handlers. The harder part is team discipline: rules for what counts as a breaking change, tooling to detect it automatically and a process for retiring old versions."
+      }
+    },
+    {
+      "id": "nestjs.microservices.010",
+      "contentVersion": 1,
+      "trackId": "nestjs",
+      "topicId": "microservices",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Consumer RabbitMQ của `orders` xử lý đúng 10 message đầu rồi đứng im, dù queue vẫn còn hàng nghìn message. Restart service thì lại xử lý thêm 10 message và lặp lại. Lỗi ở đâu?",
+        "en": "The `orders` RabbitMQ consumer processes exactly the first 10 messages and then goes idle, although the queue still holds thousands. Restarting the service processes another 10, and the cycle repeats. Where is the bug?"
+      },
+      "code": {
+        "language": "typescript",
+        "source": "app.connectMicroservice<MicroserviceOptions>({\n  transport: Transport.RMQ,\n  options: {\n    urls: [process.env.RMQ_URL],\n    queue: 'orders',\n    noAck: false,\n    prefetchCount: 10,\n  },\n});\n\n@Controller()\nexport class OrdersConsumer {\n  constructor(private readonly ordersService: OrdersService) {}\n\n  @EventPattern('order.paid')\n  async handlePaid(@Payload() data: { orderId: number }, @Ctx() context: RmqContext) {\n    await this.ordersService.markPaid(data.orderId);\n  }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`prefetchCount: 10` giới hạn tổng số message consumer được nhận trong suốt vòng đời kết nối",
+            "en": "`prefetchCount: 10` caps the total number of messages the consumer may receive over the connection's lifetime"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Với `noAck: false` phải tự ack; message chưa ack chiếm hết prefetch 10",
+            "en": "With `noAck: false` you must ack; unacked messages fill the prefetch of 10"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`@EventPattern` chỉ nhận một message mỗi lần khởi động; phải đổi sang `@MessagePattern`",
+            "en": "`@EventPattern` only receives one batch per startup; it must become `@MessagePattern`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Handler `async` làm Nest không chờ, nên các message sau bị drop trước khi vào handler",
+            "en": "An `async` handler makes Nest skip waiting, so later messages are dropped before reaching it"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`noAck: false` bật chế độ ack thủ công: broker coi message là đang xử lý cho tới khi nhận ack. `prefetchCount` giới hạn số message chưa ack mà một consumer giữ cùng lúc, nên sau 10 message không ack, RabbitMQ ngừng giao. Khi restart, kết nối đóng làm các message chưa ack được giao lại, nên có thể bị xử lý trùng; hãy ack sau khi xử lý xong, `nack` hoặc dead-letter khi lỗi, và giữ handler idempotent.",
+        "en": "`noAck: false` enables manual acknowledgements: the broker treats a message as in flight until it receives an ack. `prefetchCount` limits how many unacked messages one consumer may hold at once, so after 10 unacked messages RabbitMQ stops delivering. On restart the connection closes and unacked messages are redelivered, which can cause duplicates; ack after processing, `nack` or dead-letter on failure, and keep the handler idempotent."
+      }
+    },
+    {
+      "id": "nestjs.guards_interceptors.012",
+      "contentVersion": 1,
+      "trackId": "nestjs",
+      "topicId": "guards_interceptors",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "API công khai chạy 12 pod sau load balancer, dùng `ThrottlerGuard` với storage mặc định. Đối tác vẫn gửi được gấp nhiều lần hạn mức và một đợt credential stuffing vào `POST /auth/login` lọt qua. Bạn thiết kế lại rate limiting thế nào?",
+        "en": "A public API runs 12 pods behind a load balancer and uses `ThrottlerGuard` with the default storage. Partners can still send many times their quota, and a credential-stuffing wave against `POST /auth/login` got through. How do you redesign rate limiting?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Storage mặc định là in-memory theo từng pod nên hạn mức thực tế nhân lên theo số pod; cần storage dùng chung như Redis",
+          "en": "The default storage is in-memory per pod, so the effective limit multiplies by the pod count; use shared storage such as Redis"
+        },
+        {
+          "vi": "Phân tầng: chặn thô ở edge (API gateway/WAF/CDN), còn hạn mức theo nghiệp vụ (theo API key, user, tenant, gói cước) đặt trong app",
+          "en": "Layer it: coarse blocking at the edge (API gateway/WAF/CDN), business quotas (per API key, user, tenant, plan) in the app"
+        },
+        {
+          "vi": "Chọn key đúng: sau proxy phải cấu hình `trust proxy` để lấy IP thật; route login giới hạn cả theo tài khoản lẫn theo IP",
+          "en": "Pick the right key: behind a proxy configure `trust proxy` to get the real IP; limit login by account as well as by IP"
+        },
+        {
+          "vi": "Chọn thuật toán (fixed window, sliding window, token bucket) theo nhu cầu cho phép burst; dùng thao tác nguyên tử trong Redis",
+          "en": "Choose the algorithm (fixed window, sliding window, token bucket) based on burst tolerance; use atomic operations in Redis"
+        },
+        {
+          "vi": "Trả `429` kèm `Retry-After` và header hạn mức, có metric/alert và quyết định fail-open hay fail-closed khi Redis lỗi",
+          "en": "Return `429` with `Retry-After` and quota headers, add metrics/alerts and decide fail-open vs fail-closed when Redis is down"
+        }
+      ],
+      "explanation": {
+        "vi": "Bộ đếm in-memory chỉ đúng khi có một instance; với 12 pod mỗi pod đếm riêng nên hạn mức thực tế gấp 12 lần, cộng thêm tác động của việc phân tải. Rate limiting tốt là nhiều lớp: edge chống flood rẻ, còn app hiểu ngữ cảnh nghiệp vụ như API key hay tài khoản bị tấn công. Quyết định khi Redis sập cũng là quyết định kiến trúc: fail-open giữ tính sẵn sàng, fail-closed an toàn hơn cho route nhạy cảm như login.",
+        "en": "An in-memory counter is only correct with one instance; with 12 pods each counts separately, so the effective limit is 12 times higher, on top of load-balancing effects. Good rate limiting is layered: the edge cheaply absorbs floods, while the app understands business context such as API keys or the account under attack. What to do when Redis is down is an architectural decision too: fail-open preserves availability, fail-closed is safer for sensitive routes like login."
+      }
+    },
+    {
+      "id": "nestjs.database.012",
+      "contentVersion": 1,
+      "trackId": "nestjs",
+      "topicId": "database",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn bật `replication` trong TypeORM (1 master, 2 replica) để giảm tải. Sau đó người dùng đổi tên hồ sơ, được chuyển về trang profile và vẫn thấy tên cũ trong vài giây. Hướng xử lý nào hợp lý nhất?",
+        "en": "You enable TypeORM `replication` (1 master, 2 replicas) to offload reads. Afterwards, users who rename their profile get redirected to the profile page and still see the old name for a few seconds. Which approach makes the most sense?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Tắt replication, vì replica không bao giờ dùng được cho dữ liệu người dùng",
+            "en": "Turn off replication, since replicas can never be used for user data"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chuyển sang replication đồng bộ trên mọi replica để độ trễ luôn bằng 0",
+            "en": "Switch every replica to synchronous replication so lag is always zero"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đảm bảo read-your-writes: đọc từ master cho các truy vấn ngay sau khi ghi (ví dụ cửa sổ sticky vài giây theo user, hoặc `createQueryRunner('master')`), còn lại vẫn đọc replica",
+            "en": "Guarantee read-your-writes: send reads right after a write to the master (e.g. a per-user sticky window of a few seconds, or `createQueryRunner('master')`) and keep other reads on replicas"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Thêm `cache: false` vào mọi `find` để TypeORM không trả dữ liệu cũ từ cache",
+            "en": "Add `cache: false` to every `find` so TypeORM stops returning cached data"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Replica bất đồng bộ luôn có replication lag, và với `replication` TypeORM mặc định gửi truy vấn đọc ngoài transaction sang replica. Vì vậy request đọc ngay sau khi ghi có thể thấy dữ liệu cũ; đây không phải lỗi cache. Giải pháp thường dùng là định tuyến có chủ đích: luồng cần read-your-writes đọc master, còn danh sách hay báo cáo chịu được trễ thì đọc replica; replication đồng bộ trên mọi node làm chậm mọi lần ghi.",
+        "en": "Asynchronous replicas always have replication lag, and with `replication` TypeORM sends reads outside a transaction to replicas by default. So a read right after a write can see stale data; this is not a caching issue. The usual solution is deliberate routing: flows that need read-your-writes read from the master, while lists or reports that tolerate lag read replicas; synchronous replication on every node slows down every write."
+      }
+    },
+    {
+      "id": "nestjs.microservices.011",
+      "contentVersion": 1,
+      "trackId": "nestjs",
+      "topicId": "microservices",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Service `shipping` consume topic Kafka `order.events` với 12 partition. Thỉnh thoảng `order.cancelled` được xử lý trước `order.paid` của cùng đơn, làm đơn đã hủy vẫn được giao. Bạn giải thích nguyên nhân và thiết kế lại thế nào?",
+        "en": "The `shipping` service consumes the Kafka topic `order.events` with 12 partitions. Occasionally `order.cancelled` is processed before `order.paid` for the same order, so cancelled orders still ship. How do you explain the cause and redesign it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Kafka chỉ đảm bảo thứ tự trong một partition; producer không đặt key nên các event của một đơn rơi vào partition khác nhau",
+          "en": "Kafka only guarantees order within a partition; the producer sets no key, so one order's events land in different partitions"
+        },
+        {
+          "vi": "Gửi kèm `key: orderId` trong `client.emit()` để mọi event của một đơn vào cùng partition và được xử lý tuần tự",
+          "en": "Send `key: orderId` in `client.emit()` so all events of an order go to the same partition and are processed in sequence"
+        },
+        {
+          "vi": "Consumer vẫn phải phòng thủ: lưu `version`/sequence của đơn, bỏ qua event cũ hơn trạng thái hiện tại (state machine)",
+          "en": "Consumers must still defend themselves: store the order `version`/sequence and ignore events older than the current state (state machine)"
+        },
+        {
+          "vi": "Retry không được làm đảo thứ tự: tránh xử lý song song trong một partition, dùng retry topic/DLQ có chủ đích",
+          "en": "Retries must not reorder events: avoid parallel processing within a partition and use deliberate retry topics/DLQs"
+        },
+        {
+          "vi": "Bật producer idempotent, xử lý at-least-once bằng consumer idempotent; cân nhắc hot partition khi chọn key",
+          "en": "Enable an idempotent producer, handle at-least-once delivery with idempotent consumers, and watch for hot partitions when choosing keys"
+        }
+      ],
+      "explanation": {
+        "vi": "Không có key, producer phân phối message theo partitioner mặc định nên các event của cùng một đơn có thể nằm ở các partition khác nhau và được các consumer khác nhau xử lý song song. Đặt key theo thực thể (`orderId`) khôi phục thứ tự cho từng đơn mà vẫn giữ song song giữa các đơn. Dù vậy, hệ thống phân tán vẫn có redelivery và retry, nên consumer cần dựa vào version và state machine thay vì tin tuyệt đối vào thứ tự đến.",
+        "en": "Without a key, the producer spreads messages with the default partitioner, so events of the same order can sit in different partitions and be processed in parallel by different consumers. Keying by entity (`orderId`) restores per-order ordering while keeping parallelism across orders. Even so, distributed systems still redeliver and retry, so consumers should rely on versions and a state machine instead of trusting arrival order blindly."
+      }
+    },
+    {
+      "id": "nestjs.testing.011",
+      "contentVersion": 1,
+      "trackId": "nestjs",
+      "topicId": "testing",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Công ty có 8 service NestJS do 4 team phụ trách. Bộ e2e chạy chung trên môi trường staging mất 50 phút, hay đỏ vì service khác deploy dở, và vẫn để lọt lỗi đổi payload giữa các service. Bạn đề xuất chiến lược kiểm thử nào?",
+        "en": "The company has 8 NestJS services owned by 4 teams. The shared e2e suite on staging takes 50 minutes, often fails because another service is half-deployed, and still lets payload changes between services slip through. What testing strategy do you propose?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Mỗi service tự kiểm thử độc lập: unit test cho logic, integration test với dependency thật (Testcontainers cho DB, broker)",
+          "en": "Each service tests itself in isolation: unit tests for logic, integration tests with real dependencies (Testcontainers for DB, brokers)"
+        },
+        {
+          "vi": "Consumer-driven contract test (ví dụ Pact) cho HTTP và message: consumer sinh contract, provider kiểm chứng trong CI",
+          "en": "Consumer-driven contract tests (e.g. Pact) for HTTP and messages: consumers generate contracts, providers verify them in CI"
+        },
+        {
+          "vi": "Chặn deploy khi contract bị phá (can-i-deploy hoặc schema registry cho event), version hóa schema",
+          "en": "Block deploys when a contract breaks (can-i-deploy, or a schema registry for events) and version the schemas"
+        },
+        {
+          "vi": "Giữ một số ít e2e smoke cho luồng sống còn, chạy sau deploy thay vì chặn mọi merge",
+          "en": "Keep a small set of e2e smoke tests for critical flows, run after deploy rather than gating every merge"
+        },
+        {
+          "vi": "Bổ sung quan sát ở production: canary, tracing, alert theo SLO để bắt những gì test bỏ sót",
+          "en": "Add production observability: canaries, tracing and SLO-based alerts to catch what tests miss"
+        }
+      ],
+      "explanation": {
+        "vi": "E2E dùng chung cho nhiều service vừa chậm vừa giòn, và lỗi không cho biết team nào phải sửa. Contract test chuyển việc kiểm tra tương thích về từng cặp consumer/provider, chạy nhanh trong pipeline của mỗi team mà không cần môi trường chung. Kết hợp với integration test cục bộ và giám sát production, team có phản hồi nhanh hơn và quyền deploy độc lập thực sự.",
+        "en": "A shared e2e suite across many services is slow and flaky, and failures do not tell you which team must fix them. Contract tests move compatibility checks to each consumer/provider pair and run quickly in each team's pipeline without a shared environment. Combined with local integration tests and production monitoring, teams get faster feedback and truly independent deploys."
+      }
     }
   ]
 }

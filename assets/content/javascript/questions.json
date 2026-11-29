@@ -5220,6 +5220,898 @@
         "vi": "Observer pattern cho phép một nguồn (subject/emitter) thông báo cho nhiều bên đăng ký (observer) mà không cần biết họ là ai: bên nhận gọi `subscribe`/`on`, nguồn gọi `emit` để phát sự kiện. Trong JavaScript nó có ở khắp nơi: `addEventListener` của DOM, `EventEmitter` của Node.js, store của Redux/Zustand hay RxJS. Lợi ích là giảm phụ thuộc giữa các module. Cần nhớ huỷ đăng ký (`off`, hàm unsubscribe) khi không dùng nữa để tránh rò rỉ bộ nhớ, và xử lý lỗi trong handler để một handler lỗi không làm hỏng các handler khác.",
         "en": "The Observer pattern lets a source (subject/emitter) notify many subscribers (observers) without knowing who they are: receivers call `subscribe`/`on`, and the source calls `emit` to publish events. In JavaScript it is everywhere: DOM `addEventListener`, Node.js `EventEmitter`, Redux/Zustand stores, RxJS. The benefit is looser coupling between modules. Remember to unsubscribe (`off`, an unsubscribe function) when done to avoid memory leaks, and handle errors in handlers so one failing handler does not break the others."
       }
+    },
+    {
+      "id": "javascript.basics.014",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "basics",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "API trả về `{\"id\": 9007199254740993}`, nhưng sau `JSON.parse` frontend nhận `9007199254740992` và gọi nhầm bản ghi. Cách khắc phục đúng về lâu dài là gì?",
+        "en": "An API returns `{\"id\": 9007199254740993}`, but after `JSON.parse` the frontend gets `9007199254740992` and requests the wrong record. What is the right long-term fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Bọc kết quả bằng `Math.round(id)` để làm tròn lại cho đúng",
+            "en": "Wrap the result in `Math.round(id)` to round it back correctly"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Thống nhất với backend trả ID 64-bit dạng chuỗi (`\"id\": \"9007199254740993\"`), chỉ chuyển sang `BigInt` khi thật sự cần tính toán",
+            "en": "Agree with the backend to send 64-bit IDs as strings (`\"id\": \"9007199254740993\"`), converting to `BigInt` only when arithmetic is really needed"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Dùng `parseFloat` thay cho `JSON.parse` để giữ đủ độ chính xác",
+            "en": "Use `parseFloat` instead of `JSON.parse` to keep full precision"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Gọi `BigInt(data.id)` ngay sau khi parse để khôi phục giá trị",
+            "en": "Call `BigInt(data.id)` right after parsing to restore the value"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`Number` là số thực 64-bit nên chỉ biểu diễn chính xác số nguyên tới `Number.MAX_SAFE_INTEGER` (2^53 − 1). `JSON.parse` chuyển literal số thành `Number`, nên độ chính xác đã mất ngay khi parse; gọi `BigInt` hay làm tròn sau đó chỉ nhận lại giá trị đã sai. Cách bền vững là giao kèo API gửi ID lớn dưới dạng chuỗi, vì ID hầu như chỉ dùng để so sánh và gửi lại chứ không tính toán.",
+        "en": "`Number` is a 64-bit float, so it only represents integers exactly up to `Number.MAX_SAFE_INTEGER` (2^53 − 1). `JSON.parse` turns numeric literals into `Number`, so precision is already lost during parsing; calling `BigInt` or rounding afterwards just gets the wrong value back. The durable fix is an API contract that sends large IDs as strings, since IDs are almost only compared and echoed back, not used in arithmetic."
+      }
+    },
+    {
+      "id": "javascript.basics.015",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "basics",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Mô tả pipeline thực thi JavaScript trong V8 (parse, bytecode, các tầng JIT). Deoptimization là gì và vì sao một hàm “nóng” đột nhiên chậm đi?",
+        "en": "Describe V8's JavaScript execution pipeline (parsing, bytecode, JIT tiers). What is deoptimization and why might a hot function suddenly get slower?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Parser tạo AST (có lazy parsing cho hàm chưa gọi), Ignition sinh và thông dịch bytecode",
+          "en": "The parser builds an AST (lazily for functions not yet called); Ignition generates and interprets bytecode"
+        },
+        {
+          "vi": "Hàm nóng được đẩy lên các tầng JIT (Sparkplug, Maglev, TurboFan) dựa trên feedback kiểu thu thập lúc chạy",
+          "en": "Hot functions tier up through JIT compilers (Sparkplug, Maglev, TurboFan) based on runtime type feedback"
+        },
+        {
+          "vi": "Mã tối ưu dựa trên giả định (shape, kiểu số); giả định sai thì deopt về bytecode",
+          "en": "Optimized code relies on speculative assumptions (shapes, number types); when they break it deopts back to bytecode"
+        },
+        {
+          "vi": "Nguyên nhân thường gặp: đổi kiểu tham số, object nhiều shape, `arguments`/`delete` lạ",
+          "en": "Common causes: changing argument types, megamorphic objects, unusual `arguments`/`delete` use"
+        },
+        {
+          "vi": "Đo bằng profiler, `--trace-deopt`; giữ kiểu dữ liệu ổn định thay vì micro-optimize mù quáng",
+          "en": "Measure with the profiler and `--trace-deopt`; keep types stable rather than blindly micro-optimizing"
+        }
+      ],
+      "explanation": {
+        "vi": "V8 parse mã thành AST, Ignition sinh bytecode và thông dịch, đồng thời ghi lại feedback về kiểu và shape tại từng điểm truy cập. Khi một hàm chạy đủ nhiều, nó được biên dịch ở các tầng JIT cao hơn với giả định suy ra từ feedback. Nếu sau đó gặp dữ liệu vi phạm giả định (ví dụ trước toàn số nguyên, giờ lại nhận chuỗi), V8 phải deoptimize về bytecode và có thể tối ưu lại, khiến hiệu năng tụt. Vì vậy giữ kiểu và shape ổn định ở đường nóng quan trọng hơn các mẹo vi mô.",
+        "en": "V8 parses code into an AST, Ignition generates and interprets bytecode while recording type and shape feedback at each access site. Once a function runs often enough it is compiled by higher JIT tiers using assumptions derived from that feedback. If data later violates an assumption (for example integers so far, now a string), V8 must deoptimize back to bytecode and may re-optimize later, causing a slowdown. That is why keeping types and shapes stable on hot paths matters more than micro tricks."
+      }
+    },
+    {
+      "id": "javascript.scope.015",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "scope",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Đoạn code sau in ra gì?",
+        "en": "What does the following code print?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "const x = 'outer';\n\nfunction read(getX = () => x) {\n  var x = 'inner';\n  return [getX(), x];\n}\n\nconsole.log(read());"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`[ 'inner', 'inner' ]`",
+            "en": "`[ 'inner', 'inner' ]`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`ReferenceError` vì `x` nằm trong TDZ",
+            "en": "`ReferenceError` because `x` is in the TDZ"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`[ 'outer', 'outer' ]`",
+            "en": "`[ 'outer', 'outer' ]`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`[ 'outer', 'inner' ]`",
+            "en": "`[ 'outer', 'inner' ]`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Khi hàm có giá trị mặc định cho tham số, danh sách tham số có scope riêng, tách khỏi scope của thân hàm. Arrow `() => x` được tạo trong scope tham số nên nó đóng gói `x` ở ngoài (`'outer'`), còn `var x` trong thân hàm là một biến khác. Vì vậy `getX()` trả `'outer'` và `x` trong thân trả `'inner'`.",
+        "en": "When a function has default parameter values, the parameter list gets its own scope, separate from the body scope. The arrow `() => x` is created in the parameter scope, so it closes over the outer `x` (`'outer'`), while `var x` in the body is a different variable. So `getX()` returns `'outer'` and the body's `x` is `'inner'`."
+      }
+    },
+    {
+      "id": "javascript.scope.016",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "scope",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một trang SPA dùng lâu bị phình bộ nhớ; heap snapshot cho thấy một mảng lớn bị giữ bởi “context” của một closure nhỏ chỉ dùng biến khác. Giải thích vì sao và cách xử lý.",
+        "en": "A long-lived SPA page keeps growing in memory; a heap snapshot shows a large array retained by the “context” of a small closure that only uses a different variable. Explain why and how to fix it."
+      },
+      "keyPoints": [
+        {
+          "vi": "Biến bị closure tham chiếu được lưu trong một context object dùng chung cho mọi closure tạo ra trong cùng scope",
+          "en": "Variables captured by closures live in a context object shared by all closures created in the same scope"
+        },
+        {
+          "vi": "Chỉ cần một closure sống lâu (listener, timer, cache) là cả context, kể cả mảng lớn, bị giữ lại",
+          "en": "One long-lived closure (listener, timer, cache) keeps the whole context alive, including the big array"
+        },
+        {
+          "vi": "Đọc retainer path trong heap snapshot (`system / Context`) để tìm closure giữ tham chiếu",
+          "en": "Read the retainer path in the heap snapshot (`system / Context`) to find the retaining closure"
+        },
+        {
+          "vi": "Sửa: tách hàm tạo closure sống lâu, gán `null` cho dữ liệu lớn sau khi dùng, gỡ listener/timer",
+          "en": "Fix: create the long-lived closure in a separate function, null out large data after use, remove listeners/timers"
+        },
+        {
+          "vi": "Kiểm chứng bằng cách so sánh snapshot trước/sau một kịch bản lặp lại nhiều lần",
+          "en": "Verify by comparing snapshots before/after repeating a scenario many times"
+        }
+      ],
+      "explanation": {
+        "vi": "V8 không tạo bản sao biến riêng cho từng closure: mọi biến được ít nhất một closure tham chiếu trong cùng scope được đặt vào một context object chung. Nếu một closure khác trong scope đó dùng mảng lớn, còn closure nhỏ được đăng ký làm listener hoặc timer sống lâu, context chung giữ luôn mảng lớn. Cách xử lý là tách closure sống lâu ra hàm riêng chỉ nhận dữ liệu nó cần, giải phóng tham chiếu lớn khi xong và luôn gỡ listener/timer khi component bị huỷ.",
+        "en": "V8 does not copy variables per closure: every variable captured by at least one closure in a scope is placed in a shared context object. If another closure in that scope uses the big array while the small closure is registered as a long-lived listener or timer, the shared context keeps the array alive. The fix is to create the long-lived closure in its own function that receives only the data it needs, drop large references when done, and always remove listeners/timers on teardown."
+      }
+    },
+    {
+      "id": "javascript.this_prototype.016",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "this_prototype",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "`copy.greet()` trả về gì, và vì sao?",
+        "en": "What does `copy.greet()` return, and why?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "const base = { greet() { return 'base'; } };\nconst other = { greet() { return 'other'; } };\n\nconst child = {\n  __proto__: base,\n  greet() {\n    return 'child>' + super.greet();\n  },\n};\n\nconst copy = Object.assign({ __proto__: other }, { greet: child.greet });\nconsole.log(copy.greet());"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`'child>base'`: `super` gắn với object định nghĩa method (`[[HomeObject]]`)",
+            "en": "`'child>base'`: `super` is bound to the defining object (`[[HomeObject]]`)"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`'child>other'`: `super` luôn tra prototype của `this` tại thời điểm gọi, ở đây là `other`",
+            "en": "`'child>other'`: `super` always looks up the prototype of `this` at call time, which is `other` here"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`TypeError` vì method đã bị tách khỏi object gốc nên không còn `super`",
+            "en": "`TypeError` because the method was detached from its original object and lost `super`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`'other'`: `Object.assign` không ghi đè method",
+            "en": "`'other'`: `Object.assign` does not overwrite methods"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Method khai báo bằng cú pháp rút gọn có slot nội bộ `[[HomeObject]]` trỏ tới object chứa nó lúc định nghĩa (`child`). `super.greet()` tra từ `Object.getPrototypeOf([[HomeObject]])`, tức `base`, bất kể method được gọi qua object nào. Vì vậy copy method có `super` sang object khác (mixin bằng `Object.assign`) vẫn gọi lên prototype cũ, một lỗi dễ gặp khi trộn behavior.",
+        "en": "A method defined with shorthand syntax has an internal `[[HomeObject]]` slot pointing to the object it was defined in (`child`). `super.greet()` looks up from `Object.getPrototypeOf([[HomeObject]])`, i.e. `base`, regardless of which object the method is called on. So copying a method that uses `super` onto another object (a mixin via `Object.assign`) still calls the old prototype, a common pitfall when mixing behavior."
+      }
+    },
+    {
+      "id": "javascript.this_prototype.017",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "this_prototype",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Bọc instance bằng `Proxy` để log truy cập, nhưng `logged.getBalance()` ném `TypeError`. Nguyên nhân là gì?",
+        "en": "An instance is wrapped in a `Proxy` to log access, but `logged.getBalance()` throws a `TypeError`. What is the cause?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "class Account {\n  #balance = 100;\n\n  getBalance() {\n    return this.#balance;\n  }\n}\n\nconst logged = new Proxy(new Account(), {\n  get(target, key, receiver) {\n    console.log('get', String(key));\n    return Reflect.get(target, key, receiver);\n  },\n});\n\nconsole.log(logged.getBalance());"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`Reflect.get` không đọc được method nằm trên prototype của class, nên `getBalance` trả về `undefined` rồi bị gọi như hàm",
+            "en": "`Reflect.get` cannot read methods on the class prototype, so `getBalance` comes back `undefined` and is then called as a function"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Trap `get` phải trả về `target[key]` thay vì dùng `Reflect.get` thì private field mới hoạt động",
+            "en": "The `get` trap must return `target[key]` instead of `Reflect.get` for private fields to work"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`this` là proxy, không phải instance sở hữu `#balance`; cần bind method với `target`",
+            "en": "`this` is the proxy, not the instance owning `#balance`; bind methods to `target`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Field `#balance` chưa được khởi tạo khi `new Proxy` chạy, vì private field chỉ được gán sau lần truy cập đầu tiên",
+            "en": "The `#balance` field is not initialised yet when `new Proxy` runs, because private fields are assigned only on first access"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Private field được gắn trực tiếp lên chính object được tạo bởi constructor, không đi qua prototype hay trap của proxy. Khi gọi `logged.getBalance()`, `this` là proxy, và proxy không “sở hữu” `#balance`, nên `this.#balance` ném `TypeError: Cannot read private member`. Cách sửa phổ biến là trong trap trả về `value.bind(target)` khi giá trị là function, hoặc tránh proxy hoá class dùng private field.",
+        "en": "Private fields are attached directly to the object created by the constructor and do not go through the prototype or proxy traps. When calling `logged.getBalance()`, `this` is the proxy, which does not “own” `#balance`, so `this.#balance` throws `TypeError: Cannot read private member`. A common fix is to return `value.bind(target)` from the trap when the value is a function, or avoid proxying classes that use private fields."
+      }
+    },
+    {
+      "id": "javascript.async.016",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "async",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Cần tải 2.000 ảnh thumbnail từ một API giới hạn khoảng 6 request song song. `Promise.all(urls.map(fetch))` làm API trả 429 hàng loạt. Cách tiếp cận phù hợp nhất?",
+        "en": "You need to load 2,000 thumbnails from an API limited to about 6 parallel requests. `Promise.all(urls.map(fetch))` triggers a flood of 429s. What is the most suitable approach?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đổi sang `Promise.allSettled` để bỏ qua các request lỗi",
+            "en": "Switch to `Promise.allSettled` to ignore failed requests"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Dùng `for` với `await` từng request một",
+            "en": "Use a `for` loop that awaits each request one by one"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thêm `setTimeout` ngẫu nhiên 0–2 giây trước mỗi `fetch` để giãn thời điểm gửi, nhờ vậy server thấy tải đều hơn",
+            "en": "Add a random 0–2 second `setTimeout` before each `fetch` to spread out send times, so the server sees a smoother load"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Dùng một pool giới hạn đồng thời: N worker cùng lấy URL từ hàng đợi chung, kèm retry có backoff khi gặp 429",
+            "en": "Use a concurrency-limited pool: N workers pull URLs from a shared queue, with backoff retries on 429"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`Promise.all(urls.map(fetch))` bắt đầu toàn bộ 2.000 request ngay lập tức, vì promise chạy từ lúc được tạo chứ không phải lúc `await`. Chạy tuần tự thì đúng giới hạn nhưng quá chậm, còn `allSettled` hay delay ngẫu nhiên không kiểm soát được số request đồng thời. Pool N worker giữ đúng tối đa N request đang bay, và retry có backoff xử lý 429 một cách lịch sự.",
+        "en": "`Promise.all(urls.map(fetch))` starts all 2,000 requests immediately, because promises run from the moment they are created, not when awaited. Running sequentially respects the limit but is far too slow, and `allSettled` or random delays do not bound concurrency. A pool of N workers keeps at most N requests in flight, and backoff retries handle 429s politely."
+      }
+    },
+    {
+      "id": "javascript.async.017",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "async",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Ô tìm kiếm gọi API mỗi khi gõ; đôi khi kết quả của từ khoá cũ hiện ra sau kết quả mới. Giải thích nguyên nhân và các cách xử lý.",
+        "en": "A search box calls the API on every keystroke; sometimes results for an old query show up after the newer ones. Explain the cause and ways to fix it."
+      },
+      "keyPoints": [
+        {
+          "vi": "Response về không theo thứ tự gửi; request chậm đến sau ghi đè kết quả mới",
+          "en": "Responses do not arrive in send order; a slow earlier request overwrites newer results"
+        },
+        {
+          "vi": "Huỷ request cũ bằng `AbortController` khi có từ khoá mới",
+          "en": "Abort the previous request with `AbortController` when a new query starts"
+        },
+        {
+          "vi": "Hoặc gắn id/phiên bản cho mỗi request và chỉ nhận kết quả của request mới nhất",
+          "en": "Or tag each request with an id/version and only accept the latest one"
+        },
+        {
+          "vi": "Kết hợp debounce để giảm số request, nhưng debounce không tự giải quyết race",
+          "en": "Combine with debounce to reduce requests, but debounce alone does not fix the race"
+        },
+        {
+          "vi": "Bỏ qua `AbortError` trong `catch` để không hiển thị lỗi giả",
+          "en": "Ignore `AbortError` in `catch` so it is not shown as a real error"
+        }
+      ],
+      "explanation": {
+        "vi": "Đây là race condition: các request độc lập hoàn thành theo tốc độ mạng và server, nên request gửi trước có thể về sau. Nếu code luôn ghi kết quả vào state khi response về, kết quả cũ sẽ ghi đè kết quả mới. Cách chuẩn là “last wins”: huỷ request trước bằng `AbortController` hoặc so sánh id request trước khi ghi state. Debounce giúp giảm tải nhưng vẫn có thể có hai request chồng nhau.",
+        "en": "This is a race condition: independent requests finish according to network and server speed, so an earlier request can come back later. If the code always writes results to state on response, stale results overwrite fresh ones. The standard fix is “last wins”: abort the previous request with `AbortController` or compare a request id before writing state. Debounce reduces load but two requests can still overlap."
+      }
+    },
+    {
+      "id": "javascript.async.018",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "async",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trên Node.js 15 trở lên, một promise bị reject mà không có handler nào, và process cũng không đăng ký `process.on('unhandledRejection')`. Mặc định điều gì xảy ra?",
+        "en": "On Node.js 15 or later, a promise rejects with no handler at all, and the process does not register `process.on('unhandledRejection')`. What happens by default?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Lỗi được ném như uncaught exception, process in stack trace và thoát với mã khác 0",
+            "en": "The error is raised as an uncaught exception, the process prints the stack trace and exits with a non-zero code"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Node chỉ in cảnh báo `UnhandledPromiseRejectionWarning` và tiếp tục chạy",
+            "en": "Node only prints an `UnhandledPromiseRejectionWarning` and keeps running"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Lỗi bị nuốt im lặng vì không ai lắng nghe",
+            "en": "The error is silently swallowed because nobody is listening"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Node tự retry promise một lần trước khi báo lỗi",
+            "en": "Node retries the promise once before reporting the error"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Từ Node.js 15, chế độ mặc định của `--unhandled-rejections` là `throw`: rejection không có handler được ném như uncaught exception nếu không có listener `unhandledRejection`, khiến process thoát. Hành vi chỉ cảnh báo là của các phiên bản cũ. Trên server, nên `await`/`catch` đầy đủ và có listener cấp process để log rồi tắt có kiểm soát thay vì để crash bất ngờ.",
+        "en": "Since Node.js 15 the default `--unhandled-rejections` mode is `throw`: a rejection without a handler is raised as an uncaught exception when there is no `unhandledRejection` listener, so the process exits. Warn-only behavior belonged to older versions. On servers, always `await`/`catch` properly and add a process-level listener to log and shut down gracefully instead of crashing unexpectedly."
+      }
+    },
+    {
+      "id": "javascript.async.019",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "async",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn cần xử lý file log vài GB từ upload theo từng dòng. Giải thích backpressure, vì sao gom hết bằng `await res.text()` hay event `data` thuần dễ gây sự cố, và thiết kế pipeline bằng stream/async iterator.",
+        "en": "You must process a multi-GB uploaded log file line by line. Explain backpressure, why `await res.text()` or raw `data` events cause trouble, and design a pipeline with streams/async iterators."
+      },
+      "keyPoints": [
+        {
+          "vi": "Backpressure: consumer chậm phải báo producer dừng đọc, nếu không buffer phình vô hạn",
+          "en": "Backpressure: a slow consumer must signal the producer to pause, otherwise buffers grow without bound"
+        },
+        {
+          "vi": "`res.text()` nạp toàn bộ vào RAM; listener `data` không chờ xử lý async xong",
+          "en": "`res.text()` loads everything into RAM; `data` listeners do not wait for async processing"
+        },
+        {
+          "vi": "`for await (const chunk of stream)` chỉ kéo chunk tiếp khi vòng lặp xử lý xong chunk hiện tại",
+          "en": "`for await (const chunk of stream)` pulls the next chunk only after the current one is processed"
+        },
+        {
+          "vi": "Ghép bằng `pipeline`/`pipeTo` + `TransformStream` để tách dòng, tự lan truyền lỗi và huỷ",
+          "en": "Compose with `pipeline`/`pipeTo` + `TransformStream` for line splitting, with error and cancel propagation"
+        },
+        {
+          "vi": "Kiểm soát `highWaterMark`, batch ghi DB, và đo bộ nhớ ổn định khi chạy",
+          "en": "Tune `highWaterMark`, batch DB writes, and verify memory stays flat while running"
+        }
+      ],
+      "explanation": {
+        "vi": "Khi dữ liệu lớn hơn bộ nhớ, phải xử lý theo luồng và để tốc độ consumer quyết định tốc độ đọc, đó là backpressure. `await res.text()` giữ cả file trong RAM, còn listener `data` cứ nhận chunk mới dù xử lý async trước chưa xong nên hàng đợi phình ra. Async iterator trên stream là mô hình pull: chunk tiếp theo chỉ được đọc khi vòng `for await` quay lại. Dùng `pipeline` hoặc `pipeTo` giúp lỗi và huỷ lan truyền đúng giữa các bước.",
+        "en": "When data is larger than memory you must stream it and let the consumer's speed drive the read rate, which is backpressure. `await res.text()` holds the whole file in RAM, while `data` listeners keep receiving chunks even if earlier async work is unfinished, so queues grow. An async iterator over a stream is pull-based: the next chunk is read only when the `for await` loop comes back. Using `pipeline` or `pipeTo` propagates errors and cancellation correctly between stages."
+      }
+    },
+    {
+      "id": "javascript.arrays_objects.016",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "arrays_objects",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Hàm khử trùng lặp 100.000 bản ghi theo `id` bằng `list.filter((x, i) => list.findIndex((y) => y.id === x.id) === i)` chạy mất vài giây. Cách tối ưu hợp lý nhất?",
+        "en": "A function dedupes 100,000 records by `id` using `list.filter((x, i) => list.findIndex((y) => y.id === x.id) === i)` and takes several seconds. What is the most reasonable optimization?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thay `findIndex` bằng `indexOf`, vì engine tối ưu `indexOf` tốt hơn cho mảng lớn",
+            "en": "Replace `findIndex` with `indexOf`, since engines optimize `indexOf` better for large arrays"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Sắp xếp mảng theo `id` trước, rồi chạy lại đúng đoạn `filter` đó để `findIndex` dừng sớm hơn",
+            "en": "Sort the array by `id` first, then run the same `filter` so `findIndex` stops earlier"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Duyệt một lần với `Set` các `id` đã gặp: O(n) thay vì O(n²)",
+            "en": "One pass with a `Set` of seen `id`s: O(n) instead of O(n²)"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Dùng `new Set(list)` rồi spread lại thành mảng để loại các object trùng `id`",
+            "en": "Use `new Set(list)` and spread it back into an array to drop objects with the same `id`"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Với mỗi phần tử, `findIndex` lại quét mảng từ đầu, nên tổng là O(n²), khoảng 5 tỷ phép so sánh với 100.000 phần tử. Một lần duyệt với `Set` các `id` đã gặp chỉ tốn O(n). `new Set(list)` không giúp vì `Set` so sánh object theo tham chiếu, còn `indexOf` không so được theo thuộc tính `id`.",
+        "en": "For each element `findIndex` scans the array from the start again, so the total is O(n²), about 5 billion comparisons for 100,000 items. A single pass with a `Set` of seen `id`s costs O(n). `new Set(list)` does not help because `Set` compares objects by reference, and `indexOf` cannot compare by the `id` property."
+      }
+    },
+    {
+      "id": "javascript.arrays_objects.017",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "arrays_objects",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Về “elements kind” của mảng trong V8, nhận định nào đúng?",
+        "en": "Regarding array “elements kinds” in V8, which statement is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "V8 tự chuyển mảng về kind nhanh hơn khi các lỗ (hole) được lấp đầy",
+            "en": "V8 automatically moves an array back to a faster kind once its holes are filled"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chuyển kind chỉ đi theo hướng tổng quát hơn (SMI → DOUBLE → ELEMENTS, PACKED → HOLEY), không có chiều ngược lại",
+            "en": "Transitions only go toward more general kinds (SMI → DOUBLE → ELEMENTS, PACKED → HOLEY), never back"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`new Array(1000)` cấp phát sẵn một mảng PACKED đủ chỗ, nên luôn nhanh hơn tạo mảng rỗng rồi `push` dần từng phần tử",
+            "en": "`new Array(1000)` pre-allocates a PACKED array of the right size, so it is always faster than starting empty and calling `push` per item"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Elements kind chỉ ảnh hưởng mảng có trên một triệu phần tử",
+            "en": "Elements kinds only matter for arrays with more than a million items"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "V8 theo dõi kiểu phần tử của mảng (số nguyên nhỏ, số thực, giá trị bất kỳ) và việc mảng có lỗ hay không để chọn đường truy cập nhanh. Chuyển đổi chỉ đi theo hướng tổng quát hơn: thêm một số thực vào mảng SMI biến nó thành DOUBLE, tạo lỗ biến PACKED thành HOLEY, và không có chiều ngược lại. `new Array(n)` tạo mảng HOLEY ngay từ đầu. Ở code nóng, nên tạo mảng bằng literal hoặc `push` và giữ kiểu phần tử đồng nhất.",
+        "en": "V8 tracks the type of an array's elements (small integers, doubles, arbitrary values) and whether it has holes, to pick fast access paths. Transitions only go toward more general kinds: adding a double to a SMI array makes it DOUBLE, creating a hole turns PACKED into HOLEY, and there is no way back. `new Array(n)` creates a HOLEY array from the start. In hot code, build arrays with literals or `push` and keep element types uniform."
+      }
+    },
+    {
+      "id": "javascript.es6.014",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "es6",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Đoạn code sau in ra gì (theo thứ tự)?",
+        "en": "What does the following code print (in order)?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "function* ids() {\n  try {\n    yield 1;\n    yield 2;\n    yield 3;\n  } finally {\n    console.log('cleanup');\n  }\n}\n\nfor (const id of ids()) {\n  console.log(id);\n  if (id === 2) break;\n}\nconsole.log('done');"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`1`, `2`, `cleanup`, `done`",
+            "en": "`1`, `2`, `cleanup`, `done`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`1`, `2`, `done` (`finally` không chạy vì generator chưa kết thúc)",
+            "en": "`1`, `2`, `done` (`finally` does not run because the generator never finished)"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`1`, `2`, `done`, `cleanup`",
+            "en": "`1`, `2`, `done`, `cleanup`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`1`, `2`, `3`, `cleanup`, `done`",
+            "en": "`1`, `2`, `3`, `cleanup`, `done`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Khi `for...of` thoát sớm bằng `break`, `return` hoặc lỗi, nó gọi `iterator.return()`. Với generator, `return()` tiếp tục thực thi như thể có lệnh `return` tại vị trí `yield` đang dừng, nên khối `finally` chạy ngay và in `cleanup` trước `done`. Đây là cơ chế giúp generator và async generator giải phóng tài nguyên (đóng file, huỷ kết nối) khi consumer dừng sớm.",
+        "en": "When `for...of` exits early via `break`, `return` or an error, it calls `iterator.return()`. For a generator, `return()` resumes it as if a `return` statement were at the paused `yield`, so the `finally` block runs immediately and prints `cleanup` before `done`. This is how generators and async generators release resources (close files, cancel connections) when the consumer stops early."
+      }
+    },
+    {
+      "id": "javascript.es6.015",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "es6",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Hai ES module `a.js` và `b.js` import lẫn nhau; khi chạy gặp `ReferenceError: Cannot access 'config' before initialization`. Giải thích live binding, thứ tự đánh giá module và cách xử lý import vòng.",
+        "en": "Two ES modules `a.js` and `b.js` import each other; at runtime you get `ReferenceError: Cannot access 'config' before initialization`. Explain live bindings, module evaluation order and how to deal with circular imports."
+      },
+      "keyPoints": [
+        {
+          "vi": "Import là live binding (tham chiếu tới biến của module xuất), không phải bản sao giá trị",
+          "en": "Imports are live bindings (references to the exporting module's variables), not value copies"
+        },
+        {
+          "vi": "Module được đánh giá theo thứ tự DFS hậu tố; trong vòng, một module chạy trước khi module kia khởi tạo xong",
+          "en": "Modules evaluate in post-order DFS; in a cycle one module runs before the other finishes initializing"
+        },
+        {
+          "vi": "Đọc `let`/`const`/`class` chưa khởi tạo ở top-level gây lỗi TDZ",
+          "en": "Reading uninitialized `let`/`const`/`class` at top level hits the TDZ"
+        },
+        {
+          "vi": "Truy cập trong hàm được gọi sau (lazy) thường an toàn vì lúc đó binding đã có giá trị",
+          "en": "Access inside functions called later (lazily) is usually safe because the binding is set by then"
+        },
+        {
+          "vi": "Cách bền vững: tách phần dùng chung ra module thứ ba, phát hiện vòng bằng lint (`import/no-cycle`)",
+          "en": "Durable fix: extract shared parts into a third module; detect cycles with lint (`import/no-cycle`)"
+        }
+      ],
+      "explanation": {
+        "vi": "ES module xuất ra binding sống: module import luôn thấy giá trị hiện tại của biến bên module xuất. Khi có import vòng, engine đánh giá theo thứ tự phụ thuộc, nên một module có thể chạy top-level code trong khi module kia chưa chạy tới dòng khai báo `const config`, dẫn tới lỗi TDZ. Nếu chỉ dùng binding bên trong hàm được gọi sau khi mọi module đã nạp thì không lỗi. Cách gọn nhất là phá vòng bằng cách đưa phần dùng chung sang module riêng.",
+        "en": "ES modules export live bindings: the importer always sees the current value of the exporter's variable. With a cycle, the engine evaluates in dependency order, so one module can run its top-level code before the other has reached its `const config` declaration, causing a TDZ error. Using the binding only inside functions called after all modules have loaded avoids the error. The cleanest fix is to break the cycle by moving shared parts into a separate module."
+      }
+    },
+    {
+      "id": "javascript.es6.016",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "es6",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Thư viện UI nội bộ xuất 200 component qua `index.js`, nhưng app chỉ dùng `Button` mà bundle vẫn chứa gần như toàn bộ thư viện. Nguyên nhân khả dĩ nhất?",
+        "en": "An internal UI library exports 200 components through `index.js`, yet an app that only uses `Button` still bundles almost the whole library. What is the most likely cause?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "ES module luôn nạp toàn bộ file được re-export qua barrel, vì tree-shaking chỉ áp dụng cho CommonJS",
+            "en": "ES modules always load every file re-exported through a barrel, because tree-shaking only applies to CommonJS"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "App import bằng named import `{ Button }` thay vì default import",
+            "en": "The app uses a named import `{ Button }` instead of a default import"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Minifier tắt chế độ nén biến nên giữ lại mọi export",
+            "en": "The minifier has variable mangling disabled, so it keeps all exports"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Module có side effect ở top-level hoặc build ra CommonJS, và package thiếu khai báo `\"sideEffects\"`, nên bundler không dám bỏ",
+            "en": "Modules have top-level side effects or ship as CommonJS, and the package lacks a `\"sideEffects\"` field, so the bundler cannot drop them"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Tree-shaking dựa trên cấu trúc tĩnh của ES module: export không dùng có thể bị loại, nhưng một module chỉ bị bỏ hẳn khi bundler chắc rằng việc import nó không có side effect. Code top-level như đăng ký global hay import CSS buộc bundler giữ module, còn output CommonJS thì khó phân tích tĩnh. Khai báo `\"sideEffects\": false` (hoặc danh sách file có side effect) trong `package.json` và xuất bản ESM giúp bundler cắt barrel file hiệu quả.",
+        "en": "Tree-shaking relies on the static structure of ES modules: unused exports can be removed, but a whole module is dropped only when the bundler knows importing it has no side effects. Top-level code like global registration or CSS imports forces the bundler to keep the module, and CommonJS output is hard to analyze statically. Declaring `\"sideEffects\": false` (or a list of files with side effects) in `package.json` and publishing ESM lets bundlers prune barrel files effectively."
+      }
+    },
+    {
+      "id": "javascript.dom.013",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "dom",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Vòng lặp sau làm trang giật khi danh sách dài. Vấn đề chính là gì?",
+        "en": "The loop below makes the page janky on long lists. What is the main problem?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "for (const card of cards) {\n  const h = card.offsetHeight;\n  card.style.height = `${h + 10}px`;\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Template literal tạo chuỗi mới ở mỗi vòng, khiến garbage collector chạy liên tục và gây khựng khung hình",
+            "en": "The template literal allocates a new string every iteration, so the garbage collector runs constantly and drops frames"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Xen kẽ đọc `offsetHeight` và ghi style gây forced reflow mỗi vòng; đọc hết rồi mới ghi",
+            "en": "Interleaving `offsetHeight` reads with style writes forces a reflow each iteration; read all, then write"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`for...of` trên NodeList chậm hơn hẳn `forEach`, vì phải tạo một iterator mới cho từng phần tử",
+            "en": "`for...of` over a NodeList is much slower than `forEach` because it creates a new iterator per element"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Phải dùng `getComputedStyle(card).height` vì `offsetHeight` luôn trả 0 với phần tử có inline style",
+            "en": "Use `getComputedStyle(card).height`, because `offsetHeight` always returns 0 for elements with inline styles"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Ghi `style.height` đánh dấu layout bị “bẩn”; lần đọc `offsetHeight` tiếp theo buộc trình duyệt tính lại layout ngay lập tức để trả số chính xác. Xen kẽ đọc và ghi trong vòng lặp gây ra n lần forced reflow. Tách thành hai pha (đọc tất cả kích thước, sau đó ghi tất cả style, có thể trong `requestAnimationFrame`) chỉ cần một lần layout.",
+        "en": "Writing `style.height` marks layout as dirty; the next `offsetHeight` read forces the browser to recompute layout immediately to return an accurate number. Interleaving reads and writes in a loop causes n forced reflows. Splitting into two phases (read all sizes, then write all styles, possibly inside `requestAnimationFrame`) needs only one layout."
+      }
+    },
+    {
+      "id": "javascript.dom.014",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "dom",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Trang admin hiển thị bảng 10.000 dòng, cuộn và gõ filter đều chậm. Bạn sẽ chọn giải pháp nào và đánh đổi ra sao?",
+        "en": "An admin page renders a 10,000-row table; scrolling and typing in the filter are both slow. Which solutions would you choose and what are the trade-offs?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Đo trước bằng Performance panel: chi phí nằm ở tạo DOM, style/layout hay JS filter",
+          "en": "Measure first in the Performance panel: is the cost in DOM creation, style/layout or JS filtering"
+        },
+        {
+          "vi": "Virtualization: chỉ render dòng trong viewport (+ buffer), DOM gần như cố định",
+          "en": "Virtualization: render only rows in the viewport (+ buffer), keeping the DOM size nearly constant"
+        },
+        {
+          "vi": "Đánh đổi của virtualization: chiều cao dòng, Ctrl+F, accessibility, in ấn",
+          "en": "Virtualization trade-offs: row heights, Ctrl+F, accessibility, printing"
+        },
+        {
+          "vi": "Phương án nhẹ hơn: phân trang, `content-visibility: auto`, debounce ô filter",
+          "en": "Lighter options: pagination, `content-visibility: auto`, debouncing the filter input"
+        },
+        {
+          "vi": "Filter nặng có thể chuyển sang Web Worker hoặc server",
+          "en": "Heavy filtering can move to a Web Worker or the server"
+        }
+      ],
+      "explanation": {
+        "vi": "10.000 dòng thường nghĩa là hàng chục nghìn node DOM, khiến mỗi lần style/layout và mỗi lần render lại khi filter đều đắt. Virtualization giữ số node gần như cố định nên là giải pháp mạnh nhất, nhưng làm khó các tính năng dựa trên DOM đầy đủ như tìm kiếm của trình duyệt hay in. Nếu yêu cầu cho phép, phân trang hoặc `content-visibility: auto` đơn giản hơn nhiều. Luôn đo để biết nút thắt thật sự trước khi chọn.",
+        "en": "Ten thousand rows usually means tens of thousands of DOM nodes, making every style/layout pass and every re-render on filtering expensive. Virtualization keeps the node count nearly constant, so it is the strongest fix, but it hurts features that rely on the full DOM such as browser find or printing. If requirements allow, pagination or `content-visibility: auto` is much simpler. Always measure the real bottleneck before choosing."
+      }
+    },
+    {
+      "id": "javascript.dom.015",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "dom",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Chỉ số INP của trang kém vì handler click chạy một tác vụ JS 400 ms. Trình bày các chiến lược chia nhỏ hoặc dời công việc khỏi main thread và cách chọn giữa chúng.",
+        "en": "A page has poor INP because a click handler runs a 400 ms JS task. Present strategies to break up or move work off the main thread and how to choose between them."
+      },
+      "keyPoints": [
+        {
+          "vi": "Ưu tiên phản hồi hình ảnh ngay, phần việc nặng làm sau lần paint kế tiếp",
+          "en": "Give immediate visual feedback first; do the heavy part after the next paint"
+        },
+        {
+          "vi": "Chia nhỏ long task và nhường main thread (`scheduler.yield()`, fallback `setTimeout`)",
+          "en": "Split the long task and yield to the main thread (`scheduler.yield()`, falling back to `setTimeout`)"
+        },
+        {
+          "vi": "Việc tính toán thuần (parse, sort, nén) chuyển sang Web Worker; chú ý chi phí copy dữ liệu",
+          "en": "Move pure computation (parsing, sorting, compression) to a Web Worker; mind data copy costs"
+        },
+        {
+          "vi": "Việc không gấp dùng `requestIdleCallback`; tránh làm thừa (memo, huỷ việc cũ)",
+          "en": "Use `requestIdleCallback` for non-urgent work; avoid redundant work (memoize, cancel stale work)"
+        },
+        {
+          "vi": "Đo bằng Long Animation Frames / field data (RUM), không chỉ lab",
+          "en": "Measure with Long Animation Frames and field (RUM) data, not just lab tests"
+        }
+      ],
+      "explanation": {
+        "vi": "INP đo độ trễ từ tương tác tới lần paint tiếp theo, nên một task 400 ms trong handler chặn trình duyệt vẽ phản hồi. Chiến lược đầu tiên là cập nhật UI tối thiểu ngay rồi nhường main thread trước khi làm phần nặng. Công việc chia được thì chia thành nhiều task nhỏ có điểm yield; công việc tính toán thuần không cần DOM thì đưa vào Web Worker. Chọn giải pháp dựa trên việc phần việc có cần DOM không, lượng dữ liệu phải chuyển qua worker và số liệu đo thực tế.",
+        "en": "INP measures the delay from an interaction to the next paint, so a 400 ms task in the handler blocks the browser from painting feedback. The first strategy is a minimal UI update right away, then yielding before the heavy part. Divisible work is split into small tasks with yield points; pure computation that does not need the DOM goes to a Web Worker. Choose based on whether the work needs the DOM, how much data must move to the worker, and real measurements."
+      }
+    },
+    {
+      "id": "javascript.patterns.014",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "patterns",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Sau vài giờ chạy, tab dùng hàm `memoize` dưới đây chiếm hàng GB RAM. Lỗi nằm ở đâu?",
+        "en": "After a few hours, a tab using the `memoize` below consumes gigabytes of RAM. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "function memoize(fn) {\n  const cache = new Map();\n  return (request) => {\n    if (!cache.has(request)) {\n      cache.set(request, fn(request));\n    }\n    return cache.get(request);\n  };\n}\n\nconst getPrice = memoize(computePrice);\n// called with a fresh request object on every render\ngetPrice({ productId, currency });"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`Map` không nhận object làm key, nên `cache.has(request)` luôn ném lỗi và `fn` bị gọi lại liên tục ở mỗi lần render",
+            "en": "`Map` does not accept objects as keys, so `cache.has(request)` always throws and `fn` gets called again on every render"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Nên đổi `fn(request)` thành `await fn(request)`",
+            "en": "`fn(request)` should become `await fn(request)`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Key là object mới mỗi lần nên không bao giờ trúng cache, còn `Map` giữ mãi mọi entry; dùng key chuỗi kèm LRU",
+            "en": "Each key is a fresh object, so it never hits while `Map` keeps every entry forever; use a string key plus LRU"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Closure `cache` bị tạo lại mỗi lần gọi `getPrice`, nên mỗi lần render sinh thêm một `Map` mới không bao giờ được giải phóng",
+            "en": "The `cache` closure is recreated on every `getPrice` call, so each render allocates another `Map` that is never released"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`Map` so sánh key object theo tham chiếu, nên `{ productId, currency }` tạo mới mỗi lần không bao giờ trùng key cũ: cache vừa vô dụng vừa tăng mãi. Vì `Map` giữ tham chiếu mạnh, các entry không bao giờ được GC. Hãy tạo key ổn định như `${productId}:${currency}` và giới hạn kích thước (LRU, TTL); `WeakMap` chỉ hợp khi key là object sống lâu được tái sử dụng.",
+        "en": "`Map` compares object keys by reference, so `{ productId, currency }` created fresh each time never matches an existing key: the cache is useless and grows forever. Because `Map` holds strong references, entries are never garbage-collected. Build a stable key such as `${productId}:${currency}` and bound the size (LRU, TTL); `WeakMap` only fits when keys are long-lived reused objects."
+      }
+    },
+    {
+      "id": "javascript.patterns.015",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "patterns",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn phụ trách chuẩn hoá xử lý lỗi cho một codebase JavaScript lớn nhiều team. Bạn sẽ đề xuất những quy ước gì?",
+        "en": "You are in charge of standardizing error handling for a large multi-team JavaScript codebase. What conventions would you propose?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Phân loại lỗi: lỗi nghiệp vụ dự kiến vs lỗi lập trình/hạ tầng; lớp `Error` con có `code`/`name` rõ ràng",
+          "en": "Classify errors: expected domain errors vs programmer/infrastructure errors; `Error` subclasses with clear `code`/`name`"
+        },
+        {
+          "vi": "Bọc lỗi nhưng giữ nguyên nhân gốc bằng `new Error(msg, { cause })`, không nuốt lỗi",
+          "en": "Wrap errors while keeping the root cause via `new Error(msg, { cause })`; never swallow errors"
+        },
+        {
+          "vi": "Bắt lỗi tại ranh giới (route handler, error boundary, job runner), không try/catch rải rác",
+          "en": "Catch at boundaries (route handlers, error boundaries, job runners), not scattered try/catch"
+        },
+        {
+          "vi": "Handler toàn cục (`unhandledrejection`, `error`) gửi về hệ thống giám sát kèm context",
+          "en": "Global handlers (`unhandledrejection`, `error`) report to monitoring with context"
+        },
+        {
+          "vi": "Thông điệp cho người dùng tách khỏi chi tiết kỹ thuật; enforce bằng lint và review",
+          "en": "Separate user-facing messages from technical details; enforce via lint and review"
+        }
+      ],
+      "explanation": {
+        "vi": "Mục tiêu là lỗi dự kiến được xử lý có chủ đích, còn lỗi bất ngờ thì nổi lên đầy đủ thông tin để sửa. Dùng lớp lỗi có `code` giúp caller phân nhánh mà không phải so chuỗi message, và `cause` giữ stack gốc khi bọc lỗi qua nhiều tầng. Bắt lỗi tập trung ở ranh giới cộng handler toàn cục gửi về monitoring đảm bảo không lỗi nào bị nuốt im lặng. Quy ước chỉ bền khi được tự động hoá bằng lint rule và checklist review.",
+        "en": "The goal is that expected errors are handled deliberately while unexpected ones surface with enough information to fix. Error classes with a `code` let callers branch without matching message strings, and `cause` keeps the original stack when wrapping across layers. Catching centrally at boundaries plus global handlers reporting to monitoring ensures no error is silently swallowed. Conventions only last when automated through lint rules and review checklists."
+      }
     }
   ]
 }

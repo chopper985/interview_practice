@@ -1,0 +1,1328 @@
+{
+  "questions": [
+    {
+      "id": "mongodb.modeling.001",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "modeling",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Mỗi bài blog có tối đa khoảng 20 bình luận và luôn được hiển thị cùng bài viết. Cách lưu bình luận nào hợp lý nhất trong MongoDB?",
+        "en": "Each blog post has at most about 20 comments, always shown together with the post. What is the most sensible way to store comments in MongoDB?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Tạo collection `comments` riêng và luôn `$lookup` khi đọc, vì MongoDB khuyến nghị chuẩn hoá như SQL",
+            "en": "Create a separate `comments` collection and always `$lookup` on read, since MongoDB recommends SQL-style normalization"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Embed mảng `comments` ngay trong document của bài viết",
+            "en": "Embed a `comments` array directly in the post document"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Mỗi bình luận là một database riêng để dễ phân quyền theo từng người viết",
+            "en": "Put each comment in its own database so permissions can be set per author"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Lưu bình luận thành một chuỗi JSON trong field `comments` để tránh giới hạn kích thước document",
+            "en": "Store comments as one JSON string in a `comments` field to avoid the document size limit"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Nguyên tắc của MongoDB là 'dữ liệu được đọc cùng nhau thì lưu cùng nhau'. Số bình luận nhỏ và có giới hạn, lại luôn hiển thị kèm bài, nên embed cho phép lấy tất cả bằng một lần đọc, cập nhật một document là atomic. Tách collection và `$lookup` chỉ đáng khi bình luận tăng không giới hạn hoặc thường được truy vấn độc lập. Lưu chuỗi JSON làm mất khả năng truy vấn và index, mà vẫn tính vào giới hạn 16MB.",
+        "en": "MongoDB's rule of thumb is 'data that is read together is stored together'. The comment count is small and bounded, and they are always shown with the post, so embedding lets you fetch everything in one read, and updating one document is atomic. A separate collection with `$lookup` only pays off when comments grow without bound or are queried on their own. A JSON string loses querying and indexing and still counts toward the 16MB limit."
+      }
+    },
+    {
+      "id": "mongodb.modeling.002",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "modeling",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một bạn thiết kế collection `users` với mảng `activityLogs` và `$push` mỗi lần user thao tác, mảng tăng mãi không giới hạn. Rủi ro chính là gì?",
+        "en": "A teammate designs a `users` collection with an `activityLogs` array and `$push`es on every user action, so the array grows forever. What is the main risk?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "MongoDB tự động tách mảng lớn sang collection khác nên dữ liệu bị phân tán khó truy vấn",
+            "en": "MongoDB automatically moves large arrays into another collection, scattering the data"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`$push` không phải atomic nên hai thao tác cùng lúc sẽ làm mất log",
+            "en": "`$push` isn't atomic, so two concurrent actions will lose logs"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Mảng trong MongoDB bị giới hạn cứng 1000 phần tử, vượt quá thì `$push` báo lỗi ngay",
+            "en": "Arrays in MongoDB are hard-capped at 1000 elements, and `$push` fails beyond that"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Document sẽ chạm giới hạn 16MB và mỗi lần ghi/đọc user ngày càng nặng",
+            "en": "Documents will hit the 16MB limit, and every user read/write gets heavier"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Một document BSON tối đa 16MB, nên mảng tăng không giới hạn (unbounded array) chắc chắn sẽ chạm trần và các lần ghi bắt đầu lỗi. Trước đó, mỗi lần đọc user đều kéo theo cả đống log, index trên field trong mảng cũng phình to. Cách đúng là đưa log ra collection riêng có field `userId` (kèm index), hoặc giữ chỉ N phần tử gần nhất bằng `$push` với `$slice`. `$push` trên một document là atomic, và không có giới hạn 1000 phần tử.",
+        "en": "A BSON document is capped at 16MB, so an unbounded array will eventually hit it and writes start failing. Before that, every user read drags along a pile of logs, and indexes on array fields balloon too. The fix is a separate log collection with a `userId` field (indexed), or keeping only the last N items with `$push` plus `$slice`. `$push` on a single document is atomic, and there is no 1000-element limit."
+      }
+    },
+    {
+      "id": "mongodb.modeling.003",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "modeling",
+      "level": "fresher",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Khi nào bạn embed dữ liệu vào cùng document và khi nào tách sang collection khác rồi tham chiếu bằng id?",
+        "en": "When do you embed data in the same document, and when do you split it into another collection referenced by id?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Embed khi dữ liệu luôn được đọc cùng nhau, quan hệ một-ít và số lượng có giới hạn",
+          "en": "Embed when the data is always read together, the relationship is one-to-few and the size is bounded"
+        },
+        {
+          "vi": "Reference khi phía 'nhiều' tăng không giới hạn, được truy vấn độc lập, hoặc dùng chung bởi nhiều document",
+          "en": "Reference when the 'many' side grows without bound, is queried on its own, or is shared by many documents"
+        },
+        {
+          "vi": "Embed cho đọc một lần và cập nhật atomic trong một document; reference cần `$lookup` hoặc nhiều truy vấn",
+          "en": "Embedding gives single-read access and atomic updates in one document; referencing needs `$lookup` or extra queries"
+        },
+        {
+          "vi": "Thiết kế theo cách app truy vấn (query-driven), không phải theo chuẩn hoá như SQL",
+          "en": "Design around how the app queries (query-driven), not around SQL-style normalization"
+        }
+      ],
+      "explanation": {
+        "vi": "Câu trả lời tốt xuất phát từ access pattern. Embed phù hợp với địa chỉ của user, item trong đơn hàng: đọc cùng nhau, ít và có giới hạn. Reference phù hợp khi dữ liệu phía con rất nhiều (log, comment của bài viral), thay đổi độc lập, hoặc được nhiều nơi dùng chung (thông tin sản phẩm). Nhắc được giới hạn 16MB và việc trùng lặp dữ liệu khi embed sẽ phải cập nhật nhiều nơi là điểm cộng.",
+        "en": "A good answer starts from access patterns. Embedding fits a user's addresses or an order's line items: read together, few and bounded. Referencing fits when the child side is huge (logs, comments on a viral post), changes independently, or is shared widely (product details). Mentioning the 16MB limit and that duplicated embedded data must be updated in many places is a plus."
+      }
+    },
+    {
+      "id": "mongodb.modeling.004",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "modeling",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Hệ thống lưu log của các server, mỗi server có thể sinh hàng triệu dòng log. Bạn mô hình hoá quan hệ server–log thế nào?",
+        "en": "A system stores logs for servers, and each server can produce millions of log entries. How do you model the server–log relationship?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Mỗi document log giữ `serverId` tham chiếu tới server, và index `serverId` (kèm thời gian)",
+            "en": "Each log document holds a `serverId` referencing its server, with an index on `serverId` (plus time)"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Embed toàn bộ log vào mảng `logs` trong document server để đọc nhanh hơn",
+            "en": "Embed all logs in a `logs` array on the server document so reads are faster"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Lưu mảng `logIds` chứa id của mọi log trong document server để tra cứu ngược",
+            "en": "Store a `logIds` array with every log's id on the server document for reverse lookup"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Mỗi server một collection riêng `logs_<serverId>`, vì MongoDB không giới hạn số collection nên đây là cách chuẩn",
+            "en": "One `logs_<serverId>` collection per server, since MongoDB doesn't limit collections so it's the standard way"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Đây là quan hệ 'one-to-squillions': phía con nhiều tới mức không thể nằm trong document cha, kể cả chỉ là mảng id (vẫn là unbounded array, chạm 16MB). Cách chuẩn là để con giữ tham chiếu tới cha (parent referencing) và đánh index compound như `{ serverId: 1, ts: -1 }` để lấy log mới nhất của một server. Mỗi collection cho từng server làm khó truy vấn chung và mỗi collection/index đều tốn tài nguyên. Với dữ liệu time-series, time series collection hoặc bucket pattern còn hiệu quả hơn.",
+        "en": "This is a 'one-to-squillions' relationship: the child side is too large to live in the parent, even as an id array (still an unbounded array that hits 16MB). The standard approach is for children to reference the parent and to add a compound index like `{ serverId: 1, ts: -1 }` to fetch a server's latest logs. A collection per server makes cross-server queries hard, and every collection/index costs resources. For time-series data, a time series collection or the bucket pattern is even better."
+      }
+    },
+    {
+      "id": "mongodb.modeling.005",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "modeling",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Có người nói 'MongoDB schemaless nên không cần quan tâm schema'. Bạn phản biện thế nào và đảm bảo tính nhất quán dữ liệu ra sao?",
+        "en": "Someone says 'MongoDB is schemaless, so we don't need to care about schema.' How do you push back, and how do you keep data consistent?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Schema vẫn tồn tại trong code đọc dữ liệu; 'schemaless' chỉ nghĩa là DB không ép buộc mặc định",
+          "en": "A schema still exists in the code that reads data; 'schemaless' only means the DB doesn't enforce one by default"
+        },
+        {
+          "vi": "Dùng schema validation với `$jsonSchema` trong `validator` của collection (`validationLevel`, `validationAction`)",
+          "en": "Use schema validation with `$jsonSchema` in the collection's `validator` (`validationLevel`, `validationAction`)"
+        },
+        {
+          "vi": "Kết hợp validation ở tầng app (Mongoose schema, Zod, DTO) để báo lỗi sớm và rõ ràng",
+          "en": "Combine it with app-level validation (Mongoose schemas, Zod, DTOs) for early, clear errors"
+        },
+        {
+          "vi": "Linh hoạt schema hữu ích khi tiến hoá dữ liệu, nhưng cần quy ước kiểu dữ liệu, field bắt buộc và unique index",
+          "en": "Schema flexibility helps evolve data, but you still need conventions for types, required fields and unique indexes"
+        }
+      ],
+      "explanation": {
+        "vi": "Không có schema ở DB không có nghĩa là không có schema: code luôn kỳ vọng field nào đó với kiểu nào đó, và dữ liệu lộn xộn (`price` lúc là số lúc là chuỗi) gây bug khó dò. MongoDB hỗ trợ validator `$jsonSchema` để từ chối document sai, `validationLevel: moderate` cho phép document cũ chưa hợp lệ tồn tại trong lúc migrate. Unique index đảm bảo ràng buộc như email không trùng. Ứng viên tốt thấy được sự linh hoạt là ưu điểm nhưng cần kỷ luật đi kèm.",
+        "en": "No schema in the DB doesn't mean no schema: code always expects certain fields of certain types, and messy data (`price` sometimes a number, sometimes a string) causes hard-to-trace bugs. MongoDB supports a `$jsonSchema` validator to reject bad documents, and `validationLevel: moderate` lets old non-conforming documents remain during a migration. Unique indexes enforce constraints like no duplicate emails. A strong candidate sees flexibility as a strength that still needs discipline."
+      }
+    },
+    {
+      "id": "mongodb.modeling.006",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "modeling",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong collection `orders`, ngoài `customerId` bạn còn copy `customerName` và `shippingAddress` vào mỗi đơn hàng. Lý do hợp lý nhất cho thiết kế này là gì?",
+        "en": "In the `orders` collection, besides `customerId` you also copy `customerName` and `shippingAddress` into each order. What is the best justification for this design?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "MongoDB không hỗ trợ join nên bắt buộc phải copy mọi field cần hiển thị vào từng document",
+            "en": "MongoDB has no joins at all, so every displayed field must be copied into each document"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Copy dữ liệu giúp tiết kiệm dung lượng lưu trữ hơn so với chỉ lưu `customerId`",
+            "en": "Copying the data saves storage space compared to storing only `customerId`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Tránh `$lookup` trên đường đọc nóng và lưu đúng địa chỉ tại thời điểm đặt hàng",
+            "en": "Avoid `$lookup` on the hot read path and keep the address as it was at order time"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Để khi khách đổi tên, tất cả đơn hàng cũ được MongoDB tự cập nhật theo tên mới",
+            "en": "So that when a customer renames, MongoDB automatically updates all old orders with the new name"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Đây là extended reference pattern: giữ id để tham chiếu, đồng thời copy vài field hay dùng để trang danh sách đơn không phải join. Với địa chỉ giao hàng, việc copy còn đúng về nghiệp vụ, vì đơn cũ phải giữ địa chỉ lúc đặt chứ không đổi theo hồ sơ khách. Cái giá là dữ liệu trùng lặp: muốn đồng bộ tên mới thì app phải tự cập nhật (hoặc chấp nhận dữ liệu cũ). MongoDB có `$lookup`, chỉ là nó tốn hơn đọc một document.",
+        "en": "This is the extended reference pattern: keep the id for referencing, and copy a few frequently used fields so the order list doesn't need a join. For the shipping address, copying is also correct business-wise, since an old order must keep the address used at the time rather than follow the customer profile. The cost is duplication: syncing a new name is up to the app (or you accept stale data). MongoDB does have `$lookup`; it is just more expensive than reading one document."
+      }
+    },
+    {
+      "id": "mongodb.modeling.007",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "modeling",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Thiết kế schema MongoDB cho tính năng chat: hàng triệu cuộc hội thoại, có nhóm hàng nghìn tin nhắn mỗi ngày, màn hình chính hiển thị danh sách hội thoại kèm tin nhắn cuối. Trình bày lựa chọn và lý do.",
+        "en": "Design a MongoDB schema for chat: millions of conversations, some groups getting thousands of messages a day, and a home screen listing conversations with their last message. Present your choices and reasons."
+      },
+      "keyPoints": [
+        {
+          "vi": "Không embed tin nhắn vào hội thoại (unbounded); collection `messages` có `conversationId`, `senderId`, `createdAt`",
+          "en": "Don't embed messages in conversations (unbounded); a `messages` collection with `conversationId`, `senderId`, `createdAt`"
+        },
+        {
+          "vi": "Index `{ conversationId: 1, createdAt: -1 }` (hoặc `_id`) để phân trang tin nhắn theo range",
+          "en": "Index `{ conversationId: 1, createdAt: -1 }` (or `_id`) for range-based message pagination"
+        },
+        {
+          "vi": "Lưu `lastMessage` (trích ngắn, thời gian) trong document hội thoại để màn danh sách chỉ cần một truy vấn",
+          "en": "Store a `lastMessage` snippet and timestamp on the conversation so the list screen needs one query"
+        },
+        {
+          "vi": "Thành viên/unread: mảng `members` nếu nhóm nhỏ, collection `memberships` riêng nếu nhóm lớn; index theo `userId`",
+          "en": "Members/unread: a `members` array for small groups, a separate `memberships` collection for big ones; index by `userId`"
+        },
+        {
+          "vi": "Cân nhắc bucket pattern hoặc sharding theo `conversationId` khi khối lượng tăng",
+          "en": "Consider the bucket pattern or sharding by `conversationId` as volume grows"
+        }
+      ],
+      "explanation": {
+        "vi": "Bài toán đòi hỏi thiết kế theo truy vấn: hai màn chính là 'danh sách hội thoại của tôi' và 'tin nhắn của một hội thoại'. Tin nhắn tăng không giới hạn nên phải ở collection riêng, đánh index theo hội thoại và thời gian để phân trang bằng điều kiện `createdAt < x` thay vì `skip`. Denormalize tin nhắn cuối vào hội thoại (cập nhật mỗi lần gửi) tránh phải aggregate trên hàng triệu tin. Ứng viên middle nên nói được trade-off giữa ghi thêm một lần và đọc nhanh, cùng shard key hợp lý nếu scale.",
+        "en": "This calls for query-driven design: the two main screens are 'my conversations' and 'messages in one conversation'. Messages grow without bound, so they live in their own collection, indexed by conversation and time for pagination with `createdAt < x` instead of `skip`. Denormalizing the last message onto the conversation (updated on every send) avoids aggregating over millions of messages. A middle-level candidate should explain the trade-off of an extra write for fast reads, and a sensible shard key for scale."
+      }
+    },
+    {
+      "id": "mongodb.modeling.008",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "modeling",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Collection `users` có 50 triệu document, bạn cần đổi `name` (chuỗi) thành `{ first, last }` mà không downtime. Bạn lên kế hoạch migration thế nào?",
+        "en": "A `users` collection has 50 million documents, and you need to change `name` (a string) into `{ first, last }` with no downtime. How do you plan the migration?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Thêm `schemaVersion` và cho code đọc hiểu cả hai dạng trước khi đổi bất kỳ dữ liệu nào",
+          "en": "Add a `schemaVersion` and make reading code understand both shapes before changing any data"
+        },
+        {
+          "vi": "Ghi theo dạng mới (hoặc ghi cả hai) cho dữ liệu mới, kết hợp lazy migration khi document được cập nhật",
+          "en": "Write the new shape (or both) for new data, combined with lazy migration when documents are updated"
+        },
+        {
+          "vi": "Backfill phần còn lại bằng job theo lô nhỏ (theo `_id` range, `bulkWrite`), giới hạn tốc độ để không làm lag replica",
+          "en": "Backfill the rest with a batched job (by `_id` range, `bulkWrite`), throttled so replicas don't lag"
+        },
+        {
+          "vi": "Tạo index mới trước, cập nhật validator ở `moderate`, chỉ xoá field cũ và code cũ khi đã kiểm chứng xong",
+          "en": "Create new indexes first, set the validator to `moderate`, and drop the old field and code only after verification"
+        },
+        {
+          "vi": "Mỗi bước có thể rollback; theo dõi số document còn ở version cũ",
+          "en": "Every step is reversible; track how many documents are still on the old version"
+        }
+      ],
+      "explanation": {
+        "vi": "Đây là schema versioning pattern kết hợp expand–contract. Vì MongoDB cho phép nhiều dạng document cùng tồn tại, bạn không cần một lần `updateMany` khổng lồ (gây lag replication, khó dừng giữa chừng). Thứ tự an toàn: code đọc được cả hai dạng, rồi ghi dạng mới, rồi backfill có kiểm soát, cuối cùng mới dọn dạng cũ. Câu trả lời senior nhắc tới việc deploy nhiều phiên bản app cùng lúc trong rolling update, ảnh hưởng tới index/validator và cách đo tiến độ.",
+        "en": "This is the schema versioning pattern combined with expand–contract. Since MongoDB lets several document shapes coexist, you don't need one giant `updateMany` (which lags replication and is hard to stop midway). The safe order: code that reads both shapes, then write the new shape, then a controlled backfill, and only then remove the old shape. A senior answer covers several app versions running at once during rolling updates, the impact on indexes/validators, and how to measure progress."
+      }
+    },
+    {
+      "id": "mongodb.queries.001",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "queries",
+      "level": "fresher",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Chạy đoạn mongosh sau trên collection trống. Lệnh `find` trả về gì?",
+        "en": "Run this mongosh snippet on an empty collection. What does the `find` return?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "db.products.insertMany([\n  { name: 'pen', price: 5, tags: ['office'] },\n  { name: 'book', price: 12, tags: ['office', 'gift'] },\n  { name: 'mug', price: 8, tags: ['kitchen', 'gift'] },\n  { name: 'lamp', price: 20 },\n]);\n\ndb.products\n  .find({ price: { $gte: 8, $lt: 20 } }, { _id: 0, name: 1 })\n  .sort({ price: -1 });"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`[ { name: 'book' }, { name: 'mug' } ]`",
+            "en": "`[ { name: 'book' }, { name: 'mug' } ]`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`[ { name: 'mug' }, { name: 'book' } ]`",
+            "en": "`[ { name: 'mug' }, { name: 'book' } ]`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`[ { name: 'book' }, { name: 'mug' }, { name: 'lamp' } ]`",
+            "en": "`[ { name: 'book' }, { name: 'mug' }, { name: 'lamp' } ]`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`[ { _id: ObjectId(...), name: 'book' }, { _id: ObjectId(...), name: 'mug' } ]`",
+            "en": "`[ { _id: ObjectId(...), name: 'book' }, { _id: ObjectId(...), name: 'mug' } ]`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`$gte: 8, $lt: 20` chọn giá từ 8 tới dưới 20 nên `lamp` (20) bị loại, `pen` (5) cũng vậy. Projection `{ _id: 0, name: 1 }` chỉ giữ `name` và tắt `_id` (mặc định `_id` luôn được trả về). `sort({ price: -1 })` sắp giảm dần nên `book` (12) đứng trước `mug` (8). Không có `sort` thì MongoDB không đảm bảo thứ tự nào.",
+        "en": "`$gte: 8, $lt: 20` selects prices from 8 up to but not including 20, so `lamp` (20) is excluded, as is `pen` (5). The projection `{ _id: 0, name: 1 }` keeps only `name` and turns off `_id` (which is returned by default). `sort({ price: -1 })` sorts descending, so `book` (12) comes before `mug` (8). Without `sort`, MongoDB guarantees no order."
+      }
+    },
+    {
+      "id": "mongodb.queries.002",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "queries",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Document hiện là `{ _id: 1, name: 'An', email: 'old@x.com' }`. Sau `db.users.replaceOne({ _id: 1 }, { email: 'new@x.com' })`, document trông thế nào?",
+        "en": "The document is `{ _id: 1, name: 'An', email: 'old@x.com' }`. After `db.users.replaceOne({ _id: 1 }, { email: 'new@x.com' })`, what does it look like?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`{ _id: 1, name: 'An', email: 'new@x.com' }`",
+            "en": "`{ _id: 1, name: 'An', email: 'new@x.com' }`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`{ _id: 1, email: 'new@x.com' }`",
+            "en": "`{ _id: 1, email: 'new@x.com' }`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`{ email: 'new@x.com' }` với `_id` mới được sinh tự động",
+            "en": "`{ email: 'new@x.com' }` with a newly generated `_id`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Không đổi, vì thiếu toán tử `$set` nên lệnh báo lỗi",
+            "en": "Unchanged, because the missing `$set` operator makes it fail"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`replaceOne` thay toàn bộ nội dung document (trừ `_id`, vốn bất biến) bằng document mới, nên field `name` biến mất. Muốn chỉ sửa email thì dùng `updateOne({ _id: 1 }, { $set: { email: 'new@x.com' } })`. Ngược lại, `updateOne` mà truyền document không có toán tử thì các driver/mongosh hiện đại báo lỗi, chính để tránh vô tình thay cả document. Đây là lỗi mất dữ liệu kinh điển khi mới dùng MongoDB.",
+        "en": "`replaceOne` replaces the entire document content (except `_id`, which is immutable) with the new document, so the `name` field disappears. To change only the email, use `updateOne({ _id: 1 }, { $set: { email: 'new@x.com' } })`. Conversely, passing an operator-free document to `updateOne` raises an error in modern drivers/mongosh, precisely to prevent accidental full replacement. This is a classic data-loss mistake for MongoDB newcomers."
+      }
+    },
+    {
+      "id": "mongodb.queries.003",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "queries",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Field `tags` là mảng chuỗi, ví dụ `['office', 'gift']`. Truy vấn nào tìm mọi sản phẩm có tag `gift` (bất kể còn tag nào khác)?",
+        "en": "The `tags` field is an array of strings, e.g. `['office', 'gift']`. Which query finds every product tagged `gift` (regardless of other tags)?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`db.products.find({ tags: ['gift'] })`",
+            "en": "`db.products.find({ tags: ['gift'] })`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`db.products.find({ 'tags.$': 'gift' })`",
+            "en": "`db.products.find({ 'tags.$': 'gift' })`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`db.products.find({ tags: 'gift' })`",
+            "en": "`db.products.find({ tags: 'gift' })`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`db.products.find({ tags: { $all: 'gift', $size: 1 } })`",
+            "en": "`db.products.find({ tags: { $all: 'gift', $size: 1 } })`"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "So khớp bằng một giá trị đơn trên field mảng sẽ khớp nếu bất kỳ phần tử nào bằng giá trị đó, nên `{ tags: 'gift' }` là đủ. `{ tags: ['gift'] }` lại so khớp nguyên mảng: chỉ khớp document có đúng mảng `['gift']` theo thứ tự. `'tags.$'` là cú pháp positional dùng trong projection/update, không dùng để lọc. Thêm `$size: 1` sẽ loại các sản phẩm có nhiều tag. Index trên `tags` sẽ là multikey index.",
+        "en": "Matching a single value against an array field matches if any element equals it, so `{ tags: 'gift' }` is enough. `{ tags: ['gift'] }` instead matches the whole array: only documents whose array is exactly `['gift']`, in order. `'tags.$'` is positional syntax for projections/updates, not for filtering. Adding `$size: 1` would exclude products with several tags. An index on `tags` becomes a multikey index."
+      }
+    },
+    {
+      "id": "mongodb.queries.004",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "queries",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Pipeline dưới đây chạy không lỗi nhưng `total` của mọi khách đều bằng `0`. Lỗi nằm ở đâu?",
+        "en": "The pipeline below runs without errors, but every customer's `total` is `0`. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "db.payments.aggregate([\n  { $match: { status: 'paid' } },\n  {\n    $group: {\n      _id: '$customerId',\n      total: { $sum: 'amount' },\n    },\n  },\n  { $sort: { total: -1 } },\n]);"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`$match` phải đặt sau `$group`, nếu không `$group` chỉ nhận được document đầu tiên",
+            "en": "`$match` must come after `$group`, otherwise `$group` only receives the first document"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`_id: '$customerId'` sai, khoá nhóm phải tên là `customerId` thay vì `_id`",
+            "en": "`_id: '$customerId'` is wrong; the group key must be named `customerId` instead of `_id`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`$sort` không được sắp theo field vừa tạo trong `$group`, nên `total` bị đặt lại về 0",
+            "en": "`$sort` can't sort by a field created in `$group`, so `total` gets reset to 0"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`$sum: 'amount'` cộng chuỗi hằng `'amount'`; phải viết `'$amount'` để tham chiếu field",
+            "en": "`$sum: 'amount'` sums the literal string `'amount'`; it must be `'$amount'` to reference the field"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Trong aggregation, chuỗi bắt đầu bằng `$` là đường dẫn tới field, còn chuỗi không có `$` là giá trị hằng. `$sum` bỏ qua giá trị không phải số, nên cộng chuỗi `'amount'` cho mỗi document ra 0. Sửa thành `{ $sum: '$amount' }`. Đặt `$match` trước `$group` là đúng và còn tốt cho hiệu năng (lọc sớm, dùng được index); `$group` bắt buộc dùng `_id` làm khoá nhóm.",
+        "en": "In aggregation, a string starting with `$` is a field path, while one without `$` is a literal. `$sum` ignores non-numeric values, so summing the string `'amount'` per document yields 0. Fix it as `{ $sum: '$amount' }`. Putting `$match` before `$group` is correct and good for performance (filter early, can use an index); `$group` must use `_id` as its group key."
+      }
+    },
+    {
+      "id": "mongodb.queries.005",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "queries",
+      "level": "junior",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Truy vấn sau trả về những `_id` nào?",
+        "en": "Which `_id`s does the following query return?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "db.orders.insertMany([\n  { _id: 1, items: [ { sku: 'A', qty: 1 }, { sku: 'B', qty: 5 } ] },\n  { _id: 2, items: [ { sku: 'A', qty: 5 } ] },\n  { _id: 3, items: [ { sku: 'B', qty: 1 } ] },\n]);\n\ndb.orders.find(\n  { 'items.sku': 'A', 'items.qty': { $gte: 5 } },\n  { _id: 1 },\n);"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chỉ `2`",
+            "en": "Only `2`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chỉ `1`",
+            "en": "Only `1`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Không document nào, cần `$elemMatch` thì mới chạy được",
+            "en": "None; it only works with `$elemMatch`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`1` và `2`",
+            "en": "`1` and `2`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Khi đặt điều kiện riêng lẻ trên `items.sku` và `items.qty`, mỗi điều kiện có thể được thoả bởi một phần tử khác nhau trong mảng. Document `1` có một item `sku: 'A'` và một item khác `qty: 5`, nên vẫn khớp. Muốn cả hai điều kiện áp lên cùng một phần tử thì dùng `{ items: { $elemMatch: { sku: 'A', qty: { $gte: 5 } } } }`, khi đó chỉ còn `2`. Đây là lỗi logic rất hay gặp khi lọc mảng subdocument.",
+        "en": "With separate conditions on `items.sku` and `items.qty`, each condition can be satisfied by a different array element. Document `1` has one item with `sku: 'A'` and another with `qty: 5`, so it still matches. To apply both conditions to the same element, use `{ items: { $elemMatch: { sku: 'A', qty: { $gte: 5 } } } }`, which returns only `2`. This is a very common logic bug when filtering arrays of subdocuments."
+      }
+    },
+    {
+      "id": "mongodb.queries.006",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "queries",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn chạy `db.users.aggregate([{ $lookup: { from: 'orders', localField: '_id', foreignField: 'userId', as: 'orders' } }])`. Nhận định nào đúng về kết quả?",
+        "en": "You run `db.users.aggregate([{ $lookup: { from: 'orders', localField: '_id', foreignField: 'userId', as: 'orders' } }])`. Which statement about the result is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Mỗi user có field `orders` là mảng; user chưa có đơn vẫn xuất hiện với `orders: []`",
+            "en": "Each user gets an `orders` array field; users with no orders still appear with `orders: []`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Mỗi cặp user–order thành một document riêng, giống `INNER JOIN` trong SQL",
+            "en": "Each user–order pair becomes a separate document, like a SQL `INNER JOIN`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "User không có đơn hàng nào bị loại khỏi kết quả cuối cùng",
+            "en": "Users without any orders are removed from the final result"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`orders` chỉ chứa đơn đầu tiên tìm được, dưới dạng một object chứ không phải mảng các đơn",
+            "en": "`orders` holds only the first matching order, as an object rather than an array of all matching orders"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`$lookup` hoạt động như left outer join: mọi document đầu vào đều được giữ, field `as` luôn là mảng các document khớp (có thể rỗng). Muốn mỗi cặp thành một document thì thêm `$unwind: '$orders'`, khi đó user không có đơn bị loại trừ khi dùng `preserveNullAndEmptyArrays: true`. Để `$lookup` nhanh, `foreignField` (`orders.userId`) nên có index.",
+        "en": "`$lookup` behaves like a left outer join: every input document is kept, and the `as` field is always an array of matching documents (possibly empty). To get one document per pair, add `$unwind: '$orders'`, which drops users without orders unless you use `preserveNullAndEmptyArrays: true`. For a fast `$lookup`, the `foreignField` (`orders.userId`) should be indexed."
+      }
+    },
+    {
+      "id": "mongodb.queries.007",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "queries",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "API danh sách sản phẩm dùng `skip((page - 1) * 20).limit(20)`. Khi người dùng lướt tới trang 5000 thì rất chậm và đôi khi thấy trùng/sót sản phẩm. Giải thích và đề xuất cách làm khác.",
+        "en": "A product listing API uses `skip((page - 1) * 20).limit(20)`. Around page 5000 it becomes very slow, and users sometimes see duplicates or missing items. Explain and propose an alternative."
+      },
+      "keyPoints": [
+        {
+          "vi": "`skip` vẫn phải duyệt qua mọi document bị bỏ qua, nên chi phí tăng tuyến tính theo số trang",
+          "en": "`skip` still walks every skipped document, so cost grows linearly with the page number"
+        },
+        {
+          "vi": "Dữ liệu bị thêm/xoá giữa hai lần gọi làm dịch offset, gây trùng hoặc sót",
+          "en": "Inserts/deletes between calls shift the offset, causing duplicates or gaps"
+        },
+        {
+          "vi": "Dùng range/keyset pagination: lọc `{ _id: { $gt: lastId } }` (hoặc cặp `createdAt` + `_id`) rồi `limit`",
+          "en": "Use range/keyset pagination: filter `{ _id: { $gt: lastId } }` (or a `createdAt` + `_id` pair), then `limit`"
+        },
+        {
+          "vi": "Sort phải ổn định và duy nhất (thêm `_id` làm tie-breaker) và có index khớp với sort",
+          "en": "The sort must be stable and unique (add `_id` as a tie-breaker) and backed by a matching index"
+        },
+        {
+          "vi": "Trả cursor mờ cho client thay vì số trang; nếu bắt buộc nhảy trang thì giới hạn số trang tối đa",
+          "en": "Return an opaque cursor to clients instead of page numbers; if page jumps are required, cap the max page"
+        }
+      ],
+      "explanation": {
+        "vi": "Với `skip`, server vẫn phải đếm qua 100.000 document để bỏ đi trước khi trả 20 cái, nên càng về sau càng chậm. Offset cũng không ổn định khi dữ liệu thay đổi. Keyset pagination dùng giá trị của phần tử cuối trang trước làm điểm bắt đầu, nhờ index nên mỗi trang có chi phí gần như hằng số và không bị dịch. Điểm quan trọng là sort phải có tie-breaker duy nhất, nếu không các document trùng `createdAt` sẽ bị sót. Trade-off là mất khả năng nhảy thẳng tới trang bất kỳ.",
+        "en": "With `skip`, the server still counts past 100,000 documents to discard before returning 20, so later pages get slower. Offsets also shift as data changes. Keyset pagination uses the last item of the previous page as the starting point, so with an index each page costs nearly constant time and doesn't shift. The key detail is a unique tie-breaker in the sort, or documents with equal `createdAt` get skipped. The trade-off is losing direct jumps to arbitrary pages."
+      }
+    },
+    {
+      "id": "mongodb.queries.008",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "queries",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một aggregation pipeline báo cáo chạy hơn 30 giây trên collection 200 triệu document và đôi khi lỗi vượt giới hạn bộ nhớ. Bạn phân tích và tối ưu thế nào?",
+        "en": "A reporting aggregation pipeline takes over 30 seconds on a 200-million-document collection and sometimes fails on memory limits. How do you analyze and optimize it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Chạy `explain('executionStats')` để xem stage nào tốn nhất và giai đoạn đầu có dùng index không",
+          "en": "Run `explain('executionStats')` to see which stage is most expensive and whether the first stages use an index"
+        },
+        {
+          "vi": "Đưa `$match` (và `$sort` có index) lên đầu; chỉ các stage đầu pipeline mới tận dụng được index",
+          "en": "Move `$match` (and an indexed `$sort`) to the front; only the leading stages can use indexes"
+        },
+        {
+          "vi": "Giảm dữ liệu sớm bằng `$project`/`$limit`, tránh `$unwind` mảng lớn và `$lookup` không có index ở `foreignField`",
+          "en": "Shrink data early with `$project`/`$limit`, avoid `$unwind` on big arrays and `$lookup` without an index on `foreignField`"
+        },
+        {
+          "vi": "Mỗi stage bị giới hạn 100MB RAM; `allowDiskUse` (mặc định từ 6.0) tránh lỗi nhưng chậm hơn, không phải lời giải chính",
+          "en": "Each stage is limited to 100MB of RAM; `allowDiskUse` (default since 6.0) avoids errors but is slower, not the real fix"
+        },
+        {
+          "vi": "Với báo cáo lặp lại, tính trước bằng `$merge` vào collection tổng hợp (materialized view) hoặc chạy trên secondary/analytics node",
+          "en": "For recurring reports, precompute with `$merge` into a summary collection (materialized view) or run on a secondary/analytics node"
+        }
+      ],
+      "explanation": {
+        "vi": "Cần đo trước rồi mới sửa: explain cho biết pipeline có bắt đầu bằng IXSCAN hay COLLSCAN và mỗi stage xử lý bao nhiêu document. Nguyên tắc chính là giảm số document và kích thước document càng sớm càng tốt, vì sau stage đầu tiên dữ liệu đã nằm trong bộ nhớ và không dùng index được nữa. Với báo cáo trên lượng dữ liệu lớn, cách bền vững là tổng hợp tăng dần định kỳ bằng `$merge` thay vì quét lại toàn bộ mỗi lần. Câu trả lời senior còn nhắc tới việc tách tải báo cáo khỏi primary để không ảnh hưởng traffic chính.",
+        "en": "Measure before fixing: explain shows whether the pipeline starts with IXSCAN or COLLSCAN and how many documents each stage handles. The core principle is to cut document count and size as early as possible, because after the first stages data is in memory and indexes no longer apply. For reports over large data, the sustainable approach is periodic incremental aggregation with `$merge` instead of rescanning everything each time. A senior answer also mentions moving report load off the primary so it doesn't hurt production traffic."
+      }
+    },
+    {
+      "id": "mongodb.indexes.001",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "indexes",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "`explain('executionStats')` của truy vấn `find({ email: 'a@x.com' })` cho thấy stage `COLLSCAN`, `totalDocsExamined: 1000000`, `nReturned: 1`. Điều này nói lên gì?",
+        "en": "`explain('executionStats')` for `find({ email: 'a@x.com' })` shows a `COLLSCAN` stage, `totalDocsExamined: 1000000`, `nReturned: 1`. What does this tell you?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Truy vấn đã dùng index tối ưu, `COLLSCAN` là tên stage của index mặc định trên `_id`",
+            "en": "The query used an optimal index; `COLLSCAN` is just the stage name of the default `_id` index"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Kết quả bị cache nên MongoDB phải đọc lại toàn bộ collection để làm mới cache",
+            "en": "The result was cached, so MongoDB had to reread the whole collection to refresh the cache"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Không có index phù hợp nên MongoDB quét cả collection; nên tạo index trên `email`",
+            "en": "There's no suitable index, so MongoDB scanned the whole collection; create an index on `email`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Collection bị phân mảnh, cần chạy `compact` để truy vấn nhanh hơn",
+            "en": "The collection is fragmented and needs `compact` to speed up queries"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`COLLSCAN` là quét toàn bộ collection: phải đọc 1 triệu document để trả về 1, tỉ lệ examined/returned cực tệ. Sau `db.users.createIndex({ email: 1 })` (thường kèm `unique: true`), plan sẽ là `IXSCAN` + `FETCH` với `totalKeysExamined` và `totalDocsExamined` xấp xỉ `nReturned`. Đọc explain theo cặp số examined và returned là kỹ năng cơ bản để tối ưu truy vấn MongoDB.",
+        "en": "`COLLSCAN` is a full collection scan: reading 1 million documents to return 1, a terrible examined/returned ratio. After `db.users.createIndex({ email: 1 })` (often with `unique: true`), the plan becomes `IXSCAN` + `FETCH` with `totalKeysExamined` and `totalDocsExamined` close to `nReturned`. Reading explain by comparing examined and returned counts is a basic MongoDB query-tuning skill."
+      }
+    },
+    {
+      "id": "mongodb.indexes.002",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "indexes",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Collection `users` có `createIndex({ email: 1 }, { unique: true })`. Bạn insert hai document cùng `email: 'a@x.com'`. Chuyện gì xảy ra?",
+        "en": "The `users` collection has `createIndex({ email: 1 }, { unique: true })`. You insert two documents with the same `email: 'a@x.com'`. What happens?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Cả hai được lưu, unique index chỉ cảnh báo trong log của server",
+            "en": "Both are stored; the unique index only logs a warning on the server"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Lần insert thứ hai bị từ chối với lỗi `E11000 duplicate key`",
+            "en": "The second insert is rejected with an `E11000 duplicate key` error"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Document thứ hai ghi đè document thứ nhất vì trùng khoá",
+            "en": "The second document overwrites the first because the key matches"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Cả hai được lưu nhưng `find` chỉ trả về một document",
+            "en": "Both are stored, but `find` only ever returns one of them"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Unique index đảm bảo không có hai document cùng giá trị khoá; vi phạm sẽ bị từ chối với lỗi duplicate key (mã 11000), app nên bắt lỗi này để báo 'email đã tồn tại'. Đây là cách đúng để chống race condition thay vì `find` rồi mới `insert`. Lưu ý tạo unique index trên collection đã có dữ liệu trùng sẽ thất bại, và document thiếu field `email` được coi là `null`, nên chỉ một document được phép thiếu (trừ khi dùng partial index).",
+        "en": "A unique index guarantees no two documents share a key value; a violation is rejected with a duplicate key error (code 11000), which the app should catch to report 'email already exists'. This is the right way to avoid race conditions instead of a `find` followed by `insert`. Note that creating a unique index fails if duplicates already exist, and documents missing `email` are indexed as `null`, so only one may lack it (unless you use a partial index)."
+      }
+    },
+    {
+      "id": "mongodb.indexes.003",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "indexes",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn tạo `db.sessions.createIndex({ createdAt: 1 }, { expireAfterSeconds: 3600 })`. Nhận định nào đúng?",
+        "en": "You create `db.sessions.createIndex({ createdAt: 1 }, { expireAfterSeconds: 3600 })`. Which statement is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Document bị xoá chính xác tới từng giây sau đúng 1 giờ, kể cả khi `createdAt` là chuỗi",
+            "en": "Documents are deleted exactly to the second after 1 hour, even when `createdAt` is a string"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Document bị xoá khoảng 1 giờ sau `createdAt` (kiểu Date) bởi tiến trình nền, có thể trễ",
+            "en": "Documents are deleted about 1 hour after `createdAt` (a Date) by a background task, possibly late"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Cả collection `sessions` bị xoá sau 1 giờ kể từ lúc tạo index",
+            "en": "The entire `sessions` collection is dropped 1 hour after the index is created"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Index chỉ ẩn document khỏi kết quả `find` sau 1 giờ, dữ liệu vẫn nằm trên đĩa cho tới khi bạn tự xoá",
+            "en": "The index only hides documents from `find` after 1 hour; the data stays on disk until you delete it"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "TTL index là index một field kiểu Date (hoặc mảng Date); một tiến trình nền chạy khoảng mỗi 60 giây để xoá document đã hết hạn, nên document có thể tồn tại thêm một lúc sau thời điểm hết hạn, tuỳ tải. Field không phải Date (ví dụ chuỗi) thì document không bao giờ bị xoá. Muốn hết hạn tại thời điểm cụ thể, lưu `expireAt` và đặt `expireAfterSeconds: 0`. App không nên dựa vào TTL cho logic cần chính xác tới giây.",
+        "en": "A TTL index is a single-field index on a Date (or array of Dates); a background task runs about every 60 seconds to delete expired documents, so they may linger a while past expiry depending on load. If the field isn't a Date (e.g. a string), the document never expires. To expire at a specific time, store `expireAt` and set `expireAfterSeconds: 0`. Apps shouldn't rely on TTL for logic needing to-the-second precision."
+      }
+    },
+    {
+      "id": "mongodb.indexes.004",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "indexes",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Truy vấn nóng: `find({ status: 'shipped', createdAt: { $gte: d } }).sort({ total: -1 })`. Theo quy tắc ESR, compound index nào tốt nhất?",
+        "en": "A hot query: `find({ status: 'shipped', createdAt: { $gte: d } }).sort({ total: -1 })`. Following the ESR rule, which compound index is best?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`{ createdAt: 1, status: 1, total: -1 }`",
+            "en": "`{ createdAt: 1, status: 1, total: -1 }`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`{ status: 1, createdAt: 1, total: -1 }`",
+            "en": "`{ status: 1, createdAt: 1, total: -1 }`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Ba index đơn `{ status: 1 }`, `{ createdAt: 1 }`, `{ total: -1 }` để MongoDB tự kết hợp",
+            "en": "Three single indexes `{ status: 1 }`, `{ createdAt: 1 }`, `{ total: -1 }` for MongoDB to combine"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`{ status: 1, total: -1, createdAt: 1 }`",
+            "en": "`{ status: 1, total: -1, createdAt: 1 }`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "ESR: field so khớp bằng (Equality) trước, rồi field Sort, cuối cùng field Range. Với `status` cố định, các entry trong index đã được sắp theo `total`, nên MongoDB trả kết quả đúng thứ tự mà không cần stage `SORT` trong bộ nhớ, rồi lọc `createdAt` trên các key. Đặt range trước sort (`status, createdAt, total`) khiến kết quả không còn theo thứ tự `total` và phải sort trong bộ nhớ (có giới hạn 100MB). Đặt range lên đầu thì `status` không còn thu hẹp được phạm vi quét. Ba index đơn hiếm khi được kết hợp hiệu quả.",
+        "en": "ESR: Equality fields first, then Sort fields, then Range fields. With `status` fixed, index entries are already ordered by `total`, so MongoDB returns results in order without an in-memory `SORT` stage, filtering `createdAt` on the keys. Putting range before sort (`status, createdAt, total`) loses the `total` order and forces an in-memory sort (limited to 100MB). Putting the range first means `status` can no longer narrow the scan. Three single-field indexes are rarely combined efficiently."
+      }
+    },
+    {
+      "id": "mongodb.indexes.005",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "indexes",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Collection `tickets` có index `{ customerId: 1, status: 1 }`. Truy vấn dưới đây vẫn chạy `COLLSCAN`. Vì sao?",
+        "en": "The `tickets` collection has an index `{ customerId: 1, status: 1 }`. The query below still runs a `COLLSCAN`. Why?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "db.tickets.createIndex({ customerId: 1, status: 1 });\n\ndb.tickets\n  .find({ status: 'open' })\n  .explain('executionStats');\n// winningPlan.stage: 'COLLSCAN'"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Truy vấn không có field tiền tố `customerId`, nên index không dùng được để lọc theo `status`",
+            "en": "The query lacks the prefix field `customerId`, so the index can't be used to filter by `status`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Phải viết `find({ status: { $eq: 'open' } })` thì planner mới nhận ra index",
+            "en": "You must write `find({ status: { $eq: 'open' } })` for the planner to recognize the index"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Compound index chỉ được dùng khi truy vấn có `sort` theo đúng thứ tự các field",
+            "en": "Compound indexes are only used when the query sorts in the exact field order"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`'open'` là chuỗi nên không index được, chỉ field kiểu số mới được đưa vào index",
+            "en": "`'open'` is a string, so it can't be indexed; only numeric fields go into indexes"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Compound index được sắp theo `customerId` trước rồi mới tới `status`, giống danh bạ sắp theo họ rồi tên: bạn không thể tra theo tên mà bỏ qua họ. MongoDB chỉ dùng được index cho các truy vấn trên một tiền tố (`customerId`, hoặc `customerId` + `status`). Nếu truy vấn theo `status` là truy vấn nóng, hãy tạo index bắt đầu bằng `status`, hoặc đổi thứ tự index nếu mọi truy vấn khác vẫn phù hợp. `{ status: 'open' }` và `{ $eq: 'open' }` là tương đương.",
+        "en": "A compound index is ordered by `customerId` first and then `status`, like a phone book sorted by last name then first name: you can't look up by first name while skipping the last name. MongoDB can only use the index for queries on a prefix (`customerId`, or `customerId` + `status`). If querying by `status` is a hot path, create an index starting with `status`, or reorder this one if the other queries still fit. `{ status: 'open' }` and `{ $eq: 'open' }` are equivalent."
+      }
+    },
+    {
+      "id": "mongodb.indexes.006",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "indexes",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn đọc kết quả `explain('executionStats')` như thế nào để biết một truy vấn có cần tối ưu không?",
+        "en": "How do you read `explain('executionStats')` output to decide whether a query needs optimizing?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Xem `winningPlan`: `IXSCAN` là dùng index, `COLLSCAN` là quét toàn bộ, `SORT` là sort trong bộ nhớ",
+          "en": "Look at `winningPlan`: `IXSCAN` means an index, `COLLSCAN` a full scan, `SORT` an in-memory sort"
+        },
+        {
+          "vi": "So `totalKeysExamined` và `totalDocsExamined` với `nReturned`; lý tưởng là gần bằng nhau",
+          "en": "Compare `totalKeysExamined` and `totalDocsExamined` against `nReturned`; ideally they're close"
+        },
+        {
+          "vi": "`executionTimeMillis` cho thời gian thực thi, nhưng phải đo trên dữ liệu thật quy mô thật",
+          "en": "`executionTimeMillis` gives the run time, but it must be measured on realistic data volumes"
+        },
+        {
+          "vi": "`totalDocsExamined: 0` với `PROJECTION_COVERED` nghĩa là covered query, chỉ đọc index",
+          "en": "`totalDocsExamined: 0` with `PROJECTION_COVERED` means a covered query that reads only the index"
+        }
+      ],
+      "explanation": {
+        "vi": "Explain có ba chế độ: `queryPlanner` (chỉ kế hoạch), `executionStats` (chạy thật và đếm), `allPlansExecution` (so sánh các plan ứng viên). Tín hiệu cần tối ưu là COLLSCAN trên collection lớn, stage SORT không có index hỗ trợ, hoặc số key/document examined lớn hơn nhiều so với nReturned. Ngoài explain, profiler và log slow query giúp tìm truy vấn chậm trong production. Ứng viên tốt đọc theo tỉ lệ chứ không chỉ nhìn thời gian chạy.",
+        "en": "Explain has three modes: `queryPlanner` (plan only), `executionStats` (runs and counts), `allPlansExecution` (compares candidate plans). Signs a query needs work are a COLLSCAN on a large collection, a SORT stage with no supporting index, or keys/docs examined far exceeding nReturned. Beyond explain, the profiler and slow query log help find slow queries in production. A good candidate reads the ratios, not just the run time."
+      }
+    },
+    {
+      "id": "mongodb.indexes.007",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "indexes",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Team có thói quen 'chậm thì thêm index'. Collection `orders` giờ có 18 index và ghi bắt đầu chậm. Bạn đánh giá và xây dựng chiến lược index thế nào?",
+        "en": "The team's habit is 'slow? add an index'. The `orders` collection now has 18 indexes and writes are getting slow. How do you evaluate and build an indexing strategy?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Mỗi index làm chậm mọi insert/update/delete liên quan và chiếm RAM; working set phải vừa bộ nhớ",
+          "en": "Every index slows related inserts/updates/deletes and uses RAM; the working set must fit in memory"
+        },
+        {
+          "vi": "Dùng `$indexStats` để tìm index không được dùng, ẩn thử (`hideIndex`) trước khi xoá",
+          "en": "Use `$indexStats` to find unused indexes, and hide them (`hideIndex`) before dropping"
+        },
+        {
+          "vi": "Gộp index thừa: index `{ a: 1 }` là thừa nếu đã có `{ a: 1, b: 1 }`; thiết kế compound theo ESR cho truy vấn nóng",
+          "en": "Consolidate redundant ones: `{ a: 1 }` is redundant given `{ a: 1, b: 1 }`; design compound indexes by ESR for hot queries"
+        },
+        {
+          "vi": "Dùng partial/sparse index cho tập con dữ liệu, covered query khi phù hợp",
+          "en": "Use partial/sparse indexes for data subsets, and covered queries where they fit"
+        },
+        {
+          "vi": "Tạo index trên production cần kiểm tra tải; kiểm tra truy vấn chậm bằng profiler định kỳ",
+          "en": "Build indexes in production with load in mind; review slow queries with the profiler regularly"
+        }
+      ],
+      "explanation": {
+        "vi": "Index là trade-off giữa đọc và ghi: mỗi lần ghi phải cập nhật mọi index liên quan, và index cạnh tranh RAM với dữ liệu. Chiến lược tốt bắt đầu từ danh sách truy vấn nóng, thiết kế ít compound index phục vụ được nhiều truy vấn (nhờ prefix và ESR), rồi đo thực tế bằng `$indexStats` và profiler. `hideIndex` cho phép thử bỏ một index mà không mất công build lại nếu sai. Ứng viên middle nên định lượng được ảnh hưởng chứ không chỉ nói 'index làm ghi chậm'.",
+        "en": "Indexes trade reads for writes: every write must update all related indexes, and indexes compete with data for RAM. A good strategy starts from the list of hot queries, designs a few compound indexes that serve many queries (via prefixes and ESR), then measures with `$indexStats` and the profiler. `hideIndex` lets you trial removing an index without rebuilding it if you're wrong. A middle-level candidate should quantify the impact, not just say 'indexes slow writes'."
+      }
+    },
+    {
+      "id": "mongodb.operations.001",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "operations",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Replica set 3 node đang chạy bình thường thì node primary bị tắt đột ngột. Chuyện gì xảy ra?",
+        "en": "A healthy 3-node replica set suddenly loses its primary node. What happens?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Cluster ngừng hoạt động cho tới khi admin bật lại đúng node primary cũ",
+            "en": "The cluster stops until an admin brings the original primary back up"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Mọi secondary đều trở thành primary để chia tải ghi",
+            "en": "All secondaries become primaries to share the write load"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Hai node còn lại tự bầu primary mới trong vài giây; trong lúc đó ghi tạm thời thất bại",
+            "en": "The two remaining nodes elect a new primary within seconds; writes fail briefly in the meantime"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Dữ liệu trên secondary bị xoá để đồng bộ lại từ đầu khi primary quay về",
+            "en": "Secondary data is wiped and resynced from scratch once the primary returns"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Các thành viên replica set gửi heartbeat cho nhau; khi không liên lạc được primary quá `electionTimeoutMillis` (mặc định 10 giây), một secondary đủ điều kiện sẽ tự ứng cử và cần đa số phiếu (2/3) để thành primary. Vì vậy replica set nên có số node lẻ. Trong khoảng bầu cử, ghi bị lỗi; driver hiện đại có retryable writes để tự thử lại một lần. Khi node cũ quay lại, nó trở thành secondary và bắt kịp dữ liệu.",
+        "en": "Replica set members exchange heartbeats; when the primary is unreachable longer than `electionTimeoutMillis` (10 seconds by default), an eligible secondary calls an election and needs a majority (2 of 3) to become primary. That's why replica sets should have an odd number of voters. During the election writes fail; modern drivers use retryable writes to retry once automatically. When the old node returns, it rejoins as a secondary and catches up."
+      }
+    },
+    {
+      "id": "mongodb.operations.002",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "operations",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Ghi với `writeConcern: { w: 'majority' }` trên replica set 3 node nghĩa là gì?",
+        "en": "What does writing with `writeConcern: { w: 'majority' }` on a 3-node replica set mean?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Lệnh ghi được gửi song song tới cả 3 node và chỉ thành công khi cả ba đều ghi xong",
+            "en": "The write is sent to all 3 nodes in parallel and succeeds only when all three finish"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Server chỉ xác nhận khi đa số node (ít nhất 2) đã ghi, nên dữ liệu không bị rollback khi failover",
+            "en": "The server acknowledges only once a majority (at least 2) have the write, so it won't roll back on failover"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Ghi vào node có nhiều dữ liệu nhất trong replica set thay vì primary",
+            "en": "The write goes to the node holding the most data instead of the primary"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Driver tự retry tối đa 3 lần nếu ghi thất bại",
+            "en": "The driver automatically retries up to 3 times if the write fails"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Write concern quy định mức xác nhận: `w: 1` chỉ chờ primary, `w: 'majority'` chờ đa số thành viên có quyền bầu (mặc định kèm journal) đã nhận bản ghi. Ghi đã được đa số xác nhận sẽ tồn tại qua failover, còn ghi chỉ ở primary có thể bị rollback nếu primary chết trước khi replicate. Từ MongoDB 5.0, `majority` là write concern mặc định cho đa số cấu hình. Đổi lại, latency cao hơn một chút.",
+        "en": "Write concern sets the acknowledgment level: `w: 1` waits only for the primary, `w: 'majority'` waits until a majority of voting members (journaled by default) have the write. A majority-acknowledged write survives failover, while a primary-only write may be rolled back if the primary dies before replicating. Since MongoDB 5.0, `majority` is the default write concern for most deployments. The cost is slightly higher latency."
+      }
+    },
+    {
+      "id": "mongodb.operations.003",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "operations",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Để giảm tải primary, một bạn đặt `readPreference: 'secondary'` cho toàn bộ app. Ngay sau khi user cập nhật hồ sơ, trang hồ sơ đôi khi vẫn hiện dữ liệu cũ. Vì sao?",
+        "en": "To offload the primary, a teammate sets `readPreference: 'secondary'` for the whole app. Right after a user updates their profile, the profile page sometimes still shows old data. Why?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Secondary replicate bất đồng bộ nên có độ trễ; đọc ở đó có thể chưa thấy bản ghi vừa ghi lên primary",
+            "en": "Secondaries replicate asynchronously with lag, so reads there may miss a write just made on the primary"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`readPreference: 'secondary'` bật cache phía driver, cần gọi `flush` sau mỗi lần ghi",
+            "en": "`readPreference: 'secondary'` enables driver-side caching, so you must call `flush` after every write"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Lệnh ghi cũng được gửi sang secondary nhưng bị từ chối âm thầm",
+            "en": "Writes are also sent to secondaries but silently rejected"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đây là lỗi index, cần rebuild index trên secondary",
+            "en": "It's an index bug; rebuild the indexes on the secondaries"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Ghi luôn đi vào primary, secondary áp dụng oplog sau đó với độ trễ (replication lag) từ vài ms tới nhiều giây khi tải cao. Vì vậy đọc từ secondary là eventual consistency, phá vỡ 'đọc lại thứ mình vừa ghi'. Giải pháp: đọc dữ liệu cần mới nhất từ primary, chỉ đẩy truy vấn chịu được trễ (báo cáo) sang secondary, hoặc dùng causally consistent session. Scale đọc bằng secondary thường không phải bước tối ưu đầu tiên.",
+        "en": "Writes always go to the primary, and secondaries apply the oplog afterwards with replication lag from milliseconds to many seconds under load. Reading from secondaries is therefore eventually consistent and breaks read-your-own-writes. Fixes: read fresh-critical data from the primary, send only lag-tolerant queries (reports) to secondaries, or use causally consistent sessions. Scaling reads via secondaries is rarely the first optimization to reach for."
+      }
+    },
+    {
+      "id": "mongodb.operations.004",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "operations",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Code chuyển tiền dùng multi-document transaction chạy tốt trên staging nhưng trên máy dev (một `mongod` standalone) lại báo lỗi `Transaction numbers are only allowed on a replica set member or mongos`. Vì sao?",
+        "en": "Money-transfer code using a multi-document transaction works on staging, but on a dev machine (a standalone `mongod`) it fails with `Transaction numbers are only allowed on a replica set member or mongos`. Why?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Phải bật `transactions: true` trong connection string thì driver mới gửi transaction",
+            "en": "You must set `transactions: true` in the connection string so the driver will send any transactions"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Bản MongoDB trên máy dev quá mới nên đã bỏ hỗ trợ multi-document transaction",
+            "en": "The dev MongoDB version is too new and has dropped multi-document transactions"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Transaction cần replica set hoặc sharded cluster; chạy dev bằng replica set một node là đủ",
+            "en": "Transactions need a replica set or sharded cluster; a single-node replica set is enough for dev"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Transaction chỉ hoạt động khi các collection nằm trong database `admin`",
+            "en": "Transactions only work when the collections live in the `admin` database"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Multi-document transaction dựa vào oplog và cơ chế session của replica set, nên standalone không hỗ trợ. Cách đơn giản cho môi trường dev/test là chạy `mongod --replSet rs0` rồi `rs.initiate()` (nhiều image Docker có sẵn tuỳ chọn này). Transaction hỗ trợ từ 4.0 trên replica set và 4.2 trên sharded cluster. Thao tác trên một document thì luôn atomic, không cần transaction.",
+        "en": "Multi-document transactions rely on the oplog and replica set session machinery, so a standalone doesn't support them. The easy dev/test setup is `mongod --replSet rs0` followed by `rs.initiate()` (many Docker images offer this). Transactions are supported since 4.0 on replica sets and 4.2 on sharded clusters. Operations on a single document are always atomic and need no transaction."
+      }
+    },
+    {
+      "id": "mongodb.operations.005",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "operations",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Khi có lỗi giữa chừng, transaction bị abort nhưng tài khoản nhận vẫn được cộng tiền. Lỗi nằm ở đâu?",
+        "en": "When something fails midway, the transaction aborts, yet the receiving account still gets credited. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "async function transfer(client, from, to, amount) {\n  const accounts = client.db('bank').collection('accounts');\n  const session = client.startSession();\n  try {\n    await session.withTransaction(async () => {\n      await accounts.updateOne(\n        { _id: from, balance: { $gte: amount } },\n        { $inc: { balance: -amount } },\n        { session },\n      );\n      await accounts.updateOne(\n        { _id: to },\n        { $inc: { balance: amount } },\n      );\n      await auditLog(session, from, to, amount); // may throw\n    });\n  } finally {\n    await session.endSession();\n  }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`withTransaction` không tự commit, phải gọi `session.commitTransaction()` ở cuối callback",
+            "en": "`withTransaction` doesn't commit on its own; you must call `session.commitTransaction()` at the end of the callback"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`$inc` không được hỗ trợ bên trong transaction, phải đọc số dư rồi `$set` giá trị mới",
+            "en": "`$inc` isn't supported in transactions; read the balance and `$set` the new value instead"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`session.endSession()` trong `finally` huỷ luôn mọi thay đổi đã commit",
+            "en": "`session.endSession()` in `finally` undoes every committed change"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Lệnh `updateOne` thứ hai thiếu `{ session }` nên chạy ngoài transaction",
+            "en": "The second `updateOne` lacks `{ session }`, so it runs outside the transaction"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Trong driver Node.js, một thao tác chỉ thuộc transaction khi được truyền `session` trong options. Lệnh cộng tiền không có `{ session }` nên được thực thi ngay như một lệnh độc lập và không bị rollback khi transaction abort. `withTransaction` tự start, commit và retry khi gặp lỗi tạm thời (`TransientTransactionError`), nên không cần tự commit. `$inc` hoạt động bình thường trong transaction, và `endSession` không ảnh hưởng tới dữ liệu đã commit.",
+        "en": "In the Node.js driver, an operation belongs to a transaction only when `session` is passed in its options. The credit operation has no `{ session }`, so it executes immediately as a standalone write and isn't rolled back when the transaction aborts. `withTransaction` starts, commits and retries on transient errors (`TransientTransactionError`) by itself, so no manual commit is needed. `$inc` works fine in transactions, and `endSession` doesn't touch committed data."
+      }
+    },
+    {
+      "id": "mongodb.operations.006",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "operations",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Replica set và sharding giải quyết bài toán gì khác nhau? Khi nào một hệ thống cần sharding?",
+        "en": "What different problems do replica sets and sharding solve? When does a system need sharding?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Replica set nhân bản cùng một dữ liệu sang nhiều node để có high availability và chống mất dữ liệu",
+          "en": "A replica set copies the same data to several nodes for high availability and durability"
+        },
+        {
+          "vi": "Replica set không tăng khả năng ghi: mọi lệnh ghi vẫn đi vào một primary",
+          "en": "A replica set doesn't scale writes: every write still goes to one primary"
+        },
+        {
+          "vi": "Sharding chia dữ liệu theo shard key ra nhiều shard (mỗi shard là một replica set), truy cập qua `mongos`",
+          "en": "Sharding splits data by shard key across shards (each a replica set), accessed through `mongos`"
+        },
+        {
+          "vi": "Cần sharding khi dữ liệu/working set hoặc lưu lượng ghi vượt khả năng một máy, sau khi đã tối ưu index và scale dọc",
+          "en": "You need sharding when data/working set or write throughput exceeds one machine, after optimizing indexes and scaling up"
+        }
+      ],
+      "explanation": {
+        "vi": "Replica set là nền tảng bắt buộc cho production: failover tự động, đọc từ secondary cho báo cáo, backup không ảnh hưởng primary. Sharding là scale ngang: mỗi shard giữ một phần dữ liệu, `mongos` định tuyến truy vấn theo shard key. Sharding thêm độ phức tạp đáng kể (config server, chọn shard key, truy vấn scatter-gather), nên chỉ nên áp dụng khi thật sự cần. Câu trả lời tốt phân biệt được HA với khả năng mở rộng.",
+        "en": "A replica set is the mandatory production baseline: automatic failover, secondary reads for reports, backups that don't hit the primary. Sharding is horizontal scaling: each shard holds part of the data, and `mongos` routes queries by shard key. Sharding adds significant complexity (config servers, shard key choice, scatter-gather queries), so apply it only when truly needed. A good answer separates high availability from scalability."
+      }
+    },
+    {
+      "id": "mongodb.operations.007",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "operations",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn cần shard collection `events` (tỉ lượt ghi/ngày, mỗi event có `tenantId`, `userId`, `createdAt`). Bạn chọn shard key thế nào và tránh những sai lầm gì?",
+        "en": "You need to shard an `events` collection (billions of writes per day, each event has `tenantId`, `userId`, `createdAt`). How do you pick the shard key, and which mistakes do you avoid?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Shard key cần cardinality cao, tần suất phân bố đều và không tăng đơn điệu",
+          "en": "A shard key needs high cardinality, evenly distributed frequency, and must not increase monotonically"
+        },
+        {
+          "vi": "Tránh shard key chỉ là `createdAt` hay `ObjectId`: mọi ghi mới dồn vào một shard (hot shard)",
+          "en": "Avoid a shard key of just `createdAt` or `ObjectId`: every new write lands on one shard (a hot shard)"
+        },
+        {
+          "vi": "Ưu tiên key khớp truy vấn chính để truy vấn được định tuyến tới một shard, ví dụ `{ tenantId: 1, userId: 1 }`",
+          "en": "Prefer a key matching the main queries so they route to one shard, e.g. `{ tenantId: 1, userId: 1 }`"
+        },
+        {
+          "vi": "Hashed shard key phân tán ghi đều nhưng truy vấn range phải scatter-gather mọi shard",
+          "en": "A hashed shard key spreads writes evenly, but range queries must scatter-gather across all shards"
+        },
+        {
+          "vi": "Tenant quá lớn có thể thành jumbo chunk; từ 5.0 có `reshardCollection` nhưng tốn kém, nên chọn đúng từ đầu",
+          "en": "A huge tenant can create jumbo chunks; `reshardCollection` exists since 5.0 but is costly, so choose well up front"
+        }
+      ],
+      "explanation": {
+        "vi": "Shard key quyết định cả phân bố ghi lẫn hiệu năng đọc. Key tăng đơn điệu khiến mọi insert rơi vào chunk cuối nằm trên một shard, mất ý nghĩa sharding. Key cardinality thấp (như chỉ `tenantId`) tạo chunk khổng lồ không chia được. Lựa chọn tốt thường là compound key bắt đầu bằng field có trong hầu hết truy vấn, kèm field phân tán cao, hoặc hashed key khi ưu tiên ghi đều. Ứng viên middle nên nói được trade-off giữa targeted query và phân bố ghi, và cách kiểm chứng bằng `sh.status()`/balancer.",
+        "en": "The shard key drives both write distribution and read performance. A monotonically increasing key sends every insert to the last chunk on one shard, defeating sharding. A low-cardinality key (like `tenantId` alone) creates huge chunks that can't be split. A good choice is often a compound key starting with a field present in most queries plus a highly distributed field, or a hashed key when even writes matter most. A middle-level candidate should explain the targeted-query vs write-distribution trade-off and verify with `sh.status()`/the balancer."
+      }
+    }
+  ]
+}
