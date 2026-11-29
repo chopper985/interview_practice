@@ -39,7 +39,12 @@ class ResultReviewSection extends StatelessWidget {
       final item = items[i];
       final question = bundle.questions[item.questionId];
       if (question == null) continue;
-      switch (item.status) {
+      // Self-explain questions keep their key-point card even when the
+      // learner graded themselves.
+      final status = question.type.isAutoGraded
+          ? item.status
+          : AnswerStatus.selfCheck;
+      switch (status) {
         case AnswerStatus.incorrect || AnswerStatus.skipped:
           mistakes.add(
             ResultMistakeCard(

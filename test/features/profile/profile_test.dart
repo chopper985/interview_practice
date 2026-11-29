@@ -18,6 +18,12 @@ import 'package:interview_practice/features/profile/domain/entities/learner_prof
 import 'package:interview_practice/features/profile/domain/usecase/profile_usecases.dart';
 import 'package:interview_practice/features/profile/presentation/cubit/profile_cubit.dart';
 import 'package:interview_practice/features/profile/presentation/screens/profile_screen.dart';
+import 'package:interview_practice/features/reminder/domain/entities/reminder_message.dart';
+import 'package:interview_practice/features/reminder/domain/entities/reminder_settings.dart';
+import 'package:interview_practice/features/reminder/domain/repositories/notification_scheduler.dart';
+import 'package:interview_practice/features/reminder/domain/repositories/reminder_repository.dart';
+import 'package:interview_practice/features/reminder/domain/usecase/reminder_usecases.dart';
+import 'package:interview_practice/features/reminder/presentation/cubit/reminder_cubit.dart';
 import '../../helpers/fake_purchase_repository.dart';
 import '../../helpers/open_practice_gate.dart';
 import '../../helpers/test_graph.dart';
@@ -131,6 +137,15 @@ void main() {
                 BlocProvider.value(value: cubit),
                 BlocProvider(create: (_) => newAuthCubit()),
                 BlocProvider(
+                  create: (_) {
+                    final reminders = _MemoryReminderRepository();
+                    return ReminderCubit(
+                      GetReminderSettings(reminders),
+                      SaveReminderSettings(reminders, _NoopScheduler()),
+                    )..load();
+                  },
+                ),
+                BlocProvider(
                   create: (_) => QuotaCubit(
                     PracticeAccess(
                       FakePurchaseRepository(),
@@ -166,4 +181,25 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.runAsync(cubit.close);
   });
+}
+
+class _MemoryReminderRepository implements ReminderRepository {
+  ReminderSettings _settings = const ReminderSettings();
+
+  @override
+  ReminderSettings get settings => _settings;
+
+  @override
+  Stream<void> get changes => const Stream.empty();
+
+  @override
+  Future<void> save(ReminderSettings settings) async => _settings = settings;
+}
+
+class _NoopScheduler implements NotificationScheduler {
+  @override
+  Future<bool> requestPermission() async => true;
+
+  @override
+  Future<void> replaceAll(List<ReminderMessage> messages) async {}
 }

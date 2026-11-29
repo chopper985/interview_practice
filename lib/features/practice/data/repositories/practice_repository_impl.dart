@@ -218,6 +218,12 @@ class PracticeRepositoryImpl implements PracticeRepository {
             if (catalog.questionById(item.questionId) case final question?)
               item.questionId: question,
         },
+        tracks: {
+          for (final item in result.items)
+            if (catalog.questionById(item.questionId) case final question?)
+              if (catalog.trackById(question.trackId) case final owner?)
+                owner.id: owner,
+        },
       ),
     );
   }

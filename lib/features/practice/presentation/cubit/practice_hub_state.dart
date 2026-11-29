@@ -26,8 +26,15 @@ final class PracticeHubLoaded extends PracticeHubState {
   /// Header data (role label, streak).
   final LearnerSummary learner;
 
-  const PracticeHubLoaded({required this.hub, required this.learner});
+  /// Spaced-repetition reviews due today.
+  final ReviewQueue review;
+
+  const PracticeHubLoaded({
+    required this.hub,
+    required this.learner,
+    this.review = const ReviewQueue(),
+  });
 
   @override
-  List<Object?> get props => [hub, learner];
+  List<Object?> get props => [hub, learner, review];
 }

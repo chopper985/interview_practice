@@ -17,6 +17,7 @@ import 'package:interview_practice/features/practice/presentation/widgets/result
 import 'package:interview_practice/features/practice/presentation/widgets/result_header.dart';
 import 'package:interview_practice/features/practice/presentation/widgets/result_overview_card.dart';
 import 'package:interview_practice/features/practice/presentation/widgets/result_review_section.dart';
+import 'package:interview_practice/features/practice/presentation/widgets/result_topic_breakdown.dart';
 
 /// "Kết quả bài luyện - Chi tiết câu sai".
 class ResultScreen extends StatelessWidget {
@@ -97,6 +98,8 @@ class _Body extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(16.dsp, 16.dsp, 16.dsp, 32.dsp),
       children: [
         ResultOverviewCard(bundle: bundle),
+        SizedBox(height: 16.dsp),
+        ResultTopicBreakdown(bundle: bundle),
         SizedBox(height: 24.dsp),
         ResultActions(
           mistakeCount: mistakes.length,

@@ -67,6 +67,17 @@ class ContentCatalog extends Equatable {
   List<QuizSet> setsOfTrack(String trackId) =>
       sets.where((set) => set.trackId == trackId && !set.isGenerated).toList();
 
+  /// Every question of a track, used by reviews and mock interviews with a
+  /// chosen subset (`onlyQuestionIds`). Free: callers pick the questions the
+  /// learner's plan allows.
+  static String trackPoolSetId(String trackId) => '$trackId.pool';
+
+  /// Timed pool of a track for mock interviews (questions picked per run).
+  static String trackMockSetId(String trackId) => '$trackId.mock_interview';
+
+  static const int mockInterviewQuestions = 15;
+  static const int mockInterviewMinutes = 25;
+
   static String topicSetId(
     String trackId,
     String topicId,
@@ -84,6 +95,43 @@ class ContentCatalog extends Equatable {
   ContentCatalog withTopicSets() {
     final generated = <QuizSet>[..._positionSets()];
     for (final track in tracks) {
+      final pool = [
+        for (final question in questions)
+          if (question.trackId == track.id) question.id,
+      ];
+      if (pool.isNotEmpty) {
+        generated.add(
+          QuizSet(
+            id: trackPoolSetId(track.id),
+            trackId: track.id,
+            title: LocalizedText({
+              for (final MapEntry(key: language, value: name)
+                  in track.name.values.entries)
+                language: language == LocalizedText.defaultLanguage
+                    ? 'Luyện tổng hợp: $name'
+                    : 'Mixed practice: $name',
+            }),
+            questionIds: pool,
+            isGenerated: true,
+          ),
+        );
+        generated.add(
+          QuizSet(
+            id: trackMockSetId(track.id),
+            trackId: track.id,
+            title: LocalizedText({
+              for (final MapEntry(key: language, value: name)
+                  in track.name.values.entries)
+                language: language == LocalizedText.defaultLanguage
+                    ? 'Phỏng vấn thử: $name'
+                    : 'Mock interview: $name',
+            }),
+            questionIds: pool,
+            durationMinutes: mockInterviewMinutes,
+            isGenerated: true,
+          ),
+        );
+      }
       for (final topic in track.topics) {
         final topicQuestions = [
           for (final question in questions)

@@ -21,6 +21,7 @@ import 'package:interview_practice/features/practice/presentation/widgets/practi
 import 'package:interview_practice/features/practice/presentation/widgets/practice_note_box.dart';
 import 'package:interview_practice/features/practice/presentation/widgets/practice_option_tile.dart';
 import 'package:interview_practice/features/practice/presentation/widgets/practice_step_tracker.dart';
+import 'package:interview_practice/features/practice/presentation/widgets/self_rating_panel.dart';
 import 'package:interview_practice/features/premium/presentation/cubit/quota_cubit.dart';
 
 /// "Làm bài - Câu hỏi phỏng vấn": one question at a time.
@@ -199,13 +200,22 @@ class _InProgress extends StatelessWidget {
                       onTap: () => cubit.selectOption(option.id),
                     ),
                   ]
-                else
+                else ...[
                   PracticeNoteBox(
                     icon: Icons.record_voice_over_outlined,
                     iconColor: AppPalette.purple,
                     background: AppPalette.purpleContainer,
                     text: Strings.practiceSelfExplainHint.i18n,
                   ),
+                  SizedBox(height: 12.dsp),
+                  SelfRatingPanel(
+                    keyPoints: [
+                      for (final point in question.keyPoints) point.text,
+                    ],
+                    rating: selectedId,
+                    onRate: cubit.selectOption,
+                  ),
+                ],
                 SizedBox(height: 24.dsp),
                 PracticeNoteBox(
                   icon: Icons.lightbulb_outline,

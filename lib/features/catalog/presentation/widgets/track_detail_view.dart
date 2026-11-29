@@ -15,9 +15,11 @@ import 'package:interview_practice/features/catalog/presentation/widgets/daily_s
 import 'package:interview_practice/features/catalog/presentation/widgets/topic_module_card.dart';
 import 'package:interview_practice/features/catalog/presentation/widgets/track_hero_card.dart';
 import 'package:interview_practice/features/catalog/presentation/widgets/track_quick_actions.dart';
+import 'package:interview_practice/features/content/domain/entities/content_catalog.dart';
 import 'package:interview_practice/features/content/presentation/extensions/localized_text_extension.dart';
 import 'package:interview_practice/features/content/presentation/widgets/content_issue_view.dart';
 import 'package:interview_practice/features/practice/presentation/helpers/practice_launcher.dart';
+import 'package:interview_practice/features/practice/presentation/widgets/mock_interview_card.dart';
 
 /// "Lộ trình Flutter - Chi tiết chủ đề" (Figma 310:866), driven by a
 /// [TrackDetailCubit]. [top] sits above the hero card: the roadmap switcher
@@ -141,6 +143,16 @@ class _TrackDetailBody extends StatelessWidget {
                     context,
                     PracticeTarget(setId: timed.set.id),
                   ),
+                ),
+              ],
+              if (detail.questionIdsByTopic.isNotEmpty) ...[
+                SizedBox(height: 8.dsp),
+                MockInterviewCard(
+                  setId: ContentCatalog.trackMockSetId(detail.track.id),
+                  candidateIds:
+                      detail.questionIdsByTopic.values.expand((ids) => ids),
+                  questionCount: ContentCatalog.mockInterviewQuestions,
+                  durationMinutes: ContentCatalog.mockInterviewMinutes,
                 ),
               ],
               SizedBox(height: 24.dsp),

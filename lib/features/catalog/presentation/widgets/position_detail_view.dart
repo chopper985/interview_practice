@@ -20,6 +20,7 @@ import 'package:interview_practice/features/content/domain/entities/content_cata
 import 'package:interview_practice/features/content/domain/entities/question.dart';
 import 'package:interview_practice/features/content/presentation/extensions/localized_text_extension.dart';
 import 'package:interview_practice/features/content/presentation/extensions/question_level_label.dart';
+import 'package:interview_practice/features/practice/presentation/widgets/mock_interview_card.dart';
 
 /// A position roadmap: overall progress, the mixed mock test and each track.
 class PositionDetailView extends StatelessWidget {
@@ -234,70 +235,12 @@ class _MockCard extends StatelessWidget {
   const _MockCard({required this.detail});
 
   @override
-  Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(8.dsp);
-    final count =
-        detail.mockQuestionIds.length < ContentCatalog.positionMockQuestions
-            ? detail.mockQuestionIds.length
-            : ContentCatalog.positionMockQuestions;
-    return Material(
-      color: AppPalette.primaryStrong,
-      borderRadius: radius,
-      child: InkWell(
-        borderRadius: radius,
-        onTap: () => PracticeRoute(
-          setId: detail.mockSetId,
-          only: PositionDetailCubit.pickMockQuestions(detail.mockQuestionIds)
-              ?.join(','),
-        ).push<void>(context),
-        child: Padding(
-          padding: EdgeInsets.all(16.dsp),
-          child: Row(
-            children: [
-              Icon(
-                Icons.timer_outlined,
-                size: 28.dsp,
-                color: AppPalette.onPrimaryStrong,
-              ),
-              SizedBox(width: 12.dsp),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      Strings.positionMockTitle.i18n
-                          .fill([detail.position.name.text]),
-                      style: AppText.sans(
-                        16,
-                        height: 24,
-                        weight: FontWeight.w700,
-                        color: AppPalette.onPrimaryStrong,
-                      ),
-                    ),
-                    Text(
-                      Strings.positionMockSubtitle.i18n.fill(
-                        [count, ContentCatalog.positionMockMinutes],
-                      ),
-                      style: AppText.sans(
-                        12,
-                        height: 16,
-                        color: AppPalette.onPrimaryStrong,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(
-                Icons.play_circle_fill,
-                size: 32.dsp,
-                color: AppPalette.onPrimaryStrong,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => MockInterviewCard(
+        setId: detail.mockSetId,
+        candidateIds: detail.mockQuestionIds,
+        questionCount: ContentCatalog.positionMockQuestions,
+        durationMinutes: ContentCatalog.positionMockMinutes,
+      );
 }
 
 class _TrackRow extends StatelessWidget {

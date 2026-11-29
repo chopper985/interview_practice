@@ -44,13 +44,17 @@ class ResultBundle extends Equatable {
   final Track track;
   final Map<String, Question> questions;
 
+  /// Tracks of [questions] (a mock test may mix several), to name topics.
+  final Map<String, Track> tracks;
+
   const ResultBundle({
     required this.result,
     required this.set,
     required this.track,
     required this.questions,
+    this.tracks = const {},
   });
 
   @override
-  List<Object?> get props => [result, set, track, questions];
+  List<Object?> get props => [result, set, track, questions, tracks];
 }

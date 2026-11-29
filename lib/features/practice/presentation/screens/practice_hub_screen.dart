@@ -5,10 +5,13 @@ import 'package:material_ui/material_ui.dart';
 // Project imports:
 import 'package:interview_practice/core/app/colors/app_palette.dart';
 import 'package:interview_practice/core/app/languages/data/localization.dart';
+import 'package:interview_practice/core/app/themes/data/app_text.dart';
 import 'package:interview_practice/core/navigator/app_router.dart';
 import 'package:interview_practice/core/utils/sizer/design_size.dart';
 import 'package:interview_practice/features/catalog/presentation/widgets/learner_tab_header.dart';
+import 'package:interview_practice/features/content/domain/entities/content_catalog.dart';
 import 'package:interview_practice/features/content/presentation/widgets/content_issue_view.dart';
+import 'package:interview_practice/features/practice/domain/usecase/get_review_queue.dart';
 import 'package:interview_practice/features/practice/presentation/cubit/practice_hub_cubit.dart';
 import 'package:interview_practice/features/practice/presentation/widgets/hub_sections.dart';
 
@@ -50,8 +53,8 @@ class _Body extends StatelessWidget {
         LearnerTabHeader(
           learner: state.learner,
           title: Strings.hubTitle.i18n,
-          subtitle: hub.mistakeCount > 0
-              ? Strings.hubMistakeCount.i18n.fill([hub.mistakeCount])
+          subtitle: state.review.dueCount > 0
+              ? Strings.reviewDueCount.i18n.fill([state.review.dueCount])
               : Strings.hubSessionCount.i18n.fill([hub.sessionCount]),
         ),
         Expanded(
@@ -60,16 +63,34 @@ class _Body extends StatelessWidget {
             children: [
               HubStats(hub: hub),
               SizedBox(height: 24.dsp),
-              HubSectionTitle(Strings.hubMistakesTitle.i18n),
-              if (hub.mistakes.isEmpty)
-                HubEmpty(Strings.hubMistakesEmpty.i18n)
+              HubSectionTitle(Strings.reviewTitle.i18n),
+              Padding(
+                padding: EdgeInsets.only(bottom: 8.dsp),
+                child: Text(
+                  Strings.reviewHint.i18n,
+                  style: AppText.sans(
+                    12,
+                    height: 16,
+                    color: AppPalette.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              if (state.review.due.isEmpty)
+                HubEmpty(
+                  state.review.upcoming > 0
+                      ? Strings.reviewNothingDue.i18n
+                          .fill([state.review.upcoming])
+                      : Strings.reviewEmpty.i18n,
+                )
               else
-                for (final group in hub.mistakes)
-                  MistakeRow(
+                for (final group in state.review.due)
+                  ReviewRow(
                     group: group,
                     onTap: () => PracticeRoute(
-                      setId: group.set.id,
-                      only: group.questionIds.join(','),
+                      setId: ContentCatalog.trackPoolSetId(group.track.id),
+                      only: group.questionIds
+                          .take(GetReviewQueue.sessionSize)
+                          .join(','),
                     ).push<void>(context),
                   ),
               if (hub.quickPractices.isNotEmpty) ...[

@@ -8,7 +8,8 @@ import 'package:interview_practice/features/practice/domain/entities/session_res
 /// - Auto-graded questions compare the selected option id with the answer.
 /// - Unanswered auto-graded questions are skipped: they count as wrong in the
 ///   score (they stay in the denominator) and are reported separately.
-/// - Self-explain questions are not scored.
+/// - Self-explain questions are not scored, unless the learner rated their
+///   own answer against the key points ([SelfRating]).
 class ScoreSession {
   const ScoreSession();
 
@@ -35,7 +36,11 @@ class ScoreSession {
   QuestionResult _grade(Question question, String? selected) {
     final AnswerStatus status;
     if (!question.type.isAutoGraded) {
-      status = AnswerStatus.selfCheck;
+      status = switch (selected) {
+        SelfRating.pass => AnswerStatus.correct,
+        SelfRating.fail => AnswerStatus.incorrect,
+        _ => AnswerStatus.selfCheck,
+      };
     } else if (selected == null) {
       status = AnswerStatus.skipped;
     } else if (selected == question.answerId) {
@@ -51,4 +56,13 @@ class ScoreSession {
       correctOptionId: question.answerId,
     );
   }
+}
+
+/// Answers stored for a self-explain question once the learner compared
+/// their answer with the key points (mock interviews, self-grading).
+class SelfRating {
+  const SelfRating._();
+
+  static const String pass = 'self:pass';
+  static const String fail = 'self:fail';
 }

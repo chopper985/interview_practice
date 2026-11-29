@@ -25,4 +25,7 @@ class StorageKeys {
 
   // Practice sessions used per day and extra sessions used (plan quota).
   static const String practiceUsageBox = 'practice-usage';
+
+  // Daily practice reminder settings: one JSON entry.
+  static const String reminderBox = 'reminder';
 }

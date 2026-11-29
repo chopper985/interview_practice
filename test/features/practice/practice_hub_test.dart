@@ -26,6 +26,7 @@ import 'package:interview_practice/features/content/domain/repositories/content_
 import 'package:interview_practice/features/practice/data/repositories/practice_repository_impl.dart';
 import 'package:interview_practice/features/practice/domain/entities/practice_hub.dart';
 import 'package:interview_practice/features/practice/domain/usecase/get_practice_hub.dart';
+import 'package:interview_practice/features/practice/domain/usecase/get_review_queue.dart';
 import 'package:interview_practice/features/practice/domain/usecase/practice_usecases.dart';
 import 'package:interview_practice/features/practice/presentation/cubit/practice_cubit.dart';
 import 'package:interview_practice/features/practice/presentation/cubit/practice_hub_cubit.dart';
@@ -75,6 +76,7 @@ void main() {
   late PracticeRepositoryImpl practice;
   late CatalogRepositoryImpl catalog;
   late GetPracticeHub getHub;
+  late GetReviewQueue getReview;
 
   Future<void> setUpRepositories() async {
     // Answer "a" is correct for every choice question; q2 is self-explain.
@@ -105,6 +107,7 @@ void main() {
       InMemoryPracticeLocalDataSource(),
       clock,
     );
+    getReview = GetReviewQueue(content, practice, clock);
     catalog = CatalogRepositoryImpl(
       content,
       practice,
@@ -220,6 +223,7 @@ void main() {
       cubit = PracticeHubCubit(
         getHub,
         GetExploreDashboard(catalog),
+        getReview,
         WatchProgress(catalog),
       );
       await cubit.load();
@@ -243,11 +247,11 @@ void main() {
     await tester.pump();
 
     expect(tester.takeException(), isNull);
-    expect(find.text(Strings.hubMistakesTitle.i18n), findsOneWidget);
+    expect(find.text(Strings.reviewTitle.i18n), findsOneWidget);
     expect(
-      find.text(Strings.hubMistakeCount.i18n.fill([1])),
-      findsNWidgets(2),
-      reason: 'header subtitle and the mistakes row',
+      find.text(Strings.reviewNothingDue.i18n.fill([1])),
+      findsOneWidget,
+      reason: 'the mistake made today comes back tomorrow',
     );
     expect(find.text(Strings.hubTitle.i18n), findsOneWidget);
 

@@ -13,6 +13,7 @@ import 'package:interview_practice/core/utils/datasources/base_local_data.dart';
 import 'package:interview_practice/features/auth/domain/repositories/auth_repository.dart';
 import 'package:interview_practice/features/premium/domain/usecase/premium_usecases.dart';
 import 'package:interview_practice/features/profile/domain/repositories/profile_repository.dart';
+import 'package:interview_practice/features/reminder/domain/usecase/reminder_usecases.dart';
 import 'package:interview_practice/features/sync/domain/usecase/learner_sync.dart';
 
 class Application {
@@ -47,6 +48,7 @@ class Application {
   static void _startAccount() {
     getIt<LearnerSync>().start();
     getIt<PurchaseIdentity>().start();
+    getIt<ReminderSync>().start();
     unawaited(getIt<AuthRepository>().ensureSignedIn());
   }
 

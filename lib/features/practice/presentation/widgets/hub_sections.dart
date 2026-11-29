@@ -9,6 +9,8 @@ import 'package:interview_practice/core/utils/sizer/design_size.dart';
 import 'package:interview_practice/features/catalog/presentation/widgets/track_icon_box.dart';
 import 'package:interview_practice/features/content/presentation/extensions/localized_text_extension.dart';
 import 'package:interview_practice/features/practice/domain/entities/practice_hub.dart';
+import 'package:interview_practice/features/practice/domain/entities/review_queue.dart';
+import 'package:interview_practice/features/practice/domain/usecase/get_review_queue.dart';
 
 class HubSectionTitle extends StatelessWidget {
   final String title;
@@ -209,6 +211,40 @@ class MistakeRow extends StatelessWidget {
         child: Text(
           Strings.hubReviewNow.i18n,
           style: AppText.mono(11, height: 16, color: AppPalette.error),
+        ),
+      ),
+    );
+  }
+}
+
+/// A track with questions due for review today.
+class ReviewRow extends StatelessWidget {
+  final ReviewGroup group;
+  final VoidCallback onTap;
+
+  const ReviewRow({super.key, required this.group, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final count = group.questionIds.length;
+    return HubRow(
+      trackId: group.track.id,
+      title: group.track.name.text,
+      subtitle: Strings.reviewGroupSubtitle.i18n.fill([count]),
+      onTap: onTap,
+      trailing: Container(
+        padding: EdgeInsets.symmetric(horizontal: 10.dsp, vertical: 6.dsp),
+        decoration: BoxDecoration(
+          color: AppPalette.tealContainer,
+          borderRadius: BorderRadius.circular(6.dsp),
+        ),
+        child: Text(
+          Strings.reviewStart.i18n.fill([
+            count < GetReviewQueue.sessionSize
+                ? count
+                : GetReviewQueue.sessionSize,
+          ]),
+          style: AppText.mono(11, height: 16, color: AppPalette.teal),
         ),
       ),
     );

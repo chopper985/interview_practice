@@ -23,5 +23,6 @@ class BaseLocalData {
     await Hive.openBox<String>(StorageKeys.savedTracksBox);
     await Hive.openBox<String>(StorageKeys.userRoadmapsBox);
     await Hive.openBox<String>(StorageKeys.practiceUsageBox);
+    await Hive.openBox<String>(StorageKeys.reminderBox);
   }
 }

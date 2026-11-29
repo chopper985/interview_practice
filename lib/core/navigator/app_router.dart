@@ -40,6 +40,7 @@ import 'package:interview_practice/features/profile/presentation/cubit/profile_c
 import 'package:interview_practice/features/profile/presentation/screens/edit_profile_screen.dart';
 import 'package:interview_practice/features/profile/presentation/screens/onboarding_screen.dart';
 import 'package:interview_practice/features/profile/presentation/screens/profile_screen.dart';
+import 'package:interview_practice/features/reminder/presentation/cubit/reminder_cubit.dart';
 
 part 'app_router.g.dart';
 
@@ -405,8 +406,11 @@ class ProfileRoute extends GoRouteData with $ProfileRoute {
 
   @override
   Widget build(BuildContext context, GoRouterState state) {
-    return BlocProvider(
-      create: (_) => getIt<ProfileCubit>()..load(),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(create: (_) => getIt<ProfileCubit>()..load()),
+        BlocProvider(create: (_) => getIt<ReminderCubit>()..load()),
+      ],
       child: const ProfileScreen(),
     );
   }

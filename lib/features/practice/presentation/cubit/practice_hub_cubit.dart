@@ -12,7 +12,9 @@ import 'package:interview_practice/features/catalog/domain/usecase/get_explore_d
 import 'package:interview_practice/features/content/domain/entities/content_failure.dart';
 import 'package:interview_practice/features/content/domain/entities/content_issue.dart';
 import 'package:interview_practice/features/practice/domain/entities/practice_hub.dart';
+import 'package:interview_practice/features/practice/domain/entities/review_queue.dart';
 import 'package:interview_practice/features/practice/domain/usecase/get_practice_hub.dart';
+import 'package:interview_practice/features/practice/domain/usecase/get_review_queue.dart';
 
 part 'practice_hub_state.dart';
 
@@ -20,10 +22,15 @@ part 'practice_hub_state.dart';
 class PracticeHubCubit extends Cubit<PracticeHubState> {
   final GetPracticeHub _getHub;
   final GetExploreDashboard _getDashboard;
+  final GetReviewQueue _getReviewQueue;
   late final StreamSubscription<void> _progressSubscription;
 
-  PracticeHubCubit(this._getHub, this._getDashboard, WatchProgress watch)
-      : super(const PracticeHubLoading()) {
+  PracticeHubCubit(
+    this._getHub,
+    this._getDashboard,
+    this._getReviewQueue,
+    WatchProgress watch,
+  ) : super(const PracticeHubLoading()) {
     _progressSubscription = watch().listen((_) => refresh());
   }
 
@@ -52,8 +59,15 @@ class PracticeHubCubit extends Cubit<PracticeHubState> {
       return;
     }
     final dashboard = await _getDashboard();
+    final review = await _getReviewQueue();
     if (!isClosed) {
-      emit(PracticeHubLoaded(hub: hub, learner: dashboard.learner));
+      emit(
+        PracticeHubLoaded(
+          hub: hub,
+          learner: dashboard.learner,
+          review: review,
+        ),
+      );
     }
   }
 

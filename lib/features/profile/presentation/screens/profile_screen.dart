@@ -17,6 +17,7 @@ import 'package:interview_practice/features/profile/presentation/cubit/profile_c
 import 'package:interview_practice/features/profile/presentation/widgets/account_section.dart';
 import 'package:interview_practice/features/profile/presentation/widgets/choice_tile.dart';
 import 'package:interview_practice/features/profile/presentation/widgets/profile_sections.dart';
+import 'package:interview_practice/features/reminder/presentation/widgets/reminder_setting_tile.dart';
 
 /// Profile tab: profile card, statistics, roadmaps and settings.
 class ProfileScreen extends StatelessWidget {
@@ -80,6 +81,8 @@ class _Body extends StatelessWidget {
               SizedBox(height: 24.dsp),
               ProfileSectionTitle(Strings.profileSettingsTitle.i18n),
               const _LanguageSetting(),
+              SizedBox(height: 16.dsp),
+              const ReminderSettingTile(),
               SizedBox(height: 16.dsp),
               const _ResetProgressTile(),
             ],
