@@ -9,6 +9,7 @@ import 'package:interview_practice/core/app/themes/data/app_text.dart';
 import 'package:interview_practice/core/injection/injection_container.dart';
 import 'package:interview_practice/core/navigator/app_router.dart';
 import 'package:interview_practice/core/utils/sizer/design_size.dart';
+import 'package:interview_practice/features/content/domain/entities/question.dart';
 import 'package:interview_practice/features/practice/domain/usecase/pick_mock_interview.dart';
 import 'package:interview_practice/features/premium/presentation/cubit/quota_cubit.dart';
 
@@ -23,12 +24,20 @@ class MockInterviewCard extends StatelessWidget {
   final int questionCount;
   final int durationMinutes;
 
+  /// Level most questions are picked at; `null` keeps the pool's mix.
+  final QuestionLevel? targetLevel;
+
+  /// Full interview: 30 questions by target level, shown as the main card.
+  final bool full;
+
   const MockInterviewCard({
     super.key,
     required this.setId,
     required this.candidateIds,
     required this.questionCount,
     required this.durationMinutes,
+    this.targetLevel,
+    this.full = false,
   });
 
   Future<void> _start(BuildContext context) async {
@@ -37,6 +46,12 @@ class MockInterviewCard extends StatelessWidget {
       candidateIds,
       count: questionCount,
       includePremium: isPremium,
+      // A full interview without a roadmap level aims at the highest level
+      // the learner's plan opens.
+      targetLevel: targetLevel ??
+          (full
+              ? (isPremium ? QuestionLevel.middle : QuestionLevel.junior)
+              : null),
     );
     if (!context.mounted || ids.isEmpty) return;
     await PracticeRoute(setId: setId, only: ids.join(','))
@@ -46,9 +61,16 @@ class MockInterviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(8.dsp);
+    final foreground =
+        full ? AppPalette.onPrimaryStrong : AppPalette.primary;
     return Material(
-      color: AppPalette.primaryStrong,
-      borderRadius: radius,
+      color: full ? AppPalette.primaryStrong : AppPalette.surfaceLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: full
+            ? BorderSide.none
+            : const BorderSide(color: AppPalette.primaryStrong),
+      ),
       child: InkWell(
         borderRadius: radius,
         onTap: () => _start(context),
@@ -57,9 +79,9 @@ class MockInterviewCard extends StatelessWidget {
           child: Row(
             children: [
               Icon(
-                Icons.record_voice_over,
+                full ? Icons.workspace_premium : Icons.record_voice_over,
                 size: 28.dsp,
-                color: AppPalette.onPrimaryStrong,
+                color: foreground,
               ),
               SizedBox(width: 12.dsp),
               Expanded(
@@ -67,21 +89,28 @@ class MockInterviewCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      Strings.mockInterviewTitle.i18n,
+                      full
+                          ? Strings.fullInterviewTitle.i18n
+                          : Strings.mockInterviewTitle.i18n,
                       style: AppText.sans(
                         16,
                         height: 24,
                         weight: FontWeight.w700,
-                        color: AppPalette.onPrimaryStrong,
+                        color: foreground,
                       ),
                     ),
                     Text(
-                      Strings.mockInterviewSubtitle.i18n
+                      (full
+                              ? Strings.fullInterviewSubtitle
+                              : Strings.mockInterviewSubtitle)
+                          .i18n
                           .fill([questionCount, durationMinutes]),
                       style: AppText.sans(
                         12,
                         height: 16,
-                        color: AppPalette.onPrimaryStrong,
+                        color: full
+                            ? AppPalette.onPrimaryStrong
+                            : AppPalette.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -90,7 +119,7 @@ class MockInterviewCard extends StatelessWidget {
               Icon(
                 Icons.play_circle_fill,
                 size: 32.dsp,
-                color: AppPalette.onPrimaryStrong,
+                color: foreground,
               ),
             ],
           ),

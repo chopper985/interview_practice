@@ -63,6 +63,11 @@ class PositionDetail extends Equatable {
   /// A custom roadmap (picked tracks) rather than a ready-made one.
   final bool isCustom;
 
+  /// Full interview: set to run in and every question it may pick from
+  /// (tracks, topics and add-ons of the roadmap, up to one level above).
+  final String interviewSetId;
+  final List<String> interviewQuestionIds;
+
   const PositionDetail({
     required this.position,
     required this.option,
@@ -76,6 +81,8 @@ class PositionDetail extends Equatable {
     this.availableAddons = const [],
     this.suggestedAddonIds = const {},
     this.isCustom = false,
+    this.interviewSetId = '',
+    this.interviewQuestionIds = const [],
   });
 
   /// Main and core tracks (progress counts them), without add-ons.
@@ -105,5 +112,7 @@ class PositionDetail extends Equatable {
         availableAddons,
         suggestedAddonIds,
         isCustom,
+        interviewSetId,
+        interviewQuestionIds,
       ];
 }

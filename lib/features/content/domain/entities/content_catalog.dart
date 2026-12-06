@@ -81,6 +81,23 @@ class ContentCatalog extends Equatable {
   static const int mockInterviewQuestions = 15;
   static const int mockInterviewMinutes = 25;
 
+  /// Full interview run from a track or a roadmap. Its pool is every
+  /// question of the catalog so a roadmap mixing several tracks and add-ons
+  /// can use it; the questions are always picked per run (`onlyQuestionIds`).
+  static String fullInterviewSetId(String trackId) =>
+      '$trackId.full_interview';
+
+  static const int fullInterviewQuestions = 30;
+  static const int fullInterviewMinutes = 45;
+
+  /// Generated interview sets: their questions are picked per run, so a
+  /// retry must reuse the questions of the run instead of the whole pool.
+  static bool isInterviewSet(String setId) =>
+      setId.endsWith('.mock_interview') || setId.endsWith('.full_interview');
+
+  static bool isFullInterviewSet(String setId) =>
+      setId.endsWith('.full_interview');
+
   static String topicSetId(
     String trackId,
     String topicId,
@@ -97,6 +114,10 @@ class ContentCatalog extends Equatable {
   /// Sets with Middle+ questions get the premium plan.
   ContentCatalog withTopicSets() {
     final generated = <QuizSet>[..._positionSets()];
+    // Shared by every full interview set: one list, not one copy per track.
+    final allQuestionIds = List<String>.unmodifiable([
+      for (final question in questions) question.id,
+    ]);
     for (final track in tracks) {
       final pool = [
         for (final question in questions)
@@ -131,6 +152,22 @@ class ContentCatalog extends Equatable {
             }),
             questionIds: pool,
             durationMinutes: mockInterviewMinutes,
+            isGenerated: true,
+          ),
+        );
+        generated.add(
+          QuizSet(
+            id: fullInterviewSetId(track.id),
+            trackId: track.id,
+            title: LocalizedText({
+              for (final MapEntry(key: language, value: name)
+                  in track.name.values.entries)
+                language: language == LocalizedText.defaultLanguage
+                    ? 'Phỏng vấn đầy đủ: $name'
+                    : 'Full interview: $name',
+            }),
+            questionIds: allQuestionIds,
+            durationMinutes: fullInterviewMinutes,
             isGenerated: true,
           ),
         );

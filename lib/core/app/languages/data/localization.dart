@@ -181,6 +181,12 @@ class Strings {
   static const String mockInterviewSubtitle = "mockInterviewSubtitle";
   static const String resultByTopicTitle = "resultByTopicTitle";
   static const String resultTopicWeak = "resultTopicWeak";
+  static const String fullInterviewTitle = "fullInterviewTitle";
+  static const String fullInterviewSubtitle = "fullInterviewSubtitle";
+  static const String interviewVerdictPass = "interviewVerdictPass";
+  static const String interviewVerdictFail = "interviewVerdictFail";
+  static const String interviewVerdictScore = "interviewVerdictScore";
+  static const String interviewVerdictWeak = "interviewVerdictWeak";
   static const String reminderTitle = "reminderTitle";
   static const String reminderHint = "reminderHint";
   static const String reminderTime = "reminderTime";

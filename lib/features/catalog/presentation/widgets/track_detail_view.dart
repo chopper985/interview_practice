@@ -148,6 +148,16 @@ class _TrackDetailBody extends StatelessWidget {
               if (detail.questionIdsByTopic.isNotEmpty) ...[
                 SizedBox(height: 8.dsp),
                 MockInterviewCard(
+                  full: true,
+                  setId: ContentCatalog.fullInterviewSetId(detail.track.id),
+                  candidateIds:
+                      detail.questionIdsByTopic.values.expand((ids) => ids),
+                  questionCount: ContentCatalog.fullInterviewQuestions,
+                  durationMinutes: ContentCatalog.fullInterviewMinutes,
+                  targetLevel: detail.maxLevel,
+                ),
+                SizedBox(height: 8.dsp),
+                MockInterviewCard(
                   setId: ContentCatalog.trackMockSetId(detail.track.id),
                   candidateIds:
                       detail.questionIdsByTopic.values.expand((ids) => ids),

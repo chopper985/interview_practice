@@ -9,10 +9,12 @@ import 'package:interview_practice/core/app/languages/data/localization.dart';
 import 'package:interview_practice/core/app/themes/data/app_text.dart';
 import 'package:interview_practice/core/navigator/app_router.dart';
 import 'package:interview_practice/core/utils/sizer/design_size.dart';
+import 'package:interview_practice/features/content/domain/entities/content_catalog.dart';
 import 'package:interview_practice/features/content/domain/entities/question.dart';
 import 'package:interview_practice/features/content/presentation/extensions/question_level_label.dart';
 import 'package:interview_practice/features/practice/domain/entities/practice_bundle.dart';
 import 'package:interview_practice/features/practice/presentation/cubit/result_cubit.dart';
+import 'package:interview_practice/features/practice/presentation/widgets/interview_verdict_card.dart';
 import 'package:interview_practice/features/practice/presentation/widgets/result_actions.dart';
 import 'package:interview_practice/features/practice/presentation/widgets/result_header.dart';
 import 'package:interview_practice/features/practice/presentation/widgets/result_overview_card.dart';
@@ -93,10 +95,15 @@ class _Body extends StatelessWidget {
     final bundle = state.bundle;
     final result = bundle.result;
     final mistakes = result.mistakes;
+    final setId = bundle.set.id;
 
     return ListView(
       padding: EdgeInsets.fromLTRB(16.dsp, 16.dsp, 16.dsp, 32.dsp),
       children: [
+        if (ContentCatalog.isFullInterviewSet(setId)) ...[
+          InterviewVerdictCard(bundle: bundle),
+          SizedBox(height: 16.dsp),
+        ],
         ResultOverviewCard(bundle: bundle),
         SizedBox(height: 16.dsp),
         ResultTopicBreakdown(bundle: bundle),
@@ -108,8 +115,14 @@ class _Body extends StatelessWidget {
             only: mistakes.map((m) => m.questionId).join(','),
           ).pushReplacement(context),
           onExplore: () => const RootRoute().go(context),
-          onRetrySet: () =>
-              PracticeRoute(setId: bundle.set.id).pushReplacement(context),
+          // Interview pools hold far more than one run: retry the same
+          // questions rather than the whole pool.
+          onRetrySet: () => PracticeRoute(
+            setId: setId,
+            only: ContentCatalog.isInterviewSet(setId)
+                ? result.items.map((item) => item.questionId).join(',')
+                : null,
+          ).pushReplacement(context),
         ),
         SizedBox(height: 24.dsp),
         ResultReviewSection(

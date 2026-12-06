@@ -1,5 +1,6 @@
 // Dart imports:
 import 'dart:async';
+import 'dart:math' as math;
 
 // Package imports:
 import 'package:injectable/injectable.dart';
@@ -264,6 +265,29 @@ class CatalogRepositoryImpl implements CatalogRepository {
         if (track.isAddon && track.isAvailable) track,
     ];
     final suggested = option.addons.toSet();
+
+    // Full interview pool: the roadmap's tracks and add-ons with their kept
+    // topics, up to one level above the roadmap's (asked like a stretch).
+    final interviewTrackIds = [
+      ...position.trackIdsFor(option),
+      for (final addonId in roadmap.addonIds)
+        if (catalog.trackById(addonId)?.isAvailable ?? false) addonId,
+    ];
+    final interviewLevel = QuestionLevel
+        .values[math.min(level.index + 1, QuestionLevel.values.length - 1)];
+    final keptByTrack = {
+      for (final trackId in interviewTrackIds)
+        if (catalog.trackById(trackId) case final track?)
+          trackId: keptTopics(track)?.toSet(),
+    };
+    final interviewQuestionIds = [
+      for (final question in catalog.questions)
+        if (keptByTrack.containsKey(question.trackId) &&
+            (keptByTrack[question.trackId]?.contains(question.topicId) ??
+                true) &&
+            question.level.index <= interviewLevel.index)
+          question.id,
+    ];
     return Result.success(
       PositionDetail(
         position: position,
@@ -275,6 +299,10 @@ class CatalogRepositoryImpl implements CatalogRepository {
         mockIsPremium: !(mockSet?.isFree ?? true),
         roadmapId: roadmap.id,
         isCustom: roadmap.isCustom,
+        interviewSetId: interviewTrackIds.isEmpty
+            ? ''
+            : ContentCatalog.fullInterviewSetId(interviewTrackIds.first),
+        interviewQuestionIds: interviewQuestionIds,
         suggestedAddonIds: suggested,
         availableAddons: [
           ...addonTracks.where((track) => suggested.contains(track.id)),

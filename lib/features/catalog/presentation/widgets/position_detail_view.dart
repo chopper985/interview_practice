@@ -79,8 +79,19 @@ class _Body extends StatelessWidget {
               top,
               SizedBox(height: 12.dsp),
               _Hero(detail: detail),
-              if (detail.mockQuestionIds.isNotEmpty) ...[
+              if (detail.interviewQuestionIds.isNotEmpty) ...[
                 SizedBox(height: 16.dsp),
+                MockInterviewCard(
+                  full: true,
+                  setId: detail.interviewSetId,
+                  candidateIds: detail.interviewQuestionIds,
+                  questionCount: ContentCatalog.fullInterviewQuestions,
+                  durationMinutes: ContentCatalog.fullInterviewMinutes,
+                  targetLevel: detail.level,
+                ),
+              ],
+              if (detail.mockQuestionIds.isNotEmpty) ...[
+                SizedBox(height: 8.dsp),
                 _MockCard(detail: detail),
               ],
               SizedBox(height: 24.dsp),
