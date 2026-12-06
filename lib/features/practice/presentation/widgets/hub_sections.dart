@@ -121,8 +121,12 @@ class HubRow extends StatelessWidget {
   final Widget trailing;
   final VoidCallback onTap;
 
+  /// Replaces the track logo, for rows that are not about one track.
+  final Widget? leading;
+
   const HubRow({
     super.key,
+    this.leading,
     required this.trackId,
     required this.title,
     required this.subtitle,
@@ -148,7 +152,7 @@ class HubRow extends StatelessWidget {
             padding: EdgeInsets.all(12.dsp),
             child: Row(
               children: [
-                TrackIconBox(trackId: trackId),
+                leading ?? TrackIconBox(trackId: trackId),
                 SizedBox(width: 12.dsp),
                 Expanded(
                   child: Column(

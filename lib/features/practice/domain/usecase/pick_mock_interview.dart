@@ -7,8 +7,13 @@ import 'package:injectable/injectable.dart';
 // Project imports:
 import 'package:interview_practice/features/content/domain/entities/question.dart';
 import 'package:interview_practice/features/content/domain/repositories/content_repository.dart';
+import 'package:interview_practice/features/practice/domain/entities/session_result.dart';
+import 'package:interview_practice/features/practice/domain/repositories/practice_repository.dart';
 
 /// Picks the questions of a mock interview from a roadmap's pool:
+/// - questions never answered first, then last answered wrong, then
+///   self-checked, and last answered right (random within each group), so
+///   repeated runs keep bringing new questions;
 /// - Middle/Senior only for Premium learners;
 /// - topics taken in turn so every topic is asked about;
 /// - about [selfExplainShare] open questions (answered aloud, then
@@ -23,8 +28,9 @@ class PickMockInterview {
   static const double targetShare = 0.5;
 
   final ContentRepository _contentRepository;
+  final PracticeRepository _practiceRepository;
 
-  PickMockInterview(this._contentRepository);
+  PickMockInterview(this._contentRepository, this._practiceRepository);
 
   Future<List<String>> call(
     Iterable<String> candidateIds, {
@@ -36,12 +42,18 @@ class PickMockInterview {
     final catalog = (await _contentRepository.loadCatalog()).value;
     if (catalog == null) return const [];
     final rng = random ?? Random();
+    final priorities = await _priorities();
+    final tiers = <int, List<Question>>{};
+    for (final id in candidateIds.toSet()) {
+      if (catalog.questionById(id) case final question?
+          when includePremium || !question.level.isPremium) {
+        tiers.putIfAbsent(priorities[id] ?? 0, () => []).add(question);
+      }
+    }
     final candidates = [
-      for (final id in candidateIds.toSet())
-        if (catalog.questionById(id) case final question?
-            when includePremium || !question.level.isPremium)
-          question,
-    ]..shuffle(rng);
+      for (final tier in tiers.keys.toList()..sort())
+        ...(tiers[tier]!..shuffle(rng)),
+    ];
     if (candidates.length <= count) return _ordered(candidates);
     if (targetLevel == null) return _ordered(_pick(candidates, count));
 
@@ -78,6 +90,23 @@ class PickMockInterview {
       picked.addAll(rest.take(count - picked.length));
     }
     return _ordered(picked);
+  }
+
+  /// Rank of each answered question by its latest outcome: 1 wrong or
+  /// skipped, 2 self-checked, 3 right. Unanswered questions are 0.
+  Future<Map<String, int>> _priorities() async {
+    final priorities = <String, int>{};
+    // Oldest first: later results overwrite earlier ones.
+    for (final result in await _practiceRepository.getResults()) {
+      for (final item in result.items) {
+        priorities[item.questionId] = switch (item.status) {
+          AnswerStatus.incorrect || AnswerStatus.skipped => 1,
+          AnswerStatus.selfCheck => 2,
+          AnswerStatus.correct => 3,
+        };
+      }
+    }
+    return priorities;
   }
 
   /// [count] questions of [candidates] with the open share and topic spread.

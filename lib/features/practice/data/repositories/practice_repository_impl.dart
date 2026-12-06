@@ -48,6 +48,11 @@ class PracticeRepositoryImpl implements PracticeRepository {
     if (set == null || catalog.trackById(set.trackId) == null) {
       return Result.failure(QuizSetNotFoundFailure(setId));
     }
+    // Interview pools are far larger than one run (a full interview pool is
+    // the whole catalog): their questions are always picked per run.
+    if (onlyQuestionIds == null && ContentCatalog.isInterviewSet(setId)) {
+      return Result.failure(QuizSetNotFoundFailure(setId));
+    }
 
     final questionIds = onlyQuestionIds == null
         ? set.questionIds

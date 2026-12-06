@@ -17,6 +17,7 @@ List<RouteBase> get $appRoutes => [
       $mainShellRoute,
       $practiceRoute,
       $resultRoute,
+      $interviewHistoryRoute,
     ];
 
 RouteBase get $onboardingRoute => GoRouteData.$route(
@@ -434,6 +435,36 @@ mixin $ResultRoute on GoRouteData {
   @override
   String get location => GoRouteData.$location(
         '/result/${Uri.encodeComponent(_self.sessionId)}',
+      );
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $interviewHistoryRoute => GoRouteData.$route(
+      path: '/interview-history',
+      name: '/interview-history',
+      hasOverriddenOnExit: false,
+      factory: $InterviewHistoryRoute._fromState,
+    );
+
+mixin $InterviewHistoryRoute on GoRouteData {
+  static InterviewHistoryRoute _fromState(GoRouterState state) =>
+      const InterviewHistoryRoute();
+
+  @override
+  String get location => GoRouteData.$location(
+        '/interview-history',
       );
 
   @override

@@ -89,8 +89,12 @@ import '../../features/practice/domain/repositories/practice_repository.dart'
     as _i980;
 import '../../features/practice/domain/usecase/find_completed_result.dart'
     as _i414;
+import '../../features/practice/domain/usecase/get_interview_history.dart'
+    as _i207;
 import '../../features/practice/domain/usecase/pick_mock_interview.dart'
     as _i123;
+import '../../features/practice/presentation/cubit/interview_history_cubit.dart'
+    as _i873;
 import '../../features/practice/presentation/cubit/practice_cubit.dart'
     as _i411;
 import '../../features/practice/presentation/cubit/practice_hub_cubit.dart'
@@ -260,8 +264,6 @@ _i174.GetIt $initGetIt(
         gh<_i264.PracticeLocalDataSource>(),
         gh<_i472.AppClock>(),
       ));
-  gh.factory<_i123.PickMockInterview>(
-      () => _i123.PickMockInterview(gh<_i1027.ContentRepository>()));
   gh.factory<_i319.ReminderCubit>(() => _i319.ReminderCubit(
         gh<_i620.GetReminderSettings>(),
         gh<_i620.SaveReminderSettings>(),
@@ -375,6 +377,14 @@ _i174.GetIt $initGetIt(
         gh<_i1027.ContentRepository>(),
         gh<_i980.PracticeRepository>(),
       ));
+  gh.factory<_i207.GetInterviewHistory>(() => _i207.GetInterviewHistory(
+        gh<_i1027.ContentRepository>(),
+        gh<_i980.PracticeRepository>(),
+      ));
+  gh.factory<_i123.PickMockInterview>(() => _i123.PickMockInterview(
+        gh<_i1027.ContentRepository>(),
+        gh<_i980.PracticeRepository>(),
+      ));
   gh.factory<_i152.RoadmapsCubit>(() => _i152.RoadmapsCubit(
         gh<_i301.GetUserRoadmaps>(),
         gh<_i301.SelectUserRoadmap>(),
@@ -441,6 +451,8 @@ _i174.GetIt $initGetIt(
       ));
   gh.factory<_i36.ResultCubit>(
       () => _i36.ResultCubit(gh<_i673.GetPracticeResult>()));
+  gh.factory<_i873.InterviewHistoryCubit>(
+      () => _i873.InterviewHistoryCubit(gh<_i207.GetInterviewHistory>()));
   gh.factory<_i979.ExploreCubit>(() => _i979.ExploreCubit(
         gh<_i4.GetTracks>(),
         gh<_i4.GetExploreDashboard>(),

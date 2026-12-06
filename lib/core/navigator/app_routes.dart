@@ -23,4 +23,5 @@ class Routes {
   // Practice (full screen, outside the tabs)
   static const String practiceRoute = '/practice/:setId';
   static const String resultRoute = '/result/:sessionId';
+  static const String interviewHistoryRoute = '/interview-history';
 }

@@ -106,6 +106,32 @@ class _Body extends StatelessWidget {
                   ),
               ],
               SizedBox(height: 24.dsp),
+              HubSectionTitle(Strings.interviewHistoryTitle.i18n),
+              HubRow(
+                trackId: '',
+                leading: Container(
+                  width: 36.dsp,
+                  height: 36.dsp,
+                  decoration: BoxDecoration(
+                    color: AppPalette.primaryContainer,
+                    borderRadius: BorderRadius.circular(8.dsp),
+                  ),
+                  child: Icon(
+                    Icons.insights_rounded,
+                    size: 20.dsp,
+                    color: AppPalette.primary,
+                  ),
+                ),
+                title: Strings.interviewHistoryTitle.i18n,
+                subtitle: Strings.interviewHistoryHubSubtitle.i18n,
+                onTap: () => const InterviewHistoryRoute().push<void>(context),
+                trailing: Icon(
+                  Icons.chevron_right_rounded,
+                  size: 24.dsp,
+                  color: AppPalette.onSurfaceVariant,
+                ),
+              ),
+              SizedBox(height: 16.dsp),
               HubSectionTitle(Strings.hubHistoryTitle.i18n),
               if (hub.history.isEmpty)
                 HubEmpty(Strings.hubHistoryEmpty.i18n)

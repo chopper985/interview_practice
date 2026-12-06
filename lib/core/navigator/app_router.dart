@@ -25,9 +25,11 @@ import 'package:interview_practice/features/catalog/presentation/screens/roadmap
 import 'package:interview_practice/features/catalog/presentation/screens/roadmaps_screen.dart';
 import 'package:interview_practice/features/catalog/presentation/screens/track_roadmap_screen.dart';
 import 'package:interview_practice/features/content/domain/entities/question.dart';
+import 'package:interview_practice/features/practice/presentation/cubit/interview_history_cubit.dart';
 import 'package:interview_practice/features/practice/presentation/cubit/practice_cubit.dart';
 import 'package:interview_practice/features/practice/presentation/cubit/practice_hub_cubit.dart';
 import 'package:interview_practice/features/practice/presentation/cubit/result_cubit.dart';
+import 'package:interview_practice/features/practice/presentation/screens/interview_history_screen.dart';
 import 'package:interview_practice/features/practice/presentation/screens/practice_hub_screen.dart';
 import 'package:interview_practice/features/practice/presentation/screens/practice_screen.dart';
 import 'package:interview_practice/features/practice/presentation/screens/result_screen.dart';
@@ -454,6 +456,22 @@ class ResultRoute extends GoRouteData with $ResultRoute {
     return BlocProvider(
       create: (_) => getIt<ResultCubit>()..load(sessionId),
       child: const ResultScreen(),
+    );
+  }
+}
+
+@TypedGoRoute<InterviewHistoryRoute>(
+  path: Routes.interviewHistoryRoute,
+  name: Routes.interviewHistoryRoute,
+)
+class InterviewHistoryRoute extends GoRouteData with $InterviewHistoryRoute {
+  const InterviewHistoryRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) {
+    return BlocProvider(
+      create: (_) => getIt<InterviewHistoryCubit>()..load(),
+      child: const InterviewHistoryScreen(),
     );
   }
 }
