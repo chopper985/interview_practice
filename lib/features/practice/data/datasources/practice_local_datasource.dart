@@ -42,6 +42,17 @@ class HivePracticeLocalDataSource implements PracticeLocalDataSource {
 
   Box<String> get _results => Hive.box<String>(StorageKeys.practiceResultsBox);
 
+  /// Decoded results by session id. Results are read by many screens on each
+  /// progress change, so the box is decoded once and kept in sync on writes.
+  /// This data source is the only writer of the box.
+  Map<String, SessionResult>? _resultCache;
+
+  Map<String, SessionResult> get _cachedResults => _resultCache ??= {
+        for (final raw in _results.values)
+          if (_decode(raw, PracticeJson.resultFrom) case final result?)
+            result.sessionId: result,
+      };
+
   @override
   PracticeSession? session(String id) =>
       _decode(_sessions.get(id), PracticeJson.sessionFrom);
@@ -60,25 +71,25 @@ class HivePracticeLocalDataSource implements PracticeLocalDataSource {
   Future<void> deleteSession(String id) => _sessions.delete(id);
 
   @override
-  SessionResult? result(String sessionId) =>
-      _decode(_results.get(sessionId), PracticeJson.resultFrom);
+  SessionResult? result(String sessionId) => _cachedResults[sessionId];
 
   @override
-  List<SessionResult> results() => _results.values
-      .map((raw) => _decode(raw, PracticeJson.resultFrom))
-      .nonNulls
-      .toList();
+  List<SessionResult> results() => _cachedResults.values.toList();
 
   @override
-  Future<void> putResult(SessionResult result) => _results.put(
-        result.sessionId,
-        jsonEncode(PracticeJson.result(result)),
-      );
+  Future<void> putResult(SessionResult result) async {
+    await _results.put(
+      result.sessionId,
+      jsonEncode(PracticeJson.result(result)),
+    );
+    _resultCache?[result.sessionId] = result;
+  }
 
   @override
   Future<void> clear() async {
     await _sessions.clear();
     await _results.clear();
+    _resultCache = null;
   }
 
   T? _decode<T>(String? raw, T Function(Map<String, dynamic>) fromJson) {
