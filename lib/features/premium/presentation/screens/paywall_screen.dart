@@ -9,6 +9,7 @@ import 'package:interview_practice/core/app/languages/data/localization.dart';
 import 'package:interview_practice/core/app/themes/data/app_text.dart';
 import 'package:interview_practice/core/navigator/app_router.dart';
 import 'package:interview_practice/core/utils/sizer/design_size.dart';
+import 'package:interview_practice/core/utils/widgets/app_toast.dart';
 import 'package:interview_practice/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:interview_practice/features/premium/domain/entities/practice_quota.dart';
 import 'package:interview_practice/features/premium/domain/entities/store_models.dart';
@@ -39,8 +40,14 @@ class PaywallScreen extends StatelessWidget {
           null => state.failure?.message,
         };
         if (message != null) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(message)));
+          switch (state.notice) {
+            case null:
+              AppToast.error(message);
+            case PaywallNotice.nothingToRestore:
+              AppToast.info(message);
+            default:
+              AppToast.success(message);
+          }
         }
         if (state.notice == PaywallNotice.purchased ||
             state.notice == PaywallNotice.sessionsAdded) {
@@ -225,9 +232,7 @@ class _Footer extends StatelessWidget {
     final cubit = context.read<PaywallCubit>();
     final linked = context.read<AuthCubit>().state.isLinked;
     if (!linked) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(Strings.premiumSignInFirst.i18n)),
-      );
+      AppToast.info(Strings.premiumSignInFirst.i18n);
       final signedIn = await const SignInRoute().push<bool>(context);
       if (!(signedIn ?? false)) return;
     }

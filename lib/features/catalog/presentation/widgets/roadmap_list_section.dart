@@ -7,6 +7,7 @@ import 'package:interview_practice/core/app/languages/data/localization.dart';
 import 'package:interview_practice/core/app/themes/data/app_text.dart';
 import 'package:interview_practice/core/utils/sizer/design_size.dart';
 import 'package:interview_practice/core/utils/widgets/app_svg.dart';
+import 'package:interview_practice/core/utils/widgets/app_toast.dart';
 import 'package:interview_practice/features/catalog/domain/entities/track_overview.dart';
 import 'package:interview_practice/features/catalog/presentation/widgets/roadmap_card.dart';
 import 'package:interview_practice/gen/assets.gen.dart';
@@ -132,11 +133,7 @@ class RoadmapCardList extends StatelessWidget {
               if (overview.track.isAvailable) {
                 onOpen(overview);
               } else {
-                ScaffoldMessenger.of(context)
-                  ..hideCurrentSnackBar()
-                  ..showSnackBar(
-                    SnackBar(content: Text(Strings.comingSoon.i18n)),
-                  );
+                AppToast.info(Strings.comingSoon.i18n);
               }
             },
           ),

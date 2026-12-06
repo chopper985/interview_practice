@@ -13,6 +13,7 @@ import 'package:interview_practice/core/app/languages/data/localization.dart';
 import 'package:interview_practice/core/app/themes/data/app_text.dart';
 import 'package:interview_practice/core/utils/sizer/design_size.dart';
 import 'package:interview_practice/core/utils/widgets/app_avatar.dart';
+import 'package:interview_practice/core/utils/widgets/app_toast.dart';
 import 'package:interview_practice/features/content/presentation/extensions/localized_text_extension.dart';
 import 'package:interview_practice/features/profile/domain/entities/learner_profile.dart';
 import 'package:interview_practice/features/profile/presentation/cubit/edit_profile_cubit.dart';
@@ -82,9 +83,7 @@ class EditProfileScreen extends StatelessWidget {
     return BlocConsumer<EditProfileCubit, EditProfileState>(
       listenWhen: (previous, current) => !previous.saved && current.saved,
       listener: (context, _) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(Strings.editProfileSaved.i18n)),
-        );
+        AppToast.success(Strings.editProfileSaved.i18n);
         context.pop();
       },
       builder: (context, state) {
@@ -310,7 +309,6 @@ class _AvatarEditor extends StatelessWidget {
 
   Future<void> _pick(BuildContext context, ImageSource source) async {
     final cubit = context.read<EditProfileCubit>();
-    final messenger = ScaffoldMessenger.of(context);
     try {
       final image = await ImagePicker().pickImage(
         source: source,
@@ -320,9 +318,7 @@ class _AvatarEditor extends StatelessWidget {
       );
       if (image != null) cubit.pickAvatar(image.path);
     } on PlatformException {
-      messenger.showSnackBar(
-        SnackBar(content: Text(Strings.editProfileAvatarError.i18n)),
-      );
+      AppToast.error(Strings.editProfileAvatarError.i18n);
     }
   }
 

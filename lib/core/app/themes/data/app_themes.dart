@@ -43,10 +43,6 @@ class AppTheme {
                 TargetPlatform.android: CupertinoPageTransitionsBuilder(),
               },
             ),
-      snackBarTheme: const SnackBarThemeData(
-        backgroundColor: AppPalette.surfaceHighest,
-        behavior: SnackBarBehavior.floating,
-      ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: AppPalette.surfaceContainer,
         elevation: 0,

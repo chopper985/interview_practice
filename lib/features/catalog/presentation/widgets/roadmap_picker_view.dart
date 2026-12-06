@@ -7,6 +7,7 @@ import 'package:interview_practice/core/app/colors/app_palette.dart';
 import 'package:interview_practice/core/app/languages/data/localization.dart';
 import 'package:interview_practice/core/app/themes/data/app_text.dart';
 import 'package:interview_practice/core/utils/sizer/design_size.dart';
+import 'package:interview_practice/core/utils/widgets/app_toast.dart';
 import 'package:interview_practice/features/catalog/presentation/cubit/roadmap_picker_cubit.dart';
 import 'package:interview_practice/features/catalog/presentation/widgets/position_icon_box.dart';
 import 'package:interview_practice/features/catalog/presentation/widgets/roadmap_list_section.dart';
@@ -172,13 +173,7 @@ class _Body extends StatelessWidget {
                             if (overview.track.isAvailable) {
                               cubit.selectTrack(overview.track.id);
                             } else {
-                              ScaffoldMessenger.of(context)
-                                ..hideCurrentSnackBar()
-                                ..showSnackBar(
-                                  SnackBar(
-                                    content: Text(Strings.comingSoon.i18n),
-                                  ),
-                                );
+                              AppToast.info(Strings.comingSoon.i18n);
                             }
                           },
                         ),

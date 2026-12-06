@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:interview_practice/core/app/languages/data/localization.dart';
 import 'package:interview_practice/core/navigator/app_router.dart';
 import 'package:interview_practice/core/utils/sizer/design_size.dart';
+import 'package:interview_practice/core/utils/widgets/app_toast.dart';
 import 'package:interview_practice/features/catalog/presentation/cubit/explore_cubit.dart';
 import 'package:interview_practice/features/catalog/presentation/widgets/compact_roadmap_strip.dart';
 import 'package:interview_practice/features/catalog/presentation/widgets/continue_practice_card.dart';
@@ -127,20 +128,13 @@ class _ExploreBody extends StatelessWidget {
                   addedTrackIds: state.roadmapTrackIds,
                   allTracks: state.tracks,
                   onAdd: (overview) async {
-                    final messenger = ScaffoldMessenger.of(context);
                     await context
                         .read<ExploreCubit>()
                         .addTrack(overview.track.id);
-                    messenger
-                      ..hideCurrentSnackBar()
-                      ..showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            Strings.exploreRoleAddedMessage.i18n
-                                .fill([overview.track.name.text]),
-                          ),
-                        ),
-                      );
+                    AppToast.success(
+                      Strings.exploreRoleAddedMessage.i18n
+                          .fill([overview.track.name.text]),
+                    );
                   },
                   onTry: (overview) async {
                     final target = await context.read<ExploreCubit>().trialFor(
@@ -149,9 +143,7 @@ class _ExploreBody extends StatelessWidget {
                         );
                     if (!context.mounted) return;
                     if (target == null) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(Strings.comingSoon.i18n)),
-                      );
+                      AppToast.info(Strings.comingSoon.i18n);
                       return;
                     }
                     await PracticeRoute(

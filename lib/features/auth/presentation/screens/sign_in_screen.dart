@@ -10,6 +10,7 @@ import 'package:interview_practice/core/app/themes/data/app_text.dart';
 import 'package:interview_practice/core/navigator/app_router.dart';
 import 'package:interview_practice/core/utils/sizer/design_size.dart';
 import 'package:interview_practice/core/utils/widgets/app_svg.dart';
+import 'package:interview_practice/core/utils/widgets/app_toast.dart';
 import 'package:interview_practice/features/auth/presentation/cubit/sign_in_cubit.dart';
 import 'package:interview_practice/features/auth/presentation/extensions/auth_failure_message.dart';
 import 'package:interview_practice/features/auth/presentation/widgets/guest_data_dialog.dart';
@@ -32,14 +33,11 @@ class SignInScreen extends StatelessWidget {
             (!previous.done && current.done) ||
             (current.failure != null && previous.failure != current.failure),
         listener: (context, state) {
-          final messenger = ScaffoldMessenger.of(context);
           if (state.done) {
-            messenger.showSnackBar(
-              SnackBar(content: Text(Strings.authSuccess.i18n)),
-            );
+            AppToast.success(Strings.authSuccess.i18n);
             context.pop(true);
           } else if (state.failure case final failure?) {
-            messenger.showSnackBar(SnackBar(content: Text(failure.message)));
+            AppToast.error(failure.message);
           }
         },
         builder: (context, state) => Scaffold(

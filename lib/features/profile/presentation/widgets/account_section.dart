@@ -8,6 +8,7 @@ import 'package:interview_practice/core/app/languages/data/localization.dart';
 import 'package:interview_practice/core/app/themes/data/app_text.dart';
 import 'package:interview_practice/core/navigator/app_router.dart';
 import 'package:interview_practice/core/utils/sizer/design_size.dart';
+import 'package:interview_practice/core/utils/widgets/app_toast.dart';
 import 'package:interview_practice/features/auth/domain/entities/auth_user.dart';
 import 'package:interview_practice/features/auth/domain/entities/delete_account_outcome.dart';
 import 'package:interview_practice/features/auth/presentation/cubit/auth_cubit.dart';
@@ -171,7 +172,6 @@ class _LinkedAccount extends StatelessWidget {
 
   Future<void> _delete(BuildContext context) async {
     final cubit = context.read<AuthCubit>();
-    final messenger = ScaffoldMessenger.of(context);
     final ok = await _confirm(
       context,
       title: Strings.accountDeleteTitle.i18n,
@@ -181,12 +181,10 @@ class _LinkedAccount extends StatelessWidget {
     if (!ok) return;
     switch (await cubit.deleteAccount()) {
       case AccountDeleted():
-        messenger.showSnackBar(
-          SnackBar(content: Text(Strings.accountDeleted.i18n)),
-        );
+        AppToast.success(Strings.accountDeleted.i18n);
         if (context.mounted) const RootRoute().go(context);
       case AccountDeleteFailed(:final failure):
-        messenger.showSnackBar(SnackBar(content: Text(failure.message)));
+        AppToast.error(failure.message);
       case AccountDeleteCancelled():
         break;
     }

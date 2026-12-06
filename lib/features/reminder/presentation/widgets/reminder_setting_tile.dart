@@ -7,6 +7,7 @@ import 'package:interview_practice/core/app/colors/app_palette.dart';
 import 'package:interview_practice/core/app/languages/data/localization.dart';
 import 'package:interview_practice/core/app/themes/data/app_text.dart';
 import 'package:interview_practice/core/utils/sizer/design_size.dart';
+import 'package:interview_practice/core/utils/widgets/app_toast.dart';
 import 'package:interview_practice/features/reminder/presentation/cubit/reminder_cubit.dart';
 
 /// "Daily practice reminder" switch and time, in the Profile settings.
@@ -19,9 +20,8 @@ class ReminderSettingTile extends StatelessWidget {
     return BlocConsumer<ReminderCubit, ReminderState>(
       listenWhen: (previous, current) =>
           !previous.permissionDenied && current.permissionDenied,
-      listener: (context, _) => ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(Strings.reminderPermissionDenied.i18n)),
-      ),
+      listener: (context, _) =>
+          AppToast.error(Strings.reminderPermissionDenied.i18n),
       builder: (context, state) {
         final cubit = context.read<ReminderCubit>();
         final settings = state.settings;

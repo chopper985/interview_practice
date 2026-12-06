@@ -11,6 +11,7 @@ import 'package:interview_practice/core/app/languages/service/service.dart';
 import 'package:interview_practice/core/app/themes/data/app_text.dart';
 import 'package:interview_practice/core/navigator/app_router.dart';
 import 'package:interview_practice/core/utils/sizer/design_size.dart';
+import 'package:interview_practice/core/utils/widgets/app_toast.dart';
 import 'package:interview_practice/features/catalog/presentation/widgets/learner_tab_header.dart';
 import 'package:interview_practice/features/premium/presentation/widgets/plan_section.dart';
 import 'package:interview_practice/features/profile/presentation/cubit/profile_cubit.dart';
@@ -130,7 +131,6 @@ class _ResetProgressTile extends StatelessWidget {
 
   Future<void> _confirm(BuildContext context) async {
     final cubit = context.read<ProfileCubit>();
-    final messenger = ScaffoldMessenger.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -171,9 +171,7 @@ class _ResetProgressTile extends StatelessWidget {
     );
     if (confirmed != true) return;
     await cubit.resetProgress();
-    messenger.showSnackBar(
-      SnackBar(content: Text(Strings.profileResetDone.i18n)),
-    );
+    AppToast.success(Strings.profileResetDone.i18n);
   }
 
   @override
