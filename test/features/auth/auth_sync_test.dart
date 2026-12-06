@@ -3,9 +3,11 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // Project imports:
+import 'package:interview_practice/core/analytics/app_analytics.dart';
 import 'package:interview_practice/features/auth/domain/entities/auth_failure.dart';
 import 'package:interview_practice/features/auth/domain/entities/auth_results.dart';
 import 'package:interview_practice/features/auth/domain/entities/auth_user.dart';
+import 'package:interview_practice/features/auth/domain/entities/delete_account_outcome.dart';
 import 'package:interview_practice/features/auth/domain/usecase/account_usecases.dart';
 import 'package:interview_practice/features/auth/domain/usecase/normalize_phone_number.dart';
 import 'package:interview_practice/features/auth/presentation/cubit/sign_in_cubit.dart';
@@ -280,6 +282,7 @@ void main() {
               graph.roadmaps,
               graph.usage,
             ),
+            const NoopAppAnalytics(),
           );
 
       test('removes cloud and device data', () async {
@@ -287,7 +290,7 @@ void main() {
         graph.auth.emitUser(googleUser);
         await settle();
 
-        expect(await deleteAccount()(), isNull);
+        expect(await deleteAccount()(), isA<AccountDeleted>());
         expect(graph.cloud.stored.containsKey('user-1'), isFalse);
         expect(graph.profiles.profile, isNull);
       });
@@ -299,8 +302,11 @@ void main() {
         graph.auth.deleteFailure =
             AuthFailure(AuthFailureCode.requiresRecentLogin);
 
-        final failure = await deleteAccount()();
-        expect(failure?.code, AuthFailureCode.requiresRecentLogin);
+        final outcome = await deleteAccount()();
+        expect(
+          (outcome as AccountDeleteFailed).failure.code,
+          AuthFailureCode.requiresRecentLogin,
+        );
         expect(graph.profiles.profile, isNotNull);
         expect(
           graph.cloud.stored['user-1']?.profile,

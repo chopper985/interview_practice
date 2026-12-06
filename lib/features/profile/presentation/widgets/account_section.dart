@@ -9,6 +9,7 @@ import 'package:interview_practice/core/app/themes/data/app_text.dart';
 import 'package:interview_practice/core/navigator/app_router.dart';
 import 'package:interview_practice/core/utils/sizer/design_size.dart';
 import 'package:interview_practice/features/auth/domain/entities/auth_user.dart';
+import 'package:interview_practice/features/auth/domain/entities/delete_account_outcome.dart';
 import 'package:interview_practice/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:interview_practice/features/auth/presentation/extensions/auth_failure_message.dart';
 import 'package:interview_practice/features/profile/presentation/widgets/profile_sections.dart';
@@ -178,13 +179,17 @@ class _LinkedAccount extends StatelessWidget {
       confirm: Strings.accountDelete.i18n,
     );
     if (!ok) return;
-    final failure = await cubit.deleteAccount();
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(failure?.message ?? Strings.accountDeleted.i18n),
-      ),
-    );
-    if (failure == null && context.mounted) const RootRoute().go(context);
+    switch (await cubit.deleteAccount()) {
+      case AccountDeleted():
+        messenger.showSnackBar(
+          SnackBar(content: Text(Strings.accountDeleted.i18n)),
+        );
+        if (context.mounted) const RootRoute().go(context);
+      case AccountDeleteFailed(:final failure):
+        messenger.showSnackBar(SnackBar(content: Text(failure.message)));
+      case AccountDeleteCancelled():
+        break;
+    }
   }
 
   @override

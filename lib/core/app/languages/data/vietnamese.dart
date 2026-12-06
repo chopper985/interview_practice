@@ -414,6 +414,7 @@ Map<String, String> vietnamese = {
   Strings.authErrorNetwork: "Không có kết nối mạng",
   Strings.authErrorNotConfigured: "Tính năng đăng nhập chưa được cấu hình",
   Strings.authErrorRecentLogin: "Vui lòng đăng nhập lại rồi thử xoá tài khoản",
+  Strings.authErrorUserMismatch: "Hãy chọn đúng tài khoản đang đăng nhập để xác nhận",
   Strings.authErrorUnknown: "Có lỗi xảy ra, vui lòng thử lại",
   Strings.authBadge: "<Dev/> • AI MENTOR",
   Strings.authBrandFirst: "Dev",

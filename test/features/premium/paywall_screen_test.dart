@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sizer/sizer.dart';
 
 // Project imports:
+import 'package:interview_practice/core/analytics/app_analytics.dart';
 import 'package:interview_practice/core/app/languages/data/localization.dart';
 import 'package:interview_practice/features/auth/domain/usecase/account_usecases.dart';
 import 'package:interview_practice/features/auth/presentation/cubit/auth_cubit.dart';
@@ -41,7 +42,12 @@ void main() {
     final auth = AuthCubit(
       WatchAuthUser(graph.auth),
       SignOut(graph.auth, graph.sync, clear),
-      DeleteAccount(graph.auth, graph.sync, clear),
+      DeleteAccount(
+        graph.auth,
+        graph.sync,
+        clear,
+        const NoopAppAnalytics(),
+      ),
     );
     await tester.runAsync(paywall.load);
 

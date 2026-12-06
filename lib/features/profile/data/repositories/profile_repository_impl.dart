@@ -56,6 +56,8 @@ class ProfileRepositoryImpl extends ProfileRepository {
       // completed when the profile is cleared (sign-out).
       if (_local.read() != null) await _local.writeOnboarded();
       await _local.clear();
+      // The avatar file belongs to the cleared profile.
+      await _avatars.prune();
     } else {
       await _local.write(profile);
       await _local.writeOnboarded();

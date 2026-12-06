@@ -52,6 +52,7 @@ class Strings {
   static const String authErrorNetwork = "authErrorNetwork";
   static const String authErrorNotConfigured = "authErrorNotConfigured";
   static const String authErrorRecentLogin = "authErrorRecentLogin";
+  static const String authErrorUserMismatch = "authErrorUserMismatch";
   static const String authErrorUnknown = "authErrorUnknown";
   static const String authBadge = "authBadge";
   static const String authBrandFirst = "authBrandFirst";

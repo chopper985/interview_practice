@@ -366,6 +366,12 @@ _i174.GetIt $initGetIt(
         gh<_i409.UserRoadmapsRepository>(),
         gh<_i301.SuggestRoadmapLevel>(),
       ));
+  gh.factory<_i509.DeleteAccount>(() => _i509.DeleteAccount(
+        gh<_i787.AuthRepository>(),
+        gh<_i1036.LearnerSync>(),
+        gh<_i509.ClearLocalLearnerData>(),
+        gh<_i1033.AppAnalytics>(),
+      ));
   gh.factory<_i934.OnboardingCubit>(() => _i934.OnboardingCubit(
         gh<_i4.GetTracks>(),
         gh<_i852.SaveProfile>(),
@@ -409,11 +415,6 @@ _i174.GetIt $initGetIt(
         gh<_i4.WatchProgress>(),
       ));
   gh.factory<_i509.SignOut>(() => _i509.SignOut(
-        gh<_i787.AuthRepository>(),
-        gh<_i1036.LearnerSync>(),
-        gh<_i509.ClearLocalLearnerData>(),
-      ));
-  gh.factory<_i509.DeleteAccount>(() => _i509.DeleteAccount(
         gh<_i787.AuthRepository>(),
         gh<_i1036.LearnerSync>(),
         gh<_i509.ClearLocalLearnerData>(),

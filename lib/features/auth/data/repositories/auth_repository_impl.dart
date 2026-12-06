@@ -54,6 +54,49 @@ class AuthRepositoryImpl implements AuthRepository {
     if (_auth == null) {
       return SignInFailed(AuthFailure(AuthFailureCode.notConfigured));
     }
+    final (credential, outcome) = await _googleCredential();
+    return credential == null ? outcome! : _linkOrSignIn(credential);
+  }
+
+  @override
+  Future<SignInResult> signInWithFacebook() async {
+    if (_auth == null) {
+      return SignInFailed(AuthFailure(AuthFailureCode.notConfigured));
+    }
+    final (credential, outcome) = await _facebookCredential();
+    return credential == null ? outcome! : _linkOrSignIn(credential);
+  }
+
+  @override
+  Future<SignInResult> reauthenticate() async {
+    final user = _auth?.currentUser;
+    if (user == null) {
+      return SignInFailed(AuthFailure(AuthFailureCode.notConfigured));
+    }
+    final providers = {for (final info in user.providerData) info.providerId};
+    final (credential, outcome) = providers.contains('google.com')
+        ? await _googleCredential()
+        : providers.contains('facebook.com')
+            ? await _facebookCredential()
+            // Phone accounts would need a new SMS code: not offered now.
+            : (
+                null,
+                SignInFailed(
+                  AuthFailure(AuthFailureCode.requiresRecentLogin),
+                ),
+              );
+    if (credential == null) return outcome!;
+    try {
+      final result = await user.reauthenticateWithCredential(credential);
+      return SignInSuccess(_map(result.user)!);
+    } on FirebaseAuthException catch (error) {
+      return SignInFailed(_failureOf(error));
+    }
+  }
+
+  /// Credential from the Google dialog, or the result to return instead
+  /// (cancelled or failed).
+  Future<(AuthCredential?, SignInResult?)> _googleCredential() async {
     try {
       final google = GoogleSignIn.instance;
       if (!_googleReady) {
@@ -64,33 +107,35 @@ class AuthRepositoryImpl implements AuthRepository {
       final account = await google.authenticate();
       final idToken = account.authentication.idToken;
       if (idToken == null) {
-        return SignInFailed(AuthFailure(AuthFailureCode.notConfigured));
+        return (
+          null,
+          SignInFailed(AuthFailure(AuthFailureCode.notConfigured)),
+        );
       }
-      return await _linkOrSignIn(
-        GoogleAuthProvider.credential(idToken: idToken),
-      );
+      return (GoogleAuthProvider.credential(idToken: idToken), null);
     } on GoogleSignInException catch (error) {
       if (error.code == GoogleSignInExceptionCode.canceled) {
-        return const SignInCancelled();
+        return (null, const SignInCancelled());
       }
-      return SignInFailed(
-        AuthFailure(
-          error.code == GoogleSignInExceptionCode.clientConfigurationError ||
-                  error.code ==
-                      GoogleSignInExceptionCode.providerConfigurationError
-              ? AuthFailureCode.notConfigured
-              : AuthFailureCode.unknown,
-          error.description,
+      return (
+        null,
+        SignInFailed(
+          AuthFailure(
+            error.code == GoogleSignInExceptionCode.clientConfigurationError ||
+                    error.code ==
+                        GoogleSignInExceptionCode.providerConfigurationError
+                ? AuthFailureCode.notConfigured
+                : AuthFailureCode.unknown,
+            error.description,
+          ),
         ),
       );
     }
   }
 
-  @override
-  Future<SignInResult> signInWithFacebook() async {
-    if (_auth == null) {
-      return SignInFailed(AuthFailure(AuthFailureCode.notConfigured));
-    }
+  /// Credential from the Facebook dialog, or the result to return instead
+  /// (cancelled or failed).
+  Future<(AuthCredential?, SignInResult?)> _facebookCredential() async {
     // iOS with limited tracking returns an OpenID token bound to this nonce.
     final rawNonce = _nonce();
     final LoginResult result;
@@ -100,17 +145,19 @@ class AuthRepositoryImpl implements AuthRepository {
       );
     } catch (error) {
       // Missing App ID / client token in the native config.
-      return SignInFailed(
-        AuthFailure(AuthFailureCode.notConfigured, '$error'),
+      return (
+        null,
+        SignInFailed(AuthFailure(AuthFailureCode.notConfigured, '$error')),
       );
     }
     switch (result.status) {
       case LoginStatus.cancelled:
       case LoginStatus.operationInProgress:
-        return const SignInCancelled();
+        return (null, const SignInCancelled());
       case LoginStatus.failed:
-        return SignInFailed(
-          AuthFailure(AuthFailureCode.unknown, result.message),
+        return (
+          null,
+          SignInFailed(AuthFailure(AuthFailureCode.unknown, result.message)),
         );
       case LoginStatus.success:
         break;
@@ -125,10 +172,9 @@ class AuthRepositoryImpl implements AuthRepository {
         FacebookAuthProvider.credential(token.tokenString),
       _ => null,
     };
-    if (credential == null) {
-      return SignInFailed(AuthFailure(AuthFailureCode.unknown));
-    }
-    return _linkOrSignIn(credential);
+    return credential == null
+        ? (null, SignInFailed(AuthFailure(AuthFailureCode.unknown)))
+        : (credential as AuthCredential, null);
   }
 
   @override
@@ -275,6 +321,7 @@ class AuthRepositoryImpl implements AuthRepository {
         AuthFailureCode.tooManyRequests,
       'network-request-failed' => AuthFailureCode.network,
       'requires-recent-login' => AuthFailureCode.requiresRecentLogin,
+      'user-mismatch' => AuthFailureCode.userMismatch,
       'account-exists-with-different-credential' =>
         AuthFailureCode.accountExistsWithOtherProvider,
       'operation-not-allowed' ||

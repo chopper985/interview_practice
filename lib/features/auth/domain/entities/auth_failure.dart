@@ -11,6 +11,9 @@ enum AuthFailureCode {
   /// Deleting needs a fresh sign-in (Firebase `requires-recent-login`).
   requiresRecentLogin,
 
+  /// Re-authentication picked a different account than the signed-in one.
+  userMismatch,
+
   /// The email already belongs to an account with another provider.
   accountExistsWithOtherProvider,
 

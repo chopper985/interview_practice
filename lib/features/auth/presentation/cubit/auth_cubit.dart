@@ -7,8 +7,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
 
 // Project imports:
-import 'package:interview_practice/features/auth/domain/entities/auth_failure.dart';
 import 'package:interview_practice/features/auth/domain/entities/auth_user.dart';
+import 'package:interview_practice/features/auth/domain/entities/delete_account_outcome.dart';
 import 'package:interview_practice/features/auth/domain/usecase/account_usecases.dart';
 
 part 'auth_state.dart';
@@ -33,12 +33,11 @@ class AuthCubit extends Cubit<AuthState> {
     emit(AuthState(user: state.user));
   }
 
-  /// `null` when deleted; otherwise why it could not be.
-  Future<AuthFailure?> deleteAccount() async {
+  Future<DeleteAccountOutcome> deleteAccount() async {
     emit(AuthState(user: state.user, busy: true));
-    final failure = await _deleteAccount();
+    final outcome = await _deleteAccount();
     emit(AuthState(user: state.user));
-    return failure;
+    return outcome;
   }
 
   @override

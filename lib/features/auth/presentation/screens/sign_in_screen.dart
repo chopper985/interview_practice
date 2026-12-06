@@ -18,6 +18,9 @@ import 'package:interview_practice/gen/assets.gen.dart';
 /// Welcome / sign-in screen (Figma 343:1356), opened from "Sign in".
 /// Pops `true` once signed in, `false` when the learner stays a guest.
 class SignInScreen extends StatelessWidget {
+  /// Phone (SMS) sign-in is hidden for now: only Google and Facebook.
+  static const bool phoneSignInEnabled = false;
+
   const SignInScreen({super.key});
 
   @override
@@ -79,36 +82,39 @@ class SignInScreen extends StatelessWidget {
                           ),
                           onTap: state.busy ? null : cubit.signInWithFacebook,
                         ),
-                        SizedBox(height: 12.dsp),
-                        _ProviderButton(
-                          label: Strings.authPhone.i18n,
-                          background: AppPalette.surfaceLow,
-                          foreground: AppPalette.onSurface,
-                          border: AppPalette.surfaceHigh,
-                          leading: Container(
-                            width: 28.dsp,
-                            height: 28.dsp,
-                            decoration: BoxDecoration(
-                              color: AppPalette.surfaceHigh,
-                              borderRadius: BorderRadius.circular(6.dsp),
+                        if (SignInScreen.phoneSignInEnabled) ...[
+                          SizedBox(height: 12.dsp),
+                          _ProviderButton(
+                            label: Strings.authPhone.i18n,
+                            background: AppPalette.surfaceLow,
+                            foreground: AppPalette.onSurface,
+                            border: AppPalette.surfaceHigh,
+                            leading: Container(
+                              width: 28.dsp,
+                              height: 28.dsp,
+                              decoration: BoxDecoration(
+                                color: AppPalette.surfaceHigh,
+                                borderRadius: BorderRadius.circular(6.dsp),
+                              ),
+                              child: Icon(
+                                Icons.phone_iphone,
+                                size: 16.dsp,
+                                color: AppPalette.primary,
+                              ),
                             ),
-                            child: Icon(
-                              Icons.phone_iphone,
-                              size: 16.dsp,
-                              color: AppPalette.primary,
-                            ),
+                            onTap: state.busy
+                                ? null
+                                : () async {
+                                    final signedIn =
+                                        await const PhoneSignInRoute()
+                                            .push<bool>(context);
+                                    if ((signedIn ?? false) &&
+                                        context.mounted) {
+                                      context.pop(true);
+                                    }
+                                  },
                           ),
-                          onTap: state.busy
-                              ? null
-                              : () async {
-                                  final signedIn =
-                                      await const PhoneSignInRoute()
-                                          .push<bool>(context);
-                                  if ((signedIn ?? false) && context.mounted) {
-                                    context.pop(true);
-                                  }
-                                },
-                        ),
+                        ],
                         SizedBox(height: 8.dsp),
                         TextButton.icon(
                           onPressed: () => context.pop(false),

@@ -31,6 +31,12 @@ abstract class AuthRepository {
   /// Signs out, then starts a fresh anonymous account.
   Future<void> signOut();
 
+  /// Confirms the learner's identity again with the provider they signed in
+  /// with (Google or Facebook), so a sensitive action such as deleting the
+  /// account is allowed. Phone-only accounts fail with
+  /// [AuthFailureCode.requiresRecentLogin].
+  Future<SignInResult> reauthenticate();
+
   /// Deletes the account itself (cloud data is removed by the caller first).
   /// Returns a failure with [AuthFailureCode.requiresRecentLogin] when the
   /// learner must sign in again before deleting.

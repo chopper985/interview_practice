@@ -416,6 +416,7 @@ Map<String, String> english = {
   Strings.authErrorNetwork: "No network connection",
   Strings.authErrorNotConfigured: "Sign-in is not configured yet",
   Strings.authErrorRecentLogin: "Please sign in again, then delete the account",
+  Strings.authErrorUserMismatch: "Pick the account you are signed in with to confirm",
   Strings.authErrorUnknown: "Something went wrong, please try again",
   Strings.authBadge: "<Dev/> • AI MENTOR",
   Strings.authBrandFirst: "Dev",

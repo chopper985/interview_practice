@@ -61,6 +61,10 @@ abstract class AppAnalytics {
 
   /// Segments users in reports, e.g. `experience = junior`.
   Future<void> setUserProperty(String name, String? value);
+
+  /// Forgets the app instance id and user properties, so later events are
+  /// not tied to a deleted account.
+  Future<void> reset();
 }
 
 @LazySingleton(as: AppAnalytics)
@@ -170,6 +174,16 @@ class FirebaseAppAnalytics implements AppAnalytics {
       debugPrint('Analytics user property $name failed: $error');
     }
   }
+
+  @override
+  Future<void> reset() async {
+    _lastScreen = null;
+    try {
+      await _analytics?.resetAnalyticsData();
+    } catch (error) {
+      debugPrint('Analytics reset failed: $error');
+    }
+  }
 }
 
 /// Does nothing; the default in tests.
@@ -225,4 +239,7 @@ class NoopAppAnalytics implements AppAnalytics {
 
   @override
   Future<void> setUserProperty(String name, String? value) async {}
+
+  @override
+  Future<void> reset() async {}
 }

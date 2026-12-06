@@ -2,9 +2,11 @@
 import 'package:injectable/injectable.dart';
 
 // Project imports:
+import 'package:interview_practice/core/analytics/app_analytics.dart';
 import 'package:interview_practice/features/auth/domain/entities/auth_failure.dart';
 import 'package:interview_practice/features/auth/domain/entities/auth_results.dart';
 import 'package:interview_practice/features/auth/domain/entities/auth_user.dart';
+import 'package:interview_practice/features/auth/domain/entities/delete_account_outcome.dart';
 import 'package:interview_practice/features/auth/domain/repositories/auth_repository.dart';
 import 'package:interview_practice/features/auth/domain/usecase/normalize_phone_number.dart';
 import 'package:interview_practice/features/catalog/domain/repositories/saved_tracks_repository.dart';
@@ -124,28 +126,46 @@ class SignOut {
   }
 }
 
-/// Deletes cloud data, the account, then the device data. Returns a failure
-/// (nothing deleted locally) when the learner must sign in again first.
+/// Confirms the learner's identity (Google / Facebook dialog), then deletes
+/// the cloud data, the account and the device data.
+///
+/// The fresh sign-in comes first so Firebase never refuses the deletion
+/// with `requires-recent-login` after the cloud data is already gone.
 @injectable
 class DeleteAccount {
   final AuthRepository _repository;
   final LearnerSync _sync;
   final ClearLocalLearnerData _clearLocal;
+  final AppAnalytics _analytics;
 
-  DeleteAccount(this._repository, this._sync, this._clearLocal);
+  DeleteAccount(
+    this._repository,
+    this._sync,
+    this._clearLocal,
+    this._analytics,
+  );
 
-  Future<AuthFailure?> call() async {
+  Future<DeleteAccountOutcome> call() async {
+    switch (await _repository.reauthenticate()) {
+      case SignInCancelled():
+        return const DeleteAccountOutcome.cancelled();
+      case SignInFailed(:final failure):
+        return DeleteAccountOutcome.failed(failure);
+      case SignInSuccess():
+        break;
+    }
     await _sync.flush();
     await _sync.deleteCloudData();
     final failure = await _repository.deleteAccount();
     if (failure != null) {
       // The account still exists: put its data back in the cloud.
       await _sync.syncNow();
-      return failure;
+      return DeleteAccountOutcome.failed(failure);
     }
     _sync.detach();
     await _clearLocal();
-    return null;
+    await _analytics.reset();
+    return const DeleteAccountOutcome.deleted();
   }
 }
 

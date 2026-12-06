@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sizer/sizer.dart';
 
 // Project imports:
+import 'package:interview_practice/core/analytics/app_analytics.dart';
 import 'package:interview_practice/core/app/languages/data/localization.dart';
 import 'package:interview_practice/features/auth/domain/entities/auth_results.dart';
 import 'package:interview_practice/features/auth/domain/usecase/account_usecases.dart';
@@ -53,7 +54,7 @@ void main() {
         sync,
       );
 
-  testWidgets('sign-in screen offers Google, Facebook, phone and guest',
+  testWidgets('sign-in screen offers Google, Facebook and guest',
       (tester) async {
     final auth = FakeAuthRepository();
     await pumpSmall(
@@ -66,7 +67,11 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text(Strings.authGoogle.i18n), findsOneWidget);
     expect(find.text(Strings.authFacebook.i18n), findsOneWidget);
-    expect(find.text(Strings.authPhone.i18n), findsOneWidget);
+    // Phone sign-in is hidden for now.
+    expect(
+      find.text(Strings.authPhone.i18n),
+      SignInScreen.phoneSignInEnabled ? findsOneWidget : findsNothing,
+    );
     expect(find.text(Strings.authGuest.i18n), findsOneWidget);
 
     // Cancelled, so the screen stays (no router to pop in this test).
@@ -119,7 +124,12 @@ void main() {
       return AuthCubit(
         WatchAuthUser(graph.auth),
         SignOut(graph.auth, graph.sync, clear),
-        DeleteAccount(graph.auth, graph.sync, clear),
+        DeleteAccount(
+          graph.auth,
+          graph.sync,
+          clear,
+          const NoopAppAnalytics(),
+        ),
       );
     }
 

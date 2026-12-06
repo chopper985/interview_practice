@@ -10,6 +10,7 @@ extension AuthFailureMessage on AuthFailure {
         AuthFailureCode.tooManyRequests => Strings.authErrorTooMany,
         AuthFailureCode.network => Strings.authErrorNetwork,
         AuthFailureCode.requiresRecentLogin => Strings.authErrorRecentLogin,
+        AuthFailureCode.userMismatch => Strings.authErrorUserMismatch,
         AuthFailureCode.accountExistsWithOtherProvider =>
           Strings.authErrorOtherProvider,
         AuthFailureCode.notConfigured => Strings.authErrorNotConfigured,

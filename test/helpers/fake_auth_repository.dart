@@ -41,6 +41,7 @@ class FakeAuthRepository implements AuthRepository {
       providers: {AuthProviderKind.phone},
     ),
   );
+  SignInResult reauthResult = const SignInSuccess(googleUser);
   AuthFailure? deleteFailure;
   final List<String> calls = [];
 
@@ -100,6 +101,12 @@ class FakeAuthRepository implements AuthRepository {
   Future<void> signOut() async {
     calls.add('signOut');
     emitUser(anonymousUser);
+  }
+
+  @override
+  Future<SignInResult> reauthenticate() async {
+    calls.add('reauth');
+    return reauthResult;
   }
 
   @override
