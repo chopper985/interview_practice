@@ -6,7 +6,7 @@ class RevenueCatConfig {
   const RevenueCatConfig._();
 
   /// Google Play public SDK key, starts with `goog_`.
-  static const String androidApiKey = '';
+  static const String androidApiKey = 'goog_KCZnyVdaWfgVCzlWPgkATQjYUfN';
 
   /// App Store public SDK key, starts with `appl_`.
   static const String iosApiKey = '';
