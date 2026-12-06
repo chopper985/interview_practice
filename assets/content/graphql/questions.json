@@ -1327,6 +1327,885 @@
         "vi": "Bề mặt tấn công của GraphQL nằm ở chỗ client tự ghép query, nên cần giới hạn tài nguyên mỗi query có thể dùng (depth, cost, kích thước trang, timeout). Phân quyền phải gắn với dữ liệu vì một object có nhiều đường truy cập. Tắt introspection và gợi ý field giúp giảm việc dò schema, nhưng đó chỉ là lớp phụ, không thay cho phân quyền. Cuối cùng, che lỗi nội bộ và giám sát theo operation name để phát hiện truy vấn bất thường.",
         "en": "GraphQL's attack surface comes from clients composing their own queries, so you must cap the resources any query can use (depth, cost, page size, timeouts). Authorization has to be attached to data because one object has many access paths. Disabling introspection and field suggestions reduces schema probing, but it is only an extra layer, not a substitute for authorization. Finally, mask internal errors and monitor by operation name to spot abnormal queries."
       }
+    },
+    {
+      "id": "graphql.schema.009",
+      "contentVersion": 1,
+      "trackId": "graphql",
+      "topicId": "schema",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn thêm giá trị `REFUNDED` vào enum `OrderStatus` được trả về ở `Order.status`. Nhận định nào đúng?",
+        "en": "You add `REFUNDED` to the `OrderStatus` enum returned by `Order.status`. Which statement is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đây là breaking change về schema, buộc phải mở endpoint `/v2` cho client mới",
+            "en": "It is a schema breaking change that forces a new `/v2` endpoint for new clients"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Hoàn toàn an toàn vì GraphQL tự chuyển giá trị lạ thành `null` cho client cũ",
+            "en": "It is fully safe because GraphQL turns unknown values into `null` for old clients"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Query cũ vẫn hợp lệ, nhưng client cũ xử lý enum kiểu exhaustive có thể bị lỗi",
+            "en": "Old queries stay valid, but old clients handling the enum exhaustively may break"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Server từ chối mọi query cũ có chọn `status` cho tới khi client cập nhật schema",
+            "en": "The server rejects old queries selecting `status` until clients update the schema"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Thêm giá trị enum ở output không làm query cũ mất hiệu lực, nên công cụ như GraphQL Inspector xếp nó vào loại \"dangerous\" chứ không phải \"breaking\". Rủi ro nằm ở client: code sinh từ schema cũ có `switch` exhaustive hoặc parse enum chặt có thể crash hay rơi vào nhánh sai khi gặp `REFUNDED`. Vì vậy client nên luôn có nhánh cho giá trị lạ (Apollo Kotlin sinh sẵn `UNKNOWN__`, Apollo iOS bọc trong `GraphQLEnum`), và với app mobile còn nhiều version cũ, cân nhắc chỉ trả giá trị mới cho client đủ mới.",
+        "en": "Adding an output enum value does not invalidate old queries, so tools like GraphQL Inspector classify it as \"dangerous\" rather than \"breaking\". The risk is on the client: code generated from the old schema with an exhaustive `switch` or strict enum parsing may crash or take the wrong branch on `REFUNDED`. Clients should always handle unknown values (Apollo Kotlin generates `UNKNOWN__`, Apollo iOS wraps enums in `GraphQLEnum`), and with many old mobile versions in the wild, consider returning the new value only to clients that are new enough."
+      }
+    },
+    {
+      "id": "graphql.schema.010",
+      "contentVersion": 1,
+      "trackId": "graphql",
+      "topicId": "schema",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn cần bỏ field `User.fullName` để thay bằng `firstName`/`lastName`, trong khi nhiều phiên bản app mobile cũ vẫn đang dùng nó. Quy trình loại bỏ an toàn của bạn là gì?",
+        "en": "You need to remove `User.fullName` in favor of `firstName`/`lastName`, while many old mobile app versions still use it. What is your safe removal process?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Thêm field mới trước, đánh dấu field cũ bằng `@deprecated(reason: ...)` chỉ rõ field thay thế",
+          "en": "Add the new fields first and mark the old one with `@deprecated(reason: ...)` naming the replacement"
+        },
+        {
+          "vi": "Đo mức sử dụng thật theo field và theo client (client gửi kèm tên/version, schema registry)",
+          "en": "Measure real usage per field and per client (clients send name/version, schema registry)"
+        },
+        {
+          "vi": "Lint/codegen cảnh báo khi code client còn dùng field deprecated",
+          "en": "Lint/codegen warns when client code still uses deprecated fields"
+        },
+        {
+          "vi": "Chỉ xóa khi usage về gần 0 hoặc version cũ đã bị force update; công bố mốc thời gian rõ ràng",
+          "en": "Remove only when usage is near zero or old versions are force-updated; announce a clear timeline"
+        },
+        {
+          "vi": "Schema check trong CI đối chiếu với traffic thật để chặn thay đổi làm vỡ client đang dùng",
+          "en": "Schema checks in CI against real traffic block changes that would break active clients"
+        }
+      ],
+      "explanation": {
+        "vi": "GraphQL khuyến khích tiến hóa schema thay vì đánh version, nên bỏ một field là một quá trình chứ không phải một commit. Field mới ra trước, field cũ được deprecate để công cụ và IDE cảnh báo người dùng. Quyết định xóa phải dựa trên số liệu: biết client nào, version nào còn gọi field đó, điều này cần client tự nhận diện trong mỗi request. Với mobile, đuôi version cũ có thể kéo dài nhiều tháng, nên đôi khi phải kết hợp force update. Schema check trong CI là chốt chặn cuối để không ai lỡ xóa field còn traffic.",
+        "en": "GraphQL favors evolving the schema over versioning it, so removing a field is a process rather than a single commit. The new fields ship first and the old one is deprecated so tooling and IDEs warn consumers. The removal decision must be data-driven: you need to know which clients and versions still request the field, which requires clients to identify themselves on each request. On mobile, the tail of old versions can last months, so a forced update is sometimes needed. A CI schema check is the final guard so nobody removes a field that still has traffic."
+      }
+    },
+    {
+      "id": "graphql.schema.011",
+      "contentVersion": 1,
+      "trackId": "graphql",
+      "topicId": "schema",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Client chỉ muốn đổi `bio`, nhưng sau mutation thì `name` của user bị mất. Lỗi nằm ở đâu?",
+        "en": "The client only wants to change `bio`, but after the mutation the user's `name` is gone. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "// input UpdateProfileInput { name: String, bio: String }\nconst resolvers = {\n  Mutation: {\n    updateProfile: async (_, { input }, { db, viewer }) => {\n      const user = await db.users.findById(viewer.id);\n      const updated = { ...user, name: input.name, bio: input.bio };\n      return db.users.save(updated);\n    },\n  },\n};\n\n// Client:\n// mutation { updateProfile(input: { bio: \"Hello\" }) { name bio } }"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Mọi field trong input phải có `!`, nếu không GraphQL sẽ bỏ qua cả object `input`",
+            "en": "Every input field must be `!`, otherwise GraphQL drops the whole `input` object"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Field không gửi sẽ vắng mặt trong `input`, nên `undefined` ghi đè lên `name`",
+            "en": "An omitted field is absent from `input`, so `undefined` overwrites `name`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Spread `...user` chỉ sao chép nông nên `save` chỉ lưu các field ở cấp đầu tiên",
+            "en": "`...user` is a shallow copy, so `save` only persists the top-level fields"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Mutation phải trả về `ID!` thay vì object, nếu không client ghi đè cache bằng `null`",
+            "en": "The mutation must return `ID!`, not an object, or the client nulls out the cache"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Trong graphql-js, field input không được gửi sẽ không có trong object `input`, còn gửi `name: null` thì có giá trị `null`. Code gán thẳng `input.name` nên `name` thành `undefined` và bị xóa khi lưu. Với mutation cập nhật một phần, phải phân biệt ba trường hợp: không gửi (giữ nguyên), gửi `null` (xóa nếu được phép), gửi giá trị (cập nhật), ví dụ `if ('name' in input) updated.name = input.name`. Nếu field không được phép xóa, trả lỗi khi nhận `null`.",
+        "en": "In graphql-js, an input field that is not sent is absent from the `input` object, while sending `name: null` yields `null`. The code assigns `input.name` directly, so `name` becomes `undefined` and is wiped on save. Partial-update mutations must distinguish three cases: omitted (keep), `null` (clear if allowed), and a value (update), e.g. `if ('name' in input) updated.name = input.name`. If a field must not be cleared, return an error when it receives `null`."
+      }
+    },
+    {
+      "id": "graphql.schema.012",
+      "contentVersion": 1,
+      "trackId": "graphql",
+      "topicId": "schema",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Tám team cùng đóng góp vào một GraphQL schema monolith và việc thay đổi schema bắt đầu tắc nghẽn. Bạn có chuyển sang Federation không, và tổ chức thế nào?",
+        "en": "Eight teams contribute to one monolithic GraphQL schema and schema changes have become a bottleneck. Would you move to Federation, and how would you organize it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Federation (Apollo, Cosmo): mỗi team sở hữu một subgraph, router compose thành supergraph",
+          "en": "Federation (Apollo, Cosmo): each team owns a subgraph and a router composes the supergraph"
+        },
+        {
+          "vi": "Entity dùng chung qua `@key`, mỗi field có owner rõ ràng; chia subgraph theo domain chứ không theo bảng DB",
+          "en": "Shared entities via `@key` with a clear owner per field; split subgraphs by domain, not by DB tables"
+        },
+        {
+          "vi": "Schema registry và composition check trong CI của từng subgraph, kèm kiểm tra breaking change với traffic thật",
+          "en": "A schema registry and composition checks in each subgraph's CI, plus breaking-change checks against real traffic"
+        },
+        {
+          "vi": "Chi phí: thêm một hop mạng, query plan phức tạp; cần tracing xuyên subgraph và xử lý khi một subgraph lỗi",
+          "en": "Costs: an extra network hop and complex query plans; needs cross-subgraph tracing and handling of a failing subgraph"
+        },
+        {
+          "vi": "Giữ quy ước chung (naming, pagination, error) qua lint và nhóm review; nếu vấn đề chỉ là quy trình review thì chưa chắc cần federation",
+          "en": "Keep shared conventions (naming, pagination, errors) via linting and a review group; if the problem is only the review process, federation may be unnecessary"
+        }
+      ],
+      "explanation": {
+        "vi": "Federation cho phép mỗi team phát triển và deploy phần schema của mình độc lập, trong khi client vẫn thấy một graph thống nhất. Điểm mấu chốt là ranh giới: subgraph nên theo domain nghiệp vụ, entity như `User` được tham chiếu qua `@key` và mỗi field chỉ có một owner. Composition check trong CI ngăn một team làm vỡ supergraph. Đổi lại là độ phức tạp vận hành: router, query plan nhiều bước, latency thêm và các kiểu lỗi một phần. Nếu tắc nghẽn chỉ do quy trình review, cải thiện ownership trong monolith có thể đủ.",
+        "en": "Federation lets each team develop and deploy its part of the schema independently while clients still see one unified graph. The key is boundaries: subgraphs follow business domains, entities such as `User` are referenced through `@key`, and each field has exactly one owner. Composition checks in CI stop one team from breaking the supergraph. The trade-off is operational complexity: a router, multi-step query plans, extra latency and partial-failure modes. If the bottleneck is just the review process, better ownership inside the monolith may be enough."
+      }
+    },
+    {
+      "id": "graphql.schema.013",
+      "contentVersion": 1,
+      "trackId": "graphql",
+      "topicId": "schema",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Tính năng chat dùng GraphQL subscription qua WebSocket. Khi scale lên 20 instance sau load balancer, tin nhắn publish ở instance A không tới client kết nối vào instance B, và số kết nối ngày càng lớn. Bạn thiết kế lại thế nào?",
+        "en": "A chat feature uses GraphQL subscriptions over WebSocket. After scaling to 20 instances behind a load balancer, messages published on instance A never reach clients connected to instance B, and connection counts keep growing. How would you redesign it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Bỏ `PubSub` trong bộ nhớ; dùng pub/sub chung (Redis, NATS, Kafka) để mọi instance nhận được sự kiện",
+          "en": "Drop the in-memory `PubSub`; use a shared pub/sub (Redis, NATS, Kafka) so every instance receives events"
+        },
+        {
+          "vi": "Topic hẹp (theo phòng/user) và kiểm tra quyền cả lúc subscribe lẫn với từng event gửi đi",
+          "en": "Narrow topics (per room/user) and authorization both at subscribe time and for each delivered event"
+        },
+        {
+          "vi": "Tách tầng giữ kết nối WebSocket khỏi API stateless, scale theo số kết nối; load balancer hỗ trợ kết nối dài",
+          "en": "Separate the WebSocket tier from the stateless API and scale it by connection count; the LB must support long-lived connections"
+        },
+        {
+          "vi": "Heartbeat, reconnect có backoff, và sau khi reconnect client lấy lại tin bị lỡ bằng query theo cursor",
+          "en": "Heartbeats, reconnect with backoff, and after reconnecting clients fetch missed messages with a cursor query"
+        },
+        {
+          "vi": "Dùng giao thức `graphql-ws` thay cho `subscriptions-transport-ws` cũ; cân nhắc SSE khi chỉ cần một chiều",
+          "en": "Use the `graphql-ws` protocol instead of the legacy `subscriptions-transport-ws`; consider SSE when one-way is enough"
+        }
+      ],
+      "explanation": {
+        "vi": "`PubSub` mặc định chỉ sống trong bộ nhớ một process, nên khi có nhiều instance, sự kiện chỉ tới client đang kết nối đúng instance đó. Cần một message bus chung để mọi instance nhận sự kiện rồi tự lọc cho các kết nối của mình. Kết nối WebSocket là stateful và sống lâu, nên tách chúng thành một tầng riêng giúp deploy API mà không ngắt toàn bộ kết nối. Subscription không đảm bảo giao hàng, vì vậy client phải bù tin bị lỡ bằng query sau khi reconnect, và quyền phải được kiểm tra lại cho từng event.",
+        "en": "The default `PubSub` lives in a single process's memory, so with multiple instances an event only reaches clients connected to that instance. You need a shared message bus so every instance receives events and filters them for its own connections. WebSocket connections are stateful and long-lived, so moving them to a dedicated tier lets you deploy the API without dropping every connection. Subscriptions do not guarantee delivery, so clients must backfill missed messages with a query after reconnecting, and authorization must be rechecked per event."
+      }
+    },
+    {
+      "id": "graphql.resolvers.009",
+      "contentVersion": 1,
+      "trackId": "graphql",
+      "topicId": "resolvers",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Resolver `author` của bài viết thứ hai bị lỗi. Đoạn code sau in ra gì?",
+        "en": "The `author` resolver fails for the second post. What does this code print?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "import { graphql, buildSchema } from 'graphql';\n\nconst schema = buildSchema(`\n  type User { name: String! }\n  type Post { id: ID!, author: User! }\n  type Query { version: String, feed: [Post!]! }\n`);\n\nconst rootValue = {\n  version: '1.0',\n  feed: () => [\n    { id: '1', author: { name: 'An' } },\n    { id: '2', author: () => { throw new Error('user service down'); } },\n  ],\n};\n\nconst res = await graphql({\n  schema, rootValue, source: '{ version feed { id author { name } } }',\n});\nconsole.log(JSON.stringify(res.data), res.errors.length);"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`data` có `version` và cả hai bài, bài 2 có `author: null`; 1 lỗi",
+            "en": "`data` has `version` and both posts, post 2 with `author: null`; 1 error"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`data` có `version` và chỉ bài 1, bài 2 bị loại khỏi list; 1 lỗi",
+            "en": "`data` has `version` and only post 1, post 2 is dropped; 1 error"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`data` có `version` còn `feed` là `null`; 1 lỗi",
+            "en": "`data` has `version` while `feed` is `null`; 1 error"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "In `null 1`: toàn bộ `data` là `null`, kể cả `version`",
+            "en": "Prints `null 1`: all of `data` is `null`, `version` included"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Lỗi ở `author` khiến field này thành `null`, nhưng `author: User!` không được null nên null lan lên `Post`. Phần tử `Post!` trong list cũng không được null, nên cả list `feed` thành null; `feed` khai báo `[Post!]!` nên null lan tiếp tới gốc và toàn bộ `data` là `null`, mất luôn `version`. Bài học: dùng non-null quá tay khiến một lỗi nhỏ xóa cả response. Field gọi dịch vụ khác (như `author`) hoặc phần tử list thường nên để nullable để lỗi chỉ ảnh hưởng cục bộ.",
+        "en": "The error in `author` makes that field `null`, but `author: User!` cannot be null, so the null bubbles up to `Post`. The `Post!` list item cannot be null either, so the whole `feed` list becomes null; `feed` is declared `[Post!]!`, so the null propagates to the root and all of `data` is `null`, losing `version` too. Lesson: overusing non-null lets one small failure wipe out the entire response. Fields backed by other services (like `author`) or list items are usually better nullable so failures stay local."
+      }
+    },
+    {
+      "id": "graphql.resolvers.010",
+      "contentVersion": 1,
+      "trackId": "graphql",
+      "topicId": "resolvers",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Resolver `User.posts(first)` gọi `loaders.posts.load({ userId: user.id, first })`. Trong cùng một request, hai chỗ của query cùng gọi với `{ userId: '1', first: 5 }`. DataLoader với cấu hình mặc định xử lý thế nào?",
+        "en": "`User.posts(first)` calls `loaders.posts.load({ userId: user.id, first })`. In one request, two parts of the query both call it with `{ userId: '1', first: 5 }`. What does DataLoader do with default options?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Cả hai key vào batch vì cache so object theo tham chiếu; cần thêm `cacheKeyFn`",
+            "en": "Both keys enter the batch since the cache compares objects by reference; add `cacheKeyFn`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Gộp thành một key vì DataLoader mặc định so sánh object bằng `JSON.stringify`",
+            "en": "They merge into one key, as DataLoader compares objects with `JSON.stringify` by default"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Ném lỗi ngay khi gọi `load`, vì DataLoader chỉ nhận key kiểu string hoặc number",
+            "en": "It throws on `load`, because DataLoader only accepts string or number keys"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chạy hai batch riêng biệt, mỗi batch một key, vì key là object sẽ tắt cơ chế batch",
+            "en": "It runs two separate one-key batches, since object keys turn off batching entirely"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`cacheKeyFn` mặc định là hàm identity và cache là một `Map`, nên hai object cùng nội dung vẫn là hai key khác nhau: cả hai vẫn được gom vào một batch, nhưng không được dedupe và batch function nhận key trùng. Khi key là object, truyền `cacheKeyFn: (k) => k.userId + ':' + k.first` để cache nhận ra key giống nhau. Batch function cũng cần nhóm theo `first` (hoặc lấy dư rồi cắt) và vẫn phải trả kết quả đúng thứ tự key.",
+        "en": "The default `cacheKeyFn` is the identity function and the cache is a `Map`, so two objects with the same contents are still two different keys: both are batched together, but they are not deduplicated and the batch function receives duplicates. With object keys, pass `cacheKeyFn: (k) => k.userId + ':' + k.first` so the cache recognizes equal keys. The batch function must also group by `first` (or over-fetch and slice) and still return results in key order."
+      }
+    },
+    {
+      "id": "graphql.resolvers.011",
+      "contentVersion": 1,
+      "trackId": "graphql",
+      "topicId": "resolvers",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "GraphQL server của bạn gom dữ liệu từ 5 dịch vụ REST phía sau. Khi một dịch vụ chậm hoặc lỗi, bạn xử lý trong resolver thế nào để response vẫn dùng được?",
+        "en": "Your GraphQL server aggregates data from 5 downstream REST services. When one of them is slow or failing, how do you handle it in resolvers so the response stays useful?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Timeout cho từng lời gọi và deadline chung cho cả request, không để một dịch vụ kéo chậm tất cả",
+          "en": "A timeout per call and an overall request deadline, so one service cannot stall everything"
+        },
+        {
+          "vi": "Field ở ranh giới dịch vụ để nullable, lỗi chỉ thành `null` cục bộ kèm một entry trong `errors`",
+          "en": "Nullable fields at service boundaries, so a failure becomes a local `null` plus an `errors` entry"
+        },
+        {
+          "vi": "Circuit breaker, retry có giới hạn cho thao tác idempotent, fallback từ cache khi chấp nhận được",
+          "en": "Circuit breakers, bounded retries for idempotent calls, and cached fallbacks where acceptable"
+        },
+        {
+          "vi": "Mã lỗi ổn định trong `extensions.code`; che stack trace và thông điệp nội bộ ở production",
+          "en": "Stable codes in `extensions.code`; mask stack traces and internal messages in production"
+        },
+        {
+          "vi": "Tracing theo resolver (OpenTelemetry) và log kèm request id để biết dịch vụ nào gây lỗi",
+          "en": "Per-resolver tracing (OpenTelemetry) and logs with a request id to see which service failed"
+        }
+      ],
+      "explanation": {
+        "vi": "GraphQL hỗ trợ sẵn partial data: một field lỗi có thể trả `null` trong khi phần còn lại vẫn có dữ liệu, nhưng chỉ khi schema để field đó nullable. Mỗi lời gọi xuống dưới cần timeout, và cả request cần deadline để không bị giữ bởi dịch vụ chậm nhất. Circuit breaker giúp không dồn thêm tải vào dịch vụ đang lỗi. Lỗi trả về client nên có mã ổn định để client xử lý, còn chi tiết nội bộ chỉ nằm trong log và trace.",
+        "en": "GraphQL supports partial data out of the box: a failing field can return `null` while the rest still has data, but only if the schema makes that field nullable. Each downstream call needs a timeout, and the whole request needs a deadline so it is not held hostage by the slowest service. Circuit breakers avoid piling more load onto a failing service. Errors returned to clients should carry stable codes they can act on, while internal details stay in logs and traces."
+      }
+    },
+    {
+      "id": "graphql.resolvers.012",
+      "contentVersion": 1,
+      "trackId": "graphql",
+      "topicId": "resolvers",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Operation `ProductPage` có p99 latency 3 giây trên production trong khi các operation khác ổn. Bạn điều tra và tối ưu theo trình tự nào?",
+        "en": "The `ProductPage` operation has a 3-second p99 latency in production while other operations are fine. In what order would you investigate and optimize it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Bật tracing theo resolver để xem waterfall: resolver nào chậm, chạy tuần tự hay song song",
+          "en": "Enable per-resolver tracing to see the waterfall: which resolvers are slow and whether they run sequentially"
+        },
+        {
+          "vi": "Đếm số lời gọi DB/dịch vụ mỗi request để phát hiện N+1, sửa bằng DataLoader hoặc join",
+          "en": "Count DB/service calls per request to spot N+1, fixed with DataLoader or joins"
+        },
+        {
+          "vi": "Xem lại chính query: kích thước list, độ sâu, field nặng; đề nghị client phân trang hoặc dùng `@defer`",
+          "en": "Inspect the query itself: list sizes, depth, heavy fields; have the client paginate or use `@defer`"
+        },
+        {
+          "vi": "Cache nhiều tầng: theo request (DataLoader), theo entity (Redis), CDN cho dữ liệu public qua persisted query GET",
+          "en": "Cache in layers: per request (DataLoader), per entity (Redis), CDN for public data via persisted GET queries"
+        },
+        {
+          "vi": "Tối ưu tầng dưới (index, query plan) và đặt ngân sách latency kèm alert theo từng operation",
+          "en": "Optimize the lower layer (indexes, query plans) and set per-operation latency budgets with alerts"
+        }
+      ],
+      "explanation": {
+        "vi": "Một operation GraphQL là cây resolver, nên latency tổng thường đến từ một nhánh chậm hoặc từ chuỗi lời gọi tuần tự, thứ mà metric theo endpoint không nhìn thấy. Tracing theo resolver cho thấy waterfall và chỉ ra N+1. Sau đó mới tối ưu: batch, cache đúng tầng, sửa query DB. Đôi khi vấn đề nằm ở chính query: client xin 500 item kèm nhiều field nặng, nên cần làm việc với team client. Cuối cùng, theo dõi latency theo tên operation để phát hiện hồi quy sớm.",
+        "en": "A GraphQL operation is a tree of resolvers, so total latency usually comes from one slow branch or a chain of sequential calls, which per-endpoint metrics cannot see. Per-resolver tracing exposes the waterfall and reveals N+1. Only then optimize: batching, caching at the right layer, fixing DB queries. Sometimes the problem is the query itself, such as a client asking for 500 items with heavy fields, so work with the client team. Finally, track latency per operation name to catch regressions early."
+      }
+    },
+    {
+      "id": "graphql.resolvers.013",
+      "contentVersion": 1,
+      "trackId": "graphql",
+      "topicId": "resolvers",
+      "level": "senior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Sau khi import hàng loạt bài viết (nhiều bài cùng `created_at`), người dùng báo khi cuộn feed thì một số bài không bao giờ xuất hiện. Lỗi nằm ở đâu?",
+        "en": "After a bulk import of posts (many sharing the same `created_at`), users report that some posts never appear while scrolling the feed. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "async function postsConnection({ first, after }, { db }) {\n  const cursor = after ? decode(after) : null; // created_at as ISO string\n  const rows = await db.query(\n    `SELECT id, title, created_at FROM posts\n     WHERE ($1::timestamptz IS NULL OR created_at < $1)\n     ORDER BY created_at DESC\n     LIMIT $2`,\n    [cursor, first + 1],\n  );\n  const page = rows.slice(0, first);\n  return {\n    edges: page.map((r) => ({ node: r, cursor: encode(r.created_at) })),\n    pageInfo: { hasNextPage: rows.length > first },\n  };\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Cursor chỉ dựa trên `created_at` không duy nhất, nên bài trùng giờ với bài cuối trang bị bỏ",
+            "en": "The cursor uses only non-unique `created_at`, so posts tied with the last one are skipped"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Truy vấn lấy `first + 1` dòng nên luôn đánh mất một bài ở cuối mỗi trang khi trả về",
+            "en": "Fetching `first + 1` rows always loses one post at the end of every returned page"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`ORDER BY created_at DESC` phải đổi thành `ASC` thì điều kiện `<` mới trả đúng trang sau",
+            "en": "`ORDER BY created_at DESC` must become `ASC` for the `<` condition to return the next page"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`$1::timestamptz IS NULL` khiến PostgreSQL bỏ qua index nên các trang sau bị sai thứ tự",
+            "en": "`$1::timestamptz IS NULL` makes PostgreSQL skip the index, so later pages come out of order"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Điều kiện `created_at < cursor` loại mọi dòng có cùng timestamp với bài cuối của trang. Nếu trang dừng giữa một nhóm bài cùng `created_at`, phần còn lại của nhóm không bao giờ được trả về. Cursor phải dựa trên một thứ tự duy nhất và ổn định: thêm khóa phụ `id`, ví dụ `ORDER BY created_at DESC, id DESC` và `WHERE (created_at, id) < ($1, $2)`, cursor encode cả hai giá trị, kèm index `(created_at, id)`. Lấy `first + 1` dòng là kỹ thuật đúng để tính `hasNextPage`.",
+        "en": "The `created_at < cursor` condition excludes every row sharing the timestamp of the page's last item. If a page ends in the middle of a group with the same `created_at`, the rest of that group is never returned. Cursors need a unique, stable ordering: add `id` as a tiebreaker, e.g. `ORDER BY created_at DESC, id DESC` with `WHERE (created_at, id) < ($1, $2)`, encode both values in the cursor, and index `(created_at, id)`. Fetching `first + 1` rows is the correct way to compute `hasNextPage`."
+      }
+    },
+    {
+      "id": "graphql.client.008",
+      "contentVersion": 1,
+      "trackId": "graphql",
+      "topicId": "client",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Màn hình danh sách sản phẩm có bộ lọc danh mục và nút \"Xem thêm\". Khi đổi danh mục, danh sách hiện lẫn sản phẩm của danh mục cũ. Lỗi nằm ở đâu?",
+        "en": "A product list screen has a category filter and a \"Load more\" button. After switching categories, the list shows products from the previous category mixed in. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "import { InMemoryCache } from '@apollo/client';\n\nconst cache = new InMemoryCache({\n  typePolicies: {\n    Query: {\n      fields: {\n        products: {\n          keyArgs: false,\n          merge(existing = [], incoming) {\n            return [...existing, ...incoming];\n          },\n        },\n      },\n    },\n  },\n});\n\n// query Products($category: String!, $offset: Int!) {\n//   products(category: $category, offset: $offset, limit: 20) { id name }\n// }"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`merge` phải trả về `incoming` thay vì nối mảng, nếu không \"Xem thêm\" bị lỗi",
+            "en": "`merge` must return `incoming` instead of concatenating, or \"Load more\" breaks"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Thiếu hàm `read` nên Apollo trả cả mảng mà bỏ qua `offset` và `limit` của query",
+            "en": "Without a `read` function Apollo returns the whole array, ignoring `offset` and `limit`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`keyArgs: false` gộp mọi lời gọi `products` vào một entry, kể cả khác `category`",
+            "en": "`keyArgs: false` keeps every `products` call in one entry, even across categories"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Query thiếu `__typename` nên cache không phân biệt được sản phẩm giữa các danh mục",
+            "en": "The query lacks `__typename`, so the cache cannot tell products in different categories apart"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`keyArgs: false` nghĩa là không argument nào tham gia vào khóa cache, nên `products(category: \"shoes\")` và `products(category: \"bags\")` dùng chung một mảng và `merge` nối chúng lại. Sửa bằng `keyArgs: ['category']`: mỗi danh mục có entry riêng, còn `offset`/`limit` vẫn nằm ngoài khóa để `merge` nối các trang. Có thể dùng helper `offsetLimitPagination(['category'])` của Apollo. Apollo tự thêm `__typename` vào query nên đó không phải nguyên nhân.",
+        "en": "`keyArgs: false` means no argument takes part in the cache key, so `products(category: \"shoes\")` and `products(category: \"bags\")` share one array and `merge` concatenates them. Fix it with `keyArgs: ['category']`: each category gets its own entry, while `offset`/`limit` stay out of the key so `merge` can append pages. Apollo's `offsetLimitPagination(['category'])` helper does this. Apollo adds `__typename` to queries automatically, so that is not the cause."
+      }
+    },
+    {
+      "id": "graphql.client.009",
+      "contentVersion": 1,
+      "trackId": "graphql",
+      "topicId": "client",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Apollo Client (từ 3.12) và Relay hỗ trợ data masking cho fragment. Lợi ích chính của nó là gì?",
+        "en": "Apollo Client (since 3.12) and Relay support data masking for fragments. What is its main benefit?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Ẩn field nhạy cảm như email khỏi response mạng để tránh lộ dữ liệu cá nhân",
+            "en": "It hides sensitive fields like email from the network response to protect personal data"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Component chỉ đọc được field khai báo trong fragment của nó, tránh phụ thuộc ngầm",
+            "en": "A component can only read fields declared in its own fragment, avoiding hidden coupling"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Giảm số request mạng bằng cách gộp fragment của nhiều màn hình vào một query",
+            "en": "It cuts network requests by merging fragments from many screens into one query"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Cho phép server bỏ qua field mà client không có quyền xem thay vì trả về lỗi",
+            "en": "It lets the server skip fields the client may not see instead of returning errors"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Không có masking, component cha có thể đọc field mà chỉ fragment của component con khai báo; khi con bỏ field đó, cha vỡ mà không ai hay. Với masking, dữ liệu mỗi component nhận chỉ gồm field trong fragment của chính nó (component con đọc qua `useFragment`), nên mỗi component tự khai báo nhu cầu dữ liệu và thay đổi được độc lập. Masking diễn ra ở client: response mạng vẫn chứa đủ field, nên đây không phải cơ chế bảo mật.",
+        "en": "Without masking, a parent component can read fields that only a child's fragment declares; when the child drops that field, the parent breaks silently. With masking, the data each component receives contains only the fields in its own fragment (children read theirs via `useFragment`), so every component declares its own data needs and can change independently. Masking happens on the client: the network response still contains every field, so it is not a security mechanism."
+      }
+    },
+    {
+      "id": "graphql.client.010",
+      "contentVersion": 1,
+      "trackId": "graphql",
+      "topicId": "client",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "App mobile cần hoạt động offline: xem dữ liệu đã tải và thực hiện thao tác khi mất mạng. Bạn thiết kế tầng GraphQL client thế nào?",
+        "en": "A mobile app must work offline: show previously loaded data and accept actions without a connection. How do you design the GraphQL client layer?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Persist cache normalized xuống đĩa (ví dụ SQLite) và khôi phục khi mở app",
+          "en": "Persist the normalized cache to disk (e.g. SQLite) and restore it on launch"
+        },
+        {
+          "vi": "Hàng đợi mutation lưu bền, gửi lại khi có mạng với retry/backoff, kèm optimistic response",
+          "en": "A durable mutation queue replayed with retry/backoff when online, plus optimistic responses"
+        },
+        {
+          "vi": "Mutation phải idempotent (client tạo id hoặc idempotency key) để gửi lại không tạo bản ghi trùng",
+          "en": "Mutations must be idempotent (client-generated ids or idempotency keys) so replays create no duplicates"
+        },
+        {
+          "vi": "Chiến lược xung đột khi dữ liệu server đã đổi: version/updatedAt, last-write-wins hoặc hỏi người dùng",
+          "en": "A conflict strategy when server data has changed: version/updatedAt, last-write-wins or asking the user"
+        },
+        {
+          "vi": "Gắn version schema cho cache đã persist, giới hạn dung lượng và xóa khi logout",
+          "en": "Version the persisted cache by schema, cap its size, and clear it on logout"
+        }
+      ],
+      "explanation": {
+        "vi": "Offline-first gồm hai chiều. Chiều đọc dựa vào cache normalized được lưu xuống đĩa, để mở app không có mạng vẫn thấy dữ liệu cũ. Chiều ghi cần hàng đợi mutation bền vững: thao tác được áp dụng ngay bằng optimistic response, rồi gửi lại khi có mạng. Vì một mutation có thể được gửi nhiều lần, server phải xử lý idempotent, và khi dữ liệu đã bị người khác sửa thì cần quy tắc giải quyết xung đột. Cache persist cũng phải gắn version schema để không đọc nhầm format cũ sau khi cập nhật app.",
+        "en": "Offline-first has two directions. Reads rely on a normalized cache persisted to disk, so the app shows existing data without a connection. Writes need a durable mutation queue: actions apply immediately via optimistic responses and are replayed when online. Since a mutation may be sent more than once, the server must handle it idempotently, and when someone else has changed the data you need conflict-resolution rules. The persisted cache must also be versioned by schema so an app update does not misread an old format."
+      }
+    },
+    {
+      "id": "graphql.client.011",
+      "contentVersion": 1,
+      "trackId": "graphql",
+      "topicId": "client",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một app lớn (web và mobile) đang gọi hơn 60 endpoint REST. Bạn lên kế hoạch chuyển dần sang GraphQL thế nào mà không phải dừng phát triển tính năng?",
+        "en": "A large app (web and mobile) calls more than 60 REST endpoints. How would you plan a gradual migration to GraphQL without halting feature work?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Bắt đầu bằng một lớp GraphQL (BFF) bọc các REST sẵn có, chưa cần đụng tới backend",
+          "en": "Start with a GraphQL layer (BFF) wrapping the existing REST endpoints, without touching the backend"
+        },
+        {
+          "vi": "Chuyển theo màn hình, ưu tiên luồng có giá trị cao (nhiều request, over-fetching), đo trước và sau",
+          "en": "Migrate screen by screen, starting with high-value flows (many requests, over-fetching), measuring before and after"
+        },
+        {
+          "vi": "Thiết kế schema theo nhu cầu sản phẩm, không ánh xạ 1-1 từ các endpoint REST",
+          "en": "Design the schema around product needs rather than mapping REST endpoints 1:1"
+        },
+        {
+          "vi": "Codegen type cho client; dùng DataLoader ở BFF để tránh N+1 khi gọi xuống REST",
+          "en": "Generate client types; use DataLoader in the BFF to avoid N+1 calls to REST"
+        },
+        {
+          "vi": "Giữ REST cho version mobile cũ và các trường hợp như upload file, webhook; sunset dựa trên usage",
+          "en": "Keep REST for old mobile versions and cases like uploads or webhooks; sunset it based on usage"
+        }
+      ],
+      "explanation": {
+        "vi": "Viết lại toàn bộ backend là rủi ro lớn và chặn tính năng mới. Cách an toàn là đặt GraphQL làm lớp mỏng phía trên REST, rồi chuyển client từng màn hình, bắt đầu từ nơi lợi ích rõ nhất để chứng minh giá trị bằng số liệu. Schema phải phản ánh mô hình domain mà client cần, nếu chỉ sao chép endpoint thì mất phần lớn lợi ích. Lớp BFF dễ sinh N+1 xuống REST nên cần batching ngay từ đầu. REST vẫn tồn tại song song khá lâu, nhất là với app mobile cũ, nên cần kế hoạch sunset dựa trên traffic thật.",
+        "en": "Rewriting the whole backend is risky and blocks new features. The safe path is a thin GraphQL layer on top of REST, then moving clients screen by screen, starting where the benefit is clearest to prove value with data. The schema must reflect the domain model clients need; merely mirroring endpoints throws away most of the benefit. A BFF easily causes N+1 calls to REST, so batching is needed from day one. REST will coexist for a long time, especially for old mobile apps, so plan its sunset based on real traffic."
+      }
+    },
+    {
+      "id": "graphql.client.012",
+      "contentVersion": 1,
+      "trackId": "graphql",
+      "topicId": "client",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Dashboard dùng Apollo Client với `pollInterval` để lấy sự kiện mới. Người dùng để tab mở vài ngày và bộ nhớ lên tới 1 GB; heap snapshot cho thấy `InMemoryCache` giữ hàng chục nghìn object `Event:<id>`. Cách xử lý tốt nhất là gì?",
+        "en": "A dashboard uses Apollo Client with `pollInterval` to fetch new events. Users leave the tab open for days and memory reaches 1 GB; a heap snapshot shows `InMemoryCache` holding tens of thousands of `Event:<id>` objects. What is the best fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đặt `fetchPolicy: 'no-cache'` cho toàn app để Apollo không bao giờ lưu dữ liệu",
+            "en": "Set `fetchPolicy: 'no-cache'` app-wide so Apollo never stores any data"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tăng `pollInterval` lên vài phút để mỗi giờ cache nhận ít object mới hơn",
+            "en": "Raise `pollInterval` to several minutes so fewer objects enter the cache per hour"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Gọi `client.resetStore()` sau mỗi lần poll để cache chỉ chứa dữ liệu mới nhất",
+            "en": "Call `client.resetStore()` after every poll so the cache only holds the latest data"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Giới hạn list trong `merge`, `cache.evict` sự kiện cũ rồi gọi `cache.gc()`",
+            "en": "Cap the list in `merge`, `cache.evict` old events, then run `cache.gc()`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Cache normalized giữ mọi entity từng nhận cho tới khi bị xóa, nên một list chỉ tăng mãi do `merge` nối dữ liệu poll sẽ gây rò rỉ bộ nhớ. Cách đúng là giới hạn kích thước list trong field policy (chỉ giữ N sự kiện mới nhất), `cache.evict` các entity cũ và gọi `cache.gc()` để dọn object không còn được tham chiếu. `no-cache` làm mất lợi ích normalization ở mọi màn hình, `resetStore()` mỗi lần poll gây refetch mọi query đang active, còn tăng `pollInterval` chỉ làm rò rỉ chậm lại.",
+        "en": "A normalized cache keeps every entity it has received until removed, so a list that only grows because `merge` appends polled data leaks memory. The right fix is to cap the list size in the field policy (keep only the latest N events), `cache.evict` old entities and call `cache.gc()` to clean up unreferenced objects. `no-cache` throws away normalization for every screen, `resetStore()` on each poll refetches every active query, and a longer `pollInterval` only slows the leak."
+      }
+    },
+    {
+      "id": "graphql.security.008",
+      "contentVersion": 1,
+      "trackId": "graphql",
+      "topicId": "security",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Team đã tắt introspection trên production và cho rằng schema giờ là bí mật, nên các field nội bộ không cần phân quyền chặt. Nhận định nào đúng?",
+        "en": "The team disabled introspection in production and believes the schema is now secret, so internal fields need no strict authorization. Which statement is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Schema vẫn lộ qua gợi ý \"Did you mean\" và code client, nên vẫn phải phân quyền",
+            "en": "The schema still leaks via \"Did you mean\" hints and client code, so authz is still needed"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Đúng, khi tắt introspection thì client lạ không gửi được query tới field không có trong tài liệu",
+            "en": "Correct: with introspection off, unknown clients cannot query fields missing from the docs"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đúng, miễn là thêm depth limit vì đó là cách duy nhất còn lại để dò ra schema",
+            "en": "Correct, as long as a depth limit is added, since that is the only way left to probe it"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Sai, vì tắt introspection làm hỏng codegen của client nên phải luôn bật trên production",
+            "en": "Wrong, because disabling introspection breaks client codegen, so it must stay on in production"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Tắt introspection chỉ làm việc dò schema khó hơn một chút. Mặc định graphql-js trả gợi ý \"Did you mean ...?\" khi gõ sai tên field, công cụ như Clairvoyance dựa vào đó dựng lại gần như toàn bộ schema, và query trong bundle web/app cũng lộ tên field. Vì vậy mọi field phải được phân quyền như thể schema là công khai. Tắt introspection và gợi ý vẫn là lớp phòng thủ phụ hợp lý; codegen nên lấy schema từ registry hoặc môi trường dev thay vì production.",
+        "en": "Disabling introspection only makes schema discovery slightly harder. By default graphql-js returns \"Did you mean ...?\" suggestions for mistyped fields, tools like Clairvoyance use them to rebuild most of the schema, and queries inside web/app bundles reveal field names too. Every field must therefore be authorized as if the schema were public. Turning off introspection and suggestions is still a reasonable extra layer; codegen should pull the schema from a registry or a dev environment, not production."
+      }
+    },
+    {
+      "id": "graphql.security.009",
+      "contentVersion": 1,
+      "trackId": "graphql",
+      "topicId": "security",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Server đã có giới hạn độ sâu, nhưng query trong comment vẫn làm database quá tải. Lỗ hổng nằm ở đâu?",
+        "en": "The server has a depth limit, yet the query in the comment still overloads the database. Where is the gap?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "import { ApolloServer } from '@apollo/server';\nimport depthLimit from 'graphql-depth-limit';\n\nconst server = new ApolloServer({\n  schema,\n  validationRules: [depthLimit(5)],\n});\n\n// Accepted (depth 4):\n// {\n//   users(first: 1000) {\n//     friends(first: 1000) {\n//       posts(first: 1000) { id title }\n//     }\n//   }\n// }"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`depthLimit(5)` đặt sai chỗ; phải đưa vào `plugins` thì mới chạy cho mọi request",
+            "en": "`depthLimit(5)` is misplaced; it must go in `plugins` to run for every request"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Độ sâu không giới hạn độ rộng: 1000³ node; cần chặn `first` và tính cost query",
+            "en": "Depth does not bound width: 1000³ nodes; cap `first` and compute query cost"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chọn `id` và `title` cùng cấp làm độ sâu thực là 5, đáng lẽ bị chặn nhưng vẫn lọt",
+            "en": "Selecting `id` and `title` makes the real depth 5, so it should fail but slips by"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Thiếu persisted query nên `validationRules` bị bỏ qua với request gửi bằng POST",
+            "en": "Without persisted queries, `validationRules` are skipped for requests sent via POST"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Query chỉ sâu 4 cấp nhưng có thể yêu cầu tới 10^9 node vì mỗi cấp nhân với `first`. Depth limit không đo được độ rộng. Cần giới hạn giá trị tối đa của `first`/`limit` ngay trong resolver hoặc schema, và áp dụng phân tích độ phức tạp (cost analysis) nhân chi phí theo kích thước list, từ chối query vượt ngân sách trước khi thực thi. Với client nội bộ, allowlist persisted query loại bỏ hẳn query tùy ý.",
+        "en": "The query is only 4 levels deep but can request up to 10^9 nodes, because each level multiplies by `first`. A depth limit does not measure width. Cap the maximum `first`/`limit` in the resolver or schema, and apply cost analysis that multiplies cost by list size, rejecting over-budget queries before execution. For first-party clients, a persisted query allowlist removes arbitrary queries altogether."
+      }
+    },
+    {
+      "id": "graphql.security.010",
+      "contentVersion": 1,
+      "trackId": "graphql",
+      "topicId": "security",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "So với REST, vì sao HTTP/CDN caching khó áp dụng cho GraphQL, và bạn làm gì để cache được ở edge?",
+        "en": "Compared with REST, why is HTTP/CDN caching harder with GraphQL, and what do you do to cache at the edge?"
+      },
+      "keyPoints": [
+        {
+          "vi": "REST có URL riêng cho mỗi tài nguyên; GraphQL thường POST tới một endpoint nên CDN không cache",
+          "en": "REST has a URL per resource; GraphQL usually POSTs to one endpoint, which CDNs do not cache"
+        },
+        {
+          "vi": "Persisted query gửi bằng GET (hash và variables trên URL) cho CDN một cache key ổn định",
+          "en": "Persisted queries sent via GET (hash and variables in the URL) give the CDN a stable cache key"
+        },
+        {
+          "vi": "Tính `Cache-Control` theo field (ví dụ `@cacheControl`), lấy `maxAge` nhỏ nhất trong response",
+          "en": "Compute `Cache-Control` per field (e.g. `@cacheControl`), taking the smallest `maxAge` in the response"
+        },
+        {
+          "vi": "Dữ liệu theo user phải là `private` hoặc không cache; tách query public và query cá nhân",
+          "en": "Per-user data must be `private` or uncached; split public and personal queries"
+        },
+        {
+          "vi": "Kết hợp cache normalized ở client và cache entity ở server; invalidation khó hơn REST",
+          "en": "Combine the client's normalized cache with server-side entity caches; invalidation is harder than in REST"
+        }
+      ],
+      "explanation": {
+        "vi": "REST tận dụng tự nhiên hạ tầng HTTP: mỗi tài nguyên có URL, GET cache được ở trình duyệt và CDN. GraphQL gửi mọi thứ qua một endpoint, thường bằng POST, và mỗi response trộn dữ liệu có vòng đời khác nhau, nên mất lợi thế đó. Persisted query qua GET khôi phục cache key ổn định, còn hint theo field (`@cacheControl` trong Apollo Server) tính ra header cho cả response theo field có `maxAge` ngắn nhất. Phải đặc biệt cẩn thận với dữ liệu cá nhân, vì cache nhầm ở CDN là lộ dữ liệu giữa các user.",
+        "en": "REST naturally benefits from HTTP infrastructure: each resource has a URL and GETs are cacheable in browsers and CDNs. GraphQL sends everything through one endpoint, usually via POST, and each response mixes data with different lifetimes, so that advantage is lost. Persisted queries over GET restore a stable cache key, and per-field hints (`@cacheControl` in Apollo Server) compute a response header from the field with the shortest `maxAge`. Be especially careful with personal data, because a wrong CDN cache entry leaks data between users."
+      }
+    },
+    {
+      "id": "graphql.security.011",
+      "contentVersion": 1,
+      "trackId": "graphql",
+      "topicId": "security",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Pentest phát hiện query `node(id: \"...\")` trả về dữ liệu của tenant khác trong một SaaS multi-tenant. Bạn sửa và phòng tránh lâu dài như thế nào?",
+        "en": "A pentest finds that `node(id: \"...\")` returns another tenant's data in a multi-tenant SaaS. How do you fix it and prevent it long-term?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Sửa ngay: `node` và mọi resolver lấy theo id phải kiểm tra tenant sở hữu, trả `null` như không tồn tại",
+          "en": "Immediate fix: `node` and every by-id resolver check the owning tenant and return `null` as if not found"
+        },
+        {
+          "vi": "Đặt kiểm tra tenant ở tầng data/business (repository tự lọc theo `tenantId` từ context), không rải ở từng resolver",
+          "en": "Enforce tenancy in the data/business layer (repositories filter by `tenantId` from context), not in each resolver"
+        },
+        {
+          "vi": "Thêm lớp phòng thủ ở database: Row-Level Security hoặc schema riêng cho từng tenant",
+          "en": "Add a database layer of defense: Row-Level Security or a schema per tenant"
+        },
+        {
+          "vi": "ID khó đoán không phải là phân quyền; global ID chỉ là định danh",
+          "en": "Unguessable IDs are not authorization; global IDs are only identifiers"
+        },
+        {
+          "vi": "Test phân quyền tự động cho mọi đường tới entity (node, list, field lồng) và rà log xem đã bị khai thác chưa",
+          "en": "Automated authz tests for every path to an entity (node, lists, nested fields), and check logs for past exploitation"
+        }
+      ],
+      "explanation": {
+        "vi": "Interface `node` là một cửa vào chung cho mọi type, nên nếu nó chỉ decode ID rồi load từ database thì mọi kiểm tra ở các query khác đều bị vượt qua. Sửa nhanh là kiểm tra tenant trong `node`, nhưng gốc rễ là kiểm tra đang nằm sai tầng: khi repository luôn lọc theo tenant lấy từ context đã xác thực, mọi đường đi trong graph đều được bảo vệ. Row-Level Security ở database thêm một lớp phòng khi code có lỗi. Đây cũng là sự cố bảo mật thật, nên cần rà log để biết dữ liệu nào đã bị truy cập và thông báo nếu cần.",
+        "en": "The `node` interface is a shared entry point for every type, so if it just decodes the ID and loads from the database, every check in other queries is bypassed. The quick fix is a tenant check in `node`, but the root cause is checks living at the wrong layer: when repositories always filter by the tenant from the authenticated context, every path through the graph is protected. Database Row-Level Security adds a layer for when code has bugs. This is also a real security incident, so review logs to learn what data was accessed and notify if required."
+      }
+    },
+    {
+      "id": "graphql.security.012",
+      "contentVersion": 1,
+      "trackId": "graphql",
+      "topicId": "security",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn mở GraphQL API cho đối tác bên ngoài tự viết query. Biện pháp chính chống lạm dụng tài nguyên nên là gì?",
+        "en": "You open your GraphQL API to external partners who write their own queries. What should be the main protection against resource abuse?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Allowlist persisted query, chỉ chấp nhận các query đã đăng ký từ lúc build",
+            "en": "A persisted query allowlist that accepts only queries registered at build time"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tắt introspection để đối tác không biết schema và không viết được query nặng",
+            "en": "Disabling introspection so partners cannot learn the schema or write heavy queries"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Tính cost từng query và rate limit theo ngân sách điểm cho mỗi API key",
+            "en": "Per-query cost calculation with a points-budget rate limit per API key"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Giới hạn độ sâu ở mức 3 và chặn mọi alias để query không thể phình to",
+            "en": "A depth limit of 3 and a ban on aliases so that queries cannot grow large"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Đối tác tự viết query nên allowlist không khả thi (chỉ hợp với client do chính bạn build), còn tắt introspection thì đối tác khó dùng API. Depth limit thấp và cấm alias vừa không đủ (vẫn có list lớn) vừa phá các use case hợp lệ. Mô hình của GitHub và Shopify: tính cost của query theo số node có thể trả về (nhân theo `first`), từ chối query vượt ngưỡng, trừ điểm vào ngân sách theo thời gian của mỗi API key, và trả thông tin cost trong response để đối tác tự tối ưu.",
+        "en": "Partners write their own queries, so an allowlist is impractical (it only suits clients you build yourself), and disabling introspection makes the API hard for them to use. A low depth limit and an alias ban are both insufficient (large lists remain) and break legitimate use cases. The GitHub and Shopify model: compute query cost from the number of nodes it can return (multiplied by `first`), reject queries over a threshold, deduct points from a time-based budget per API key, and return cost information in the response so partners can optimize."
+      }
     }
   ]
 }

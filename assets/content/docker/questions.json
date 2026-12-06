@@ -1339,6 +1339,885 @@
         "vi": "Lỗi `502` khi deploy thường do container cũ bị kill khi vẫn còn request, hoặc load balancer vẫn gửi traffic tới Pod đang tắt, hoặc Pod mới nhận traffic trước khi sẵn sàng. Cần ba thứ: app shutdown gọn khi nhận `SIGTERM` (và signal thực sự tới được app), readiness probe chính xác cùng chiến lược rolling update không làm giảm capacity, và một khoảng trễ trước khi tắt để LB/endpoint kịp cập nhật. Một lỗi khó thấy là keep-alive timeout của Node (mặc định 5 giây) ngắn hơn idle timeout của ALB (60 giây), khiến LB dùng lại kết nối đã bị đóng và trả `502`.",
         "en": "`502`s during deploys usually come from old containers being killed with requests still in flight, the load balancer still sending traffic to a terminating Pod, or new Pods receiving traffic before they're ready. You need three things: a graceful shutdown on `SIGTERM` (with the signal actually reaching the app), an accurate readiness probe plus a rolling strategy that doesn't reduce capacity, and a delay before shutdown so the LB/endpoints can update. A subtle one is Node's keep-alive timeout (5 seconds by default) being shorter than the ALB idle timeout (60 seconds), so the LB reuses connections the app already closed and returns `502`."
       }
+    },
+    {
+      "id": "docker.images.009",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "images",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Dockerfile có hai dòng riêng: `RUN apt-get update` rồi `RUN apt-get install -y curl`. Vài tháng sau bạn thêm `jq` vào dòng install; build trên CI (có cache) lỗi `404 Not Found` khi tải package. Vì sao?",
+        "en": "A Dockerfile has two separate lines: `RUN apt-get update` then `RUN apt-get install -y curl`. Months later you add `jq` to the install line, and the CI build (with cache) fails with `404 Not Found` while downloading packages. Why?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Image `debian` gốc đã bị gỡ khỏi Docker Hub nên apt không còn mirror nào",
+            "en": "The base `debian` image was pulled from Docker Hub, so apt has no mirror"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Layer `apt-get update` được dùng lại từ cache nên package index đã cũ",
+            "en": "The `apt-get update` layer comes from cache, so the package index is stale"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`jq` không có trong Debian nên apt trả 404 thay vì báo không tìm thấy",
+            "en": "`jq` isn't packaged in Debian, so apt returns 404 instead of not found"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Thiếu `--no-install-recommends` nên apt tải thêm các package đã bị xoá",
+            "en": "Without `--no-install-recommends`, apt fetches extra packages that were removed"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Build cache so khớp theo chuỗi lệnh: dòng `RUN apt-get update` không đổi nên layer cũ được dùng lại, chứa package index từ nhiều tháng trước, trong khi dòng install đã đổi nên chạy lại và cố tải các phiên bản đã bị thay trên mirror. Luôn gộp vào một lệnh: `RUN apt-get update && apt-get install -y --no-install-recommends curl jq && rm -rf /var/lib/apt/lists/*`. Ngoài ra nên pin base image và rebuild định kỳ với `--pull` để nhận bản vá bảo mật.",
+        "en": "The build cache matches on the command string: the `RUN apt-get update` line hasn't changed, so its old layer is reused with a months-old package index, while the changed install line re-runs and tries to download versions the mirror has since replaced. Always combine them in one instruction: `RUN apt-get update && apt-get install -y --no-install-recommends curl jq && rm -rf /var/lib/apt/lists/*`. Also pin the base image and rebuild regularly with `--pull` to pick up security patches."
+      }
+    },
+    {
+      "id": "docker.images.010",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "images",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Script dưới build một image rồi chạy nó. Lệnh `docker run` cuối cùng in ra gì?",
+        "en": "The script below builds an image and runs it. What does the final `docker run` print?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "cat > Dockerfile <<'EOF'\nARG VERSION=1.0\nFROM alpine:3.20\nRUN echo \"v=${VERSION}\" > /v.txt\nCMD [\"cat\", \"/v.txt\"]\nEOF\n\ndocker build -t argtest . > /dev/null\ndocker run --rm argtest"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`v=1.0`",
+            "en": "`v=1.0`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`v=${VERSION}`",
+            "en": "`v=${VERSION}`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`v=`",
+            "en": "`v=`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Build lỗi vì biến `VERSION` chưa được khai báo",
+            "en": "The build fails because `VERSION` is undeclared"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`ARG` khai báo trước `FROM` đầu tiên nằm ở global scope và chỉ dùng được trong các dòng `FROM`. Bên trong stage, biến này không tồn tại trừ khi khai báo lại `ARG VERSION` (không cần giá trị) sau `FROM`; vì vậy `${VERSION}` được thay bằng chuỗi rỗng và file chứa `v=`. BuildKit có thể cảnh báo `UndefinedVar` nhưng build vẫn thành công. Shell cũng không in nguyên văn `${VERSION}` vì lệnh dùng dấu nháy kép.",
+        "en": "An `ARG` declared before the first `FROM` lives in the global scope and is only usable in `FROM` lines. Inside a stage the variable doesn't exist unless you redeclare `ARG VERSION` (no value needed) after `FROM`; so `${VERSION}` expands to an empty string and the file contains `v=`. BuildKit may warn with `UndefinedVar`, but the build still succeeds. The shell won't print a literal `${VERSION}` either, since the command uses double quotes."
+      }
+    },
+    {
+      "id": "docker.images.011",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "images",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Một service Go (dùng `net/http`) được build bằng Dockerfile dưới. Build thành công và file `/api` có trong image, nhưng container lỗi ngay khi chạy: `exec /api: no such file or directory`. Lỗi nằm ở đâu?",
+        "en": "A Go service (using `net/http`) is built with the Dockerfile below. The build succeeds and `/api` exists in the image, but the container fails immediately with `exec /api: no such file or directory`. Where is the bug?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "cat > Dockerfile <<'EOF'\nFROM golang:1.24 AS build\nWORKDIR /src\nCOPY . .\nRUN go build -o /out/api ./cmd/api\n\nFROM scratch\nCOPY --from=build /out/api /api\nENTRYPOINT [\"/api\"]\nEOF\n\ndocker build -t api . && docker run --rm api\n# exec /api: no such file or directory"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Binary build với CGO bật nên link động tới glibc, mà `scratch` không có",
+            "en": "CGO is on, so the binary needs glibc at runtime, which `scratch` lacks"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`scratch` thiếu CA certificates nên tiến trình không thể khởi động",
+            "en": "`scratch` lacks CA certificates, so the process cannot start at all"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`ENTRYPOINT` dạng exec cần shell, nên phải đổi sang `ENTRYPOINT /api`",
+            "en": "Exec-form `ENTRYPOINT` needs a shell, so it must become `ENTRYPOINT /api`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`COPY --from=build` làm mất quyền thực thi, cần thêm `RUN chmod +x /api`",
+            "en": "`COPY --from=build` drops the execute bit, so `RUN chmod +x /api` is needed"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Image `golang` có sẵn gcc nên `CGO_ENABLED` mặc định là 1, và các package như `net` dùng resolver qua cgo, khiến binary link động tới glibc. `scratch` không có dynamic loader (`/lib64/ld-linux-x86-64.so.2`), nên kernel trả `ENOENT` và thông báo gây hiểu lầm là không tìm thấy file. Sửa bằng `RUN CGO_ENABLED=0 go build ...` để có binary tĩnh, hoặc dùng base như `gcr.io/distroless/static` hay `distroless/base` khi thật sự cần cgo. Thiếu CA certificates chỉ gây lỗi `x509` khi gọi HTTPS ra ngoài; dạng shell cần `/bin/sh` mà `scratch` không có; `COPY` giữ nguyên quyền file.",
+        "en": "The `golang` image ships gcc, so `CGO_ENABLED` defaults to 1, and packages like `net` use the cgo resolver, making the binary dynamically linked against glibc. `scratch` has no dynamic loader (`/lib64/ld-linux-x86-64.so.2`), so the kernel returns `ENOENT` and the message misleadingly says the file isn't found. Fix it with `RUN CGO_ENABLED=0 go build ...` for a static binary, or use a base like `gcr.io/distroless/static`, or `distroless/base` when cgo is truly needed. Missing CA certificates only cause `x509` errors on outbound HTTPS; shell form needs `/bin/sh`, which `scratch` lacks; `COPY` preserves file modes."
+      }
+    },
+    {
+      "id": "docker.images.012",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "images",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Scanner báo hơn 300 CVE (40 critical) trên các image đang chạy production của 50 service. Ban lãnh đạo muốn sau một quý không còn CVE critical có bản vá nào trong production. Bạn lập kế hoạch thế nào?",
+        "en": "A scanner reports over 300 CVEs (40 critical) across the production images of 50 services. Leadership wants zero fixable critical CVEs in production within a quarter. How do you plan it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Phân loại: ưu tiên CVE có bản vá, nằm trong package thực sự dùng, khai thác được/đang bị khai thác (KEV)",
+          "en": "Triage: prioritize CVEs that are fixable, in packages actually used, and exploitable/known-exploited (KEV)"
+        },
+        {
+          "vi": "Chuẩn hoá vài base image tối giản (distroless/slim) do một team sở hữu và vá",
+          "en": "Standardize on a few minimal base images (distroless/slim) owned and patched by one team"
+        },
+        {
+          "vi": "Tự động cập nhật dependency/base image (Renovate, Dependabot) và rebuild định kỳ kể cả khi code không đổi",
+          "en": "Automate dependency/base-image updates (Renovate, Dependabot) and rebuild on a schedule even without code changes"
+        },
+        {
+          "vi": "Quét trong CI và liên tục ở registry; chặn deploy theo policy kèm cơ chế ngoại lệ có thời hạn",
+          "en": "Scan in CI and continuously in the registry; gate deploys by policy with time-boxed exceptions"
+        },
+        {
+          "vi": "Theo dõi SBOM, dashboard theo team với SLA vá, và giảm bề mặt tấn công khi chạy (non-root, read-only)",
+          "en": "Track SBOMs, per-team dashboards with patch SLAs, and reduce runtime attack surface (non-root, read-only)"
+        }
+      ],
+      "explanation": {
+        "vi": "Phần lớn CVE thường đến từ base image cồng kềnh và việc không rebuild, nên đòn bẩy lớn nhất là chuẩn hoá vài base image tối giản và tự động rebuild khi base có bản vá. Không phải CVE nào cũng như nhau: ưu tiên loại có bản vá, nằm trong code thực sự chạy và có exploit, thay vì đuổi theo con số tổng. Gate trong CI ngăn CVE mới lọt vào, còn quét liên tục ở registry phát hiện CVE mới công bố cho image đã deploy. Cần ngoại lệ có thời hạn và người chịu trách nhiệm để gate không bị tắt khi khẩn cấp, cùng dashboard theo team để theo dõi tiến độ tới mục tiêu.",
+        "en": "Most CVEs usually come from bloated base images and a lack of rebuilds, so the biggest lever is standardizing on a few minimal base images and rebuilding automatically when the base is patched. Not all CVEs are equal: prioritize fixable ones in code that actually runs and with known exploits, rather than chasing the total count. A CI gate stops new CVEs from getting in, while continuous registry scanning catches newly published CVEs in already-deployed images. You need time-boxed exceptions with owners so the gate isn't simply switched off in an emergency, plus per-team dashboards to track progress toward the goal."
+      }
+    },
+    {
+      "id": "docker.images.013",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "images",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Khi cluster scale out thêm 200 node trong giờ cao điểm, nhiều Pod kẹt ở `ImagePullBackOff` với lỗi `429 Too Many Requests` từ Docker Hub, và image 1.5 GB kéo rất chậm. Giải pháp dài hạn phù hợp nhất là gì?",
+        "en": "When the cluster scales out by 200 nodes at peak, many Pods get stuck in `ImagePullBackOff` with `429 Too Many Requests` from Docker Hub, and the 1.5 GB image pulls very slowly. What is the most appropriate long-term fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đặt `imagePullPolicy: Always` để kubelet luôn lấy bản mới nhất từ Docker Hub",
+            "en": "Set `imagePullPolicy: Always` so the kubelet always fetches the newest copy"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tăng backoff của kubelet để các node thử lại chậm hơn tới khi hết bị chặn",
+            "en": "Raise kubelet backoff so nodes retry more slowly until the limit resets"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chuyển sang tag `latest` để các node dùng chung một layer cache trên Docker Hub",
+            "en": "Switch to the `latest` tag so nodes share one layer cache on Docker Hub"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Mirror vào registry riêng cùng region (pull-through cache), giảm size",
+            "en": "Mirror to a same-Region private registry (pull-through cache), slim down"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Docker Hub giới hạn số lượt pull cho người dùng ẩn danh và tài khoản miễn phí, và khi hàng trăm node pull cùng lúc thì giới hạn này bị chạm rất nhanh. Giải pháp bền vững là đưa image về registry riêng gần cluster, ví dụ ECR pull-through cache hoặc remote repository của Artifact Registry/Harbor, và tham chiếu image từ đó. Đồng thời giảm kích thước image, cân nhắc pre-pull vào node image hoặc lazy loading (SOCI, stargz) để node mới khởi động nhanh hơn. `Always` làm tăng số lượt gọi registry, còn `latest` không chia sẻ cache gì mà chỉ làm deploy khó kiểm soát hơn.",
+        "en": "Docker Hub rate-limits pulls for anonymous users and free accounts, and hundreds of nodes pulling at once hit that limit fast. The durable fix is to serve images from a private registry close to the cluster, such as an ECR pull-through cache or an Artifact Registry/Harbor remote repository, and reference images from there. Also shrink the image and consider pre-pulling into the node image or lazy loading (SOCI, stargz) so new nodes start faster. `Always` increases registry calls, and `latest` shares no cache; it only makes deployments harder to control."
+      }
+    },
+    {
+      "id": "docker.containers.009",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "containers",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một VM chạy Docker bị đầy ổ đĩa sau vài tuần. `du` cho thấy các file `/var/lib/docker/containers/<id>/<id>-json.log` nặng hàng chục GB. Cách khắc phục đúng là gì?",
+        "en": "A VM running Docker fills its disk after a few weeks. `du` shows the files `/var/lib/docker/containers/<id>/<id>-json.log` weighing tens of GB. What is the right fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chạy `docker system prune -a` mỗi đêm để dọn log của các container đang chạy",
+            "en": "Run `docker system prune -a` nightly to clean up logs of running containers"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Xoá file log bằng `rm` khi đầy; Docker sẽ tạo file mới và giải phóng dung lượng",
+            "en": "Delete the log files with `rm` when full; Docker recreates them and frees space"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Bật xoay vòng log: `max-size`/`max-file` cho `json-file`, hoặc driver `local`",
+            "en": "Enable rotation with `max-size`/`max-file` on `json-file`, or use `local`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Ghi log ra file bên trong container thay vì stdout để không đi qua Docker",
+            "en": "Write logs to a file inside the container instead of stdout to bypass Docker"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Driver mặc định `json-file` không xoay vòng log, nên container log nhiều sẽ làm đầy đĩa. Cấu hình `log-opts` như `max-size: 10m`, `max-file: 3` trong `daemon.json` (chỉ áp dụng cho container tạo mới) hoặc từng container bằng `--log-opt`; driver `local` có xoay vòng sẵn. Về lâu dài nên đẩy log tới hệ thống tập trung. `prune` không đụng tới container đang chạy; `rm` file đang được dockerd mở không giải phóng dung lượng; ghi log vào file trong container chỉ chuyển vấn đề sang writable layer và làm mất `docker logs`.",
+        "en": "The default `json-file` driver doesn't rotate logs, so a chatty container fills the disk. Configure `log-opts` such as `max-size: 10m` and `max-file: 3` in `daemon.json` (only applies to newly created containers) or per container with `--log-opt`; the `local` driver rotates by default. Longer term, ship logs to a central system. `prune` doesn't touch running containers; `rm` on a file dockerd still holds open frees no space; logging to a file inside the container just moves the problem to the writable layer and breaks `docker logs`."
+      }
+    },
+    {
+      "id": "docker.containers.010",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "containers",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Volume `vol1` chưa tồn tại và thư mục `empty` trên host đang trống. Hai lệnh `docker run` cuối lần lượt in ra gì?",
+        "en": "The volume `vol1` doesn't exist yet and the `empty` directory on the host is empty. What do the last two `docker run` commands print?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "cat > Dockerfile <<'EOF'\nFROM alpine:3.20\nRUN mkdir /data && echo seed > /data/f.txt\nEOF\ndocker build -t seed . > /dev/null\n\ndocker run --rm -v vol1:/data seed cat /data/f.txt\nmkdir -p empty\ndocker run --rm -v \"$PWD/empty\":/data seed cat /data/f.txt"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Cả hai đều in `seed`",
+            "en": "Both print `seed`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Lần đầu in `seed`; lần hai lỗi `No such file or directory`",
+            "en": "The first prints `seed`; the second fails with `No such file or directory`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Lần đầu lỗi `No such file or directory`; lần hai in `seed`",
+            "en": "The first fails with `No such file or directory`; the second prints `seed`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Cả hai đều lỗi vì mount luôn che nội dung có sẵn trong image",
+            "en": "Both fail, because a mount always hides the image's existing content"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Khi mount một named volume mới (rỗng) vào thư mục đã có dữ liệu trong image, Docker sao chép nội dung đó vào volume trước, nên lần đầu in `seed`. Bind mount thì không: thư mục host che hoàn toàn `/data` của image, nên `cat` báo không tìm thấy file. Đây là nguồn gốc của nhiều lỗi kiểu bind mount source code che mất `node_modules` đã cài trong image. Lưu ý việc sao chép chỉ xảy ra khi volume rỗng, nên nâng cấp image sau đó sẽ không cập nhật dữ liệu trong volume.",
+        "en": "When a new (empty) named volume is mounted over a directory that has data in the image, Docker copies that content into the volume first, so the first run prints `seed`. Bind mounts don't: the host directory fully hides the image's `/data`, so `cat` reports the file missing. This is behind many bugs like a source-code bind mount hiding the `node_modules` installed in the image. Note the copy only happens while the volume is empty, so upgrading the image later won't update the data in the volume."
+      }
+    },
+    {
+      "id": "docker.containers.011",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "containers",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một service chạy image distroless (không có shell, không có `curl`) đang lỗi khi kết nối tới một dịch vụ nội bộ. `docker exec -it api sh` báo không tìm thấy `sh`. Bạn debug thế nào mà không phải build lại image?",
+        "en": "A service runs a distroless image (no shell, no `curl`) and fails to connect to an internal service. `docker exec -it api sh` says `sh` is not found. How do you debug it without rebuilding the image?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Bắt đầu từ bên ngoài: `docker logs`, `docker inspect` (env, network, mount), `docker stats`",
+          "en": "Start from the outside: `docker logs`, `docker inspect` (env, networks, mounts), `docker stats`"
+        },
+        {
+          "vi": "Chạy container debug dùng chung namespace: `--network container:api`, `--pid container:api` với image như `nicolaka/netshoot`",
+          "en": "Run a debug container sharing namespaces: `--network container:api`, `--pid container:api` with an image like `nicolaka/netshoot`"
+        },
+        {
+          "vi": "Dùng `docker debug` hoặc trên Kubernetes dùng ephemeral container qua `kubectl debug`",
+          "en": "Use `docker debug`, or ephemeral containers via `kubectl debug` on Kubernetes"
+        },
+        {
+          "vi": "Kiểm tra DNS, route và cổng đích bằng `dig`, `curl`, `ss` từ chính network namespace đó",
+          "en": "Check DNS, routes and the target port with `dig`, `curl`, `ss` from that same network namespace"
+        },
+        {
+          "vi": "Không cài thêm tool vào image production; ghi lại cách debug thành runbook",
+          "en": "Don't add tools to the production image; capture the procedure in a runbook"
+        }
+      ],
+      "explanation": {
+        "vi": "Image distroless cố tình bỏ shell và tool để giảm bề mặt tấn công, nên cách debug là mang tool tới thay vì cài vào image. Trước hết xem log, cấu hình thực tế qua `docker inspect` (biến môi trường, network đã gắn) và tài nguyên. Sau đó chạy một container chứa đủ tool, gắn vào network namespace (và PID namespace nếu cần xem tiến trình) của container lỗi, rồi kiểm tra DNS, route, kết nối tới đích như chính ứng dụng nhìn thấy. Trên Kubernetes, `kubectl debug` tạo ephemeral container trong Pod với cùng mục đích. Giữ image production tối giản và biến các bước này thành runbook cho team.",
+        "en": "Distroless images deliberately drop the shell and tools to shrink the attack surface, so you bring tools to the container rather than baking them in. Start with logs, the real configuration via `docker inspect` (environment, attached networks) and resource usage. Then run a container with a full toolset attached to the failing container's network namespace (and PID namespace if you need to see processes), and check DNS, routes and connectivity to the target exactly as the app sees them. On Kubernetes, `kubectl debug` adds an ephemeral container to the Pod for the same purpose. Keep production images minimal and turn these steps into a team runbook."
+      }
+    },
+    {
+      "id": "docker.containers.012",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "containers",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Nhiều container của các team khác nhau chạy chung trên một cụm host. Thỉnh thoảng một service ăn hết RAM/CPU làm service khác chậm hoặc bị OOM kill. Bạn đặt chiến lược giới hạn tài nguyên thế nào?",
+        "en": "Containers from many teams share a cluster of hosts. Occasionally one service eats all the RAM/CPU, slowing others or getting them OOM-killed. What resource-limit strategy do you set?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Mọi container đều có memory limit; trên Kubernetes đặt requests theo mức dùng thực tế",
+          "en": "Every container gets a memory limit; on Kubernetes set requests from real usage"
+        },
+        {
+          "vi": "Runtime phải biết limit: JVM `-XX:MaxRAMPercentage`, Node `--max-old-space-size`, thread pool theo CPU được cấp",
+          "en": "Make runtimes limit-aware: JVM `-XX:MaxRAMPercentage`, Node `--max-old-space-size`, thread pools sized to granted CPU"
+        },
+        {
+          "vi": "CPU limit gây throttling theo CFS quota: theo dõi `nr_throttled`, cân nhắc chỉ đặt request cho CPU",
+          "en": "CPU limits cause CFS quota throttling: watch `nr_throttled`, consider CPU requests without limits"
+        },
+        {
+          "vi": "Dùng QoS class/priority class để service quan trọng không bị evict trước",
+          "en": "Use QoS classes/priority classes so critical services aren't evicted first"
+        },
+        {
+          "vi": "ResourceQuota/LimitRange theo namespace và dashboard sử dụng để rightsizing định kỳ",
+          "en": "Namespace ResourceQuota/LimitRange plus usage dashboards for regular rightsizing"
+        }
+      ],
+      "explanation": {
+        "vi": "Memory là tài nguyên không nén được: vượt limit thì bị OOM kill, còn không có limit thì một container có thể kéo cả node vào tình trạng thiếu RAM và làm hại container khác. Vì vậy mọi container cần memory limit, và runtime như JVM hay Node phải được cấu hình theo limit đó thay vì theo RAM của host. CPU thì nén được: limit gây throttling theo chu kỳ CFS làm tăng latency đuôi, nên nhiều team chỉ đặt request cho CPU để chia công bằng mà không bóp nghẹt. Requests quyết định scheduling và QoS class, nên phải đặt dựa trên số liệu thực, kết hợp quota theo namespace để một team không chiếm hết cụm.",
+        "en": "Memory is incompressible: exceeding the limit means an OOM kill, and with no limit one container can push the whole node into memory pressure and hurt its neighbours. So every container needs a memory limit, and runtimes like the JVM or Node must be configured for that limit rather than the host's RAM. CPU is compressible: limits cause CFS-period throttling that hurts tail latency, so many teams set only CPU requests for fair sharing without strangling workloads. Requests drive scheduling and QoS class, so base them on real data, and add namespace quotas so one team can't take over the cluster."
+      }
+    },
+    {
+      "id": "docker.containers.013",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "containers",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Team đề xuất chạy PostgreSQL production trong container trên Kubernetes thay vì dùng RDS để tiết kiệm chi phí. Bạn đánh giá đề xuất này thế nào, và nếu vẫn làm thì cần những gì?",
+        "en": "The team proposes running production PostgreSQL in containers on Kubernetes instead of RDS to save money. How do you evaluate this, and what is needed if you go ahead?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Container hoá thì dễ; phần khó là vận hành: backup, failover, nâng cấp, tuning",
+          "en": "Containerizing is easy; the hard part is operations: backups, failover, upgrades, tuning"
+        },
+        {
+          "vi": "Lưu trữ bền vững: PersistentVolume/StatefulSet, hiệu năng IOPS và gắn lại volume khi node chết",
+          "en": "Durable storage: PersistentVolumes/StatefulSets, IOPS performance and reattaching volumes when a node dies"
+        },
+        {
+          "vi": "Dùng operator trưởng thành (CloudNativePG, Crunchy) cho replication, failover và PITR",
+          "en": "Use a mature operator (CloudNativePG, Crunchy) for replication, failover and PITR"
+        },
+        {
+          "vi": "Tách khỏi workload ồn ào: node riêng, giới hạn tài nguyên, PodDisruptionBudget",
+          "en": "Isolate from noisy workloads: dedicated nodes, resource limits, PodDisruptionBudgets"
+        },
+        {
+          "vi": "So tổng chi phí sở hữu (người trực, rủi ro mất dữ liệu) với managed service; mặc định chọn managed",
+          "en": "Compare total cost of ownership (on-call, data-loss risk) with a managed service; default to managed"
+        }
+      ],
+      "explanation": {
+        "vi": "Chạy database trong container hoàn toàn khả thi, nhưng chi phí thật nằm ở vận hành: backup và point-in-time recovery có được kiểm tra khôi phục không, failover tự động có an toàn không, nâng cấp major version thế nào. Storage phải là PersistentVolume có hiệu năng ổn định và gắn lại được khi Pod chuyển node, còn Pod database phải được bảo vệ khỏi eviction và noisy neighbor. Operator trưởng thành như CloudNativePG giải quyết phần lớn việc này, nhưng team vẫn cần người hiểu sâu PostgreSQL và trực sự cố. Phải so sánh hoá đơn RDS với chi phí con người và rủi ro mất dữ liệu; thường managed service thắng, trừ khi có yêu cầu đặc thù hoặc quy mô rất lớn.",
+        "en": "Running a database in containers is entirely feasible, but the real cost is operations: are backups and point-in-time recovery restore-tested, is automatic failover safe, how are major-version upgrades done. Storage must be PersistentVolumes with stable performance that reattach when a Pod moves nodes, and database Pods must be protected from eviction and noisy neighbours. A mature operator like CloudNativePG handles much of this, but the team still needs deep PostgreSQL expertise and on-call coverage. Compare the RDS bill against people costs and data-loss risk; managed usually wins unless there are special requirements or very large scale."
+      }
+    },
+    {
+      "id": "docker.compose.008",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "compose",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Dev chạy `docker compose up` thì `api` có bind mount source code và cổng debug `9229`, khai báo trong `compose.override.yaml`. Trên CI chạy `docker compose -f compose.yaml -f compose.ci.yaml up` thì không còn bind mount lẫn cổng debug. Vì sao?",
+        "en": "When developers run `docker compose up`, `api` gets a source-code bind mount and debug port `9229`, declared in `compose.override.yaml`. On CI, `docker compose -f compose.yaml -f compose.ci.yaml up` has neither the bind mount nor the debug port. Why?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Khi có `-f`, Compose chỉ dùng các file được liệt kê và bỏ qua file override",
+            "en": "With `-f`, Compose only uses the listed files and skips the override file"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`compose.ci.yaml` ghi đè và xoá sạch mọi key `volumes`, `ports` của file trước",
+            "en": "`compose.ci.yaml` overrides and wipes every `volumes` and `ports` key before it"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "File override chỉ được đọc khi biến `COMPOSE_PROFILES` có giá trị `dev`",
+            "en": "The override file is only read when `COMPOSE_PROFILES` is set to `dev`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "CI đang chạy Compose v1, vốn không nhận file tên `compose.override.yaml`",
+            "en": "CI runs Compose v1, which doesn't recognize files named `compose.override.yaml`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Compose chỉ tự động nạp `compose.yaml` cùng `compose.override.yaml` khi không truyền `-f`. Khi đã chỉ định file bằng `-f`, chỉ những file đó được merge theo thứ tự, nên cấu hình dev trong file override không được áp dụng, và đây thường là điều mong muốn cho CI. Khi merge, `ports` được nối thêm và `volumes` merge theo đường dẫn mount, chứ không bị xoá sạch. Profiles là cơ chế bật/tắt service, không liên quan đến việc nạp file override.",
+        "en": "Compose automatically loads `compose.yaml` plus `compose.override.yaml` only when no `-f` is given. Once files are specified with `-f`, only those files are merged in order, so the dev settings in the override file don't apply, which is usually exactly what CI wants. When merging, `ports` are appended and `volumes` merge by mount path rather than being wiped. Profiles toggle services and have nothing to do with loading the override file."
+      }
+    },
+    {
+      "id": "docker.compose.009",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "compose",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Với cấu hình dưới, `docker compose up` báo `dependency failed to start: container ...-db-1 is unhealthy`, dù Postgres đã sẵn sàng nhận kết nối sau vài giây. Lỗi nằm ở đâu?",
+        "en": "With the setup below, `docker compose up` reports `dependency failed to start: container ...-db-1 is unhealthy`, even though Postgres accepts connections after a few seconds. Where is the bug?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "cat > compose.yaml <<'EOF'\nservices:\n  db:\n    image: postgres:17\n    environment:\n      POSTGRES_PASSWORD: secret\n    healthcheck:\n      test: [\"CMD\", \"pg_isready -U postgres\"]\n      interval: 5s\n      retries: 10\n  api:\n    build: .\n    depends_on:\n      db:\n        condition: service_healthy\nEOF\n\ndocker compose up -d"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`pg_isready` chỉ có trong `postgres:17-alpine`, không có trong bản Debian",
+            "en": "`pg_isready` only ships in `postgres:17-alpine`, not the Debian variant"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`interval: 5s` quá ngắn nên Postgres bị đánh dấu unhealthy trước khi kịp chạy",
+            "en": "`interval: 5s` is too short, so Postgres is marked unhealthy before it boots"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`condition: service_healthy` chỉ hoạt động khi chạy trên Docker Swarm",
+            "en": "`condition: service_healthy` only works when running on Docker Swarm"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Dạng `CMD` coi cả chuỗi `pg_isready -U postgres` là một tên file thực thi",
+            "en": "`CMD` form runs the whole `pg_isready -U postgres` as one executable name"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Với `test` dạng `[\"CMD\", ...]`, mỗi phần tử là một argument và Docker exec trực tiếp, không qua shell, nên nó tìm file thực thi tên `pg_isready -U postgres` (có cả dấu cách) và thất bại mãi. Sửa thành `[\"CMD\", \"pg_isready\", \"-U\", \"postgres\"]` hoặc `[\"CMD-SHELL\", \"pg_isready -U postgres\"]`, có thể thêm `start_period` cho lần khởi động đầu. Xem nguyên nhân bằng `docker inspect --format '{{json .State.Health}}' <container>`, log healthcheck sẽ hiện lỗi exec. `interval` 5s với 10 lần retry là đủ thời gian; `service_healthy` chạy bình thường với Compose.",
+        "en": "With a `[\"CMD\", ...]` `test`, each element is one argument and Docker execs it directly without a shell, so it looks for an executable literally named `pg_isready -U postgres` (spaces included) and fails forever. Fix it as `[\"CMD\", \"pg_isready\", \"-U\", \"postgres\"]` or `[\"CMD-SHELL\", \"pg_isready -U postgres\"]`, optionally adding `start_period` for first boot. Find the cause with `docker inspect --format '{{json .State.Health}}' <container>`; the healthcheck log shows the exec error. A 5s `interval` with 10 retries is plenty of time, and `service_healthy` works fine with plain Compose."
+      }
+    },
+    {
+      "id": "docker.compose.010",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "compose",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn muốn dùng Docker Compose để chạy integration test (API + Postgres + Redis) trên CI, với nhiều pipeline chạy song song trên cùng một runner. Bạn cấu hình thế nào để test ổn định và các pipeline không đụng nhau?",
+        "en": "You want to run integration tests (API + Postgres + Redis) on CI with Docker Compose, with several pipelines running in parallel on the same runner. How do you configure it so tests are stable and pipelines don't collide?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Project name riêng cho mỗi pipeline (`-p ci-$BUILD_ID`) để tách container, network, volume",
+          "en": "A unique project name per pipeline (`-p ci-$BUILD_ID`) to isolate containers, networks and volumes"
+        },
+        {
+          "vi": "Không publish cổng cố định ra host; test chạy trong cùng network và gọi qua tên service",
+          "en": "Don't publish fixed host ports; run tests inside the same network and call services by name"
+        },
+        {
+          "vi": "Healthcheck cho dependency, kết hợp `docker compose up --wait` hoặc `condition: service_healthy`",
+          "en": "Healthchecks on dependencies, with `docker compose up --wait` or `condition: service_healthy`"
+        },
+        {
+          "vi": "Lấy exit code từ container test (`--exit-code-from tests`) để pipeline fail đúng lúc",
+          "en": "Take the exit code from the test container (`--exit-code-from tests`) so the pipeline fails correctly"
+        },
+        {
+          "vi": "Luôn dọn bằng `down -v --remove-orphans`, pin version image và seed dữ liệu xác định",
+          "en": "Always clean up with `down -v --remove-orphans`, pin image versions and use deterministic seed data"
+        }
+      ],
+      "explanation": {
+        "vi": "Compose đặt tên container, network và volume theo project name, nên mỗi pipeline cần project name riêng để không ghi đè lên nhau. Cổng host cố định như `5432:5432` sẽ xung đột khi chạy song song, nên test nên là một service trong cùng file và kết nối qua `db:5432`. Test không ổn định thường do bắt đầu trước khi DB sẵn sàng, vì vậy cần healthcheck thật và chờ bằng `--wait` hoặc `service_healthy`. Pipeline phải lấy đúng exit code của container test, và bước dọn dẹp chạy cả khi test lỗi để không để lại volume, dữ liệu cũ cho lần sau.",
+        "en": "Compose names containers, networks and volumes after the project name, so each pipeline needs its own project name to avoid clobbering others. Fixed host ports like `5432:5432` clash when running in parallel, so the tests should be a service in the same file connecting via `db:5432`. Flaky tests usually start before the DB is ready, so you need real healthchecks and to wait with `--wait` or `service_healthy`. The pipeline must take the test container's exit code, and cleanup must run even when tests fail so no volumes or stale data leak into the next run."
+      }
+    },
+    {
+      "id": "docker.compose.011",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "compose",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Môi trường dev bằng Compose đã lên 15 service; laptop của 40 developer (phần lớn là Mac) chạy rất chậm, mất 10 phút để khởi động và hay lệch so với production. Bạn thiết kế lại thế nào?",
+        "en": "The Compose dev environment has grown to 15 services; laptops of 40 developers (mostly Macs) are very slow, startup takes 10 minutes, and it often drifts from production. How do you redesign it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Dùng `profiles` hoặc tách file bằng `include` để mỗi người chỉ chạy service mình cần",
+          "en": "Use `profiles` or split files with `include` so each developer runs only what they need"
+        },
+        {
+          "vi": "Service không sửa thì kéo image dựng sẵn từ CI thay vì build tại máy",
+          "en": "Pull CI-built images for services you aren't changing instead of building locally"
+        },
+        {
+          "vi": "Thay bind mount nặng trên macOS bằng Compose Watch (`develop.watch`) hoặc cơ chế sync hiệu quả hơn",
+          "en": "Replace heavy bind mounts on macOS with Compose Watch (`develop.watch`) or more efficient file sync"
+        },
+        {
+          "vi": "Mock hoặc dùng môi trường chung cho dependency nặng; đặt giới hạn tài nguyên mỗi service",
+          "en": "Mock heavy dependencies or point to shared environments; set resource limits per service"
+        },
+        {
+          "vi": "Giữ parity: cùng base image, version DB, biến môi trường như production; đo thời gian khởi động",
+          "en": "Keep parity: same base images, DB versions and env vars as production; track startup time"
+        }
+      ],
+      "explanation": {
+        "vi": "Không phải developer nào cũng cần cả 15 service: profiles và `include` cho phép chạy đúng phần đang làm, còn các service khác dùng image CI đã build hoặc mock, giảm mạnh thời gian build và RAM. Trên macOS, container chạy trong VM nên bind mount lượng file lớn rất chậm; Compose Watch chỉ đồng bộ file thay đổi hoặc rebuild khi cần. Để tránh lệch với production, dev phải dùng cùng base image, version dịch vụ và cách cấu hình, lý tưởng là dùng chung Dockerfile với target khác nhau. Hãy coi môi trường dev như một sản phẩm nội bộ: có người phụ trách, có số đo như thời gian khởi động và thu thập phản hồi của developer.",
+        "en": "Not every developer needs all 15 services: profiles and `include` let them run only what they're working on, while other services use CI-built images or mocks, cutting build time and RAM sharply. On macOS containers run inside a VM, so bind-mounting large file trees is slow; Compose Watch syncs only changed files or rebuilds when needed. To avoid drifting from production, dev must use the same base images, service versions and configuration approach, ideally the same Dockerfile with different targets. Treat the dev environment as an internal product: give it an owner, track metrics like startup time, and gather developer feedback."
+      }
+    },
+    {
+      "id": "docker.compose.012",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "compose",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong Compose, bạn muốn mật khẩu DB không xuất hiện trong `docker inspect` và không nằm trong biến môi trường của tiến trình. Cách nào đạt được điều đó?",
+        "en": "In Compose, you want the DB password to stay out of `docker inspect` and out of the process's environment variables. Which approach achieves that?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đặt mật khẩu trong `env_file` thay vì `environment` để Compose tự mã hoá",
+            "en": "Put the password in `env_file` instead of `environment` so Compose encrypts it"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Dùng `secrets` để mount file vào `/run/secrets/`, app đọc qua `*_FILE`",
+            "en": "Use `secrets` to mount a file under `/run/secrets/`, read through `*_FILE`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Truyền mật khẩu bằng `build.args` để nó được nướng sẵn vào image khi build",
+            "en": "Pass the password as `build.args` so it's baked into the image at build time"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đặt mật khẩu trong `.env` của project để Compose chỉ dùng nó khi interpolate",
+            "en": "Put it in the project's `.env` so Compose only uses it during interpolation"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`secrets` trong Compose mount nội dung secret thành file chỉ đọc tại `/run/secrets/<name>`, không đưa vào biến môi trường nên không lộ qua `docker inspect`, `/proc/<pid>/environ` hay log in env. Nhiều image chính thức hỗ trợ sẵn quy ước `*_FILE`, ví dụ `POSTGRES_PASSWORD_FILE`. `env_file` chỉ là cách khác để nạp biến môi trường, không mã hoá gì; giá trị từ `.env` khi interpolate vào `environment` vẫn thành biến môi trường; build arg nằm lại trong image history. Trên production, secret nên đến từ secret manager rồi mount vào theo cách tương tự.",
+        "en": "Compose `secrets` mount the secret as a read-only file at `/run/secrets/<name>` rather than an environment variable, so it doesn't leak through `docker inspect`, `/proc/<pid>/environ` or env dumps in logs. Many official images support the `*_FILE` convention, e.g. `POSTGRES_PASSWORD_FILE`. `env_file` is just another way to load environment variables and encrypts nothing; a `.env` value interpolated into `environment` still becomes an env var; build args remain in the image history. In production, secrets should come from a secret manager and be mounted in the same way."
+      }
+    },
+    {
+      "id": "docker.production.008",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "production",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Để hardening, container chạy với `--read-only --cap-drop ALL --user 1000`. Ứng dụng crash với lỗi `EROFS: read-only file system, open '/tmp/upload-8f2a'`. Cách sửa hợp lý nhất là gì?",
+        "en": "For hardening, the container runs with `--read-only --cap-drop ALL --user 1000`. The app crashes with `EROFS: read-only file system, open '/tmp/upload-8f2a'`. What is the most sensible fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Mount `tmpfs` riêng cho `/tmp` (hoặc `emptyDir` trên Kubernetes)",
+            "en": "Mount a `tmpfs` just for `/tmp` (or an `emptyDir` on Kubernetes)"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Bỏ `--read-only` vì chạy user không phải root là đã đủ an toàn",
+            "en": "Drop `--read-only`, since a non-root user is already safe enough"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thêm capability `CAP_DAC_OVERRIDE` để user 1000 ghi được vào `/tmp`",
+            "en": "Add the `CAP_DAC_OVERRIDE` capability so user 1000 can write to `/tmp`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chạy lại bằng root vì chỉ root mới ghi được khi bật `--read-only`",
+            "en": "Run as root again, since only root can write when `--read-only` is set"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`--read-only` làm root filesystem của container chỉ đọc với mọi user, kể cả root, nên capability hay đổi user không giúp được gì. Cách đúng là chỉ mở chỗ ghi cần thiết: `--tmpfs /tmp` (hoặc volume `emptyDir` trên Kubernetes), dữ liệu cần giữ lâu thì ghi vào volume. Như vậy vẫn giữ được lợi ích của read-only: kẻ tấn công không thể sửa binary hay thả file vào image đang chạy. Bỏ `--read-only` hay chạy root đều làm giảm lớp bảo vệ mà không cần thiết.",
+        "en": "`--read-only` makes the container's root filesystem read-only for every user, root included, so capabilities or switching users don't help. The right approach is to open only the writable paths you need: `--tmpfs /tmp` (or an `emptyDir` volume on Kubernetes), with long-lived data going to a volume. That keeps the benefit of read-only: an attacker can't modify binaries or drop files into the running image. Removing `--read-only` or running as root weakens the protection for no reason."
+      }
+    },
+    {
+      "id": "docker.production.009",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "production",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "HPA của một Deployment đặt target CPU 70%, nhưng `kubectl get hpa` hiện `<unknown>/70%` và khi traffic tăng số Pod không đổi. Sau khi sửa xong, HPA lại scale lên xuống liên tục. Bạn xử lý thế nào?",
+        "en": "A Deployment's HPA targets 70% CPU, but `kubectl get hpa` shows `<unknown>/70%` and the Pod count doesn't change when traffic rises. After you fix that, the HPA keeps scaling up and down. How do you handle it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`<unknown>` thường do thiếu metrics-server hoặc container chưa khai báo `resources.requests.cpu`",
+          "en": "`<unknown>` usually means no metrics-server or containers missing `resources.requests.cpu`"
+        },
+        {
+          "vi": "Utilization tính theo request, nên request phải sát mức dùng thực tế",
+          "en": "Utilization is relative to requests, so requests must match real usage"
+        },
+        {
+          "vi": "Chống dao động bằng `behavior`: stabilization window khi scale down và giới hạn tốc độ scale",
+          "en": "Stop flapping with `behavior`: a scale-down stabilization window and scaling rate policies"
+        },
+        {
+          "vi": "Readiness probe và thời gian khởi động hợp lý để Pod mới không nhận traffic quá sớm",
+          "en": "Sensible readiness probes and startup time so new Pods don't take traffic too early"
+        },
+        {
+          "vi": "Nếu CPU không phản ánh tải, scale theo metric khác (RPS, độ dài queue) qua custom metrics/KEDA",
+          "en": "If CPU doesn't reflect load, scale on other metrics (RPS, queue length) via custom metrics/KEDA"
+        }
+      ],
+      "explanation": {
+        "vi": "HPA cần metrics-server để lấy số liệu CPU, và tính utilization bằng mức dùng chia cho `requests.cpu`; thiếu một trong hai thì hiện `<unknown>` và không scale. Request đặt quá thấp khiến utilization luôn cao và scale quá tay, đặt quá cao thì không bao giờ scale. Dao động thường do metric nhiễu và Pod mới khởi động tốn CPU; `behavior` với stabilization window (mặc định 300 giây cho scale down) và giới hạn số Pod thêm/bớt mỗi chu kỳ giúp ổn định. Với service chờ I/O hoặc worker đọc queue, CPU không phải tín hiệu tốt, nên scale theo RPS hay độ dài queue qua custom metrics hoặc KEDA.",
+        "en": "The HPA needs metrics-server for CPU data and computes utilization as usage divided by `requests.cpu`; without either it shows `<unknown>` and never scales. Requests set too low make utilization look permanently high and over-scale, while requests set too high mean it never scales. Flapping usually comes from noisy metrics and CPU-hungry Pod startups; `behavior` with a stabilization window (300 seconds for scale-down by default) and limits on Pods added/removed per period stabilizes it. For I/O-bound services or queue workers CPU is a poor signal, so scale on RPS or queue length via custom metrics or KEDA."
+      }
+    },
+    {
+      "id": "docker.production.010",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "production",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Sau khi apply, 2 Pod đều `Running` và `Ready`, nhưng gọi `http://api` từ Pod khác bị lỗi kết nối và EndpointSlice của Service `api` không có địa chỉ nào. Lỗi nằm ở đâu?",
+        "en": "After applying, both Pods are `Running` and `Ready`, but calling `http://api` from another Pod fails to connect, and the `api` Service's EndpointSlice has no addresses. Where is the bug?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "cat <<'EOF' | kubectl apply -f -\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\nspec:\n  replicas: 2\n  selector:\n    matchLabels:\n      app: api-server\n  template:\n    metadata:\n      labels:\n        app: api-server\n    spec:\n      containers:\n        - name: api\n          image: shop/api:1.4.0\n          ports:\n            - containerPort: 8080\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: api\nspec:\n  selector:\n    app: api\n  ports:\n    - port: 80\n      targetPort: 8080\nEOF"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`targetPort` phải bằng `port` (80) thì Service mới chuyển tiếp được",
+            "en": "`targetPort` must equal `port` (80) for the Service to forward traffic"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Container tên `api` trùng tên Service nên Kubernetes bỏ qua các Pod",
+            "en": "The container named `api` clashes with the Service name, so Pods are skipped"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Selector `app: api` của Service không khớp với label `app: api-server`",
+            "en": "The Service selector `app: api` doesn't match the `app: api-server` label"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Thiếu `type: LoadBalancer` nên Service không có endpoint trong cluster",
+            "en": "`type: LoadBalancer` is missing, so the Service gets no in-cluster endpoints"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Service chọn Pod bằng label selector; selector `app: api` không khớp Pod nào vì Pod mang label `app: api-server`, nên EndpointSlice rỗng và kết nối qua ClusterIP thất bại. Sửa selector của Service thành `app: api-server` (hoặc thống nhất label), rồi kiểm tra bằng `kubectl get endpointslices -l kubernetes.io/service-name=api`. `port` và `targetPort` khác nhau là bình thường; `ClusterIP` mặc định vẫn có endpoint; tên container không liên quan tới việc chọn Pod.",
+        "en": "A Service selects Pods by label selector; `app: api` matches no Pod because the Pods carry `app: api-server`, so the EndpointSlice is empty and connections through the ClusterIP fail. Change the Service selector to `app: api-server` (or align the labels), then verify with `kubectl get endpointslices -l kubernetes.io/service-name=api`. Different `port` and `targetPort` values are normal; the default `ClusterIP` type still gets endpoints; container names play no part in selecting Pods."
+      }
+    },
+    {
+      "id": "docker.production.011",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "production",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Công ty có 12 service chạy bằng Docker Compose trên 4 VM, deploy bằng script SSH. Bạn được giao chuyển sang Kubernetes (EKS) mà không làm gián đoạn người dùng. Bạn lên chiến lược thế nào?",
+        "en": "The company runs 12 services with Docker Compose on 4 VMs, deployed by SSH scripts. You are tasked with moving to Kubernetes (EKS) without disrupting users. What is your strategy?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Chuẩn bị nền tảng trước: cluster bằng IaC, CI/CD, registry, observability, quản lý secret",
+          "en": "Build the platform first: cluster via IaC, CI/CD, registry, observability, secret management"
+        },
+        {
+          "vi": "Làm service sẵn sàng cho K8s: config qua env, stateless, probe, graceful shutdown, resource limit",
+          "en": "Make services K8s-ready: env-based config, stateless, probes, graceful shutdown, resource limits"
+        },
+        {
+          "vi": "Đưa dữ liệu stateful sang managed service (RDS, ElastiCache) thay vì chuyển cùng lúc vào cluster",
+          "en": "Move stateful data to managed services (RDS, ElastiCache) rather than into the cluster at the same time"
+        },
+        {
+          "vi": "Migrate từng service, bắt đầu từ service ít rủi ro; chuyển traffic dần bằng weighted DNS/ALB",
+          "en": "Migrate service by service, lowest risk first; shift traffic gradually with weighted DNS/ALB"
+        },
+        {
+          "vi": "Giữ đường rollback về VM, so SLO trước/sau, chỉ tắt VM khi đã ổn định",
+          "en": "Keep a rollback path to the VMs, compare SLOs before/after, decommission VMs only once stable"
+        }
+      ],
+      "explanation": {
+        "vi": "Migration an toàn là chuỗi bước nhỏ có thể quay lui, không phải một lần chuyển lớn. Trước hết dựng nền tảng (cluster, pipeline, logging, metrics, secret) và chạy thử bằng một service không quan trọng để team học cách vận hành. Mỗi service cần đáp ứng yêu cầu của Kubernetes như probe, xử lý SIGTERM, không lưu state trên đĩa cục bộ; dữ liệu stateful nên tách ra managed service trước để không phải di chuyển dữ liệu cùng lúc với compute. Traffic chuyển dần qua weighted routing, theo dõi SLO, và VM cũ chỉ bị tắt khi phiên bản mới chạy ổn định một thời gian.",
+        "en": "A safe migration is a series of small, reversible steps rather than one big switch. First build the platform (cluster, pipelines, logging, metrics, secrets) and pilot it with a non-critical service so the team learns to operate it. Each service must meet Kubernetes expectations such as probes, SIGTERM handling and no state on local disk; stateful data should move to managed services first so you aren't moving data and compute at the same time. Shift traffic gradually with weighted routing while watching SLOs, and only turn off the old VMs once the new setup has run stably for a while."
+      }
+    },
+    {
+      "id": "docker.production.012",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "production",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một image mới bị crash loop trên toàn bộ Pod của service thanh toán suốt 15 phút trước khi được rollback thủ công. Trong postmortem, bạn đề xuất thay đổi gì để giảm blast radius và thời gian phục hồi?",
+        "en": "A new image crash-looped on every Pod of the payment service for 15 minutes before a manual rollback. In the postmortem, what changes do you propose to reduce blast radius and recovery time?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Rolling update an toàn: `maxUnavailable: 0`, readiness probe chặn Pod lỗi nhận traffic, `minReadySeconds`",
+          "en": "Safe rolling updates: `maxUnavailable: 0`, readiness probes keeping bad Pods out of traffic, `minReadySeconds`"
+        },
+        {
+          "vi": "Canary/progressive delivery (Argo Rollouts, Flagger) với phân tích metric và tự động rollback",
+          "en": "Canary/progressive delivery (Argo Rollouts, Flagger) with metric analysis and automatic rollback"
+        },
+        {
+          "vi": "Deploy theo digest bất biến để rollback chính xác bằng một lệnh hoặc một GitOps revert",
+          "en": "Deploy immutable digests so rollback is exact and takes one command or a GitOps revert"
+        },
+        {
+          "vi": "Tách deploy khỏi release bằng feature flag; migration DB phải tương thích ngược",
+          "en": "Decouple deploy from release with feature flags; keep DB migrations backward compatible"
+        },
+        {
+          "vi": "Smoke test trên staging giống production và alert theo SLO/error rate ngay sau deploy",
+          "en": "Smoke tests on prod-like staging and SLO/error-rate alerts right after each deploy"
+        }
+      ],
+      "explanation": {
+        "vi": "Việc toàn bộ Pod cùng crash cho thấy rollout không có cổng chặn: với `maxUnavailable: 0` và readiness probe đúng, Pod mới không bao giờ Ready thì rollout dừng lại và Pod cũ vẫn phục vụ. Tốt hơn nữa là canary: đưa một phần nhỏ traffic vào bản mới, tự so sánh error rate/latency và rollback khi xấu đi, giới hạn thiệt hại trong vài phần trăm người dùng. Rollback nhanh cần image tham chiếu theo digest và quy trình một bước, không phải build lại. Feature flag và migration tương thích ngược giúp rollback code không kéo theo sự cố dữ liệu, còn alert theo SLO giúp phát hiện trong vài phút thay vì chờ người dùng báo.",
+        "en": "Every Pod crashing at once shows the rollout had no gate: with `maxUnavailable: 0` and a correct readiness probe, new Pods that never become Ready stall the rollout while the old Pods keep serving. Better still is a canary: send a small share of traffic to the new version, automatically compare error rate/latency and roll back if it degrades, limiting damage to a few percent of users. Fast rollback needs images referenced by digest and a one-step procedure, not a rebuild. Feature flags and backward-compatible migrations let you roll back code without data problems, and SLO-based alerts detect issues within minutes instead of waiting for user reports."
+      }
     }
   ]
 }

@@ -1311,6 +1311,885 @@
         "vi": "Cluster băm từng key vào một trong 16384 slot, và mỗi slot thuộc về một master, nên một lệnh hay script chạm nhiều key chỉ thực thi được khi các key đó cùng slot. Hash tag cho phép bạn chủ động gom nhóm: Redis chỉ băm phần nằm trong cặp `{}` đầu tiên, nên mọi key của cùng giỏ hàng `{42}` sẽ nằm chung. Cần chọn tag theo đơn vị nghiệp vụ nhỏ (user, giỏ hàng), vì dùng chung một tag cho mọi thứ sẽ tạo hot node và phá mục đích chia tải của Cluster.",
         "en": "Cluster hashes each key into one of 16384 slots, and each slot belongs to one master, so a command or script touching several keys can only run when they share a slot. Hash tags let you group keys deliberately: Redis hashes only the part inside the first `{}` pair, so every key of cart `{42}` lands together. Choose tags per small business unit (a user, a cart), because one tag for everything creates a hot node and defeats the point of sharding."
       }
+    },
+    {
+      "id": "redis.data_structures.009",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "data_structures",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn cần đếm số user truy cập duy nhất mỗi ngày (khoảng 100 triệu user, ID là UUID). Sai số khoảng 1% chấp nhận được, nhưng bộ nhớ phải nhỏ nhất có thể. Bạn chọn cấu trúc nào?",
+        "en": "You need daily unique visitor counts (around 100 million users, IDs are UUIDs). About 1% error is acceptable, but memory must be as small as possible. Which structure do you pick?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Một Set mỗi ngày: `SADD` từng user ID rồi `SCARD` để có con số chính xác tuyệt đối",
+            "en": "One set per day: `SADD` every user ID, then `SCARD` for a perfectly exact count"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Một HyperLogLog mỗi ngày: `PFADD` user ID, đọc bằng `PFCOUNT`, gộp ngày bằng `PFMERGE`",
+            "en": "One HyperLogLog per day: `PFADD` user IDs, `PFCOUNT` to read, `PFMERGE` across days"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Một Bitmap mỗi ngày: `SETBIT` tại vị trí của UUID rồi đếm số bit bằng `BITCOUNT`",
+            "en": "One bitmap per day: `SETBIT` at the UUID's position, then count bits with `BITCOUNT`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Một counter mỗi ngày: `INCR` mỗi request rồi chia cho số request trung bình của mỗi user",
+            "en": "One counter per day: `INCR` on each request, then divide by average requests per user"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "HyperLogLog ước lượng cardinality với sai số chuẩn khoảng 0.81% và chỉ tốn tối đa khoảng 12 KB mỗi key, bất kể có bao nhiêu phần tử. `PFMERGE` cho phép gộp nhiều ngày để ra số user duy nhất theo tuần mà không phải đếm lại. Set cho kết quả chính xác nhưng 100 triệu UUID tốn nhiều GB mỗi ngày. Bitmap chỉ hiệu quả khi ID là số nguyên dày đặc, không dùng trực tiếp được với UUID, còn chia counter cho mức trung bình thì chỉ là phỏng đoán.",
+        "en": "HyperLogLog estimates cardinality with a standard error of about 0.81% and uses at most about 12 KB per key, no matter how many elements it sees. `PFMERGE` combines days into weekly unique counts without recounting. A set is exact, but 100 million UUIDs cost several GB per day. Bitmaps only pay off with dense integer IDs and can't index UUIDs directly, and dividing a counter by an average is just a guess."
+      }
+    },
+    {
+      "id": "redis.data_structures.010",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "data_structures",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Chạy lần lượt các lệnh sau trên Redis 7. Lệnh cuối cùng trả về gì?",
+        "en": "Run these commands in order on Redis 7. What does the last command return?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "redis-cli ZADD lb 100 alice\nredis-cli ZADD lb GT 90 alice\nredis-cli ZADD lb GT 120 alice\nredis-cli ZADD lb NX 50 alice\nredis-cli ZSCORE lb alice"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`\"100\"`",
+            "en": "`\"100\"`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`\"50\"`",
+            "en": "`\"50\"`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`\"120\"`",
+            "en": "`\"120\"`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`\"90\"`",
+            "en": "`\"90\"`"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`GT` chỉ cập nhật khi score mới lớn hơn score hiện tại (nhưng vẫn cho thêm member mới), nên 90 bị bỏ qua còn 120 được ghi. `NX` chỉ thêm member chưa tồn tại và không bao giờ cập nhật member cũ, nên 50 cũng bị bỏ qua. `ZSCORE` trả về `\"120\"` dưới dạng chuỗi. `ZADD GT` (từ Redis 6.2) là cách giữ \"điểm cao nhất\" cho leaderboard trong một lệnh atomic, không cần đọc–so sánh–ghi phía app.",
+        "en": "`GT` only updates when the new score is greater than the current one (while still allowing new members), so 90 is ignored and 120 is written. `NX` only adds members that don't exist and never updates existing ones, so 50 is ignored too. `ZSCORE` returns `\"120\"` as a string. `ZADD GT` (Redis 6.2+) keeps a leaderboard's \"best score\" in one atomic command, with no read–compare–write in the app."
+      }
+    },
+    {
+      "id": "redis.data_structures.011",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "data_structures",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Redis đang giữ khoảng 100 triệu key nhỏ dạng `user:{id}:last_seen` (giá trị là timestamp) và RAM đã gần đầy. Bạn phân tích và giảm bộ nhớ như thế nào?",
+        "en": "Redis holds about 100 million small keys like `user:{id}:last_seen` (the value is a timestamp) and RAM is nearly full. How do you analyse and reduce memory usage?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Mỗi key top-level có overhead cố định (entry trong dict, header object, tên key, entry TTL), thường lớn hơn chính giá trị nhỏ",
+          "en": "Every top-level key carries fixed overhead (dict entry, object header, key name, TTL entry) that often exceeds the tiny value"
+        },
+        {
+          "vi": "Đo trước bằng `INFO memory`, `MEMORY USAGE`, `redis-cli --memkeys`/`--bigkeys` và xem `mem_fragmentation_ratio`",
+          "en": "Measure first with `INFO memory`, `MEMORY USAGE`, `redis-cli --memkeys`/`--bigkeys`, and check `mem_fragmentation_ratio`"
+        },
+        {
+          "vi": "Gom vào hash theo bucket (ví dụ `last_seen:{id/1000}` với field là id) để dùng encoding listpack nhỏ gọn",
+          "en": "Bucket values into hashes (e.g. `last_seen:{id/1000}` with the id as field) to use the compact listpack encoding"
+        },
+        {
+          "vi": "Giữ bucket dưới `hash-max-listpack-entries`/`-value` và kiểm tra bằng `OBJECT ENCODING`; vượt ngưỡng sẽ chuyển sang hashtable",
+          "en": "Keep buckets under `hash-max-listpack-entries`/`-value` and verify with `OBJECT ENCODING`; crossing the limit converts to a hashtable"
+        },
+        {
+          "vi": "Cân nhắc trade-off: mất TTL theo từng key (trừ TTL theo field từ 7.4), rút gọn tên key, hoặc chuyển dữ liệu lạnh ra khỏi Redis",
+          "en": "Weigh the trade-offs: losing per-key TTLs (except per-field TTLs since 7.4), shorter key names, or moving cold data out of Redis"
+        }
+      ],
+      "explanation": {
+        "vi": "Với giá trị chỉ vài byte, chi phí quản lý mỗi key mới là phần tốn bộ nhớ chính. Gom nhiều giá trị nhỏ vào một hash theo bucket giúp Redis lưu chúng liền nhau ở dạng listpack, thường giảm bộ nhớ vài lần; đổi lại, thao tác trên field là tuyến tính trong bucket nhỏ và bạn mất TTL riêng cho từng key. Hãy bắt đầu bằng đo đạc, chỉnh ngưỡng listpack có chủ đích và kiểm chứng trên dữ liệu thật thay vì đoán.",
+        "en": "When values are a few bytes, per-key bookkeeping is what eats memory. Bucketing many small values into hashes lets Redis store them contiguously as listpacks, often cutting memory several times; in exchange, field access is linear within a small bucket and you lose per-key TTLs. Start by measuring, tune the listpack thresholds deliberately, and verify on real data rather than guessing."
+      }
+    },
+    {
+      "id": "redis.data_structures.012",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "data_structures",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Game có 50 triệu người chơi toàn cầu cần leaderboard realtime: top 100, thứ hạng của chính mình, và bảng theo từng mùa. Một sorted set duy nhất có đủ không? Bạn thiết kế và vận hành thế nào?",
+        "en": "A game with 50 million players worldwide needs a real-time leaderboard: the top 100, each player's own rank, and seasonal boards. Is one sorted set enough? How do you design and operate it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Một ZSET 50 triệu member vẫn chạy (`ZREVRANK` là O(log N)) nhưng là big key: vài GB trên một shard, xoá, migrate hay resync đều rất nặng",
+          "en": "A 50M-member ZSET works (`ZREVRANK` is O(log N)) but is a big key: several GB on one shard, and costly to delete, migrate or resync"
+        },
+        {
+          "vi": "Chia theo khoảng điểm: rank = tổng `ZCOUNT` của các shard điểm cao hơn + rank trong shard, hoặc chấp nhận rank xấp xỉ (top x%) với người ở xa đỉnh",
+          "en": "Shard by score range: rank = sum of `ZCOUNT` on higher shards + in-shard rank, or accept approximate ranks (top x%) far from the top"
+        },
+        {
+          "vi": "Xử lý hoà điểm bằng score kết hợp (điểm và thời điểm đạt được gói vào một double), vì member cùng score được xếp theo thứ tự từ điển",
+          "en": "Break ties with a composite score (points and time achieved packed into one double), since equal scores sort members lexicographically"
+        },
+        {
+          "vi": "Key riêng mỗi mùa có TTL/lưu trữ, ghi bằng `ZADD GT` hoặc `ZINCRBY` từ event stream, top 100 cache vài giây",
+          "en": "Use per-season keys with TTL/archiving, write via `ZADD GT` or `ZINCRBY` from an event stream, and cache the top 100 for a few seconds"
+        },
+        {
+          "vi": "DB hoặc event log là nguồn chuẩn để rebuild khi mất Redis; tính trước bộ nhớ, failover và kiểm tra chống gian lận trước khi ghi điểm",
+          "en": "Keep the DB or event log as the source of truth for rebuilds; plan memory and failover, and validate against cheating before writing scores"
+        }
+      ],
+      "explanation": {
+        "vi": "Một sorted set khổng lồ là điểm khởi đầu hợp lý về độ phức tạp, nhưng câu trả lời senior phải nói tới cái giá vận hành của big key và cách phân mảnh khi vượt quá một node. Score là double nên chỉ có 53 bit chính xác: cần tính số bit cho điểm và cho phần tie-break thời gian. Phần lớn người chơi chỉ cần rank xấp xỉ, nên chỉ cần chính xác tuyệt đối ở vùng top. Cuối cùng, Redis là bản chiếu nhanh; dữ liệu gốc phải rebuild được từ DB hoặc log sự kiện.",
+        "en": "One huge sorted set is a reasonable starting point complexity-wise, but a senior answer covers the operational cost of a big key and how to shard once it outgrows a node. Scores are doubles with 53 bits of precision, so budget bits for points and for the time tie-breaker. Most players only need an approximate rank, so exactness matters mainly near the top. Finally, Redis is a fast projection; the data must be rebuildable from the DB or the event log."
+      }
+    },
+    {
+      "id": "redis.data_structures.013",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "data_structures",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn cần gửi nhắc lịch hẹn đúng 30 phút trước giờ hẹn, với hàng triệu job hẹn giờ và nhiều worker. Bạn xây delayed job queue trên Redis thế nào, và cần cẩn thận điều gì?",
+        "en": "You must send appointment reminders exactly 30 minutes before each appointment, with millions of scheduled jobs and several workers. How would you build a delayed job queue on Redis, and what do you watch out for?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Dùng sorted set với score là thời điểm chạy (epoch ms), member là job ID; worker lấy các job có score ≤ now",
+          "en": "Use a sorted set scored by run-at time (epoch ms) with job IDs as members; workers fetch jobs whose score ≤ now"
+        },
+        {
+          "vi": "Lấy job phải atomic (Lua gồm `ZRANGE ... BYSCORE LIMIT` và `ZREM`) để hai worker không chạy trùng một job",
+          "en": "Claiming must be atomic (a Lua script doing `ZRANGE ... BYSCORE LIMIT` plus `ZREM`) so two workers never run the same job"
+        },
+        {
+          "vi": "Chuyển job đến hạn sang hàng xử lý có ack (List/Stream) để worker chết giữa chừng không làm mất job",
+          "en": "Move due jobs into a processing queue with acks (list/stream) so a worker dying midway doesn't lose them"
+        },
+        {
+          "vi": "Payload để ở hash hoặc DB, member chỉ giữ ID; huỷ hay đổi lịch là `ZREM` hoặc `ZADD` với score mới",
+          "en": "Keep payloads in a hash or the DB and only IDs as members; cancel or reschedule with `ZREM` or `ZADD` and a new score"
+        },
+        {
+          "vi": "Bật persistence/replica phù hợp, gửi idempotent khi bị lặp, giám sát độ trễ job và cân nhắc thư viện có sẵn (BullMQ, Sidekiq)",
+          "en": "Configure persistence/replicas, make sends idempotent on repeats, monitor job delay, and consider proven libraries (BullMQ, Sidekiq)"
+        }
+      ],
+      "explanation": {
+        "vi": "Sorted set là cấu trúc tự nhiên cho hàng đợi hẹn giờ vì truy vấn theo khoảng score rất rẻ. Phần khó nằm ở chỗ khác: lấy job phải atomic giữa nhiều worker, job đang xử lý phải sống sót khi worker crash, và Redis lưu trong RAM nên cần persistence và replica phù hợp với mức chấp nhận mất job. Vì delivery thực tế là at-least-once, việc gửi nhắc phải idempotent. Nhắc tới BullMQ hay Sidekiq cho thấy bạn biết lúc nào không nên tự viết lại.",
+        "en": "A sorted set is the natural structure for a scheduled queue because score-range queries are cheap. The hard parts are elsewhere: claiming must be atomic across workers, in-flight jobs must survive a worker crash, and Redis lives in RAM, so persistence and replicas must match how much job loss you can tolerate. Since delivery is effectively at-least-once, sending a reminder must be idempotent. Mentioning BullMQ or Sidekiq shows you know when not to reinvent it."
+      }
+    },
+    {
+      "id": "redis.caching.009",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "caching",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Service dùng cache-aside: khi cập nhật thì ghi DB trước rồi `DEL` key cache. Thỉnh thoảng cache vẫn giữ giá trị cũ cho tới khi hết TTL. Chuỗi sự kiện nào giải thích hiện tượng này?",
+        "en": "A service uses cache-aside: on update it writes the DB first, then `DEL`s the cache key. Occasionally the cache keeps an old value until the TTL expires. Which sequence of events explains it?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Redis hoãn `DEL` tới chu kỳ eviction kế tiếp, nên key cũ vẫn đọc được trong lúc chờ",
+            "en": "Redis defers `DEL` until the next eviction cycle, so the old key stays readable meanwhile"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Replica bỏ lỡ lệnh `DEL` và chỉ đồng bộ lại với master khi key trên đó hết TTL",
+            "en": "A replica missed the `DEL` and only resyncs with the master once its key's TTL expires"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Hai writer cùng `DEL` một key cùng lúc làm lệnh thứ hai âm thầm khôi phục phiên bản trước đó của giá trị",
+            "en": "Two writers `DEL` the same key at once, and the second delete quietly restores the previous version of the value"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Reader miss, đọc bản ghi cũ từ DB; writer cập nhật DB rồi `DEL`; sau đó reader mới `SET` bản ghi cũ",
+            "en": "A reader misses and reads the old row; a writer updates the DB and `DEL`s; then the reader `SET`s the old row"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Đây là race kinh điển của cache-aside: một lần đọc chậm lấy dữ liệu cũ từ DB, nhưng ghi vào cache sau khi writer đã invalidate, nên giá trị cũ sống tới hết TTL. Cách giảm thiểu: TTL ngắn làm lưới an toàn, xoá lần hai sau một khoảng trễ, ghi có điều kiện theo version (Lua so sánh version trước khi `SET`), hoặc invalidate qua CDC sau khi commit. Redis xoá key ngay lập tức, và replica nhận `DEL` qua replication stream chứ không chờ TTL.",
+        "en": "This is the classic cache-aside race: a slow read fetches old data from the DB but writes it to the cache after the writer invalidated, so the stale value lives until the TTL. Mitigations: a short TTL as a safety net, a delayed second delete, version-conditional writes (a Lua script comparing versions before `SET`), or invalidation via CDC after commit. Redis deletes keys immediately, and replicas receive `DEL` through the replication stream rather than waiting for TTLs."
+      }
+    },
+    {
+      "id": "redis.caching.010",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "caching",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Để chống cache penetration, code dưới cache cả kết quả \"không tìm thấy\". Nhưng khi bot gọi id không tồn tại, request nào cũng vẫn query DB. Lỗi ở đâu?",
+        "en": "To stop cache penetration, the code below also caches \"not found\" results. Yet when a bot requests non-existent ids, every request still hits the DB. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "async function getProduct(id) {\n  const key = `product:${id}`;\n  const cached = await redis.get(key);\n  if (cached) return cached === '' ? null : JSON.parse(cached);\n\n  const product = await db.products.findById(id);\n  const value = product ? JSON.stringify(product) : '';\n  await redis.set(key, value, 'EX', product ? 3600 : 60);\n  return product;\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chuỗi rỗng `''` là falsy nên `if (cached)` coi như miss; cần kiểm tra `cached !== null`",
+            "en": "The empty string `''` is falsy, so `if (cached)` treats it as a miss; check `cached !== null`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Redis không lưu được chuỗi rỗng, nên `SET` với `''` bị bỏ qua và key không được tạo",
+            "en": "Redis can't store empty strings, so `SET` with `''` is ignored and no key gets created"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "TTL 60 giây cho kết quả rỗng quá ngắn; phải bằng TTL 3600 của sản phẩm thật mới có tác dụng",
+            "en": "A 60-second TTL for empty results is too short; it only helps if it matches the 3600 for products"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`redis.get` trả về `undefined` khi miss, nên so sánh `cached === ''` không bao giờ đúng",
+            "en": "`redis.get` returns `undefined` on a miss, so the `cached === ''` comparison is never true"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Redis lưu chuỗi rỗng bình thường và `GET` trả về `''`, nhưng trong JavaScript `''` là falsy nên nhánh cache hit bị bỏ qua và DB bị query lại mỗi lần. Hãy phân biệt miss (`null`) với giá trị rỗng bằng `cached !== null`, hoặc dùng một sentinel rõ ràng như `'__nil__'`. TTL ngắn cho kết quả rỗng là đúng ý đồ, để sản phẩm mới tạo sớm hiển thị; với bot quét id ngẫu nhiên, nên kết hợp thêm rate limit hoặc Bloom filter.",
+        "en": "Redis stores empty strings just fine and `GET` returns `''`, but in JavaScript `''` is falsy, so the cache-hit branch is skipped and the DB is queried every time. Tell a miss (`null`) apart from an empty value with `cached !== null`, or use an explicit sentinel such as `'__nil__'`. A short TTL for empty results is intentional, so newly created products appear quickly; against bots scanning random ids, add rate limiting or a Bloom filter."
+      }
+    },
+    {
+      "id": "redis.caching.011",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "caching",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Để giảm tải Redis và latency, team muốn thêm cache trong bộ nhớ của từng instance (L1) đứng trước Redis (L2), hệ thống có 20 instance. Bạn thiết kế việc invalidate và đánh giá trade-off thế nào?",
+        "en": "To cut Redis load and latency, the team wants an in-memory cache in each instance (L1) in front of Redis (L2), across 20 instances. How do you design invalidation, and what are the trade-offs?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Chỉ đưa vào L1 dữ liệu nóng, nhỏ, chịu được cũ vài giây; giới hạn kích thước (LRU) và TTL ngắn",
+          "en": "Only put hot, small data that tolerates a few seconds of staleness in L1, with a size bound (LRU) and short TTLs"
+        },
+        {
+          "vi": "Phát invalidation qua Pub/Sub hoặc Stream khi dữ liệu đổi; Pub/Sub có thể mất message nên TTL ngắn vẫn là lưới an toàn",
+          "en": "Broadcast invalidations via Pub/Sub or a stream on change; Pub/Sub can drop messages, so short TTLs remain the safety net"
+        },
+        {
+          "vi": "Client-side caching của Redis 6+ (`CLIENT TRACKING`, chế độ mặc định hoặc BCAST) để server tự đẩy invalidation",
+          "en": "Redis 6+ client-side caching (`CLIENT TRACKING`, default or BCAST mode) lets the server push invalidations itself"
+        },
+        {
+          "vi": "Khi mất kết nối tới Redis hoặc kênh invalidation thì xoá sạch L1, vì có thể đã lỡ invalidation",
+          "en": "When the connection to Redis or the invalidation channel drops, flush L1, because invalidations may have been missed"
+        },
+        {
+          "vi": "Đo hit ratio từng tầng và tác động lên heap/GC, chấp nhận các instance có thể thấy phiên bản khác nhau trong thời gian ngắn",
+          "en": "Measure per-tier hit ratios and heap/GC impact, and accept that instances may briefly see different versions"
+        }
+      ],
+      "explanation": {
+        "vi": "Cache hai tầng hấp thụ hot key rất tốt và cắt round-trip mạng, nhưng nhân số chỗ có thể chứa dữ liệu cũ lên 20 lần. Câu trả lời tốt chọn dữ liệu nào được vào L1, cơ chế đẩy invalidation (Pub/Sub tự làm hoặc `CLIENT TRACKING` có sẵn), và hành vi an toàn khi kênh invalidation gián đoạn. Cũng cần nói rõ với nghiệp vụ rằng nhất quán chỉ là eventual trong vài giây, và không dùng L1 cho dữ liệu cần chính xác tuyệt đối như số dư.",
+        "en": "A two-tier cache absorbs hot keys well and saves network round-trips, but it multiplies the places stale data can live by 20. A good answer chooses what may enter L1, how invalidations are pushed (hand-rolled Pub/Sub or built-in `CLIENT TRACKING`), and what safe behaviour applies when the invalidation channel breaks. It also makes clear to the business that consistency is eventual within seconds, and keeps data that must be exact, like balances, out of L1."
+      }
+    },
+    {
+      "id": "redis.caching.012",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "caching",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Giờ cao điểm, cụm Redis cache mất khoảng 2 phút để failover; toàn bộ traffic đổ xuống PostgreSQL, DB sập và cả hệ thống down 40 phút. Trong postmortem, bạn đề xuất những thay đổi gì?",
+        "en": "At peak time the Redis cache cluster spent about 2 minutes failing over; all traffic fell through to PostgreSQL, the DB collapsed, and the whole system was down for 40 minutes. What changes do you propose in the postmortem?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Timeout ngắn và circuit breaker quanh Redis, để lỗi cache không làm treo thread hay connection pool",
+          "en": "Short timeouts and a circuit breaker around Redis, so cache failures don't stall threads or connection pools"
+        },
+        {
+          "vi": "Bảo vệ DB: request coalescing (single-flight), giới hạn concurrency và load shedding thay vì để mọi miss đi thẳng xuống",
+          "en": "Protect the DB: request coalescing (single-flight), concurrency limits and load shedding instead of letting every miss through"
+        },
+        {
+          "vi": "Fallback có chủ đích: cache cục bộ hoặc dữ liệu stale, tạm tắt tính năng không quan trọng (graceful degradation)",
+          "en": "Deliberate fallbacks: local or stale caches, and switching off non-critical features (graceful degradation)"
+        },
+        {
+          "vi": "Hồi phục từ từ: warm-up cache, tránh TTL hết hạn đồng loạt, tăng traffic dần khi Redis quay lại",
+          "en": "Recover gradually: warm the cache, avoid synchronized expiry, and ramp traffic back as Redis returns"
+        },
+        {
+          "vi": "Biết capacity của DB khi không có cache, rút ngắn failover (replica đa AZ, tham số Sentinel/cluster) và diễn tập sự cố",
+          "en": "Know the DB's capacity without the cache, shorten failover (multi-AZ replicas, Sentinel/cluster settings), and rehearse it"
+        }
+      ],
+      "explanation": {
+        "vi": "Vấn đề thật không phải 2 phút Redis gián đoạn mà là nó khuếch đại thành 40 phút: DB quá tải, retry dồn dập và cache trống khiến hệ thống không tự hồi phục được. Hãy coi cache là một dependency có thể lỗi, giới hạn lượng tải được phép rơi xuống DB, và thiết kế cả đường hồi phục (warm-up, tăng traffic dần). Đề xuất tốt luôn kèm hành động đo được: load test kịch bản mất cache, alert và game day.",
+        "en": "The real problem isn't 2 minutes of Redis downtime but its amplification into 40: the overloaded DB, retry storms and an empty cache kept the system from recovering on its own. Treat the cache as a dependency that can fail, cap how much load may fall through to the DB, and design the recovery path too (warm-up, gradual ramp). Good proposals come with measurable actions: load tests of the cache-loss scenario, alerts and game days."
+      }
+    },
+    {
+      "id": "redis.caching.013",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "caching",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bản release mới đổi cấu trúc JSON cache của `product:{id}`. Trong lúc rolling deploy, pod cũ và pod mới đọc ghi lẫn dữ liệu của nhau và lỗi parse hàng loạt. Cách phòng tránh tốt nhất cho các lần sau là gì?",
+        "en": "A new release changes the cached JSON shape of `product:{id}`. During the rolling deploy, old and new pods read each other's entries and fail to parse them en masse. What is the best way to prevent this next time?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chạy `FLUSHALL` ngay trước khi deploy để cache trống, sau đó mọi pod ghi lại theo format mới",
+            "en": "Run `FLUSHALL` just before deploying so the cache is empty and pods refill it in the new format"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Đưa version schema vào tên key (`product:v2:{id}`) để mỗi bản dùng key riêng, key cũ tự hết theo TTL",
+            "en": "Put a schema version in the key (`product:v2:{id}`) so each release uses its own keys; old ones expire"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chuyển sang deploy blue-green nhưng giữ nguyên key, vì traffic chỉ vào một phiên bản mỗi lúc",
+            "en": "Switch to blue-green deploys with the same keys, since traffic hits only one version at a time"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Cho pod mới ghi đè mọi entry theo format mới, còn pod cũ tự reload khi gặp lỗi parse",
+            "en": "Let new pods overwrite every entry in the new format, and old pods reload after a parse error"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Trong rolling deploy, hai phiên bản code luôn chạy song song (và còn rollback), nên chúng không được dùng chung một format cache không tương thích. Thêm version vào key tách hẳn hai không gian dữ liệu: bản mới bắt đầu với cache nguội cho riêng mình, rollback vẫn có cache cũ, key cũ tự hết hạn. Cái giá là tạm thời tốn thêm bộ nhớ và cần warm-up để tránh dồn tải xuống DB. `FLUSHALL` vừa gây stampede vừa không ngăn pod cũ ghi lại format cũ; blue-green vẫn chia sẻ cache và gặp lại lỗi khi rollback.",
+        "en": "During a rolling deploy two code versions always run side by side (plus possible rollbacks), so they must not share an incompatible cache format. Versioning the key fully separates the data: the new release starts with its own cold cache, a rollback still finds the old cache, and old keys expire on their own. The cost is temporary extra memory and a warm-up to avoid flooding the DB. `FLUSHALL` causes a stampede and doesn't stop old pods writing the old format, and blue-green still shares the cache and breaks again on rollback."
+      }
+    },
+    {
+      "id": "redis.patterns.008",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "patterns",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Rate limiter sliding window dưới đây cho phép 100 request/phút mỗi user. Khi test tải với nhiều request đồng thời, có user lọt tới hơn 150 request/phút. Nguyên nhân chính là gì?",
+        "en": "The sliding-window rate limiter below allows 100 requests per minute per user. Under a load test with many concurrent requests, some users get through 150+ per minute. What is the main cause?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "async function allow(userId, reqId) {\n  const key = `rl:${userId}`;\n  const now = Date.now();\n  await redis.zremrangebyscore(key, 0, now - 60_000);\n  const count = await redis.zcard(key);\n  if (count >= 100) return false;\n  await redis.zadd(key, now, `${now}:${reqId}`);\n  await redis.pexpire(key, 60_000);\n  return true;\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`ZREMRANGEBYSCORE` không xoá score bằng đúng `now - 60_000`, nên cửa sổ bị lệch đi một chút",
+            "en": "`ZREMRANGEBYSCORE` skips a score equal to `now - 60_000`, so the window is slightly skewed"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Member `${now}:${reqId}` bị trùng khi hai request đến trong cùng một mili-giây và bị ghi đè",
+            "en": "Members `${now}:${reqId}` collide when two requests land in the same millisecond and overwrite"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`ZCARD` rồi mới `ZADD` qua nhiều round-trip riêng, nên các request đồng thời cùng thấy count < 100",
+            "en": "`ZCARD` and `ZADD` run as separate round-trips, so concurrent requests all see a count below 100"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`PEXPIRE` ở mỗi request reset TTL, nên key không bao giờ hết hạn và count bị tính sai dần theo thời gian",
+            "en": "`PEXPIRE` on every request resets the TTL, so the key never expires and the count drifts over time"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Đây là lỗi check-then-act: giữa lúc đọc `ZCARD` và lúc `ZADD`, hàng chục request khác cũng đọc thấy 99 và đều được cho qua. Cần gộp xoá–đếm–thêm vào một Lua script (hoặc Redis Function) để chạy atomic trên server. `ZREMRANGEBYSCORE` mặc định bao gồm cả hai biên, member có `reqId` duy nhất nên không trùng, và reset TTL mỗi request là đúng ý đồ vì key chỉ cần sống bằng độ dài cửa sổ kể từ request cuối. Lưu ý thêm: đồng hồ lệch giữa các app server cũng làm cửa sổ sai, nên có thể lấy giờ bằng `TIME` trong script.",
+        "en": "This is check-then-act: between reading `ZCARD` and calling `ZADD`, dozens of other requests also read 99 and are all let through. Combine remove–count–add into one Lua script (or Redis Function) so it runs atomically on the server. `ZREMRANGEBYSCORE` is inclusive on both bounds by default, members carry a unique `reqId`, and resetting the TTL on each request is intended, since the key only needs to live one window past the last request. Also note that clock skew between app servers distorts the window, so the script can take the time from `TIME`."
+      }
+    },
+    {
+      "id": "redis.patterns.009",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "patterns",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Chạy các lệnh sau trên Redis 7. Theo kết quả tóm tắt của `XPENDING` ở cuối, group `workers` đang có bao nhiêu entry pending và chúng thuộc về ai?",
+        "en": "Run the commands below on Redis 7. According to the summary from the final `XPENDING`, how many entries are pending in the `workers` group, and who owns them?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "redis-cli XGROUP CREATE jobs workers '$' MKSTREAM\nredis-cli XADD jobs '*' task resize\nredis-cli XADD jobs '*' task email\nredis-cli XREADGROUP GROUP workers c1 COUNT 10 STREAMS jobs '>'\n# c1 processes both, XACKs only the \"resize\" entry, then crashes\nredis-cli XPENDING jobs workers"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "1 — entry `email`, vẫn thuộc `c1` cho tới khi được claim lại",
+            "en": "1 — the `email` entry, still owned by `c1` until it is claimed"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "0 — `c1` crash nên Redis tự trả các entry chưa ack về stream",
+            "en": "0 — `c1` crashed, so Redis returns its unacked entries to the stream"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "2 — `XACK` chỉ có hiệu lực ở lần `XREADGROUP` tiếp theo của `c1`",
+            "en": "2 — `XACK` only takes effect on `c1`'s next `XREADGROUP` call"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "1 — entry `email`, đã tự chuyển sang consumer khác trong group",
+            "en": "1 — the `email` entry, automatically moved to another consumer"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`XREADGROUP ... >` giao cả hai entry cho `c1` và đưa chúng vào Pending Entries List (PEL) của group. `XACK` xoá ngay entry `resize` khỏi PEL, còn `email` ở lại, vẫn gắn với `c1` dù consumer đó đã chết: Redis không có heartbeat hay cơ chế tự trả về. Muốn xử lý tiếp, `c1` khởi động lại và đọc với ID `0` để lấy lại pending của chính nó, hoặc consumer khác dùng `XCLAIM`/`XAUTOCLAIM`.",
+        "en": "`XREADGROUP ... >` delivers both entries to `c1` and records them in the group's Pending Entries List (PEL). `XACK` immediately removes `resize` from the PEL, while `email` stays, still assigned to `c1` even though it died: Redis has no heartbeat or automatic hand-back. To continue, `c1` restarts and reads with ID `0` to fetch its own pending entries, or another consumer uses `XCLAIM`/`XAUTOCLAIM`."
+      }
+    },
+    {
+      "id": "redis.patterns.010",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "patterns",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một worker đọc Redis Stream qua consumer group bị xoá khỏi hệ thống (scale down) khi còn giữ 500 entry pending chưa ack. Nếu không làm gì, các entry đó sẽ không bao giờ được xử lý. Cách khôi phục đúng là gì?",
+        "en": "A worker consuming a Redis Stream through a consumer group was removed (scaled down) while holding 500 unacked pending entries. Left alone, they will never be processed. What is the right recovery?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Các worker còn lại gọi `XREADGROUP ... >` lần nữa, khi đó Redis sẽ giao lại pending của consumer đã mất",
+            "en": "The remaining workers just call `XREADGROUP ... >` again, and Redis redelivers the lost consumer's pending entries"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Xoá rồi tạo lại consumer group ở ID `$` để group bắt đầu sạch sẽ và bỏ qua các entry đang kẹt",
+            "en": "Delete and recreate the consumer group at ID `$` so it starts clean and skips the stuck entries"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chạy `XTRIM` cắt các entry cũ trong stream, khi đó Redis sẽ tự giao lại toàn bộ phần đang pending",
+            "en": "Run `XTRIM` to cut old entries from the stream, which makes Redis redeliver all the pending ones"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Worker khác định kỳ chạy `XAUTOCLAIM` với min-idle-time, entry bị giao quá nhiều lần thì đưa sang DLQ",
+            "en": "Other workers periodically run `XAUTOCLAIM` with a min-idle-time, moving over-delivered entries to a DLQ"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`>` chỉ trả entry chưa từng được giao cho group, nên pending của consumer đã mất không bao giờ quay lại theo đường đó. `XAUTOCLAIM` (Redis 6.2+) quét PEL và chuyển quyền sở hữu các entry đã idle quá ngưỡng cho consumer đang sống; delivery counter tăng mỗi lần giao, giúp phát hiện poison message để đưa vào DLQ thay vì retry mãi. Tạo lại group ở `$` hay `XTRIM` đều làm mất dữ liệu. Sau khi claim xong, nên `XGROUP DELCONSUMER` để dọn consumer cũ.",
+        "en": "`>` only returns entries never delivered to the group, so a lost consumer's pending entries never come back that way. `XAUTOCLAIM` (Redis 6.2+) scans the PEL and transfers entries idle past a threshold to a live consumer; the delivery counter grows with each delivery, which helps spot poison messages for a DLQ instead of endless retries. Recreating the group at `$` or running `XTRIM` both lose data. After claiming, run `XGROUP DELCONSUMER` to clean up the old consumer."
+      }
+    },
+    {
+      "id": "redis.patterns.011",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "patterns",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Thiết kế rate limiting cho public API đa tenant: mỗi API key có hạn mức theo gói (ví dụ 1000 req/phút, cho phép burst ngắn), API chạy ở nhiều region. Bạn dùng Redis thế nào và xử lý những rủi ro gì?",
+        "en": "Design rate limiting for a multi-tenant public API: each API key has a plan quota (e.g. 1000 req/min, short bursts allowed), and the API runs in several regions. How do you use Redis, and which risks do you handle?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Chọn thuật toán: token bucket/GCRA cho burst có kiểm soát; fixed window đơn giản nhưng bị dồn ở biên cửa sổ",
+          "en": "Pick the algorithm: token bucket/GCRA allow controlled bursts; fixed windows are simple but spike at window edges"
+        },
+        {
+          "vi": "Thực thi atomic trong một Lua script (hoặc `FUNCTION`) mỗi request, lấy giờ bằng `TIME` của Redis để tránh lệch đồng hồ",
+          "en": "Run it atomically in one Lua script (or `FUNCTION`) per request, taking time from Redis `TIME` to avoid clock skew"
+        },
+        {
+          "vi": "Key theo API key trải đều trên Cluster; tenant cực lớn có thể cần chia quota cục bộ để tránh hot key",
+          "en": "Per-API-key keys spread across the cluster; very large tenants may need locally split quotas to avoid hot keys"
+        },
+        {
+          "vi": "Đa region: limit riêng từng region (chia quota) hoặc đồng bộ gần đúng, chấp nhận vượt nhẹ thay vì gọi chéo region mỗi request",
+          "en": "Multi-region: per-region limits (split quota) or approximate sync, accepting slight overshoot instead of a cross-region call per request"
+        },
+        {
+          "vi": "Quyết định fail-open hay fail-closed khi Redis lỗi, trả `429` kèm `Retry-After`, và giám sát tenant bị chặn",
+          "en": "Decide fail-open versus fail-closed when Redis is down, return `429` with `Retry-After`, and monitor throttled tenants"
+        }
+      ],
+      "explanation": {
+        "vi": "Rate limiter nằm trên đường nóng của mọi request, nên nó phải rẻ (một round-trip, atomic) và có hành vi rõ ràng khi chính nó gặp sự cố. Câu trả lời senior nói được trade-off giữa độ chính xác và độ trễ: một bộ đếm toàn cầu chính xác tuyệt đối qua nhiều region là quá đắt, chia quota theo region hoặc đồng bộ định kỳ là thực tế hơn. Đừng quên hot tenant, fail-open hay fail-closed tuỳ mục đích (bảo vệ hệ thống hay tính tiền), và trải nghiệm của client qua các header phản hồi.",
+        "en": "A rate limiter sits on the hot path of every request, so it must be cheap (one atomic round-trip) and behave predictably when it fails itself. A senior answer explains the accuracy versus latency trade-off: an exact global counter across regions is too expensive, so splitting quotas per region or syncing periodically is more practical. Don't forget hot tenants, choosing fail-open or fail-closed by purpose (protecting the system versus billing), and the client experience through response headers."
+      }
+    },
+    {
+      "id": "redis.patterns.012",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "patterns",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "API thanh toán nhận header `Idempotency-Key`; team đề xuất chỉ lưu key này trong Redis (`SET NX` với TTL 24 giờ) để chặn trừ tiền hai lần. Bạn đánh giá thiết kế này thế nào và sẽ sửa gì?",
+        "en": "A payment API accepts an `Idempotency-Key` header; the team proposes storing it only in Redis (`SET NX` with a 24-hour TTL) to prevent double charges. How do you assess this design, and what would you change?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Redis replicate bất đồng bộ và fsync theo chu kỳ, nên failover hay crash có thể làm mất key vừa ghi và cho request lặp đi qua",
+          "en": "Redis replicates asynchronously and fsyncs periodically, so a failover or crash can lose a fresh key and let a retry through"
+        },
+        {
+          "vi": "Eviction hoặc `FLUSHALL` nhầm cũng xoá key; với tiền, nguồn chuẩn nên là DB có unique constraint trên idempotency key",
+          "en": "Eviction or an accidental `FLUSHALL` also wipes keys; for money, the source of truth should be a DB unique constraint on the key"
+        },
+        {
+          "vi": "Redis vẫn hữu ích làm lớp nhanh: lock ngắn chống request song song và cache response đã lưu",
+          "en": "Redis still helps as the fast layer: a short lock against concurrent duplicates and a cache of stored responses"
+        },
+        {
+          "vi": "Lưu trạng thái (processing/completed/failed) kèm hash request body và response; trả lại response cũ, body khác cùng key thì báo lỗi",
+          "en": "Store state (processing/completed/failed) with a body hash and the response; replay the original response and reject a different body"
+        },
+        {
+          "vi": "Truyền idempotency key xuống payment provider và có job đối soát; `WAIT` chỉ giảm chứ không loại bỏ rủi ro mất ghi",
+          "en": "Pass the key on to the payment provider and run reconciliation; `WAIT` only reduces, not removes, the lost-write risk"
+        }
+      ],
+      "explanation": {
+        "vi": "Thiết kế này chạy tốt trong ngày bình thường nhưng hỏng đúng lúc nguy hiểm nhất: failover hay crash là lúc client retry nhiều nhất, và cũng là lúc Redis có thể mất các ghi gần nhất. Với nghiệp vụ tiền, đảm bảo phải nằm ở nơi bền vững như DB với unique constraint, còn Redis chỉ tăng tốc và chống race. Câu trả lời tốt còn bàn về vòng đời request (đang xử lý, đã xong, lỗi), cách trả lại kết quả cũ, và lớp phòng thủ cuối là idempotency phía provider cộng đối soát.",
+        "en": "This design works on normal days but fails at the most dangerous moment: failovers and crashes are when clients retry most, and also when Redis may lose its latest writes. For money, the guarantee belongs in durable storage such as a DB unique constraint, with Redis only adding speed and race protection. A good answer also covers the request lifecycle (processing, completed, failed), how to replay the stored result, and the last line of defence: provider-side idempotency plus reconciliation."
+      }
+    },
+    {
+      "id": "redis.operations.008",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "operations",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một instance Redis 25 GB có latency tăng vọt vài trăm ms theo chu kỳ, trùng với lúc chạy `BGSAVE`. `INFO stats` cho thấy `latest_fork_usec` khoảng 800000. Nguyên nhân và hướng xử lý hợp lý là gì?",
+        "en": "A 25 GB Redis instance shows periodic latency spikes of a few hundred ms that line up with `BGSAVE`. `INFO stats` shows `latest_fork_usec` around 800000. What is the likely cause and a sensible fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`fork()` sao chép page table của tiến trình lớn và chặn main thread; tắt THP, chia nhỏ instance hoặc chỉ persist trên replica",
+            "en": "`fork()` copies a big process's page tables, blocking the main thread; disable THP, shard smaller, or persist on a replica"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Ghi file RDB chạy trên main thread; chuyển sang `appendfsync always` sẽ loại bỏ hẳn độ trễ này",
+            "en": "Writing the RDB file runs on the main thread; switching to `appendfsync always` removes the delay"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Snapshot buộc Redis evict key hàng loạt để lấy RAM; tăng `maxmemory` là đủ để hết các spike",
+            "en": "The snapshot forces Redis to evict keys en masse for RAM; raising `maxmemory` stops the spikes"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`BGSAVE` khoá toàn bộ keyspace bằng mutex khi ghi; chuyển sang Redis Cluster sẽ bỏ được mutex này",
+            "en": "`BGSAVE` locks the whole keyspace with a mutex while writing; Redis Cluster removes that mutex"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`latest_fork_usec` 800000 nghĩa là lần `fork()` gần nhất chặn main thread 0.8 giây: kernel phải sao chép page table tương ứng 25 GB bộ nhớ trước khi tiến trình con chạy. Transparent Huge Pages còn làm copy-on-write tốn kém hơn, nên Redis khuyến nghị tắt THP. Cách giảm: instance nhỏ hơn (shard), chạy persistence trên replica thay vì master, và chừa RAM cho copy-on-write. Ghi RDB diễn ra trong tiến trình con, không dùng mutex trên keyspace, và `appendfsync always` chỉ làm mọi lệnh ghi chậm hơn.",
+        "en": "A `latest_fork_usec` of 800000 means the last `fork()` blocked the main thread for 0.8 seconds: the kernel must copy the page tables for 25 GB of memory before the child runs. Transparent Huge Pages make copy-on-write costlier too, which is why Redis recommends disabling THP. Remedies: smaller instances (sharding), running persistence on a replica instead of the master, and leaving RAM headroom for copy-on-write. The RDB is written by the child process with no keyspace mutex, and `appendfsync always` only makes every write slower."
+      }
+    },
+    {
+      "id": "redis.operations.009",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "operations",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Job dọn session dùng `SCAN` để lấy mọi key `sess:*`, nhưng thường chỉ thu được một phần nhỏ trong hàng triệu key. Lỗi ở đâu?",
+        "en": "A session cleanup job uses `SCAN` to collect every `sess:*` key, but it often collects only a small fraction of the millions of keys. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "async function findSessionKeys() {\n  let cursor = '0';\n  let batch = [];\n  const keys = [];\n  do {\n    [cursor, batch] = await redis.scan(cursor, 'MATCH', 'sess:*', 'COUNT', 1000);\n    keys.push(...batch);\n  } while (batch.length > 0);\n  return keys;\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`COUNT 1000` là giới hạn cứng số key trả về, nên phải lặp cho tới khi tổng bằng `DBSIZE`",
+            "en": "`COUNT 1000` is a hard cap on returned keys, so loop until the total equals `DBSIZE`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`MATCH` chỉ thấy các key đã được ghi xuống file RDB, nên phải đổi sang `KEYS sess:*` để lấy đủ key",
+            "en": "`MATCH` only sees keys already persisted to the RDB file, so switch to `KEYS sess:*` to get every key"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Vòng lặp dừng khi gặp batch rỗng, nhưng `SCAN` có thể trả batch rỗng khi cursor chưa về `'0'`",
+            "en": "The loop stops on an empty batch, but `SCAN` can return empty batches before the cursor is `'0'`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Cursor phải là số; truyền chuỗi `'0'` khiến Redis quét lại từ đầu ở mỗi lần gọi `SCAN`",
+            "en": "The cursor must be a number; passing the string `'0'` restarts the scan on every call"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`MATCH` được áp dụng sau khi Redis đã lấy ra một nhóm slot của bảng hash, nên rất nhiều lần gọi trả về batch rỗng dù quá trình quét chưa xong. Điều kiện dừng duy nhất đúng là cursor trả về `'0'`. Ngoài ra `SCAN` có thể trả trùng key, nên hãy gom vào `Set`; trên Redis Cluster phải quét từng node master. `COUNT` chỉ là gợi ý lượng công việc mỗi lần, còn `KEYS` chặn server và không nên dùng ở production.",
+        "en": "`MATCH` is applied after Redis fetches a group of hash-table buckets, so many calls return empty batches while the scan is still in progress. The only correct stop condition is the returned cursor being `'0'`. `SCAN` can also return duplicates, so collect keys into a `Set`, and on Redis Cluster you must scan every master node. `COUNT` is only a hint for work per call, and `KEYS` blocks the server and doesn't belong in production."
+      }
+    },
+    {
+      "id": "redis.operations.010",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "operations",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Redis cache chạm `maxmemory`, `evicted_keys` tăng nhanh và cache hit ratio giảm từ 95% xuống 70%. Bạn điều tra và xử lý thế nào?",
+        "en": "A Redis cache hits `maxmemory`, `evicted_keys` climbs fast and the hit ratio drops from 95% to 70%. How do you investigate and fix it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Đọc `INFO memory`/`INFO stats` theo thời gian: `used_memory`, `mem_fragmentation_ratio`, `evicted_keys`, `keyspace_hits/misses`",
+          "en": "Read `INFO memory`/`INFO stats` over time: `used_memory`, `mem_fragmentation_ratio`, `evicted_keys`, `keyspace_hits/misses`"
+        },
+        {
+          "vi": "Tìm thủ phạm: big key, key không có TTL, key mới từ đợt deploy gần đây (`--bigkeys`, `--memkeys`, lấy mẫu theo prefix)",
+          "en": "Find the culprit: big keys, keys without TTLs, new keys from a recent deploy (`--bigkeys`, `--memkeys`, sampling by prefix)"
+        },
+        {
+          "vi": "Chọn eviction policy hợp workload: `allkeys-lfu` cho hot set ổn định, `allkeys-lru` phổ biến; `volatile-*` chỉ evict key có TTL",
+          "en": "Match the policy to the workload: `allkeys-lfu` for a stable hot set, `allkeys-lru` as a common default; `volatile-*` only evicts keys with TTLs"
+        },
+        {
+          "vi": "Fragmentation cao thì cân nhắc `activedefrag`; chừa headroom cho fork/COW, replication và client output buffer",
+          "en": "If fragmentation is high, consider `activedefrag`; leave headroom for fork/COW, replication and client output buffers"
+        },
+        {
+          "vi": "Sửa gốc rễ (TTL, value nhỏ hơn, bỏ cache dữ liệu ít đọc) trước khi tăng RAM hay thêm shard",
+          "en": "Fix root causes (TTLs, smaller values, not caching rarely read data) before adding RAM or shards"
+        }
+      ],
+      "explanation": {
+        "vi": "Hit ratio giảm khi bị evict nghĩa là working set không còn vừa bộ nhớ, nên câu hỏi đầu tiên là cái gì đã thay đổi: lưu lượng, kích thước value, hay một tính năng mới cache dữ liệu không ai đọc lại. Hãy đo bằng số liệu thay vì đoán, rồi xử lý theo thứ tự: bỏ dữ liệu không đáng cache, đặt TTL, chọn policy đúng, cuối cùng mới mở rộng. Nhớ rằng `used_memory` chưa phải toàn bộ RAM tiến trình dùng; fragmentation, buffer và copy-on-write khi fork đều cần chỗ.",
+        "en": "A falling hit ratio under eviction means the working set no longer fits, so the first question is what changed: traffic, value sizes, or a new feature caching data nobody reads again. Measure instead of guessing, then act in order: drop data not worth caching, set TTLs, pick the right policy, and only then scale out. Remember that `used_memory` isn't all the RAM the process uses; fragmentation, buffers and fork copy-on-write all need room."
+      }
+    },
+    {
+      "id": "redis.operations.011",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "operations",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Công ty đang chạy một Redis 6 master–replica tự quản lý (~60 GB) dùng chung cho cache, session và một job queue. Bạn được giao chuyển sang Redis Cluster managed với downtime gần bằng 0. Bạn lên kế hoạch thế nào?",
+        "en": "The company runs a self-managed Redis 6 master–replica (~60 GB) shared by caching, sessions and a job queue. You must move it to a managed Redis Cluster with near-zero downtime. How do you plan it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Kiểm kê theo workload và tách riêng: cache có thể khởi động nguội, còn session và queue cần di chuyển dữ liệu",
+          "en": "Inventory by workload and split them: the cache can start cold, while sessions and the queue need their data moved"
+        },
+        {
+          "vi": "Audit lệnh multi-key, Lua, `MULTI`, `KEYS` và `SELECT`, vì Cluster chỉ có db 0 và cấm thao tác cross-slot; thêm hash tag khi cần",
+          "en": "Audit multi-key commands, Lua, `MULTI`, `KEYS` and `SELECT`, since Cluster has only db 0 and forbids cross-slot ops; add hash tags where needed"
+        },
+        {
+          "vi": "Đồng bộ dữ liệu liên tục bằng công cụ replicate (RIOT, RedisShake hoặc dịch vụ migrate của cloud), kiểm tra số key, mẫu giá trị và TTL",
+          "en": "Sync data continuously with a replication tool (RIOT, RedisShake or the cloud's migration service), and verify key counts, sampled values and TTLs"
+        },
+        {
+          "vi": "Client hỗ trợ cluster (MOVED/ASK), cutover từng service sau feature flag, queue thì drain trước khi chuyển",
+          "en": "Use cluster-aware clients (MOVED/ASK), cut over each service behind a feature flag, and drain the queue before switching it"
+        },
+        {
+          "vi": "Có kế hoạch rollback, load test và diễn tập failover trên cluster mới, theo dõi latency và hit ratio sau cutover",
+          "en": "Keep a rollback plan, load-test and rehearse failover on the new cluster, and watch latency and hit ratio after cutover"
+        }
+      ],
+      "explanation": {
+        "vi": "Một Redis dùng chung cho nhiều mục đích là cơ hội để tách workload, vì mỗi loại có yêu cầu khác nhau về độ bền và cách di chuyển. Rủi ro lớn nhất khi lên Cluster thường không phải dữ liệu mà là code: lệnh multi-key, script và `SELECT` sẽ lỗi `CROSSSLOT` hoặc không được hỗ trợ. Kế hoạch tốt đi theo từng bước có thể đảo ngược: audit, đồng bộ, kiểm chứng, cutover từng phần sau feature flag và theo dõi sát sau đó.",
+        "en": "A Redis shared across purposes is a chance to split workloads, since each has different durability needs and migration paths. The biggest risk in moving to Cluster is usually code rather than data: multi-key commands, scripts and `SELECT` will fail with `CROSSSLOT` or are unsupported. A good plan moves in reversible steps: audit, sync, verify, cut over piece by piece behind feature flags, and monitor closely afterwards."
+      }
+    },
+    {
+      "id": "redis.operations.012",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "operations",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong mô hình Sentinel, master cũ bị cô lập mạng nhưng vẫn nhận ghi từ một số client, trong khi Sentinel đã promote một replica khác. Khi mạng thông lại, các ghi đó mất hết. Cấu hình nào giới hạn được lượng ghi bị mất kiểu này?",
+        "en": "In a Sentinel setup, the old master is network-partitioned but keeps accepting writes from some clients while Sentinel promotes another replica. When the network heals, those writes are lost. Which configuration limits this kind of loss?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`appendonly yes` với `appendfsync always` để mọi ghi trên master cũ được fsync xuống đĩa",
+            "en": "`appendonly yes` with `appendfsync always`, so every write on the old master is safely fsynced to disk"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`min-replicas-to-write 1` và `min-replicas-max-lag 10` để master tự từ chối ghi khi mất replica",
+            "en": "`min-replicas-to-write 1` and `min-replicas-max-lag 10`, so a master refuses writes without replicas"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Tăng `down-after-milliseconds` lên vài phút để Sentinel không bao giờ failover khi mạng chập chờn",
+            "en": "Raise `down-after-milliseconds` to minutes so Sentinel never fails over on a flaky network"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đặt `replica-read-only no` để replica mới cũng nhận ghi, rồi Redis tự merge dữ liệu hai bên",
+            "en": "Set `replica-read-only no` so the new replica also takes writes and Redis merges both sides"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Khi phân vùng mạng hồi phục, master cũ bị hạ thành replica và full-sync từ master mới, nên mọi ghi nó nhận trong lúc bị cô lập đều bị bỏ, dù đã fsync xuống đĩa. `min-replicas-to-write`/`min-replicas-max-lag` khiến master ngừng nhận ghi khi không còn replica nào ack trong khoảng lag cho phép, nên cửa sổ mất dữ liệu bị giới hạn ở mức vài giây. Nó không loại bỏ hoàn toàn rủi ro vì replication vẫn bất đồng bộ; với ghi quan trọng có thể dùng thêm `WAIT`, hoặc đặt dữ liệu đó ở hệ thống CP. Redis không tự merge hai nhánh dữ liệu.",
+        "en": "When the partition heals, the old master is demoted to a replica and fully resyncs from the new master, so every write it took while isolated is discarded, even if fsynced to disk. `min-replicas-to-write`/`min-replicas-max-lag` make the master stop accepting writes when no replica has acked within the allowed lag, bounding the loss window to a few seconds. It doesn't eliminate the risk, since replication stays asynchronous; critical writes can add `WAIT`, or live in a CP system instead. Redis never merges diverged data."
+      }
     }
   ]
 }

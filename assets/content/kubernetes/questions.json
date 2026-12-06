@@ -1323,6 +1323,885 @@
         "vi": "Request quá thấp làm node bị nhồi quá tải và Pod dễ bị evict; quá cao thì lãng phí tiền và HPA tính utilization sai. Memory là tài nguyên không nén được nên limit phải sát thực tế và runtime phải cấu hình heap theo limit, nếu không app bị kill khi GC chưa kịp chạy. CPU là tài nguyên nén được: limit thấp không làm crash nhưng gây throttle khó phát hiện ở p99 latency. Ứng viên middle nên nói được về QoS class, thứ tự eviction và cách điều chỉnh dần dựa trên metric.",
         "en": "Requests too low overpack nodes and make Pods easy to evict; too high wastes money and skews HPA utilization. Memory is incompressible, so the limit must track reality and the runtime must size its heap to the limit, or the app gets killed before GC can run. CPU is compressible: a low limit won't crash anything but causes throttling that is hard to spot outside p99 latency. A middle-level candidate should cover QoS classes, eviction order and iterating on the numbers with metrics."
       }
+    },
+    {
+      "id": "kubernetes.workloads.009",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "workloads",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong lúc nâng cấp node pool, `kubectl drain` treo mãi và liên tục báo `Cannot evict pod as it would violate the pod's disruption budget`. Deployment `payments` có 3 replica và một PDB `minAvailable: 3`. Nguyên nhân và cách sửa là gì?",
+        "en": "During a node pool upgrade, `kubectl drain` hangs forever, repeatedly logging `Cannot evict pod as it would violate the pod's disruption budget`. The `payments` Deployment has 3 replicas and a PDB with `minAvailable: 3`. What is the cause and the fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "PDB cho phép 0 disruption vì `minAvailable` bằng số replica; đổi sang `maxUnavailable: 1` để drain evict từng Pod",
+            "en": "The PDB allows 0 disruptions since `minAvailable` equals the replica count; use `maxUnavailable: 1` so drain evicts one Pod at a time"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Thiếu cờ `--ignore-daemonsets`, nên drain coi các Pod `payments` thuộc DaemonSet và từ chối evict bất kỳ Pod nào trong số đó",
+            "en": "The `--ignore-daemonsets` flag is missing, so drain treats the `payments` Pods as DaemonSet-managed and refuses to evict any single one of them"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "PDB chỉ áp dụng cho StatefulSet; với Deployment, API server chặn mọi eviction nên phải xoá PDB đi",
+            "en": "PDBs only apply to StatefulSets; for Deployments the API server blocks every eviction, so the PDB must be deleted"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Node đã bị cordon nên scheduler không đặt được Pod thay thế ở đâu cả; cần uncordon node rồi chạy drain lại",
+            "en": "The node is cordoned, so the scheduler can't place replacement Pods anywhere; uncordon the node and rerun drain"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`kubectl drain` dùng Eviction API, và Eviction API tôn trọng PodDisruptionBudget. Với 3 replica và `minAvailable: 3`, số disruption được phép (`ALLOWED DISRUPTIONS`) luôn là 0, nên mọi eviction tự nguyện đều bị từ chối và drain retry vô hạn. Đặt `maxUnavailable: 1` (hoặc `minAvailable: 2`) cho phép evict từng Pod, chờ Pod mới Ready ở node khác rồi mới evict tiếp. Cordon chỉ chặn node đang drain, các node khác vẫn nhận Pod. Kiểm tra nhanh bằng `kubectl get pdb` trước mỗi đợt bảo trì.",
+        "en": "`kubectl drain` uses the Eviction API, which honours PodDisruptionBudgets. With 3 replicas and `minAvailable: 3`, `ALLOWED DISRUPTIONS` is always 0, so every voluntary eviction is refused and drain retries forever. Setting `maxUnavailable: 1` (or `minAvailable: 2`) lets drain evict one Pod, wait for its replacement to become Ready elsewhere, then continue. Cordoning only affects the node being drained; other nodes still accept Pods. Check `kubectl get pdb` before every maintenance window."
+      }
+    },
+    {
+      "id": "kubernetes.workloads.010",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "workloads",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Container của Job dưới đây luôn thoát với mã 1. Sau khi Job chuyển sang trạng thái `Failed`, lệnh cuối cùng in ra gì?",
+        "en": "The container in the Job below always exits with code 1. Once the Job has reached the `Failed` condition, what does the last command print?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "cat > job.yaml <<'EOF'\napiVersion: batch/v1\nkind: Job\nmetadata:\n  name: migrate\nspec:\n  backoffLimit: 2\n  template:\n    spec:\n      restartPolicy: Never\n      containers:\n        - name: migrate\n          image: busybox:1.36\n          command: [\"sh\", \"-c\", \"exit 1\"]\nEOF\n\nkubectl apply -f job.yaml\n# ...wait until the Job is Failed...\nkubectl get pods -l job-name=migrate --no-headers | wc -l"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`2`",
+            "en": "`2`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`1`",
+            "en": "`1`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`3`",
+            "en": "`3`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`6`",
+            "en": "`6`"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Với `restartPolicy: Never`, mỗi lần thử lại Job controller tạo một Pod mới. `backoffLimit` là số lần retry, nên Job chỉ bị đánh dấu `Failed` khi số Pod lỗi vượt quá 2, tức là lần chạy đầu cộng 2 lần retry = 3 Pod (với độ trễ backoff tăng dần 10s, 20s...). Pod đã lỗi không bị xoá để bạn còn đọc log, trừ khi đặt `ttlSecondsAfterFinished`. Nếu dùng `restartPolicy: OnFailure`, kubelet restart container trong cùng Pod nên số Pod sẽ khác. Job chạy migration nên idempotent vì có thể chạy nhiều lần.",
+        "en": "With `restartPolicy: Never`, the Job controller creates a new Pod for every retry. `backoffLimit` counts retries, so the Job is marked `Failed` only once more than 2 Pods have failed: the first run plus 2 retries = 3 Pods (with growing backoff delays of 10s, 20s...). Failed Pods are kept so you can read their logs unless you set `ttlSecondsAfterFinished`. With `restartPolicy: OnFailure`, the kubelet restarts the container inside the same Pod, so the Pod count would differ. A migration Job should be idempotent because it may run several times."
+      }
+    },
+    {
+      "id": "kubernetes.workloads.011",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "workloads",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một Deployment chạy worker tiêu thụ message từ queue (RabbitMQ/SQS/Kafka). Mỗi lần deploy hoặc scale-in, một số message bị xử lý hai lần hoặc bị mất. Bạn thiết kế vòng đời worker trên Kubernetes thế nào?",
+        "en": "A Deployment runs workers that consume messages from a queue (RabbitMQ/SQS/Kafka). On every deploy or scale-in, some messages are processed twice or lost. How do you design the worker lifecycle on Kubernetes?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Bắt SIGTERM: ngừng nhận message mới, xử lý xong và ack việc đang làm rồi mới thoát",
+          "en": "Handle SIGTERM: stop pulling new messages, finish and ack in-flight work, then exit"
+        },
+        {
+          "vi": "Đặt `terminationGracePeriodSeconds` dài hơn job lâu nhất; job rất dài thì cần checkpoint hoặc chia nhỏ",
+          "en": "Set `terminationGracePeriodSeconds` longer than the longest job; very long jobs need checkpoints or splitting"
+        },
+        {
+          "vi": "Chỉ ack sau khi xử lý thành công (at-least-once) và làm handler idempotent (khoá dedupe, upsert)",
+          "en": "Ack only after successful processing (at-least-once) and make handlers idempotent (dedupe keys, upserts)"
+        },
+        {
+          "vi": "Scale theo độ dài queue/consumer lag bằng KEDA thay vì HPA theo CPU",
+          "en": "Scale on queue length/consumer lag with KEDA rather than a CPU-based HPA"
+        },
+        {
+          "vi": "Liveness probe phát hiện consumer bị treo; PDB giới hạn số worker bị gián đoạn cùng lúc",
+          "en": "A liveness probe detects a stuck consumer; a PDB limits how many workers are disrupted at once"
+        }
+      ],
+      "explanation": {
+        "vi": "Khi Pod bị xoá, kubelet gửi SIGTERM rồi chờ `terminationGracePeriodSeconds` (mặc định 30s) trước khi SIGKILL. Worker không bắt SIGTERM sẽ chết giữa chừng: message đã ack trước khi xử lý thì mất, chưa ack thì bị giao lại cho worker khác. Vì không thể tránh hoàn toàn việc giao lại, cách đúng là at-least-once cộng handler idempotent. Scale theo CPU thường sai với worker I/O-bound; KEDA đọc trực tiếp độ dài queue hoặc lag. Ứng viên tốt sẽ nói cả về việc ngừng consume trước rồi mới drain việc đang làm.",
+        "en": "When a Pod is deleted, the kubelet sends SIGTERM and waits `terminationGracePeriodSeconds` (30s by default) before SIGKILL. A worker that ignores SIGTERM dies mid-task: messages acked before processing are lost, unacked ones are redelivered to another worker. Since redelivery can't be fully avoided, the right model is at-least-once plus idempotent handlers. CPU-based scaling is often wrong for I/O-bound workers; KEDA reads the queue length or lag directly. A strong answer also covers stopping consumption first, then draining in-flight work."
+      }
+    },
+    {
+      "id": "kubernetes.workloads.012",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "workloads",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Các service quan trọng chạy trên một cluster regional trải 3 zone. Tháng trước một zone sập kéo theo checkout ngừng hoạt động dù có 6 replica. Bạn thiết kế việc đặt workload thế nào để có HA thật sự?",
+        "en": "Critical services run on one regional cluster across 3 zones. Last month a zone outage took checkout down even though it had 6 replicas. How would you design workload placement for real high availability?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`topologySpreadConstraints` theo `topology.kubernetes.io/zone` (và hostname) với `whenUnsatisfiable` phù hợp để replica không dồn vào một zone",
+          "en": "`topologySpreadConstraints` on `topology.kubernetes.io/zone` (and hostname) with a suitable `whenUnsatisfiable` so replicas don't pile into one zone"
+        },
+        {
+          "vi": "Dư capacity ở mỗi zone (N+1) và autoscaler scale được ở các zone còn sống; requests phải đặt đúng",
+          "en": "Spare capacity per zone (N+1) and an autoscaler that can grow the surviving zones; requests must be accurate"
+        },
+        {
+          "vi": "PDB giới hạn disruption tự nguyện; PriorityClass để service quan trọng preempt batch job khi thiếu tài nguyên",
+          "en": "PDBs to cap voluntary disruptions; PriorityClasses so critical services preempt batch work under pressure"
+        },
+        {
+          "vi": "Dependency cũng phải đa zone: database, cache, load balancer; volume zonal không di chuyển sang zone khác được",
+          "en": "Dependencies must be multi-zone too: database, cache, load balancer; zonal volumes can't move to another zone"
+        },
+        {
+          "vi": "Kiểm chứng bằng game day/chaos (cordon và drain cả một zone) và cảnh báo theo SLO",
+          "en": "Verify with game days/chaos (cordon and drain an entire zone) and SLO-based alerting"
+        }
+      ],
+      "explanation": {
+        "vi": "Scheduler mặc định chỉ spread theo kiểu \"cố gắng\" (soft), nên sau các đợt scale hay drain, 6 replica hoàn toàn có thể nằm gần hết trong một zone. Spread constraint bắt buộc theo zone giải quyết phần phân bổ, nhưng HA còn cần capacity dự phòng: khi mất một zone, hai zone còn lại phải gánh được toàn bộ tải. Rất nhiều sự cố \"đã có nhiều replica\" thực ra do database primary, cache hay PV zonal nằm đúng zone bị sập. Ứng viên senior nên nói đến việc kiểm chứng định kỳ, vì HA chưa từng được test thì coi như không có.",
+        "en": "The default scheduler only spreads on a best-effort (soft) basis, so after scaling or drains, 6 replicas can easily end up mostly in one zone. Required zone spread constraints fix placement, but HA also needs headroom: when a zone is lost, the other two must absorb the full load. Many \"we had plenty of replicas\" incidents are really caused by a database primary, cache or zonal PV living in the failed zone. A senior candidate should mention regular verification, because HA that has never been tested effectively doesn't exist."
+      }
+    },
+    {
+      "id": "kubernetes.workloads.013",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "workloads",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn cần đổi label selector của Deployment `checkout` trên production (từ `app: checkout` sang `app.kubernetes.io/name: checkout`), nhưng `spec.selector` là immutable. Cách nào không gây downtime?",
+        "en": "You need to change the label selector of the production Deployment `checkout` (from `app: checkout` to `app.kubernetes.io/name: checkout`), but `spec.selector` is immutable. Which approach avoids downtime?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chạy `kubectl apply --force` với selector mới; kubectl cập nhật selector tại chỗ trong khi Pod cũ vẫn phục vụ",
+            "en": "Run `kubectl apply --force` with the new selector; kubectl updates the selector in place while the old Pods keep serving"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Sửa selector của ReplicaSet hiện tại bằng `kubectl edit`, Deployment sẽ nhận selector đó ở lần rollout kế tiếp",
+            "en": "Edit the current ReplicaSet's selector with `kubectl edit`; the Deployment adopts it on the next rollout"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Tạo Deployment mới với label mới, Service chọn label chung của cả hai, scale bản mới lên rồi xoá bản cũ",
+            "en": "Create a new Deployment with the new labels, point the Service at a label both share, scale it up, then delete the old"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`kubectl delete deployment checkout --cascade=orphan` rồi apply bản mới; Pod mồ côi tự được Deployment mới nhận nuôi",
+            "en": "`kubectl delete deployment checkout --cascade=orphan`, then apply the new one; the orphaned Pods get adopted automatically"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`kubectl apply --force` thực chất xoá rồi tạo lại object, nên toàn bộ Pod bị xoá cùng lúc. ReplicaSet do Deployment quản lý, sửa trực tiếp sẽ bị ghi đè hoặc bị từ chối vì selector cũng immutable. Với `--cascade=orphan`, Pod cũ vẫn chạy nhưng chỉ được nhận nuôi nếu khớp selector mới, mà ở đây label khác nhau nên chúng thành Pod mồ côi phải dọn tay. Cách an toàn là chạy song song hai Deployment, để Service chọn theo một label chung (hoặc thêm label mới vào Pod cũ trước), chuyển traffic dần rồi xoá bản cũ. Bài học: chọn selector cẩn thận ngay từ đầu.",
+        "en": "`kubectl apply --force` actually deletes and recreates the object, so all Pods go away at once. ReplicaSets are owned by the Deployment, and editing one directly gets overwritten or rejected since its selector is immutable too. With `--cascade=orphan`, the old Pods keep running but are only adopted if they match the new selector; here the labels differ, so they become orphans you must clean up by hand. The safe path is to run two Deployments side by side, have the Service select a shared label (or add the new label to the old Pods first), shift traffic, then delete the old one. Lesson: choose selectors carefully from day one."
+      }
+    },
+    {
+      "id": "kubernetes.networking.009",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "networking",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Sau khi apply NetworkPolicy dưới đây, Pod `api` không kết nối được tới database nữa; log báo `getaddrinfo EAI_AGAIN postgres`. Lỗi nằm ở đâu?",
+        "en": "After applying the NetworkPolicy below, the `api` Pods can no longer reach the database; the logs show `getaddrinfo EAI_AGAIN postgres`. Where is the bug?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "cat > netpol.yaml <<'EOF'\napiVersion: networking.k8s.io/v1\nkind: NetworkPolicy\nmetadata:\n  name: api-egress\n  namespace: shop\nspec:\n  podSelector:\n    matchLabels:\n      app: api\n  policyTypes: [\"Egress\"]\n  egress:\n    - to:\n        - podSelector:\n            matchLabels:\n              app: postgres\n      ports:\n        - protocol: TCP\n          port: 5432\nEOF\n\nkubectl apply -f netpol.yaml"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`policyTypes` phải có cả `Ingress`, nếu không chiều trả lời từ Postgres về `api` bị chặn",
+            "en": "`policyTypes` must also include `Ingress`, otherwise Postgres's replies back to `api` are dropped"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Egress chỉ cho phép tới Postgres nên truy vấn DNS tới CoreDNS (port 53 UDP/TCP) bị chặn",
+            "en": "Egress only allows Postgres, so DNS queries to CoreDNS (port 53 UDP/TCP) are blocked"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`podSelector` trong `to` mặc định chọn Pod ở namespace `kube-system`, nên không khớp Pod Postgres",
+            "en": "A `podSelector` inside `to` selects Pods in `kube-system` by default, so it doesn't match the Postgres Pods"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Mục `ports` bắt buộc phải khai báo thêm `endPort`, nếu thiếu thì CNI bỏ qua toàn bộ rule egress",
+            "en": "Each `ports` entry must also declare `endPort`; without it the CNI ignores the whole egress rule"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Khi một Pod bị chọn bởi NetworkPolicy có `Egress`, mọi traffic đi ra không được liệt kê đều bị chặn, kể cả DNS. App resolve tên `postgres` qua CoreDNS ở `kube-system` port 53, nên lỗi hiện ra là `EAI_AGAIN` chứ không phải timeout tới DB. Cần thêm rule egress tới Pod `k8s-app: kube-dns` (dùng `namespaceSelector` cho `kube-system`) cho cả UDP và TCP 53. NetworkPolicy là stateful nên chiều trả lời của kết nối đã được cho phép không cần rule riêng; `podSelector` không kèm `namespaceSelector` chọn Pod trong cùng namespace của policy.",
+        "en": "Once a Pod is selected by a NetworkPolicy with `Egress`, all outbound traffic not listed is blocked, including DNS. The app resolves `postgres` through CoreDNS in `kube-system` on port 53, which is why the error is `EAI_AGAIN` rather than a DB timeout. Add an egress rule to the `k8s-app: kube-dns` Pods (with a `namespaceSelector` for `kube-system`) for both UDP and TCP 53. NetworkPolicies are stateful, so replies on allowed connections need no extra rule, and a `podSelector` without a `namespaceSelector` selects Pods in the policy's own namespace."
+      }
+    },
+    {
+      "id": "kubernetes.networking.010",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "networking",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "App cần biết IP thật của client, nên bạn đặt `externalTrafficPolicy: Local` cho một Service `LoadBalancer`. Đánh đổi chính là gì?",
+        "en": "The app needs the real client IP, so you set `externalTrafficPolicy: Local` on a `LoadBalancer` Service. What is the main trade-off?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Giữ được IP nguồn, nhưng Service không còn truy cập được từ bên trong cluster qua ClusterIP của nó nữa",
+            "en": "The source IP is kept, but the Service is no longer reachable from inside the cluster through its ClusterIP"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "kube-proxy buộc phải chuyển sang chế độ IPVS và mọi node đều phải chạy ít nhất một replica của app",
+            "en": "kube-proxy must switch to IPVS mode, and every node has to run at least one replica of the app"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "IP nguồn vẫn bị SNAT thành IP node; chỉ header `X-Forwarded-For` do kube-proxy thêm vào mới chứa IP thật của client",
+            "en": "The source IP is still SNATed to the node IP; only an `X-Forwarded-For` header added by kube-proxy carries the client IP"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Giữ được IP nguồn, nhưng chỉ node có Pod Ready mới qua health check của LB, và tải có thể lệch giữa các Pod",
+            "en": "The source IP is kept, but only nodes with a Ready Pod pass the LB health check, and load can skew across Pods"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Với `Cluster` (mặc định), node nhận traffic có thể chuyển tiếp sang Pod ở node khác và phải SNAT, nên app chỉ thấy IP node. `Local` chỉ gửi tới Pod trên chính node đó: không có hop thêm, giữ IP client, nhưng node không có Pod sẽ trả `healthCheckNodePort` lỗi và LB bỏ node đó ra. Vì LB chia đều theo node chứ không theo Pod, node có 1 Pod và node có 3 Pod nhận lượng traffic như nhau, nên cần spread Pod đều. Traffic nội bộ qua ClusterIP không bị ảnh hưởng (đó là `internalTrafficPolicy`). kube-proxy không thêm header HTTP nào.",
+        "en": "With `Cluster` (the default), the receiving node may forward to a Pod on another node and must SNAT, so the app only sees a node IP. `Local` sends only to Pods on that node: no extra hop and the client IP is kept, but nodes without a Pod fail the `healthCheckNodePort` and the LB drops them. Because the LB balances per node, not per Pod, a node with 1 Pod gets as much traffic as a node with 3, so spread Pods evenly. In-cluster traffic via the ClusterIP is unaffected (that is `internalTrafficPolicy`), and kube-proxy never adds HTTP headers."
+      }
+    },
+    {
+      "id": "kubernetes.networking.011",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "networking",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Pod thỉnh thoảng bị trễ khoảng 5 giây khi gọi API bên ngoài, còn metric CoreDNS cho thấy QPS cao với rất nhiều NXDOMAIN. Giải thích nguyên nhân có thể và cách khắc phục.",
+        "en": "Pods occasionally see ~5-second delays when calling external APIs, and CoreDNS metrics show high QPS with lots of NXDOMAIN responses. Explain the likely causes and fixes."
+      },
+      "keyPoints": [
+        {
+          "vi": "`ndots:5` mặc định cộng search domain: tên như `api.stripe.com` bị thử lần lượt với các hậu tố cluster trước, sinh nhiều NXDOMAIN",
+          "en": "The default `ndots:5` plus search domains: a name like `api.stripe.com` is first tried with each cluster suffix, producing many NXDOMAINs"
+        },
+        {
+          "vi": "Trễ đúng 5 giây thường do gói UDP bị rơi (race conntrack khi gửi song song A/AAAA) và resolver chờ timeout 5s",
+          "en": "Exactly 5-second delays usually mean dropped UDP packets (a conntrack race on parallel A/AAAA queries) and a 5s resolver timeout"
+        },
+        {
+          "vi": "Dùng FQDN có dấu chấm cuối hoặc giảm `ndots` qua `dnsConfig`; app nên giữ kết nối và cache DNS",
+          "en": "Use FQDNs with a trailing dot or lower `ndots` via `dnsConfig`; apps should reuse connections and cache DNS"
+        },
+        {
+          "vi": "Triển khai NodeLocal DNSCache, scale CoreDNS theo tải và kiểm tra CoreDNS có bị throttle CPU không",
+          "en": "Deploy NodeLocal DNSCache, scale CoreDNS with load and check whether CoreDNS is CPU-throttled"
+        },
+        {
+          "vi": "Đo đạc: xem `/etc/resolv.conf` trong Pod, chạy `dig` từ Pod debug, đọc metric/log của CoreDNS",
+          "en": "Measure: inspect `/etc/resolv.conf` in the Pod, run `dig` from a debug Pod, read CoreDNS metrics/logs"
+        }
+      ],
+      "explanation": {
+        "vi": "Mỗi lookup tên ngoài có thể biến thành 4-5 cặp truy vấn A/AAAA, nhân QPS lên CoreDNS và làm tăng khả năng rơi gói. Con số 5 giây là dấu hiệu kinh điển của timeout resolver chứ không phải mạng chậm. NodeLocal DNSCache chạy cache trên từng node, tránh conntrack cho UDP và giảm tải CoreDNS. Ứng viên middle nên biết đọc `resolv.conf` của Pod và giải thích được vì sao chỉ thêm dấu chấm cuối đã giảm hẳn số truy vấn.",
+        "en": "Each external lookup can turn into 4-5 pairs of A/AAAA queries, multiplying CoreDNS QPS and the chance of packet loss. The 5-second figure is the classic sign of a resolver timeout, not a slow network. NodeLocal DNSCache runs a cache on every node, bypasses conntrack for UDP and offloads CoreDNS. A middle-level candidate should be able to read a Pod's `resolv.conf` and explain why a trailing dot alone cuts the query count sharply."
+      }
+    },
+    {
+      "id": "kubernetes.networking.012",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "networking",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Team security yêu cầu \"zero trust\" giữa các microservice trong cluster: hiện tại một Pod bị chiếm quyền có thể gọi mọi service. Bạn thiết kế giải pháp thế nào?",
+        "en": "Security asks for \"zero trust\" between microservices in the cluster: today a compromised Pod can call every service. How do you design it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "NetworkPolicy default-deny theo namespace rồi mở từng luồng cụ thể (kể cả DNS); CNI phải thực thi policy (Calico, Cilium)",
+          "en": "Default-deny NetworkPolicies per namespace, then allow explicit flows (DNS included); the CNI must enforce policies (Calico, Cilium)"
+        },
+        {
+          "vi": "Danh tính service và mTLS qua service mesh (Istio/Linkerd) hoặc Cilium, kèm authorization policy theo ServiceAccount",
+          "en": "Service identity and mTLS via a service mesh (Istio/Linkerd) or Cilium, with authorization policies per ServiceAccount"
+        },
+        {
+          "vi": "Least privilege ngoài tầng mạng: ServiceAccount riêng, RBAC tối thiểu, tắt automount token khi không cần",
+          "en": "Least privilege beyond the network: dedicated ServiceAccounts, minimal RBAC, token automount disabled when unused"
+        },
+        {
+          "vi": "Kiểm soát egress ra Internet (egress gateway, policy theo FQDN) để hạn chế rò rỉ dữ liệu",
+          "en": "Control egress to the Internet (egress gateways, FQDN-based policies) to limit data exfiltration"
+        },
+        {
+          "vi": "Triển khai dần: quan sát luồng thật (Hubble, telemetry của mesh) ở chế độ audit rồi mới enforce; policy as code có test",
+          "en": "Roll out gradually: observe real flows (Hubble, mesh telemetry) in audit mode before enforcing; policy as code with tests"
+        }
+      ],
+      "explanation": {
+        "vi": "NetworkPolicy làm việc ở L3/L4 theo label và IP, đủ để chặn lateral movement cơ bản nhưng không chứng thực được ai đang gọi. mTLS cho mỗi workload một danh tính mật mã, giúp áp quy tắc kiểu \"chỉ `checkout` được gọi `POST /payments`\" và mã hoá traffic trong cluster. Rủi ro lớn nhất khi triển khai là chặn nhầm luồng hợp lệ, nên phải bắt đầu bằng quan sát và bật theo từng namespace. Ứng viên senior cũng nên nhắc RBAC và token của ServiceAccount, vì kẻ tấn công trong Pod thường nhắm vào API server chứ không chỉ các service khác.",
+        "en": "NetworkPolicies work at L3/L4 on labels and IPs, enough to block basic lateral movement but unable to authenticate who is calling. mTLS gives every workload a cryptographic identity, enabling rules like \"only `checkout` may call `POST /payments`\" and encrypting in-cluster traffic. The biggest rollout risk is blocking legitimate flows, so start by observing and enforce namespace by namespace. A senior candidate should also cover RBAC and ServiceAccount tokens, since an attacker inside a Pod often targets the API server, not just other services."
+      }
+    },
+    {
+      "id": "kubernetes.networking.013",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "networking",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Cluster trải trên 3 AZ, hoá đơn cloud cho thấy chi phí truyền dữ liệu giữa các AZ rất lớn, chủ yếu từ các lời gọi service-to-service qua Service ClusterIP. Thay đổi nào giảm chi phí này trực tiếp nhất?",
+        "en": "The cluster spans 3 AZs, and the cloud bill shows large inter-AZ data transfer costs, mostly from service-to-service calls through ClusterIP Services. Which change reduces this most directly?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đặt `trafficDistribution: PreferClose` (hoặc topology-aware routing) để ưu tiên endpoint cùng zone, kèm replica trải đều các zone",
+            "en": "Set `trafficDistribution: PreferClose` (or topology-aware routing) to prefer same-zone endpoints, with replicas spread evenly across zones"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Đặt `externalTrafficPolicy: Local` cho mọi Service để traffic luôn ở lại trên chính node của Pod gọi",
+            "en": "Set `externalTrafficPolicy: Local` on every Service so traffic always stays on the calling Pod's own node"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Bật `sessionAffinity: ClientIP` để mỗi client luôn gọi cùng một Pod và giữ kết nối luôn sẵn sàng",
+            "en": "Enable `sessionAffinity: ClientIP` so each client keeps calling the same Pod and its connections stay warm"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chuyển sang headless Service để client gọi thẳng IP Pod, bỏ qua bước nhảy cross-zone do kube-proxy thêm vào",
+            "en": "Switch to headless Services so clients dial Pod IPs directly, skipping the cross-zone hop kube-proxy adds"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Mặc định kube-proxy chọn endpoint ngẫu nhiên trong toàn cluster, nên khoảng 2/3 lời gọi đi sang zone khác và bị tính phí. `trafficDistribution: PreferClose` (beta từ 1.31, GA ở 1.33) hoặc annotation topology-aware routing cũ khiến kube-proxy ưu tiên endpoint cùng zone, nhưng chỉ hiệu quả khi mỗi zone có đủ replica, nếu không sẽ dồn tải. `externalTrafficPolicy` chỉ áp dụng cho traffic từ bên ngoài, `sessionAffinity` không quan tâm zone, còn headless Service không tạo thêm hop nào mà chỉ đổi cách chọn IP. Senior nên cân nhắc cả rủi ro mất cân bằng tải khi bật tính năng này.",
+        "en": "By default kube-proxy picks endpoints at random across the cluster, so about two thirds of calls cross zones and get billed. `trafficDistribution: PreferClose` (beta since 1.31, GA in 1.33) or the older topology-aware routing annotation makes kube-proxy prefer same-zone endpoints, but it only works well when each zone has enough replicas, otherwise load piles up. `externalTrafficPolicy` only applies to external traffic, `sessionAffinity` ignores zones, and headless Services don't remove any hop; they only change how IPs are picked. A senior answer weighs the load-imbalance risk too."
+      }
+    },
+    {
+      "id": "kubernetes.config_storage.008",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "config_storage",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Pod `app` mount key `LOG_LEVEL` của ConfigMap `app-cfg` bằng `subPath`. Bạn cập nhật ConfigMap rồi chờ 2 phút. Lệnh cuối cùng in ra gì?",
+        "en": "Pod `app` mounts the `LOG_LEVEL` key of ConfigMap `app-cfg` using `subPath`. You update the ConfigMap and wait 2 minutes. What does the last command print?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "kubectl create configmap app-cfg --from-literal=LOG_LEVEL=info\n# Pod \"app\" mounts it with:\n#   volumeMounts:\n#     - name: cfg\n#       mountPath: /etc/app/LOG_LEVEL\n#       subPath: LOG_LEVEL\n\nkubectl create configmap app-cfg --from-literal=LOG_LEVEL=debug \\\n  --dry-run=client -o yaml | kubectl apply -f -\nsleep 120\nkubectl exec app -- cat /etc/app/LOG_LEVEL"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`debug`",
+            "en": "`debug`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`info`",
+            "en": "`info`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chuỗi rỗng, vì file bị xoá trong lúc kubelet đồng bộ lại volume",
+            "en": "An empty string, because the file is removed while the kubelet resyncs the volume"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Lỗi `No such file or directory` vì symlink `..data` đã trỏ sang thư mục mới",
+            "en": "`No such file or directory`, because the `..data` symlink now points to a new directory"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "ConfigMap mount dạng volume bình thường được kubelet cập nhật sau khoảng một chu kỳ sync (thường dưới một phút) bằng cách đổi symlink `..data`. Nhưng mount qua `subPath` là bind mount trực tiếp vào file tại thời điểm container khởi động, nên không bao giờ nhận cập nhật; file vẫn chứa `info` cho tới khi Pod được tạo lại. Đây là bẫy phổ biến khi muốn đặt một file config vào thư mục có sẵn. Cách xử lý: mount cả thư mục, hoặc dùng ConfigMap có hash trong tên/annotation để rollout lại Pod khi config đổi.",
+        "en": "A ConfigMap mounted as a regular volume is updated by the kubelet after about one sync period (usually under a minute) by swapping the `..data` symlink. A `subPath` mount, however, is a bind mount of the file taken when the container starts, so it never receives updates; the file still says `info` until the Pod is recreated. This is a common trap when dropping one config file into an existing directory. Fixes: mount the whole directory, or put a hash of the ConfigMap in its name or an annotation so Pods roll when the config changes."
+      }
+    },
+    {
+      "id": "kubernetes.config_storage.009",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "config_storage",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "StatefulSet `db` có `volumeClaimTemplates` tên `data`. Bạn scale từ 3 xuống 1, một ngày sau scale lại lên 3 (không cấu hình `persistentVolumeClaimRetentionPolicy`). Điều gì xảy ra với PVC `data-db-2`?",
+        "en": "StatefulSet `db` has a `volumeClaimTemplates` entry named `data`. You scale it from 3 to 1, then back to 3 a day later (no `persistentVolumeClaimRetentionPolicy` set). What happens to PVC `data-db-2`?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Bị xoá khi scale down; khi scale up, `db-2` nhận một volume mới hoàn toàn trống",
+            "en": "It is deleted on scale-down; on scale-up, `db-2` gets a brand-new empty volume"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Được giữ nhưng chuyển sang `Released`, nên `db-2` mới bị `Pending` tới khi admin xoá `claimRef`",
+            "en": "It is kept but becomes `Released`, so the new `db-2` stays `Pending` until an admin clears `claimRef`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Dữ liệu được gộp sang `data-db-0` lúc scale down, nên sau đó `db-0` giữ toàn bộ dữ liệu",
+            "en": "Its data is merged into `data-db-0` during scale-down, so `db-0` holds all the data afterwards"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Được giữ lại; `db-2` gắn lại đúng PVC đó và thấy dữ liệu cũ từ một ngày trước",
+            "en": "It is kept; `db-2` reattaches the same PVC and sees the data from a day earlier"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Mặc định StatefulSet không xoá PVC khi scale down hay khi xoá StatefulSet (`whenScaled` và `whenDeleted` đều là `Retain`), để tránh mất dữ liệu ngoài ý muốn. PVC vẫn ở trạng thái `Bound`, nên khi `db-2` được tạo lại với cùng tên, nó dùng lại đúng PVC đó. Với database có replication, dữ liệu cũ một ngày có thể khiến node phải resync hoặc gây xung đột nếu cluster không xử lý được, nên cần biết hành vi này trước khi scale. PVC giữ lại vẫn tốn tiền; có thể đặt `whenScaled: Delete` nếu muốn tự dọn.",
+        "en": "By default a StatefulSet doesn't delete PVCs on scale-down or when the StatefulSet is deleted (`whenScaled` and `whenDeleted` are both `Retain`), to avoid accidental data loss. The PVC stays `Bound`, so when `db-2` is recreated with the same name it reuses that exact PVC. For replicated databases, day-old data may force a resync or cause conflicts if the cluster software can't handle it, so know this behaviour before scaling. Retained PVCs still cost money; set `whenScaled: Delete` if you want them cleaned up automatically."
+      }
+    },
+    {
+      "id": "kubernetes.config_storage.010",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "config_storage",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Sau khi một node chết, Pod của StatefulSet dùng PVC trên block storage của cloud bị kẹt ở `ContainerCreating` với lỗi `Multi-Attach error` hoặc `volume node affinity conflict`. Giải thích nguyên nhân và cách phòng tránh.",
+        "en": "After a node dies, a StatefulSet Pod using a cloud block-storage PVC is stuck in `ContainerCreating` with `Multi-Attach error` or `volume node affinity conflict`. Explain the causes and how to prevent them."
+      },
+      "keyPoints": [
+        {
+          "vi": "Disk RWO chỉ gắn được vào một node; phải gỡ attachment (VolumeAttachment) ở node cũ trước khi gắn vào node mới",
+          "en": "RWO disks attach to one node at a time; the old node's attachment (VolumeAttachment) must be released before reattaching"
+        },
+        {
+          "vi": "Disk zonal chỉ gắn được vào node cùng zone, nên nếu zone đó hết node thì gặp `volume node affinity conflict`",
+          "en": "Zonal disks only attach to nodes in the same zone, so with no capacity there you get `volume node affinity conflict`"
+        },
+        {
+          "vi": "Dùng StorageClass `volumeBindingMode: WaitForFirstConsumer` để disk được tạo đúng zone nơi Pod được schedule",
+          "en": "Use a StorageClass with `volumeBindingMode: WaitForFirstConsumer` so the disk is created in the zone where the Pod lands"
+        },
+        {
+          "vi": "Giữ capacity ở mọi zone; với node chết hẳn, taint `node.kubernetes.io/out-of-service` cho phép gỡ volume nhanh",
+          "en": "Keep capacity in every zone; for a truly dead node, the `node.kubernetes.io/out-of-service` taint lets volumes detach quickly"
+        },
+        {
+          "vi": "Cần truy cập từ nhiều node thì dùng storage RWX (NFS/EFS/Filestore) hoặc replicate ở tầng ứng dụng",
+          "en": "If several nodes need access, use RWX storage (NFS/EFS/Filestore) or replicate at the application level"
+        }
+      ],
+      "explanation": {
+        "vi": "Khi node mất kết nối, control plane không chắc Pod cũ đã dừng hẳn, nên mặc định không gỡ disk để tránh hai node cùng ghi làm hỏng dữ liệu; Pod StatefulSet cũng không được tạo lại cho tới khi Pod cũ được xác nhận đã chết. Taint out-of-service (GA từ 1.28) là cách admin xác nhận node đã tắt hẳn để Kubernetes force-detach. Lỗi affinity conflict thì đến từ thiết kế: PV zonal gắn chặt vào zone. Ứng viên middle nên phân biệt rõ hai lỗi này và biết vì sao `Immediate` binding dễ tạo disk sai zone.",
+        "en": "When a node goes unreachable, the control plane can't be sure the old Pod has stopped, so by default it won't detach the disk, preventing two nodes from writing and corrupting data; a StatefulSet Pod isn't recreated until the old one is confirmed gone either. The out-of-service taint (GA since 1.28) is how an admin confirms the node is really down so Kubernetes can force-detach. The affinity conflict comes from design: zonal PVs are pinned to their zone. A middle-level candidate should tell the two errors apart and know why `Immediate` binding easily creates disks in the wrong zone."
+      }
+    },
+    {
+      "id": "kubernetes.config_storage.011",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "config_storage",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Thiết kế chiến lược backup và disaster recovery cho một cluster chạy cả ứng dụng stateful (database trên PV) lẫn vài chục service quản lý bằng GitOps.",
+        "en": "Design a backup and disaster-recovery strategy for a cluster running stateful apps (databases on PVs) alongside dozens of services managed with GitOps."
+      },
+      "keyPoints": [
+        {
+          "vi": "Xác định RPO/RTO cho từng workload; không phải thứ gì cũng cần cùng mức bảo vệ",
+          "en": "Define RPO/RTO per workload; not everything needs the same level of protection"
+        },
+        {
+          "vi": "State khai báo được dựng lại từ Git; backup những gì không nằm trong Git: Secret/khoá, state của CRD, etcd nếu tự quản lý",
+          "en": "Declarative state is rebuilt from Git; back up what isn't in Git: Secrets/keys, CRD state, etcd if self-managed"
+        },
+        {
+          "vi": "Dữ liệu volume: CSI VolumeSnapshot/Velero; database cần backup nhất quán ở tầng app (dump, PITR, hook freeze), không chỉ snapshot crash-consistent",
+          "en": "Volume data: CSI VolumeSnapshots/Velero; databases need app-consistent backups (dumps, PITR, freeze hooks), not just crash-consistent snapshots"
+        },
+        {
+          "vi": "Lưu backup ngoài cluster, khác region, bất biến hoặc ở account riêng để sống sót khi bị ransomware hay lộ account",
+          "en": "Store backups off-cluster, in another region, immutable or in a separate account to survive ransomware or account compromise"
+        },
+        {
+          "vi": "Diễn tập restore định kỳ vào cluster mới, đo RTO thực tế và viết runbook",
+          "en": "Rehearse restores into a fresh cluster regularly, measure the real RTO and write runbooks"
+        }
+      ],
+      "explanation": {
+        "vi": "GitOps giải quyết phần cấu hình: dựng cluster mới rồi trỏ Argo CD/Flux vào repo là có lại các workload. Phần khó là dữ liệu: snapshot volume khi database đang ghi chỉ crash-consistent, nên với DB quan trọng phải dùng cơ chế backup riêng của DB hoặc hook để flush/freeze trước khi snapshot. Backup nằm cùng account và cùng region với production sẽ mất theo khi sự cố lớn hoặc khi kẻ tấn công có quyền admin. Câu trả lời senior nhấn mạnh việc restore thật sự đã được test, vì backup chưa từng restore thì chưa đáng tin.",
+        "en": "GitOps covers configuration: build a new cluster, point Argo CD/Flux at the repo and the workloads come back. The hard part is data: a volume snapshot taken while a database is writing is only crash-consistent, so critical DBs need their own backup mechanism or hooks that flush/freeze before the snapshot. Backups in the same account and region as production disappear with a major incident or an attacker holding admin rights. A senior answer stresses that restores are actually tested, because a backup never restored isn't trustworthy."
+      }
+    },
+    {
+      "id": "kubernetes.config_storage.012",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "config_storage",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một cuộc audit bảo mật phát hiện file backup etcd bị copy lên một bucket dùng chung. Biện pháp nào lẽ ra giữ được giá trị của các Secret không đọc được từ file đó?",
+        "en": "A security audit finds that an etcd backup file was copied to a shared bucket. Which measure would have kept Secret values unreadable from that file?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "RBAC chặt chẽ để chỉ cluster-admin mới có quyền `get secrets` qua API server",
+            "en": "Strict RBAC so that only cluster-admins can `get secrets` through the API server"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Mã hoá at-rest bằng `EncryptionConfiguration` với provider KMS v2, khoá nằm trong KMS của cloud",
+            "en": "Encryption at rest via an `EncryptionConfiguration` with a KMS v2 provider, keys held in the cloud KMS"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đánh dấu mọi Secret là `immutable: true` để không ai sửa hay đọc được sau khi tạo",
+            "en": "Marking every Secret `immutable: true` so nobody can modify or read it after creation"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Ghi giá trị vào `stringData` thay vì `data` để chúng không bị lưu dưới dạng base64",
+            "en": "Writing values in `stringData` instead of `data` so they aren't stored as base64"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Mặc định Secret được lưu trong etcd dưới dạng plaintext (base64 chỉ là encoding), nên ai có file backup etcd là đọc được hết. RBAC chỉ kiểm soát truy cập qua API server, không bảo vệ dữ liệu khi file đã lọt ra ngoài. Encryption at rest với KMS dùng envelope encryption: mỗi Secret được mã hoá bằng DEK, DEK được mã hoá bằng khoá trong KMS, nên file backup vô dụng nếu không có quyền gọi KMS. `immutable` chỉ chặn sửa đổi, còn `stringData` chỉ là cách viết tiện lợi và vẫn được lưu vào `data`. Nhiều managed cluster có tuỳ chọn bật tính năng này.",
+        "en": "By default Secrets are stored in etcd as plaintext (base64 is just encoding), so anyone with an etcd backup can read them all. RBAC only governs access through the API server; it does nothing once the file has leaked. KMS encryption at rest uses envelope encryption: each Secret is encrypted with a DEK, and the DEK is encrypted with a key held in the KMS, so the backup is useless without permission to call the KMS. `immutable` only blocks changes, and `stringData` is just a convenience that ends up in `data`. Most managed clusters offer this as an option."
+      }
+    },
+    {
+      "id": "kubernetes.operations.008",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "operations",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Giờ cao điểm, HPA scale `api` lên khoảng 15 replica. Mỗi lần CI deploy trong giờ cao điểm, số replica tụt về 3 một lúc và latency tăng vọt. Lỗi nằm ở đâu?",
+        "en": "At peak, the HPA scales `api` to about 15 replicas. Every time CI deploys during peak, the replica count drops to 3 for a while and latency spikes. Where is the bug?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "cat > api.yaml <<'EOF'\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\nspec:\n  replicas: 3\n  selector:\n    matchLabels:\n      app: api\n  template:\n    metadata:\n      labels:\n        app: api\n    spec:\n      containers:\n        - name: api\n          image: registry.example.com/api:1.8.2\n          resources:\n            requests:\n              cpu: 250m\n---\napiVersion: autoscaling/v2\nkind: HorizontalPodAutoscaler\nmetadata:\n  name: api\nspec:\n  scaleTargetRef:\n    apiVersion: apps/v1\n    kind: Deployment\n    name: api\n  minReplicas: 3\n  maxReplicas: 20\n  metrics:\n    - type: Resource\n      resource:\n        name: cpu\n        target:\n          type: Utilization\n          averageUtilization: 70\nEOF\n\n# CI runs this on every deploy:\nkubectl apply -f api.yaml"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Manifest vẫn khai báo `spec.replicas: 3`, nên mỗi lần `kubectl apply` ghi đè số replica HPA đã đặt",
+            "en": "The manifest still sets `spec.replicas: 3`, so every `kubectl apply` overwrites the count the HPA chose"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`minReplicas` phải lớn hơn `spec.replicas`, nếu bằng nhau thì HPA tạm ngừng hoạt động trong lúc rollout",
+            "en": "`minReplicas` must be greater than `spec.replicas`; when they are equal the HPA pauses during a rollout"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "HPA `autoscaling/v2` không đọc được CPU khi request khai báo dạng millicore như `250m`",
+            "en": "An `autoscaling/v2` HPA can't read CPU when the request is written in millicores like `250m`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Thiếu `strategy.rollingUpdate.maxSurge`, nên Deployment xoá hết Pod cũ trước khi tạo Pod mới",
+            "en": "`strategy.rollingUpdate.maxSurge` is missing, so the Deployment kills all old Pods before creating new ones"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Khi HPA quản lý một Deployment, chính HPA ghi `spec.replicas`. Nếu manifest trong Git vẫn có `replicas: 3`, mỗi lần apply sẽ đặt lại 3, Deployment xoá 12 Pod ngay lập tức, rồi HPA mất vài chu kỳ mới scale lên lại, gây đúng triệu chứng latency tăng vọt. Cách sửa là bỏ `replicas` khỏi manifest (lưu ý với `kubectl apply` client-side, xoá field khỏi file lần đầu có thể reset về 1, nên nên set bằng giá trị hiện tại trước hoặc dùng server-side apply); với Argo CD có thể ignore field này. Strategy mặc định đã là RollingUpdate 25%/25%, còn `250m` là cách khai báo CPU hoàn toàn hợp lệ.",
+        "en": "When an HPA manages a Deployment, the HPA owns `spec.replicas`. If the manifest in Git still says `replicas: 3`, every apply resets it to 3, the Deployment kills 12 Pods immediately, and the HPA needs a few cycles to scale back up, which is exactly the latency spike. The fix is to drop `replicas` from the manifest (with client-side `kubectl apply`, removing the field the first time can reset it to 1, so set it to the current value first or use server-side apply); in Argo CD you can also ignore the field. The default strategy is already RollingUpdate 25%/25%, and `250m` is a perfectly valid CPU request."
+      }
+    },
+    {
+      "id": "kubernetes.operations.009",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "operations",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Trong lúc rollout do lệnh cuối gây ra, Kubernetes đảm bảo tổng số Pod tối đa và số Pod available tối thiểu là bao nhiêu?",
+        "en": "During the rollout triggered by the last command, what maximum total Pod count and minimum available Pod count does Kubernetes guarantee?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "kubectl create deployment web --image=nginx:1.27 --replicas=10\nkubectl patch deployment web -p \\\n  '{\"spec\":{\"strategy\":{\"rollingUpdate\":{\"maxSurge\":\"25%\",\"maxUnavailable\":\"25%\"}}}}'\n\n# all 10 Pods are Ready\nkubectl set image deployment/web nginx=nginx:1.28"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Tối đa 12 Pod, luôn còn ít nhất 8 Pod available",
+            "en": "At most 12 Pods, with at least 8 always available"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tối đa 13 Pod, luôn còn ít nhất 7 Pod available",
+            "en": "At most 13 Pods, with at least 7 always available"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Tối đa 13 Pod, luôn còn ít nhất 8 Pod available",
+            "en": "At most 13 Pods, with at least 8 always available"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Tối đa 12 Pod, luôn còn ít nhất 7 Pod available",
+            "en": "At most 12 Pods, with at least 7 always available"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Phần trăm được quy ra số Pod với quy tắc làm tròn khác nhau: `maxSurge` làm tròn lên (25% của 10 = 2,5 → 3), còn `maxUnavailable` làm tròn xuống (2,5 → 2). Vì vậy tổng số Pod không vượt quá 10 + 3 = 13, và số Pod available không xuống dưới 10 - 2 = 8. Cách làm tròn này nghiêng về phía an toàn: thà dùng thêm tài nguyên còn hơn giảm capacity. Khi capacity cluster sát nút, surge có thể khiến Pod mới `Pending`, nên cần tính cả phần dư này khi lên kế hoạch.",
+        "en": "Percentages are converted to Pod counts with different rounding: `maxSurge` rounds up (25% of 10 = 2.5 → 3) and `maxUnavailable` rounds down (2.5 → 2). So the total never exceeds 10 + 3 = 13 Pods, and available Pods never drop below 10 - 2 = 8. The rounding leans toward safety: spend a little more capacity rather than lose it. When the cluster is tight on capacity, surge Pods may sit `Pending`, so plan for that headroom."
+      }
+    },
+    {
+      "id": "kubernetes.operations.010",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "operations",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Pod của một service thỉnh thoảng restart với `OOMKilled` (exit code 137), trong khi dashboard cho thấy memory trung bình thấp hơn limit nhiều. Bạn điều tra thế nào?",
+        "en": "A service's Pods sometimes restart with `OOMKilled` (exit code 137), while the dashboard shows average memory well below the limit. How do you investigate?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`kubectl describe pod` xem `Last State: Terminated, Reason: OOMKilled`; phân biệt OOM do limit container với eviction do node thiếu memory",
+          "en": "`kubectl describe pod` for `Last State: Terminated, Reason: OOMKilled`; tell container-limit OOMs apart from node-pressure evictions"
+        },
+        {
+          "vi": "Nhìn đỉnh chứ không nhìn trung bình: `container_memory_working_set_bytes` với độ phân giải cao, đối chiếu request/batch lớn",
+          "en": "Look at peaks, not averages: `container_memory_working_set_bytes` at fine resolution, correlated with large requests/batches"
+        },
+        {
+          "vi": "Runtime có biết limit không: heap JVM (`MaxRAMPercentage`), Node `--max-old-space-size`, cộng native memory, thread, `emptyDir` medium Memory",
+          "en": "Does the runtime know the limit: JVM heap (`MaxRAMPercentage`), Node `--max-old-space-size`, plus native memory, threads, `emptyDir` with medium Memory"
+        },
+        {
+          "vi": "Tìm leak bằng heap dump/pprof và tái hiện bằng load test",
+          "en": "Hunt leaks with heap dumps/pprof and reproduce with a load test"
+        },
+        {
+          "vi": "Khắc phục: giới hạn kích thước input và concurrency, đặt limit có headroom, cảnh báo khi restart hoặc memory sát limit",
+          "en": "Fix: bound input sizes and concurrency, size the limit with headroom, alert on restarts and memory near the limit"
+        }
+      ],
+      "explanation": {
+        "vi": "Biểu đồ trung bình theo phút hay theo nhiều Pod sẽ che mất đỉnh memory chỉ kéo dài vài giây, nhưng kernel OOM killer phản ứng ngay khi cgroup vượt limit. Nguyên nhân phổ biến là runtime đặt heap theo RAM của node hoặc không tính phần off-heap, hay một request xử lý file lớn nạp toàn bộ vào memory. Exit code 137 nghĩa là bị SIGKILL; khác với eviction, Pod bị OOMKilled được restart tại chỗ. Ứng viên middle nên đi từ bằng chứng (`describe`, metric đỉnh) tới giả thuyết, thay vì chỉ tăng limit.",
+        "en": "Per-minute or multi-Pod averages hide memory peaks lasting a few seconds, but the kernel OOM killer acts the moment the cgroup crosses its limit. Common causes are a runtime sizing its heap from node RAM or ignoring off-heap memory, or a request that loads a large file entirely into memory. Exit code 137 means SIGKILL; unlike an eviction, an OOMKilled container is restarted in place. A middle-level candidate should go from evidence (`describe`, peak metrics) to hypotheses rather than just raising the limit."
+      }
+    },
+    {
+      "id": "kubernetes.operations.011",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "operations",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Lên kế hoạch nâng cấp Kubernetes cho cluster production từ 1.31 lên 1.33 mà không gây downtime.",
+        "en": "Plan upgrading a production cluster's Kubernetes version from 1.31 to 1.33 without downtime."
+      },
+      "keyPoints": [
+        {
+          "vi": "Đọc changelog, quét API bị deprecated/removed (kubent, pluto, metric `apiserver_requested_deprecated_apis`) và sửa manifest/Helm chart trước",
+          "en": "Read changelogs, scan for deprecated/removed APIs (kubent, pluto, the `apiserver_requested_deprecated_apis` metric) and fix manifests/Helm charts first"
+        },
+        {
+          "vi": "Nâng từng minor một (1.31 → 1.32 → 1.33): control plane trước, node sau, theo version skew policy; add-on (CNI, CSI, ingress) phải tương thích",
+          "en": "Upgrade one minor at a time (1.31 → 1.32 → 1.33): control plane first, then nodes, within the version skew policy; add-ons (CNI, CSI, ingress) must be compatible"
+        },
+        {
+          "vi": "Node: surge hoặc node pool blue/green, drain có PDB và đủ capacity; workload phải chịu được restart",
+          "en": "Nodes: surge or blue/green node pools, drained with PDBs and enough capacity; workloads must tolerate restarts"
+        },
+        {
+          "vi": "Diễn tập trên staging giống production; rollback bằng cách giữ node pool cũ, vì control plane thường không downgrade được",
+          "en": "Rehearse on a production-like staging; roll back by keeping the old node pool, since the control plane usually can't be downgraded"
+        },
+        {
+          "vi": "Theo dõi SLO trong lúc nâng cấp, đóng băng deploy, và nâng cấp đều đặn để không rơi khỏi thời gian hỗ trợ",
+          "en": "Watch SLOs during the upgrade, freeze deploys, and upgrade regularly so you don't fall out of support"
+        }
+      ],
+      "explanation": {
+        "vi": "Rủi ro lớn nhất thường không nằm ở bản thân Kubernetes mà ở API bị gỡ bỏ (manifest hoặc chart cũ apply thất bại) và add-on không tương thích. Control plane không được nhảy cóc minor version, và kubelet không được mới hơn API server, nên thứ tự là bắt buộc. Node pool blue/green cho đường lui an toàn: nếu workload lỗi trên node mới, cordon chúng và quay về pool cũ. Ứng viên senior coi nâng cấp là quy trình lặp lại thường xuyên chứ không phải dự án vài năm một lần.",
+        "en": "The biggest risk is usually not Kubernetes itself but removed APIs (old manifests or charts failing to apply) and incompatible add-ons. The control plane can't skip minor versions, and kubelets must not be newer than the API server, so the order is mandatory. Blue/green node pools give a safe way back: if workloads misbehave on new nodes, cordon them and return to the old pool. A senior candidate treats upgrades as a routine, repeated process rather than a project every few years."
+      }
+    },
+    {
+      "id": "kubernetes.operations.012",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "operations",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Chi phí cluster tăng gấp đôi trong một năm, trong khi CPU utilization trung bình của node chỉ khoảng 25%. Bạn giảm chi phí thế nào mà không ảnh hưởng độ tin cậy?",
+        "en": "Cluster cost doubled in a year while average node CPU utilization sits around 25%. How do you cut cost without hurting reliability?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Minh bạch chi phí theo namespace/team (OpenCost/Kubecost), so sánh requests với usage thực tế",
+          "en": "Visibility: cost per namespace/team (OpenCost/Kubecost), comparing requests with actual usage"
+        },
+        {
+          "vi": "Right-size requests dựa trên metric và gợi ý của VPA, vì scheduler và số node phụ thuộc requests chứ không phải usage",
+          "en": "Right-size requests from metrics and VPA recommendations, since scheduling and node count follow requests, not usage"
+        },
+        {
+          "vi": "Bin-packing và autoscaling tốt hơn: Cluster Autoscaler/Karpenter có consolidation, loại instance phù hợp, HPA hợp lý, scale-to-zero cho môi trường dev",
+          "en": "Better bin-packing and autoscaling: Cluster Autoscaler/Karpenter with consolidation, suitable instance types, tuned HPAs, scale-to-zero for dev"
+        },
+        {
+          "vi": "Spot/preemptible cho workload stateless và batch (có PDB, đa dạng loại instance); reserved/savings plan cho phần tải nền",
+          "en": "Spot/preemptible capacity for stateless and batch work (with PDBs, diverse instance types); reserved/savings plans for the baseline"
+        },
+        {
+          "vi": "Guardrail: ResourceQuota/LimitRange, tắt môi trường nhàn rỗi, dọn PV mồ côi, LB không dùng và chi phí egress",
+          "en": "Guardrails: ResourceQuota/LimitRange, shutting down idle environments, cleaning orphaned PVs, unused LBs and egress costs"
+        }
+      ],
+      "explanation": {
+        "vi": "Utilization 25% gần như luôn là dấu hiệu requests bị khai báo dư: scheduler đặt Pod theo requests, nên node \"đầy\" trên giấy dù CPU thật nhàn rỗi. Giảm requests phải đi kèm số liệu và theo dõi latency/OOM, nếu không sẽ đổi tiền lấy sự cố. Spot rẻ hơn nhiều nhưng có thể bị thu hồi bất cứ lúc nào, nên chỉ hợp với workload chịu được gián đoạn và cần đủ replica, PDB. Câu trả lời senior gắn chi phí với owner cụ thể, vì không ai tối ưu thứ mà mình không nhìn thấy.",
+        "en": "25% utilization almost always means over-declared requests: the scheduler places Pods by requests, so nodes look \"full\" on paper while CPU sits idle. Cutting requests must be driven by data and watched for latency/OOM regressions, or you trade money for incidents. Spot capacity is much cheaper but can be reclaimed at any time, so it only suits disruption-tolerant workloads with enough replicas and PDBs. A senior answer ties cost to concrete owners, because nobody optimizes what they can't see."
+      }
     }
   ]
 }

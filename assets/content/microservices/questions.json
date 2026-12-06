@@ -1299,6 +1299,885 @@
         "vi": "Mục tiêu là trả lời nhanh \"người dùng có bị ảnh hưởng không, ở đâu, vì sao\". Alert từ SLO cho biết có vấn đề, metrics thu hẹp service nào, trace chỉ ra bước nào chậm, log chi tiết của đúng trace đó cho biết lý do. Ứng viên middle nên nhắc chi phí lưu trữ (sampling, cardinality của label), không log dữ liệu nhạy cảm, và việc mọi service dùng chung chuẩn đặt tên, field log.",
         "en": "The goal is answering quickly \"are users affected, where and why\". SLO alerts say something is wrong, metrics narrow down the service, traces show the slow step, and the detailed logs of that exact trace explain why. A middle candidate should mention storage cost (sampling, label cardinality), not logging sensitive data, and shared naming and log-field conventions across services."
       }
+    },
+    {
+      "id": "microservices.decomposition.009",
+      "contentVersion": 1,
+      "trackId": "microservices",
+      "topicId": "decomposition",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Hai service `pricing` và `promotion` do hai team giữ. 80% ticket tính năng phải sửa cả hai, release phải phối hợp, và `pricing` gọi đồng bộ `promotion` 6–8 lần cho mỗi request. Hướng xử lý hợp lý nhất là gì?",
+        "en": "Two services, `pricing` and `promotion`, are owned by two teams. 80% of feature tickets touch both, releases must be coordinated, and `pricing` makes 6–8 synchronous calls to `promotion` per request. What is the most sensible direction?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thêm cache Redis trước `promotion` để giảm số lời gọi, giữ nguyên ranh giới vì đã tách rồi",
+            "en": "Put a Redis cache in front of `promotion` to cut calls, and keep the boundary since it is already split"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Xem lại ranh giới: thực chất đây là một bounded context, nên gộp lại cho một team",
+            "en": "Revisit the boundary: they are really one bounded context, so merge them under one team"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chuyển toàn bộ lời gọi sang gRPC streaming để giảm độ trễ giữa hai service",
+            "en": "Move all calls to gRPC streaming to reduce latency between the two services"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Tách tiếp `promotion` thành ba service nhỏ hơn để mỗi phần thay đổi độc lập",
+            "en": "Split `promotion` further into three smaller services so each part changes independently"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Thay đổi luôn đi cùng nhau, release phối hợp và lời gọi \"chatty\" là dấu hiệu ranh giới vẽ sai: tính giá và khuyến mãi là cùng một năng lực nghiệp vụ. Cache hay gRPC chỉ giảm triệu chứng về độ trễ, còn coupling về thay đổi và release vẫn nguyên. Tách nhỏ hơn còn làm tệ hơn. Gộp lại (thành một service, hoặc hai module trong một service) trả lại transaction cục bộ và cho phép một team ship độc lập.",
+        "en": "Changes that always travel together, coordinated releases and chatty calls signal a wrong boundary: pricing and promotions are one business capability. Caching or gRPC only treat the latency symptom; the change and release coupling remains. Splitting further makes it worse. Merging them (into one service, or two modules in one service) restores local transactions and lets one team ship independently."
+      }
+    },
+    {
+      "id": "microservices.decomposition.010",
+      "contentVersion": 1,
+      "trackId": "microservices",
+      "topicId": "decomposition",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn tách tính năng Search khỏi monolith theo strangler fig. Bạn định tuyến traffic, kiểm chứng service mới trả kết quả đúng và rollback thế nào?",
+        "en": "You are extracting Search from the monolith using the strangler fig pattern. How do you route traffic, verify the new service returns correct results, and roll back?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Đặt một lớp định tuyến (gateway/proxy) trước monolith để chuyển từng route sang service mới mà client không đổi",
+          "en": "Put a routing layer (gateway/proxy) in front of the monolith to move routes one by one without changing clients"
+        },
+        {
+          "vi": "Chạy shadow traffic: gửi bản sao request sang service mới, so sánh kết quả với monolith, không trả cho người dùng",
+          "en": "Run shadow traffic: mirror requests to the new service and compare results with the monolith without serving them"
+        },
+        {
+          "vi": "Chuyển dần theo % người dùng hoặc tenant bằng feature flag, theo dõi error rate, latency và chỉ số nghiệp vụ (tỉ lệ click)",
+          "en": "Shift gradually by user or tenant percentage behind a feature flag, watching error rate, latency and business metrics (click-through)"
+        },
+        {
+          "vi": "Rollback chỉ là đổi flag/route về monolith, nên giữ code cũ chạy được tới khi ổn định",
+          "en": "Rollback is just flipping the flag/route back, so keep the old code path working until things are stable"
+        },
+        {
+          "vi": "Đồng bộ dữ liệu cho index mới qua event hoặc CDC, đo độ trễ đồng bộ; xoá code cũ khi đã chạy 100% traffic đủ lâu",
+          "en": "Feed the new index via events or CDC and measure sync lag; delete the old code once 100% of traffic has run long enough"
+        }
+      ],
+      "explanation": {
+        "vi": "Strangler fig thành công nhờ mỗi bước nhỏ và đảo ngược được. Shadow traffic phát hiện khác biệt (thứ tự kết quả, lọc theo quyền) trước khi người dùng thấy. Search là read-only nên rất hợp để tách sớm: không có ghi kép, rủi ro chủ yếu là index bị trễ. Bước cuối hay bị quên là xoá code cũ; nếu không, team phải bảo trì hai bản song song mãi.",
+        "en": "The strangler fig works because each step is small and reversible. Shadow traffic surfaces differences (result ordering, permission filtering) before users see them. Search is read-only, so it is a good early candidate: no dual writes, and the main risk is a lagging index. The step teams often skip is deleting the old code; otherwise they maintain two versions forever."
+      }
+    },
+    {
+      "id": "microservices.decomposition.011",
+      "contentVersion": 1,
+      "trackId": "microservices",
+      "topicId": "decomposition",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "9 service cùng dùng thư viện nội bộ `common-domain` chứa class `Order`, `Customer` và logic validate. Mỗi lần team Order thêm một field bắt buộc, cả 9 service phải nâng version và deploy lại. Vấn đề cốt lõi là gì?",
+        "en": "Nine services share an internal `common-domain` library containing `Order`, `Customer` and validation logic. Every time the Order team adds a required field, all nine must bump the version and redeploy. What is the core problem?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thư viện chưa dùng semantic versioning; đánh version đúng thì các service sẽ tự tương thích",
+            "en": "The library lacks semantic versioning; proper version numbers would make services compatible on their own"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Nên publish thư viện lên registry công khai để các team cập nhật nhanh hơn",
+            "en": "Publishing the library to a public registry would let teams update faster"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Các service nên copy-paste code validate của nhau thay vì dùng thư viện",
+            "en": "Services should copy-paste each other's validation code instead of a library"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Dùng chung mô hình domain gây coupling; chỉ chia sẻ contract và tiện ích kỹ thuật ổn định",
+            "en": "Sharing domain models couples services; share only contracts and stable technical utilities"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Thư viện domain dùng chung biến 9 service thành một \"distributed monolith\": mỗi thay đổi mô hình buộc phải nâng cấp đồng loạt, dù nhiều service chẳng cần field mới. Semantic versioning không cứu được vì field bắt buộc là breaking change. Cách tốt hơn: mỗi service có mô hình riêng, giao tiếp qua contract có version (OpenAPI, Protobuf, schema event) theo nguyên tắc tolerant reader. Thư viện chung chỉ nên chứa thứ ổn định như logging, tracing, HTTP client.",
+        "en": "A shared domain library turns nine services into a \"distributed monolith\": every model change forces a lockstep upgrade, even for services that do not need the new field. Semantic versioning does not help, because a required field is a breaking change. Better: each service owns its own model and talks via versioned contracts (OpenAPI, Protobuf, event schemas) following the tolerant-reader principle. Shared libraries should hold only stable things such as logging, tracing and HTTP clients."
+      }
+    },
+    {
+      "id": "microservices.decomposition.012",
+      "contentVersion": 1,
+      "trackId": "microservices",
+      "topicId": "decomposition",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn được giao lập lộ trình 2 năm chuyển một monolith 1,5 triệu dòng code (40 dev, 6 team) sang kiến trúc service. Bạn ưu tiên tách gì trước, đo tiến độ thế nào và khi nào dừng?",
+        "en": "You must plan a two-year move from a 1.5-million-line monolith (40 developers, 6 teams) to services. What do you extract first, how do you measure progress, and when do you stop?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Bắt đầu từ vấn đề kinh doanh (deploy chậm, team chặn nhau, phần cần scale riêng), không phải mục tiêu số lượng service",
+          "en": "Start from business pain (slow deploys, teams blocking each other, parts needing separate scaling), not a target service count"
+        },
+        {
+          "vi": "Trước tiên modular hoá bên trong monolith: vẽ bounded context, cắt dependency vòng, tách schema theo module",
+          "en": "First modularize inside the monolith: map bounded contexts, break cyclic dependencies, split the schema by module"
+        },
+        {
+          "vi": "Ưu tiên phần ít coupling mà giá trị cao (thay đổi thường xuyên, tải khác biệt), tránh tách phần lõi rối nhất đầu tiên",
+          "en": "Extract parts with low coupling and high value first (frequent change, different load), not the most tangled core"
+        },
+        {
+          "vi": "Đầu tư platform trước: CI/CD, observability, template service, để mỗi service mới không tự xây lại hạ tầng",
+          "en": "Invest in the platform first: CI/CD, observability and service templates, so new services do not rebuild infrastructure"
+        },
+        {
+          "vi": "Đo bằng DORA metrics (tần suất deploy, lead time, change failure rate, MTTR) và dừng khi lợi ích cận biên không còn",
+          "en": "Measure with DORA metrics (deploy frequency, lead time, change failure rate, MTTR) and stop when the marginal gain disappears"
+        }
+      ],
+      "explanation": {
+        "vi": "Câu hỏi này kiểm tra bạn coi microservices là phương tiện hay mục đích. Một lộ trình tốt có cột mốc đo được và cho phép dừng giữa chừng: giữ lại một monolith gọn cho phần lõi ổn định là kết quả hoàn toàn chấp nhận được. Nên tách theo team (Conway) để mỗi team sở hữu trọn vẹn service của mình, và luôn có kế hoạch cho dữ liệu, vì tách code thì dễ, tách database mới là phần khó.",
+        "en": "This question tests whether you treat microservices as a means or a goal. A good roadmap has measurable milestones and allows stopping halfway: keeping a tidy monolith for a stable core is a perfectly fine outcome. Split along team lines (Conway) so each team fully owns its services, and always plan for the data, because splitting code is easy while splitting the database is the hard part."
+      }
+    },
+    {
+      "id": "microservices.decomposition.013",
+      "contentVersion": 1,
+      "trackId": "microservices",
+      "topicId": "decomposition",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Sau 3 năm, công ty có 120 microservice cho 25 kỹ sư. Hoá đơn cloud và áp lực on-call tăng mạnh, nhiều service chỉ nhận dưới 1 request/giây. Bạn đánh giá và hợp nhất lại các service như thế nào?",
+        "en": "After three years the company runs 120 microservices with 25 engineers. The cloud bill and on-call load have grown sharply, and many services get under 1 request per second. How do you assess and consolidate them?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Lập bản đồ: owner, traffic, chi phí, tần suất thay đổi, đồ thị phụ thuộc và service nào luôn deploy cùng nhau",
+          "en": "Build a map: owner, traffic, cost, change frequency, dependency graph and which services always deploy together"
+        },
+        {
+          "vi": "Gộp các service cùng bounded context, cùng team, gọi nhau chatty hoặc release đồng thời thành một service nhiều module",
+          "en": "Merge services in the same bounded context or team, with chatty calls or joint releases, into one service with modules"
+        },
+        {
+          "vi": "Giữ tách những gì có lý do thật: cô lập lỗi, yêu cầu bảo mật/compliance, tải hoặc công nghệ rất khác",
+          "en": "Keep separate what has a real reason: fault isolation, security/compliance needs, very different load or technology"
+        },
+        {
+          "vi": "Hợp nhất từng bước, giữ API cũ qua alias ở gateway để client không phải đổi, gộp dữ liệu khi đã ổn định",
+          "en": "Consolidate step by step, keep old APIs via gateway aliases so clients do not change, and merge data once stable"
+        },
+        {
+          "vi": "Đo kết quả bằng chi phí hạ tầng, số alert/on-call và lead time; đặt guardrail (review khi tạo service mới)",
+          "en": "Measure results via infrastructure cost, alert/on-call volume and lead time; add guardrails such as a review for new services"
+        }
+      ],
+      "explanation": {
+        "vi": "Gần 5 service cho mỗi kỹ sư thường có nghĩa là chi phí vận hành (pipeline, dashboard, nâng version, vá bảo mật) vượt xa lợi ích. Mỗi service có overhead cố định: replica tối thiểu, sidecar, log và alert riêng. Hợp nhất không phải thất bại mà là chỉnh độ hạt cho đúng quy mô tổ chức; nhiều công ty lớn từng làm vậy. Điều quan trọng là có dữ liệu để quyết định và một quy trình để hệ thống không phân mảnh trở lại.",
+        "en": "Nearly five services per engineer usually means operating cost (pipelines, dashboards, version bumps, security patches) far exceeds the benefit. Each service carries fixed overhead: minimum replicas, sidecars, its own logs and alerts. Consolidating is not failure but resizing granularity to the organization; several large companies have done it. What matters is having data to decide and a process that stops the sprawl coming back."
+      }
+    },
+    {
+      "id": "microservices.communication.009",
+      "contentVersion": 1,
+      "trackId": "microservices",
+      "topicId": "communication",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Order-service publish các event `OrderCreated`, `OrderPaid`, `OrderShipped` lên một topic Kafka 6 partition, producer không đặt key. Consumer thỉnh thoảng nhận `OrderShipped` trước `OrderPaid` của cùng một đơn. Cách sửa phù hợp nhất là gì?",
+        "en": "order-service publishes `OrderCreated`, `OrderPaid` and `OrderShipped` to a 6-partition Kafka topic without a message key. Consumers sometimes get `OrderShipped` before `OrderPaid` for the same order. What is the best fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đặt `orderId` làm message key để event của một đơn luôn vào cùng partition",
+            "en": "Use `orderId` as the message key so one order's events share a partition"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Giảm topic xuống 1 partition để có thứ tự toàn cục cho mọi đơn hàng trong hệ thống",
+            "en": "Reduce the topic to 1 partition to get a global order for every order in the system"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Bật `enable.idempotence=true` ở producer, vì nó đảm bảo thứ tự giữa mọi partition",
+            "en": "Set `enable.idempotence=true` on the producer, since it guarantees order across partitions"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Cho consumer sắp xếp event theo timestamp của broker trước khi xử lý từng batch",
+            "en": "Have the consumer sort events by broker timestamp before processing each batch"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Kafka chỉ đảm bảo thứ tự trong một partition. Không có key, producer rải message qua các partition, nên event của cùng một đơn có thể được các consumer khác nhau xử lý lệch nhau. Dùng `orderId` làm key giữ thứ tự theo từng đơn mà vẫn scale song song. Một partition thì đúng thứ tự nhưng mất khả năng scale; idempotence chỉ chống trùng và giữ thứ tự trong một partition; sắp xếp theo timestamp không xử lý được event đến ở batch sau. Consumer vẫn nên kiểm tra state machine để bỏ qua chuyển trạng thái không hợp lệ.",
+        "en": "Kafka only guarantees order within a partition. Without a key, the producer spreads messages across partitions, so one order's events can be handled out of step by different consumers. Keying by `orderId` keeps per-order ordering while still scaling in parallel. One partition is ordered but cannot scale; idempotence only prevents duplicates and keeps order within a partition; sorting by timestamp does not fix events that arrive in a later batch. Consumers should still check a state machine and ignore invalid transitions."
+      }
+    },
+    {
+      "id": "microservices.communication.010",
+      "contentVersion": 1,
+      "trackId": "microservices",
+      "topicId": "communication",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Team Order thêm field `couponCode` vào event `OrderCreated`. Ngay sau đó, consumer ở billing-service lỗi với mọi message và message dồn vào DLQ. Nguyên nhân là gì?",
+        "en": "The Order team added a `couponCode` field to the `OrderCreated` event. Right after, the billing-service consumer fails on every message and they pile up in the DLQ. What is the cause?"
+      },
+      "code": {
+        "language": "java",
+        "source": "public record OrderCreated(String orderId, long totalCents, String currency) {}\n\npublic class OrderCreatedListener {\n  private final ObjectMapper mapper = new ObjectMapper();\n\n  public void onMessage(String json) throws JsonProcessingException {\n    OrderCreated event = mapper.readValue(json, OrderCreated.class);\n    billing.createInvoice(event);\n  }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Jackson không deserialize được Java record, phải đổi sang class có setter",
+            "en": "Jackson cannot deserialize Java records; it must be a class with setters"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`ObjectMapper` không thread-safe nên không được giữ làm field dùng chung giữa các message",
+            "en": "`ObjectMapper` is not thread-safe, so it must not be a field shared across messages"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`ObjectMapper` mặc định bật `FAIL_ON_UNKNOWN_PROPERTIES`, nên field lạ làm parse thất bại",
+            "en": "A default `ObjectMapper` enables `FAIL_ON_UNKNOWN_PROPERTIES`, so an unknown field fails parsing"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Producer phải tăng version topic; consumer không bao giờ được nhận field mà nó chưa khai báo",
+            "en": "The producer must bump the topic version; consumers must never receive fields they do not declare"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`ObjectMapper` tạo thủ công mặc định ném `UnrecognizedPropertyException` khi gặp field không có trong class (Spring Boot tắt tuỳ chọn này trong mapper nó tự cấu hình, nên lỗi hay xuất hiện khi tự `new ObjectMapper()`). Thêm một field tuỳ chọn lẽ ra là thay đổi tương thích ngược; consumer nên theo nguyên tắc tolerant reader: bỏ qua field lạ bằng `@JsonIgnoreProperties(ignoreUnknown = true)` hoặc tắt `FAIL_ON_UNKNOWN_PROPERTIES`. Jackson hỗ trợ record từ bản 2.12, và `ObjectMapper` đã cấu hình xong thì an toàn để dùng chung giữa các thread.",
+        "en": "A hand-made `ObjectMapper` throws `UnrecognizedPropertyException` by default when a field is not in the class (Spring Boot turns this off in the mapper it auto-configures, so the bug often shows up with a manual `new ObjectMapper()`). Adding an optional field should be a backward-compatible change; consumers should be tolerant readers and ignore unknown fields via `@JsonIgnoreProperties(ignoreUnknown = true)` or by disabling `FAIL_ON_UNKNOWN_PROPERTIES`. Jackson supports records since 2.12, and a fully configured `ObjectMapper` is safe to share across threads."
+      }
+    },
+    {
+      "id": "microservices.communication.011",
+      "contentVersion": 1,
+      "trackId": "microservices",
+      "topicId": "communication",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Trong luồng checkout (giỏ hàng, tồn kho, thanh toán, email, điểm thưởng), bạn chọn gọi đồng bộ hay giao tiếp bất đồng bộ qua event cho từng bước như thế nào? Mỗi cách có cái giá gì?",
+        "en": "In a checkout flow (cart, inventory, payment, email, loyalty points), how do you decide between synchronous calls and asynchronous events for each step? What does each approach cost?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Gọi đồng bộ khi người dùng cần kết quả ngay để đi tiếp (giữ hàng, xác nhận thanh toán)",
+          "en": "Use synchronous calls when the user needs the result right away to proceed (reserving stock, confirming payment)"
+        },
+        {
+          "vi": "Dùng event cho tác vụ phụ không chặn người dùng (email, điểm thưởng, analytics), để lỗi của chúng không làm hỏng checkout",
+          "en": "Use events for side effects that should not block the user (email, points, analytics), so their failures do not break checkout"
+        },
+        {
+          "vi": "Đồng bộ: đơn giản, nhất quán ngay, nhưng coupling về thời gian; availability tổng bằng tích availability các service",
+          "en": "Sync: simple and immediately consistent, but temporally coupled; overall availability is the product of each service's"
+        },
+        {
+          "vi": "Bất đồng bộ: chịu được service tạm chết và tải đột biến, nhưng phải xử lý trùng lặp, thứ tự và eventual consistency",
+          "en": "Async: tolerates downtime and spikes, but you must handle duplicates, ordering and eventual consistency"
+        },
+        {
+          "vi": "Event cần contract có version, theo dõi consumer lag và DLQ; luồng đi qua nhiều event cần tracing để debug được",
+          "en": "Events need versioned contracts plus consumer-lag and DLQ monitoring; multi-event flows need tracing to be debuggable"
+        }
+      ],
+      "explanation": {
+        "vi": "Câu trả lời tốt không chọn một phe mà phân loại từng bước theo việc người dùng có phải chờ không và hậu quả nếu bước đó lỗi. Ví dụ: 5 service đồng bộ, mỗi cái 99,9%, thì cả chuỗi chỉ còn khoảng 99,5%. Ngược lại, chuyển hết sang event khiến khó trả lời \"đơn của tôi đang ở đâu\" và cần UI chịu được trạng thái trung gian (\"đang xử lý\").",
+        "en": "A strong answer does not pick a side; it classifies each step by whether the user must wait and what happens if it fails. For example, five synchronous services at 99.9% each give a chain of roughly 99.5%. On the other hand, moving everything to events makes \"where is my order\" hard to answer and needs a UI that handles intermediate states (\"processing\")."
+      }
+    },
+    {
+      "id": "microservices.communication.012",
+      "contentVersion": 1,
+      "trackId": "microservices",
+      "topicId": "communication",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Topic `customer-events` có khoảng 30 consumer của nhiều team. Team Customer cần một thay đổi breaking: tách `name` thành `firstName` và `lastName`. Chiến lược migration nào an toàn nhất?",
+        "en": "The `customer-events` topic has about 30 consumers across many teams. The Customer team needs a breaking change: splitting `name` into `firstName` and `lastName`. Which migration strategy is safest?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chốt một ngày release chung, mọi team deploy consumer mới cùng lúc với producer",
+            "en": "Agree on a shared release day when every team deploys new consumers alongside the producer"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Publish song song v1 và v2 (topic hoặc schema mới), theo dõi ai còn đọc v1, rồi mới ngừng v1",
+            "en": "Publish v1 and v2 side by side (new topic or schema), track who still reads v1, then retire v1"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đặt compatibility của Schema Registry thành `NONE` để producer đăng ký schema mới mà không bị chặn",
+            "en": "Set Schema Registry compatibility to `NONE` so the producer can register the new schema without being blocked"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Giữ topic cũ, yêu cầu consumer bọc phần parse trong try/catch và bỏ qua message lỗi",
+            "en": "Keep the old topic and ask consumers to wrap parsing in try/catch and skip failing messages"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Với nhiều consumer không cùng nhịp release, thay đổi breaking phải theo kiểu expand/contract: thêm định dạng mới bên cạnh cái cũ, để consumer chuyển dần, đo mức sử dụng (consumer group nào còn đọc topic v1), rồi mới gỡ bản cũ. Release đồng loạt rất mong manh và không rollback được. Đặt `NONE` chỉ tắt lớp bảo vệ, còn bỏ qua message lỗi là làm mất dữ liệu trong im lặng. Nhiều khi có thể tránh breaking bằng cách thêm `firstName`, `lastName` mà vẫn giữ `name` một thời gian.",
+        "en": "With many consumers on different release cycles, a breaking change must follow expand/contract: add the new format next to the old one, let consumers migrate gradually, measure usage (which consumer groups still read the v1 topic), and only then remove the old one. A synchronized release is fragile and cannot be rolled back. Setting `NONE` merely disables the safety net, and skipping failed messages silently loses data. You can often avoid the break entirely by adding `firstName` and `lastName` while keeping `name` for a while."
+      }
+    },
+    {
+      "id": "microservices.communication.013",
+      "contentVersion": 1,
+      "trackId": "microservices",
+      "topicId": "communication",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Trang chủ gọi song song 8 service; mỗi service có p50 = 20 ms nhưng p99 = 400 ms. Trang chủ có p99 rất tệ dù từng service đều \"đạt SLO\". Giải thích vì sao và bạn thay đổi kiến trúc thế nào?",
+        "en": "The home page calls 8 services in parallel; each has p50 = 20 ms but p99 = 400 ms. The page's p99 is terrible even though every service \"meets its SLO\". Explain why and how you would change the architecture."
+      },
+      "keyPoints": [
+        {
+          "vi": "Fan-out khuếch đại tail latency: xác suất ít nhất một lời gọi chậm là 1 − 0,99⁸ ≈ 8%, nên khoảng p92 của trang đã chạm 400 ms",
+          "en": "Fan-out amplifies tail latency: the chance at least one call is slow is 1 − 0.99⁸ ≈ 8%, so the page's p92 already hits 400 ms"
+        },
+        {
+          "vi": "Đặt deadline cho cả request và truyền xuống (deadline propagation), mỗi lời gọi chỉ được phần ngân sách còn lại",
+          "en": "Set a deadline for the whole request and propagate it, giving each call only the remaining budget"
+        },
+        {
+          "vi": "Cho phép degrade: phần không quan trọng trả giá trị mặc định hoặc ẩn đi khi quá hạn thay vì chặn cả trang",
+          "en": "Allow degradation: non-critical sections return a default or hide when late instead of blocking the page"
+        },
+        {
+          "vi": "Hedged request (gửi bản sao sau ngưỡng p95) cho lời gọi idempotent, có giới hạn tỉ lệ để không nhân đôi tải",
+          "en": "Use hedged requests (send a copy after the p95 threshold) for idempotent calls, rate-limited so load does not double"
+        },
+        {
+          "vi": "Giảm fan-out bằng cache/read model tính sẵn; và tìm gốc tail ở từng service (GC, lock, noisy neighbour)",
+          "en": "Reduce fan-out with caching or precomputed read models, and fix tail causes in each service (GC, locks, noisy neighbours)"
+        }
+      ],
+      "explanation": {
+        "vi": "SLO được đặt theo từng service nhưng người dùng trải nghiệm theo request tổng. Với fan-out N, p99 của trang bị quyết định bởi phân vị cao hơn nhiều (khoảng p99,9) của từng service. Vì vậy cần SLO end-to-end, đo latency theo trace, và thiết kế để trang vẫn hiển thị được khi một phần chậm. Hedging hiệu quả với tail ngẫu nhiên nhưng vô ích, thậm chí có hại, khi cả service đang quá tải.",
+        "en": "SLOs are set per service but users experience the whole request. With fan-out N, the page's p99 is driven by a much higher percentile (around p99.9) of each service. So set end-to-end SLOs, measure latency from traces, and design the page to render when part of it is slow. Hedging works well for random tail latency but is useless, even harmful, when a service is overloaded."
+      }
+    },
+    {
+      "id": "microservices.data.008",
+      "contentVersion": 1,
+      "trackId": "microservices",
+      "topicId": "data",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Inventory-service thỉnh thoảng nhận `OrderCreated` cho những đơn không hề tồn tại trong DB của order-service. Lỗi nằm ở đâu và nên sửa thế nào?",
+        "en": "inventory-service occasionally receives `OrderCreated` for orders that do not exist in order-service's DB. Where is the bug and how should it be fixed?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "async function placeOrder(input) {\n  return db.transaction(async (tx) => {\n    const order = await tx.orders.insert(input);\n    await kafka.send({\n      topic: 'order-events',\n      messages: [{ key: order.id, value: JSON.stringify({ type: 'OrderCreated', order }) }],\n    });\n    await tx.orderItems.insertMany(order.id, input.items); // có thể lỗi -> rollback\n    return order;\n  });\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Dual write: event rời đi trước commit và rollback không thu hồi được; dùng bảng outbox",
+            "en": "Dual write: the event leaves before commit and a rollback cannot recall it; use an outbox table"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chỉ cần chuyển `kafka.send` xuống sau khi transaction commit là nhất quán hoàn toàn",
+            "en": "Just moving `kafka.send` after the transaction commits makes it fully consistent"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thiếu `acks: -1` ở producer nên Kafka nhân bản message sang các đơn hàng khác",
+            "en": "Missing `acks: -1` on the producer lets Kafka duplicate the message onto other orders"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Dùng `order.id` làm key khiến Kafka ghi đè event của các đơn khác trong cùng partition",
+            "en": "Using `order.id` as the key makes Kafka overwrite other orders' events in the same partition"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Database và Kafka là hai hệ thống, không có transaction chung. Gửi trước commit: nếu `insertMany` hoặc commit lỗi, event \"ma\" đã ra ngoài. Gửi sau commit: nếu process chết giữa hai bước, đơn tồn tại nhưng event bị mất. Transactional outbox giải quyết bằng cách ghi event vào bảng `outbox` trong cùng transaction với đơn; một relay (polling hoặc CDC như Debezium) đẩy sang Kafka theo at-least-once, nên consumer phải idempotent.",
+        "en": "The database and Kafka are two systems with no shared transaction. Sending before commit: if `insertMany` or the commit fails, a \"ghost\" event is already out. Sending after commit: if the process dies between the steps, the order exists but the event is lost. The transactional outbox fixes this by writing the event into an `outbox` table in the same transaction as the order; a relay (polling or CDC such as Debezium) pushes it to Kafka at least once, so consumers must be idempotent."
+      }
+    },
+    {
+      "id": "microservices.data.009",
+      "contentVersion": 1,
+      "trackId": "microservices",
+      "topicId": "data",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Consumer nhận event theo at-least-once delivery và dùng tập `processed` để chống trùng. Pod bị kill giữa chừng khi đang xử lý `e2`. Chương trình in ra gì?",
+        "en": "A consumer receives events with at-least-once delivery and uses a `processed` set to deduplicate. The pod is killed midway while handling `e2`. What does the program print?"
+      },
+      "code": {
+        "language": "python",
+        "source": "processed, balance = set(), 0\ncrash_once = {\"e2\"}\n\ndef handle(event):\n    global balance\n    if event[\"id\"] in processed:\n        return\n    balance += event[\"amount\"]\n    if event[\"id\"] in crash_once:  # pod bị kill trước khi đánh dấu\n        crash_once.discard(event[\"id\"])\n        raise RuntimeError(\"pod killed\")\n    processed.add(event[\"id\"])\n\nqueue = [{\"id\": \"e1\", \"amount\": 100}, {\"id\": \"e2\", \"amount\": 50}, {\"id\": \"e3\", \"amount\": 20}]\nwhile queue:\n    event = queue.pop(0)\n    try:\n        handle(event)\n    except RuntimeError:\n        queue.append(event)  # broker gửi lại\n\nprint(balance)"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`170`, vì e2 đã được đánh dấu là xử lý rồi",
+            "en": "`170`, since e2 is already marked as processed"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`220`",
+            "en": "`220`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`150`, vì e3 không được chạy sau lần crash",
+            "en": "`150`, since e3 never runs after the crash"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`270`",
+            "en": "`270`"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "e1 cộng 100. Ở e2, số dư đã tăng lên 150 rồi mới \"crash\", nên e2 chưa được đánh dấu và broker gửi lại vào cuối hàng đợi. e3 cộng 20 thành 170, rồi e2 chạy lại và cộng thêm 50, ra 220 thay vì 170. Chống trùng chỉ đúng khi việc ghi nhận event ID và thay đổi trạng thái nằm trong cùng một transaction (ví dụ bảng `processed_events` có unique key, cùng DB với số dư). Ở đây còn có vấn đề thứ tự: e2 được xử lý sau e3.",
+        "en": "e1 adds 100. In e2 the balance rises to 150 before the \"crash\", so e2 is not marked and the broker redelivers it to the back of the queue. e3 adds 20 for 170, then e2 runs again and adds another 50, giving 220 instead of 170. Deduplication only works when recording the event ID and changing state happen in one transaction (for example a `processed_events` table with a unique key in the same DB as the balance). There is also an ordering issue: e2 ends up processed after e3."
+      }
+    },
+    {
+      "id": "microservices.data.010",
+      "contentVersion": 1,
+      "trackId": "microservices",
+      "topicId": "data",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Saga dạng choreography và orchestration khác nhau thế nào? Với luồng đặt tour gồm 5 bước (giữ chỗ, vé máy bay, khách sạn, thanh toán, xác nhận), bạn chọn kiểu nào và vì sao?",
+        "en": "How do choreography and orchestration sagas differ? For a tour booking flow with 5 steps (hold seat, flight, hotel, payment, confirmation), which would you choose and why?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Choreography: mỗi service nghe event và tự phát event tiếp theo, không có điểm điều phối trung tâm",
+          "en": "Choreography: each service listens to events and emits the next one, with no central coordinator"
+        },
+        {
+          "vi": "Orchestration: một orchestrator (service riêng hoặc Temporal, Step Functions) gửi lệnh từng bước và lưu trạng thái saga",
+          "en": "Orchestration: an orchestrator (a dedicated service or Temporal, Step Functions) sends commands step by step and stores saga state"
+        },
+        {
+          "vi": "Choreography hợp luồng ngắn 2–3 bước; khi dài, logic bị rải khắp nơi, khó theo dõi, dễ sinh vòng event",
+          "en": "Choreography suits short 2–3 step flows; longer ones get scattered, hard to follow and prone to event cycles"
+        },
+        {
+          "vi": "Luồng 5 bước có bù trừ phức tạp nên chọn orchestration: trạng thái, timeout và compensation nằm ở một chỗ",
+          "en": "A 5-step flow with complex compensation favours orchestration: state, timeouts and compensations live in one place"
+        },
+        {
+          "vi": "Kiểu nào thì mỗi bước và compensation cũng phải idempotent, và có phương án cho bước không bù trừ được (vé đã xuất)",
+          "en": "Either way, steps and compensations must be idempotent, with a plan for steps that cannot be undone (issued tickets)"
+        }
+      ],
+      "explanation": {
+        "vi": "Choreography giảm coupling nhưng logic nghiệp vụ bị phân tán: muốn biết \"booking này đang kẹt ở đâu\" phải ghép event từ nhiều service. Orchestration tập trung logic vào một chỗ, dễ quan sát và thay đổi, đổi lại orchestrator trở thành thành phần quan trọng cần HA. Một mẹo hay: đặt bước dễ thất bại hoặc không bù trừ được (thanh toán, xuất vé) càng về cuối càng tốt, sau các bước dễ huỷ như giữ chỗ.",
+        "en": "Choreography lowers coupling but scatters business logic: finding out \"where is this booking stuck\" means stitching events from many services. Orchestration centralizes logic, making it easier to observe and change, at the cost of the orchestrator becoming a critical component that needs HA. A useful trick: put steps that often fail or cannot be undone (payment, ticket issuance) as late as possible, after easily reversible ones such as holds."
+      }
+    },
+    {
+      "id": "microservices.data.011",
+      "contentVersion": 1,
+      "trackId": "microservices",
+      "topicId": "data",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "5 service đang dùng chung một PostgreSQL và JOIN chéo bảng của nhau. Bạn lập kế hoạch tách sang database per service mà không downtime như thế nào?",
+        "en": "Five services share one PostgreSQL database and JOIN across each other's tables. How would you plan a move to database per service with no downtime?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Xác định owner cho từng bảng; liệt kê mọi truy cập chéo từ query log (pg_stat_statements) trước khi đụng vào",
+          "en": "Assign an owner to every table and list all cross-service access from query logs (pg_stat_statements) first"
+        },
+        {
+          "vi": "Thay truy cập chéo bằng API hoặc read model qua event/CDC ngay trên DB cũ, để cắt coupling trước khi tách vật lý",
+          "en": "Replace cross access with APIs or event/CDC read models while still on the old DB, cutting coupling before the physical split"
+        },
+        {
+          "vi": "Tách schema/user riêng, thu hồi quyền đọc bảng của service khác để phát hiện truy cập còn sót",
+          "en": "Move to separate schemas/users and revoke access to other services' tables to catch leftover access"
+        },
+        {
+          "vi": "Di chuyển dữ liệu bằng replication/CDC, chạy song song và đối soát, cutover theo từng service và có đường rollback",
+          "en": "Move data with replication/CDC, run in parallel and reconcile, then cut over per service with a rollback path"
+        },
+        {
+          "vi": "Thay FK và transaction xuyên bảng bằng saga, idempotency và job đối soát định kỳ",
+          "en": "Replace cross-table FKs and transactions with sagas, idempotency and periodic reconciliation jobs"
+        }
+      ],
+      "explanation": {
+        "vi": "Sai lầm phổ biến là copy dữ liệu trước rồi mới tính chuyện ai đọc gì. Thứ tự đúng là cắt coupling logic ngay trên DB hiện tại (rẻ và đảo ngược được), sau đó việc tách vật lý gần như chỉ còn là việc vận hành. Báo cáo cần JOIN nhiều nguồn nên chuyển sang data warehouse. Bạn mất các bảo đảm của DB đơn (FK, transaction) và phải thay bằng cơ chế ở tầng ứng dụng, nên cần thống nhất với business chỗ nào thật sự cần nhất quán ngay.",
+        "en": "A common mistake is copying data first and only then figuring out who reads what. The right order is to cut logical coupling on the current DB (cheap and reversible), after which the physical split is mostly an operational task. Reports that JOIN many sources move to a data warehouse. You give up single-DB guarantees (FKs, transactions) and replace them with application-level mechanisms, so agree with the business on where immediate consistency is truly needed."
+      }
+    },
+    {
+      "id": "microservices.data.012",
+      "contentVersion": 1,
+      "trackId": "microservices",
+      "topicId": "data",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn dùng Debezium đọc bảng outbox của PostgreSQL và đẩy sang Kafka, key là `aggregateId`. Phát biểu nào về bảo đảm của pipeline này là đúng?",
+        "en": "You use Debezium to read a PostgreSQL outbox table and push to Kafka, keyed by `aggregateId`. Which statement about this pipeline's guarantees is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Pipeline exactly-once từ đầu tới cuối, nên consumer phía sau không cần kiểm tra trùng lặp nữa",
+            "en": "The pipeline is exactly-once end to end, so downstream consumers no longer need any duplicate checks"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Thứ tự event được giữ toàn cục giữa mọi aggregate, vì WAL của PostgreSQL có thứ tự",
+            "en": "Event order is global across all aggregates, because the PostgreSQL WAL is ordered"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Nếu Debezium dừng vài giờ thì event phát sinh trong thời gian đó bị mất vĩnh viễn",
+            "en": "If Debezium is down for a few hours, events created in that period are lost forever"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "At-least-once, thứ tự theo aggregate: event có thể lặp sau restart, consumer phải idempotent",
+            "en": "At-least-once, ordered per aggregate: events may repeat after restarts; consumers must be idempotent"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Debezium commit offset định kỳ; khi restart nó đọc lại từ offset cuối đã commit nên một số event bị gửi lại: at-least-once. Kafka giữ thứ tự trong partition, nên cùng `aggregateId` thì đúng thứ tự, còn giữa các aggregate khác nhau thì không. Khi Debezium dừng, replication slot giữ lại WAL nên event không mất, nhưng WAL tích tụ có thể làm đầy đĩa DB: cần alert trên độ trễ của slot.",
+        "en": "Debezium commits offsets periodically; on restart it resumes from the last committed offset, so some events are re-sent: at-least-once. Kafka keeps order within a partition, so the same `aggregateId` stays ordered, but different aggregates do not. While Debezium is down, the replication slot retains WAL so events are not lost, but the growing WAL can fill the DB disk: alert on slot lag."
+      }
+    },
+    {
+      "id": "microservices.resilience.008",
+      "contentVersion": 1,
+      "trackId": "microservices",
+      "topicId": "resilience",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Sau một sự cố mạng ngắn, vài khách hàng bị trừ tiền 2–3 lần, và payment-service bị dội tải gấp nhiều lần đúng lúc vừa hồi phục. Đoạn code gọi payment có vấn đề gì?",
+        "en": "After a brief network blip, some customers were charged 2–3 times, and payment-service was hit with several times its normal load just as it recovered. What is wrong with the code calling payment?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "async function charge(order) {\n  for (let attempt = 1; attempt <= 5; attempt++) {\n    try {\n      return await http.post('/payments', {\n        orderId: order.id,\n        amount: order.total,\n      }, { timeout: 2000 });\n    } catch (err) {\n      // thử lại ngay với mọi loại lỗi\n    }\n  }\n  throw new Error('payment unavailable');\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Timeout 2 giây quá ngắn; tăng lên 30 giây là hết bị trừ tiền nhiều lần",
+            "en": "The 2-second timeout is too short; raising it to 30 seconds stops the double charges"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Vòng lặp nên chạy 10 lần thay vì 5 để chắc chắn thanh toán thành công khi mạng chập chờn",
+            "en": "The loop should run 10 times instead of 5 to make sure payment succeeds on a flaky network"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Retry POST không có idempotency key, retry cả lỗi 4xx, không có backoff và jitter",
+            "en": "It retries a POST without an idempotency key, retries 4xx too, and has no backoff or jitter"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Nên đổi sang `http.put` vì PUT luôn idempotent nên server sẽ tự chống trừ tiền trùng",
+            "en": "It should use `http.put`, since PUT is always idempotent and the server then dedupes charges"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Timeout không có nghĩa là request thất bại: payment-service có thể đã trừ tiền nhưng response bị mất. Vì thế retry một POST không idempotent gây trừ tiền trùng. Cần gửi `Idempotency-Key` (ví dụ sinh từ `orderId`) để server trả lại kết quả cũ cho request lặp. Ngoài ra chỉ retry lỗi tạm thời (timeout, 503, 429), dùng exponential backoff có jitter và retry budget; nếu không, mọi client cùng retry tức thì sẽ dìm service vừa hồi phục. Đổi sang PUT không tự làm server idempotent.",
+        "en": "A timeout does not mean the request failed: payment-service may have charged the card while the response was lost. Retrying a non-idempotent POST therefore double-charges. Send an `Idempotency-Key` (for example derived from `orderId`) so the server returns the original result for repeats. Also retry only transient errors (timeouts, 503, 429) and use exponential backoff with jitter and a retry budget; otherwise every client retrying at once drowns a service that has just recovered. Switching to PUT does not make the server idempotent by itself."
+      }
+    },
+    {
+      "id": "microservices.resilience.009",
+      "contentVersion": 1,
+      "trackId": "microservices",
+      "topicId": "resilience",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Liveness probe của order-service gọi `/health`, và endpoint này kiểm tra kết nối tới PostgreSQL. Một lần failover DB mất 40 giây. Chuyện gì nhiều khả năng xảy ra?",
+        "en": "order-service's liveness probe calls `/health`, which checks the PostgreSQL connection. A DB failover takes 40 seconds. What is most likely to happen?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Kubernetes restart mọi pod cùng lúc, kéo dài sự cố; liveness chỉ nên kiểm tra chính process",
+            "en": "Kubernetes restarts every pod at once, prolonging the outage; liveness should check only the process"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Kubernetes tự chuyển traffic sang DB replica vì probe báo DB đang lỗi",
+            "en": "Kubernetes automatically routes traffic to a DB replica because the probe reports the DB as down"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Không ảnh hưởng gì, vì liveness probe chỉ chạy lúc pod khởi động và Kubernetes không gọi lại nữa",
+            "en": "Nothing happens, because the liveness probe only runs at pod startup and Kubernetes never calls it again"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Pod bị đánh dấu NotReady và ngừng nhận traffic, rồi tự trở lại khi DB phục hồi mà không restart",
+            "en": "Pods are marked NotReady and stop receiving traffic, then return when the DB recovers, with no restarts"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Liveness fail quá `failureThreshold` thì kubelet kill và restart container. Vì mọi pod cùng phụ thuộc một DB, tất cả bị restart cùng lúc, tốn thời gian khởi động, mất cache nóng và có thể rơi vào CrashLoopBackOff, khiến sự cố kéo dài hơn chính lần failover. Liveness chỉ nên trả lời \"process còn sống không\" (không bị deadlock). Readiness mới là nơi phản ánh khả năng phục vụ, nhưng cũng cần cẩn thận: nếu mọi pod cùng NotReady vì một dependency, trả lỗi nhanh hoặc degrade thường tốt hơn.",
+        "en": "When liveness fails beyond `failureThreshold`, the kubelet kills and restarts the container. Since every pod depends on the same DB, all of them restart together, pay startup cost, lose warm caches and may hit CrashLoopBackOff, so the outage outlasts the failover itself. Liveness should only answer \"is the process alive\" (not deadlocked). Readiness is where serving ability belongs, but even there be careful: if every pod goes NotReady because of one dependency, failing fast or degrading is often better."
+      }
+    },
+    {
+      "id": "microservices.resilience.010",
+      "contentVersion": 1,
+      "trackId": "microservices",
+      "topicId": "resilience",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Một circuit breaker tự viết mở sau 3 lỗi liên tiếp và chờ 10 giây trước khi cho một request thử đi qua. Đoạn code in ra gì?",
+        "en": "A hand-written circuit breaker opens after 3 consecutive failures and waits 10 seconds before letting a trial request through. What does the code print?"
+      },
+      "code": {
+        "language": "python",
+        "source": "class Breaker:\n    def __init__(self, threshold=3, cooldown=10):\n        self.failures, self.opened_at = 0, None\n        self.threshold, self.cooldown = threshold, cooldown\n\n    def call(self, now, ok):\n        if self.opened_at is not None:\n            if now - self.opened_at < self.cooldown:\n                return \"rejected\"\n            self.opened_at = None  # half-open: cho một request đi qua\n        if ok:\n            self.failures = 0\n            return \"ok\"\n        self.failures += 1\n        if self.failures >= self.threshold:\n            self.opened_at = now\n        return \"error\"\n\nb = Breaker()\ncalls = [(0, False), (1, False), (2, False), (5, True), (12, False), (13, True)]\nprint([b.call(t, ok) for t, ok in calls])"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`['error', 'error', 'error', 'rejected', 'error', 'ok']`",
+            "en": "`['error', 'error', 'error', 'rejected', 'error', 'ok']`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`['error', 'error', 'rejected', 'rejected', 'error', 'rejected']`",
+            "en": "`['error', 'error', 'rejected', 'rejected', 'error', 'rejected']`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`['error', 'error', 'error', 'rejected', 'error', 'rejected']`",
+            "en": "`['error', 'error', 'error', 'rejected', 'error', 'rejected']`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`['error', 'error', 'error', 'rejected', 'rejected', 'rejected']`",
+            "en": "`['error', 'error', 'error', 'rejected', 'rejected', 'rejected']`"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Ba lỗi đầu tăng `failures` lên 3 và mở breaker ở t=2. Ở t=5 vẫn trong cooldown nên bị từ chối. Ở t=12 đã đủ 10 giây, breaker chuyển half-open và cho request đi; request lỗi, `failures` (chưa được reset, giờ là 4) vượt ngưỡng nên mở lại ngay. t=13 lại bị từ chối. Đây đúng là hành vi half-open mong muốn: một lần thử thất bại thì mở lại. Trong production nên dùng thư viện (Resilience4j, Polly) với ngưỡng theo tỉ lệ lỗi trên cửa sổ trượt thay vì đếm lỗi liên tiếp.",
+        "en": "The first three failures raise `failures` to 3 and open the breaker at t=2. At t=5 it is still cooling down, so the call is rejected. At t=12 ten seconds have passed, the breaker goes half-open and lets the call through; it fails, and `failures` (never reset, now 4) exceeds the threshold, so it reopens immediately. t=13 is rejected again. That is the intended half-open behaviour: one failed trial reopens it. In production, prefer a library (Resilience4j, Polly) with failure-rate thresholds over a sliding window rather than consecutive counts."
+      }
+    },
+    {
+      "id": "microservices.resilience.011",
+      "contentVersion": 1,
+      "trackId": "microservices",
+      "topicId": "resilience",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Sau 2 phút failover, DB đã khoẻ lại nhưng hệ thống vẫn sập suốt 1 giờ: CPU các service cao, hàng đợi đầy, hầu hết request timeout. Bạn giải thích hiện tượng này, xử lý sự cố và phòng ngừa thế nào?",
+        "en": "After a 2-minute DB failover, the DB is healthy again but the system stays down for an hour: services at high CPU, queues full, most requests timing out. How do you explain this, handle the incident and prevent it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Đây là metastable failure: retry, reconnect và backlog tạo tải lớn hơn công suất, tự duy trì dù nguyên nhân gốc đã hết",
+          "en": "It is a metastable failure: retries, reconnects and backlog create more load than capacity, sustaining itself after the trigger is gone"
+        },
+        {
+          "vi": "Xử lý ngay: cắt tải (load shedding, rate limit ở gateway, tắt tính năng phụ), xả hoặc bỏ backlog đã quá hạn",
+          "en": "Immediate response: shed load (gateway rate limits, disable non-critical features), drain or drop expired backlog"
+        },
+        {
+          "vi": "Tạm tắt hoặc giảm retry, rồi mở lại traffic từ từ theo % thay vì mở toàn bộ cùng lúc",
+          "en": "Temporarily disable or reduce retries, then reopen traffic gradually by percentage instead of all at once"
+        },
+        {
+          "vi": "Phòng ngừa: retry budget, backoff có jitter, chỉ retry ở một tầng, circuit breaker và hàng đợi có giới hạn/TTL",
+          "en": "Prevention: retry budgets, backoff with jitter, retries at one layer only, circuit breakers and bounded queues with TTLs"
+        },
+        {
+          "vi": "Ưu tiên request mới (LIFO, bỏ việc mà client đã timeout), và kiểm thử kịch bản phục hồi bằng chaos/load test",
+          "en": "Favour fresh requests (LIFO, drop work whose client already timed out) and test recovery with chaos and load tests"
+        }
+      ],
+      "explanation": {
+        "vi": "Hệ thống có hai trạng thái ổn định: bình thường và quá tải. Sự cố đẩy nó sang trạng thái quá tải, và vòng phản hồi (timeout → retry → tải tăng → timeout nhiều hơn) giữ nó ở đó. Vì vậy restart hay scale thêm thường không đủ; phải phá vòng phản hồi bằng cách chủ động giảm tải. Postmortem nên đo \"goodput\" (request thành công đúng hạn) thay vì chỉ throughput, vì service có thể bận 100% mà toàn làm việc vô ích.",
+        "en": "The system has two stable states: normal and overloaded. The trigger pushes it into overload, and a feedback loop (timeouts → retries → more load → more timeouts) keeps it there. That is why restarting or scaling out often is not enough; you must break the loop by actively reducing load. The postmortem should track \"goodput\" (requests completed in time) rather than raw throughput, since a service can be 100% busy doing useless work."
+      }
+    },
+    {
+      "id": "microservices.resilience.012",
+      "contentVersion": 1,
+      "trackId": "microservices",
+      "topicId": "resilience",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một bản deploy lỗi cấu hình từng làm sập toàn bộ nền tảng SaaS cho mọi khách hàng. Bạn thiết kế lại để giới hạn blast radius như thế nào (ví dụ kiến trúc cell-based)? Nêu cả chi phí của cách làm đó.",
+        "en": "A bad config deploy once took down the whole SaaS platform for every customer. How would you redesign to limit the blast radius (for example a cell-based architecture)? Include the costs of that approach."
+      },
+      "keyPoints": [
+        {
+          "vi": "Chia hệ thống thành nhiều cell độc lập (stack đầy đủ và dữ liệu riêng), mỗi tenant thuộc một cell, lỗi chỉ ảnh hưởng một phần khách hàng",
+          "en": "Split the system into independent cells (full stack with its own data), each tenant in one cell, so a failure hits only some customers"
+        },
+        {
+          "vi": "Lớp routing mỏng, ít thay đổi, ánh xạ tenant → cell; giữ nó thật đơn giản vì đây là phần dùng chung",
+          "en": "A thin, rarely changing routing layer maps tenant → cell; keep it simple because it is the shared piece"
+        },
+        {
+          "vi": "Deploy code và config theo từng đợt: canary cell trước, có health gate tự động, rollback nhanh",
+          "en": "Roll out code and config in waves: a canary cell first, automated health gates, fast rollback"
+        },
+        {
+          "vi": "Coi cấu hình như code: review, validate, rollout từ từ như binary; tránh thay đổi toàn cục tức thì",
+          "en": "Treat config as code: review, validate and roll it out gradually like binaries; avoid instant global changes"
+        },
+        {
+          "vi": "Chi phí: hạ tầng trùng lặp, vận hành nhiều cell, di chuyển tenant giữa cell, tính năng xuyên tenant khó hơn",
+          "en": "Costs: duplicated infrastructure, operating many cells, moving tenants between cells, harder cross-tenant features"
+        }
+      ],
+      "explanation": {
+        "vi": "Nhiều sự cố lớn của các nhà cung cấp cloud bắt nguồn từ một thay đổi cấu hình được đẩy toàn cầu trong vài giây. Kiến trúc cell-based biến \"sập toàn bộ\" thành \"sập một cell\" và cho phép kiểm chứng thay đổi trên traffic thật trước khi lan rộng. Kích thước cell là đánh đổi: cell nhỏ thì blast radius nhỏ nhưng chi phí cố định cao. Có thể kết hợp shuffle sharding để hai tenant hiếm khi chung toàn bộ tài nguyên.",
+        "en": "Many major cloud-provider outages started with a configuration change pushed globally within seconds. A cell-based architecture turns \"everything is down\" into \"one cell is down\" and lets changes prove themselves on real traffic before spreading. Cell size is a trade-off: smaller cells mean a smaller blast radius but higher fixed cost. Shuffle sharding can be added so two tenants rarely share all their resources."
+      }
     }
   ]
 }

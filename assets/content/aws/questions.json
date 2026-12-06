@@ -1352,6 +1352,885 @@
         "vi": "Key lộ trên repo public thường bị bot khai thác trong vài phút, nên bước đầu tiên luôn là vô hiệu hoá key, không phải xoá commit. Sau đó dùng CloudTrail để xem key đã làm gì: tạo user hay access key mới để duy trì truy cập, chạy instance ở region ít dùng, đọc dữ liệu hay secret; mọi thứ attacker tạo ra phải được xoá và secret liên quan phải đổi. AWS cũng có thể gắn policy cách ly (`AWSCompromisedKeyQuarantine`) và gửi cảnh báo. Về lâu dài, cách tốt nhất là không có key dài hạn: người dùng đăng nhập qua SSO, pipeline dùng OIDC để assume role.",
         "en": "Keys leaked to public repos are usually exploited by bots within minutes, so the first step is always to deactivate the key, not to delete the commit. Then use CloudTrail to see what the key did: creating new users or access keys for persistence, launching instances in rarely used regions, reading data or secrets; everything the attacker created must be removed and related secrets rotated. AWS may also attach a quarantine policy (`AWSCompromisedKeyQuarantine`) and send alerts. Long term, the best defense is having no long-lived keys: people sign in through SSO and pipelines use OIDC to assume roles."
       }
+    },
+    {
+      "id": "aws.compute.009",
+      "contentVersion": 1,
+      "trackId": "aws",
+      "topicId": "compute",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một API chạy trên Auto Scaling group sau ALB, phần lớn thời gian chờ I/O (gọi DB và API bên ngoài). Lúc cao điểm latency tăng gấp 3 nhưng CPU trung bình chỉ khoảng 25%, nên chính sách target tracking theo CPU 60% không bao giờ scale out. Thay đổi nào hợp lý nhất?",
+        "en": "An API runs in an Auto Scaling group behind an ALB and spends most of its time waiting on I/O (DB and external API calls). At peak, latency triples but average CPU is only about 25%, so the target tracking policy on 60% CPU never scales out. What is the most sensible change?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Hạ target CPU xuống 10% để nhóm scale out sớm hơn nhiều",
+            "en": "Lower the CPU target to 10% so the group scales out much earlier"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chuyển hẳn sang scheduled scaling cố định cho khung giờ cao điểm mỗi ngày",
+            "en": "Switch entirely to fixed scheduled scaling for the daily peak window"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Target tracking theo `ALBRequestCountPerTarget`, ngưỡng lấy từ load test",
+            "en": "Target tracking on `ALBRequestCountPerTarget`, threshold from load tests"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đổi sang instance type nhiều vCPU hơn để CPU luôn thấp hơn ngưỡng",
+            "en": "Move to an instance type with more vCPUs so CPU stays under the threshold"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Với workload chờ I/O, CPU không phản ánh tải nên scale theo CPU sẽ phản ứng sai. Số request trên mỗi target (`ALBRequestCountPerTarget`) bám sát tải thực tế; giá trị target nên lấy từ load test (mỗi instance chịu được bao nhiêu request trước khi latency vượt SLO). Cũng có thể dùng custom metric như số request đang xử lý hoặc latency. Hạ CPU xuống 10% gây dao động và lãng phí, scheduled scaling không đỡ được spike bất ngờ, còn instance to hơn chỉ làm CPU càng thấp. Cần kiểm tra thêm downstream: nếu DB mới là nút thắt thì scale out API chỉ làm DB quá tải hơn.",
+        "en": "For an I/O-bound workload, CPU does not reflect load, so CPU-based scaling reacts to the wrong signal. Requests per target (`ALBRequestCountPerTarget`) tracks real load; the target value should come from load tests (how many requests one instance handles before latency breaks the SLO). A custom metric such as in-flight requests or latency also works. A 10% CPU target is noisy and wasteful, scheduled scaling cannot absorb unexpected spikes, and bigger instances only push CPU even lower. Also check downstream: if the DB is the real bottleneck, scaling out the API just overloads it further."
+      }
+    },
+    {
+      "id": "aws.compute.010",
+      "contentVersion": 1,
+      "trackId": "aws",
+      "topicId": "compute",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Event source mapping SQS → Lambda đã bật `ReportBatchItemFailures`, batch size 10. Khi chỉ 1 message lỗi, cả 10 message đều bị xử lý lại và khách hàng nhận email trùng. Lỗi nằm ở đâu?",
+        "en": "An SQS → Lambda event source mapping has `ReportBatchItemFailures` enabled with batch size 10. When just 1 message fails, all 10 messages are processed again and customers get duplicate emails. Where is the bug?"
+      },
+      "code": {
+        "language": "python",
+        "source": "import json\n\n\ndef handler(event, context):\n    failures = []\n    for record in event[\"Records\"]:\n        try:\n            send_email(json.loads(record[\"body\"]))\n        except Exception:\n            failures.append({\"itemIdentifier\": record[\"receiptHandle\"]})\n    return {\"batchItemFailures\": failures}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Phải raise exception thay vì return để Lambda biết chính xác message nào bị lỗi",
+            "en": "It must raise an exception instead of returning, so Lambda knows which message failed"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`itemIdentifier` phải là `messageId`; giá trị lạ khiến cả batch bị coi là lỗi",
+            "en": "`itemIdentifier` must be the `messageId`; an unknown value fails the whole batch"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Phải gọi `delete_message` cho từng message thành công ngay trong vòng lặp",
+            "en": "It must call `delete_message` for each successful message inside the loop"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Batch size phải bằng 1 thì `ReportBatchItemFailures` mới có tác dụng",
+            "en": "Batch size must be 1 for `ReportBatchItemFailures` to have any effect"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Với partial batch response, Lambda chờ `itemIdentifier` là `messageId` của message lỗi. Nếu giá trị rỗng, null hoặc không khớp message nào trong batch (như `receiptHandle`), Lambda coi cả batch là thất bại và trả toàn bộ về hàng đợi. Raise exception cũng làm fail cả batch; việc xoá message thành công Lambda tự làm, không cần gọi `delete_message`. Kể cả khi sửa đúng, SQS vẫn giao at-least-once nên việc gửi email nên idempotent (ví dụ lưu khoá đã gửi).",
+        "en": "With partial batch responses, Lambda expects `itemIdentifier` to be the failed message's `messageId`. If the value is empty, null or doesn't match any message in the batch (such as a `receiptHandle`), Lambda treats the whole batch as failed and returns all of it to the queue. Raising an exception also fails the whole batch; Lambda deletes successful messages itself, so no `delete_message` call is needed. Even once fixed, SQS is still at-least-once, so sending emails should be idempotent (for example by recording a sent key)."
+      }
+    },
+    {
+      "id": "aws.compute.011",
+      "contentVersion": 1,
+      "trackId": "aws",
+      "topicId": "compute",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Team muốn chuyển fleet worker xử lý video (đang chạy trên EC2 Auto Scaling group) sang Spot Instances để giảm chi phí. Bạn thiết kế thế nào để dùng Spot an toàn?",
+        "en": "The team wants to move a video-processing worker fleet (running in an EC2 Auto Scaling group) to Spot Instances to cut costs. How do you design it so Spot is used safely?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Chỉ đưa workload chịu được gián đoạn lên Spot: stateless, có retry, có checkpoint",
+          "en": "Only put interruption-tolerant work on Spot: stateless, retryable, checkpointed"
+        },
+        {
+          "vi": "Đa dạng hoá nhiều instance type/size và nhiều AZ trong mixed instances policy",
+          "en": "Diversify across many instance types/sizes and AZs in a mixed instances policy"
+        },
+        {
+          "vi": "Dùng allocation strategy `price-capacity-optimized` để giảm khả năng bị thu hồi",
+          "en": "Use the `price-capacity-optimized` allocation strategy to lower interruption risk"
+        },
+        {
+          "vi": "Xử lý thông báo 2 phút: ngừng nhận job, trả job về hàng đợi, bật Capacity Rebalancing",
+          "en": "Handle the 2-minute notice: stop taking jobs, return work to the queue, enable Capacity Rebalancing"
+        },
+        {
+          "vi": "Giữ một phần On-Demand base (hoặc Savings Plans) cho năng lực tối thiểu",
+          "en": "Keep an On-Demand base (or Savings Plans) for minimum capacity"
+        }
+      ],
+      "explanation": {
+        "vi": "Spot rẻ hơn On-Demand rất nhiều nhưng AWS có thể thu hồi instance với thông báo trước 2 phút, nên job phải chia nhỏ, lấy từ hàng đợi (SQS) và lưu checkpoint để instance khác làm tiếp. Rủi ro thu hồi giảm mạnh khi trải nhiều instance type và AZ, kết hợp `price-capacity-optimized` để chọn pool còn dư năng lực. Worker nên lắng nghe interruption notice (qua instance metadata hoặc EventBridge) để dừng nhận việc và trả message về hàng đợi; Capacity Rebalancing giúp thay instance sớm khi rủi ro tăng. Phần năng lực tối thiểu cần chạy On-Demand để hệ thống không đứng hẳn khi Spot khan hiếm.",
+        "en": "Spot is far cheaper than On-Demand, but AWS can reclaim instances with a 2-minute warning, so jobs must be small, pulled from a queue (SQS), and checkpointed so another instance can continue. Interruption risk drops a lot when you spread across many instance types and AZs and use `price-capacity-optimized` to pick pools with spare capacity. Workers should listen for the interruption notice (instance metadata or EventBridge) to stop taking work and release messages back to the queue; Capacity Rebalancing replaces instances early when risk rises. Minimum capacity should run On-Demand so the system never stalls completely when Spot is scarce."
+      }
+    },
+    {
+      "id": "aws.compute.012",
+      "contentVersion": 1,
+      "trackId": "aws",
+      "topicId": "compute",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Hoá đơn compute (EC2, Fargate, Lambda) tăng gấp đôi trong 6 tháng, trong khi số người dùng chỉ tăng 20%. CTO giao bạn giảm chi phí mà không làm giảm độ tin cậy. Bạn tiếp cận thế nào?",
+        "en": "The compute bill (EC2, Fargate, Lambda) doubled in 6 months while users grew only 20%. The CTO asks you to cut costs without hurting reliability. How do you approach it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Đo trước: cost allocation tag, Cost Explorer theo service/team, tìm phần thực sự tăng",
+          "en": "Measure first: cost allocation tags, Cost Explorer by service/team, find what actually grew"
+        },
+        {
+          "vi": "Rightsizing theo dữ liệu thật (Compute Optimizer, CloudWatch), tắt dev/staging ngoài giờ",
+          "en": "Rightsize from real data (Compute Optimizer, CloudWatch); shut down dev/staging after hours"
+        },
+        {
+          "vi": "Cam kết phần tải nền ổn định bằng Savings Plans; dùng Spot cho việc chịu được gián đoạn",
+          "en": "Cover the steady baseline with Savings Plans; use Spot for interruption-tolerant work"
+        },
+        {
+          "vi": "Chuyển sang Graviton (arm64) khi runtime hỗ trợ để có giá/hiệu năng tốt hơn",
+          "en": "Move to Graviton (arm64) where the runtime supports it for better price/performance"
+        },
+        {
+          "vi": "Đưa chi phí vào quy trình: budget, cost anomaly detection, review chi phí theo tính năng",
+          "en": "Build cost into the process: budgets, cost anomaly detection, cost review per feature"
+        }
+      ],
+      "explanation": {
+        "vi": "Chi phí tăng nhanh hơn người dùng thường do lãng phí chứ không do tải: instance quá to, môi trường quên tắt, log/NAT/data transfer phình ra, hay một tính năng mới tốn kém. Vì vậy bước đầu là gắn tag và phân tích theo service/team để biết tiền đi đâu. Sau đó rightsizing dựa trên số liệu sử dụng, dùng Savings Plans cho phần nền ổn định và Spot cho batch/worker, chuyển dần sang Graviton. Mọi thay đổi nên đi qua load test và rollout từng bước để không đánh đổi độ tin cậy. Cuối cùng phải có budget, cảnh báo bất thường và người chịu trách nhiệm chi phí, nếu không chi phí sẽ lại tăng.",
+        "en": "Costs growing faster than users usually means waste rather than load: oversized instances, forgotten environments, ballooning logs/NAT/data transfer, or an expensive new feature. So the first step is tagging and breaking costs down by service/team to see where the money goes. Then rightsize from usage data, use Savings Plans for the steady baseline and Spot for batch/workers, and migrate to Graviton gradually. Every change should go through load tests and staged rollouts so reliability isn't traded away. Finally you need budgets, anomaly alerts and clear cost ownership, or costs will creep back up."
+      }
+    },
+    {
+      "id": "aws.compute.013",
+      "contentVersion": 1,
+      "trackId": "aws",
+      "topicId": "compute",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong đợt flash sale, hàm `checkout` và cả các hàm không liên quan (webhook, cron) trong cùng account/region đồng loạt lỗi `TooManyRequestsException` (429). Lúc đó hàm `image-resize` đang chạy rất nhiều instance. Nguyên nhân gốc và cách sửa phù hợp nhất là gì?",
+        "en": "During a flash sale, the `checkout` function and unrelated functions (webhooks, cron) in the same account/Region all start failing with `TooManyRequestsException` (429). At that moment `image-resize` is running a huge number of instances. What is the root cause and the most appropriate fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Cold start quá lâu khiến API Gateway trả 429; bật SnapStart cho mọi hàm",
+            "en": "Slow cold starts make API Gateway return 429; enable SnapStart on every function"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Mỗi hàm có giới hạn 1000 instance riêng; tăng memory để chạy nhanh hơn",
+            "en": "Each function has its own 1,000-instance cap; add memory so it runs faster"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Payload vượt 6 MB nên Lambda từ chối request; nén dữ liệu trước khi gửi",
+            "en": "Payloads exceed 6 MB so Lambda rejects them; compress the data before sending"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Concurrency là quota chung của account; dùng reserved concurrency để chia lại",
+            "en": "Concurrency is an account-wide pool; split it up with reserved concurrency"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Concurrency quota của Lambda tính chung cho cả account trong một region (mặc định 1000, có thể xin tăng). Một hàm scale mạnh như `image-resize` có thể chiếm hết, khiến mọi hàm khác bị throttle. Reserved concurrency vừa đảm bảo phần dành riêng cho `checkout` vừa giới hạn trần cho `image-resize`; tốt hơn nữa là đặt SQS trước `image-resize` và dùng maximum concurrency trên event source mapping để xử lý theo tốc độ an toàn. Về lâu dài nên tách workload quan trọng sang account riêng. Payload quá 6 MB sẽ ra lỗi 413, không phải 429.",
+        "en": "Lambda's concurrency quota is shared by the whole account within a Region (1,000 by default, can be raised). One function that scales hard, like `image-resize`, can consume all of it and throttle every other function. Reserved concurrency both guarantees capacity for `checkout` and caps `image-resize`; better still, put SQS in front of `image-resize` and use maximum concurrency on the event source mapping to process at a safe rate. Longer term, isolate critical workloads in separate accounts. Payloads over 6 MB produce a 413, not a 429."
+      }
+    },
+    {
+      "id": "aws.storage.009",
+      "contentVersion": 1,
+      "trackId": "aws",
+      "topicId": "storage",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Static asset và các API GET công khai được phục vụ qua CloudFront. Cache hit ratio chỉ khoảng 15%. Log cho thấy cùng một URL được gọi kèm nhiều giá trị `utm_*`, `fbclid` và cookie analytics khác nhau. Nguyên nhân có khả năng nhất là gì?",
+        "en": "Static assets and public GET APIs are served through CloudFront. The cache hit ratio is only about 15%. Logs show the same URL requested with many different `utm_*` and `fbclid` values and analytics cookies. What is the most likely cause?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Cache policy đưa mọi query string và cookie vào cache key, làm cache phân mảnh",
+            "en": "The cache policy keys on every query string and cookie, fragmenting the cache"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "TTL mặc định của CloudFront quá ngắn nên object luôn bị xoá sau vài giây",
+            "en": "CloudFront's default TTL is so short that objects are always evicted within seconds"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Origin S3 chưa bật Transfer Acceleration nên CloudFront không cache được nội dung",
+            "en": "The S3 origin lacks Transfer Acceleration, so CloudFront cannot cache its content"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chưa bật Origin Shield nên mọi edge location luôn phải gọi thẳng về origin",
+            "en": "Origin Shield is off, so every edge location must always call the origin directly"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Mỗi tổ hợp query string, header và cookie nằm trong cache key là một entry riêng, nên tham số tracking như `utm_*` hay `fbclid` biến một URL thành hàng nghìn bản cache. Cách sửa: cache policy chỉ chứa những tham số thực sự làm response khác đi, còn giá trị origin cần mà không ảnh hưởng cache thì chuyển qua origin request policy. TTL mặc định của CloudFront là 24 giờ; Origin Shield giúp giảm tải origin nhưng không sửa được việc cache key bị phân mảnh; Transfer Acceleration không liên quan đến cache.",
+        "en": "Each combination of query strings, headers and cookies in the cache key is a separate entry, so tracking parameters like `utm_*` or `fbclid` turn one URL into thousands of cache copies. Fix: keep only the parameters that actually change the response in the cache policy, and forward values the origin needs without affecting caching through an origin request policy. CloudFront's default TTL is 24 hours; Origin Shield reduces origin load but doesn't fix a fragmented cache key; Transfer Acceleration has nothing to do with caching."
+      }
+    },
+    {
+      "id": "aws.storage.010",
+      "contentVersion": 1,
+      "trackId": "aws",
+      "topicId": "storage",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Bucket `docs` đã bật versioning và đang trống. Đoạn code sau in ra gì?",
+        "en": "The bucket `docs` has versioning enabled and is empty. What does this code print?"
+      },
+      "code": {
+        "language": "python",
+        "source": "import boto3\n\ns3 = boto3.client(\"s3\")\n\ns3.put_object(Bucket=\"docs\", Key=\"a.txt\", Body=b\"v1\")\ns3.put_object(Bucket=\"docs\", Key=\"a.txt\", Body=b\"v2\")\ns3.delete_object(Bucket=\"docs\", Key=\"a.txt\")\n\nr = s3.list_object_versions(Bucket=\"docs\", Prefix=\"a.txt\")\nprint(len(r.get(\"Versions\", [])), len(r.get(\"DeleteMarkers\", [])))"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`0 0`",
+            "en": "`0 0`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`2 1`",
+            "en": "`2 1`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`1 1`",
+            "en": "`1 1`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`3 0`",
+            "en": "`3 0`"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Với bucket đã bật versioning, mỗi `put_object` tạo một version mới, còn `delete_object` không kèm `VersionId` không xoá dữ liệu mà chỉ thêm một delete marker làm version hiện hành. Vì vậy vẫn còn 2 version cũ và 1 delete marker; `get_object` sẽ trả `NoSuchKey` nhưng dữ liệu vẫn tính tiền lưu trữ. Đây là lý do cần lifecycle rule expire noncurrent version và dọn delete marker thừa, đồng thời cũng là cách khôi phục file bị xoá nhầm (xoá delete marker).",
+        "en": "In a versioned bucket every `put_object` creates a new version, and `delete_object` without a `VersionId` doesn't remove data; it only adds a delete marker as the current version. So 2 older versions and 1 delete marker remain; `get_object` returns `NoSuchKey`, yet the data is still billed for storage. That's why you need lifecycle rules to expire noncurrent versions and clean up expired delete markers, and it's also how you recover an accidentally deleted file (remove the delete marker)."
+      }
+    },
+    {
+      "id": "aws.storage.011",
+      "contentVersion": 1,
+      "trackId": "aws",
+      "topicId": "storage",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Chi phí S3 của công ty tăng đều khoảng 15% mỗi tháng và đã vượt chi phí compute. Bạn phân tích và giảm chi phí thế nào?",
+        "en": "The company's S3 bill grows about 15% every month and now exceeds compute. How do you analyze and reduce it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Tìm nguồn tăng bằng S3 Storage Lens, S3 Inventory và Cost Explorer theo bucket/usage type",
+          "en": "Find the growth with S3 Storage Lens, S3 Inventory and Cost Explorer by bucket/usage type"
+        },
+        {
+          "vi": "Lifecycle chuyển dữ liệu lạnh sang IA/Glacier, hoặc Intelligent-Tiering khi không rõ pattern",
+          "en": "Lifecycle rules move cold data to IA/Glacier, or Intelligent-Tiering when access is unpredictable"
+        },
+        {
+          "vi": "Expire noncurrent version, delete marker thừa và multipart upload dở dang",
+          "en": "Expire noncurrent versions, leftover delete markers and incomplete multipart uploads"
+        },
+        {
+          "vi": "Để ý phí tối thiểu: object nhỏ dưới 128 KB, thời gian lưu tối thiểu, phí retrieval",
+          "en": "Watch the minimums: objects under 128 KB, minimum storage durations, retrieval fees"
+        },
+        {
+          "vi": "Giảm phí request/transfer: CloudFront phía trước, VPC endpoint thay NAT, gộp object nhỏ",
+          "en": "Cut request/transfer costs: CloudFront in front, VPC endpoints instead of NAT, batch small objects"
+        }
+      ],
+      "explanation": {
+        "vi": "Trước hết cần biết tiền nằm ở đâu: dung lượng, request hay data transfer, và bucket/prefix nào; Storage Lens và Inventory cho thấy dung lượng theo storage class, số version cũ, multipart dở dang. Sau đó áp lifecycle theo vòng đời dữ liệu, với lưu ý IA và Glacier có phí retrieval, thời gian lưu tối thiểu và tính tối thiểu 128 KB mỗi object, nên không hợp với object nhỏ hay hay đọc. Bucket bật versioning mà không expire noncurrent version thường là thủ phạm âm thầm. Phí request và data transfer giảm được bằng CloudFront, VPC endpoint và gộp nhiều object nhỏ thành file lớn hơn.",
+        "en": "First find where the money goes: storage, requests or data transfer, and which bucket/prefix; Storage Lens and Inventory show capacity by storage class, old versions and incomplete multipart uploads. Then apply lifecycle rules matching the data's life cycle, keeping in mind that IA and Glacier have retrieval fees, minimum storage durations and a 128 KB minimum billable size, so they don't suit small or frequently read objects. Versioned buckets without noncurrent-version expiration are a common silent culprit. Request and transfer costs drop with CloudFront, VPC endpoints and combining many small objects into larger files."
+      }
+    },
+    {
+      "id": "aws.storage.012",
+      "contentVersion": 1,
+      "trackId": "aws",
+      "topicId": "storage",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Dữ liệu người dùng trên S3 (vài trăm TB) phải đạt RPO 15 phút và vẫn phục vụ được khi cả một region gặp sự cố. Bạn thiết kế thế nào và cần lưu ý gì?",
+        "en": "User data in S3 (a few hundred TB) must meet a 15-minute RPO and keep being served if an entire Region fails. How do you design it and what do you watch out for?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Bật versioning ở cả hai bucket và cấu hình Cross-Region Replication",
+          "en": "Enable versioning on both buckets and configure Cross-Region Replication"
+        },
+        {
+          "vi": "Dùng Replication Time Control (SLA 15 phút) và alarm theo độ trễ/backlog replication",
+          "en": "Use Replication Time Control (15-minute SLA) and alarm on replication latency/backlog"
+        },
+        {
+          "vi": "Object có từ trước cần S3 Batch Replication; KMS key phải dùng được ở region đích",
+          "en": "Pre-existing objects need S3 Batch Replication; KMS keys must be usable in the destination Region"
+        },
+        {
+          "vi": "Quyết định rõ có replicate delete marker không, tránh xoá nhầm lan sang bản DR",
+          "en": "Decide explicitly on delete-marker replication so accidental deletes don't spread to the DR copy"
+        },
+        {
+          "vi": "Failover qua Multi-Region Access Point hoặc cấu hình app, và diễn tập định kỳ",
+          "en": "Fail over via Multi-Region Access Points or app configuration, and rehearse it regularly"
+        }
+      ],
+      "explanation": {
+        "vi": "Cross-Region Replication yêu cầu versioning ở cả nguồn lẫn đích và chạy bất đồng bộ; muốn có cam kết RPO thì bật Replication Time Control (99,99% object trong 15 phút) kèm metric và alarm. Replication chỉ áp dụng cho object mới, nên dữ liệu cũ phải chạy Batch Replication; object mã hoá SSE-KMS cần quyền và key ở region đích (multi-Region key giúp đơn giản hơn). Delete marker mặc định không được replicate với cấu hình có filter, đó là điểm cần chọn có chủ đích để bản DR không bị xoá theo. Cuối cùng, DR chỉ có giá trị khi đã diễn tập: app chuyển endpoint thế nào, ai quyết định failover và quay lại ra sao.",
+        "en": "Cross-Region Replication requires versioning on both source and destination and is asynchronous; for an RPO commitment enable Replication Time Control (99.99% of objects within 15 minutes) with its metrics and alarms. Replication only covers new objects, so existing data needs Batch Replication; SSE-KMS objects need permissions and a key in the destination Region (multi-Region keys simplify this). Delete markers are not replicated by default in filtered configurations, which you should choose deliberately so the DR copy isn't wiped along with the source. Finally, DR only counts once rehearsed: how the app switches endpoints, who decides to fail over, and how you fail back."
+      }
+    },
+    {
+      "id": "aws.storage.013",
+      "contentVersion": 1,
+      "trackId": "aws",
+      "topicId": "storage",
+      "level": "senior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Hàm tạo thumbnail dưới được trigger bởi S3 event `s3:ObjectCreated:*` với filter prefix `uploads/`. Vài phút sau khi deploy, số lần gọi Lambda và hoá đơn S3 tăng vọt dù không có người dùng mới nào upload. Lỗi nằm ở đâu?",
+        "en": "The thumbnail function below is triggered by the S3 event `s3:ObjectCreated:*` with prefix filter `uploads/`. A few minutes after deployment, Lambda invocations and the S3 bill skyrocket even though no users are uploading. Where is the bug?"
+      },
+      "code": {
+        "language": "python",
+        "source": "import urllib.parse\n\nimport boto3\n\ns3 = boto3.client(\"s3\")\n\n\ndef handler(event, context):\n    for record in event[\"Records\"]:\n        bucket = record[\"s3\"][\"bucket\"][\"name\"]\n        key = urllib.parse.unquote_plus(record[\"s3\"][\"object\"][\"key\"])\n        name = key.split(\"/\")[-1]\n        body = s3.get_object(Bucket=bucket, Key=key)[\"Body\"].read()\n        s3.put_object(\n            Bucket=bucket,\n            Key=f\"uploads/thumbs/{name}\",\n            Body=make_thumbnail(body),\n        )"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`unquote_plus` làm hỏng key có dấu cách nên Lambda retry liên tục",
+            "en": "`unquote_plus` mangles keys with spaces, so Lambda keeps retrying"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`get_object` đọc cả file vào RAM nên hàm bị OOM và S3 gửi lại event",
+            "en": "`get_object` reads the whole file into RAM, so it OOMs and S3 resends the event"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thumbnail ghi vào chính prefix `uploads/` nên kích hoạt lại hàm",
+            "en": "Thumbnails go under `uploads/` again, re-triggering the function"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Client `s3` tạo ngoài handler nên bị dùng chung giữa event của nhiều bucket",
+            "en": "The `s3` client lives outside the handler, so it's shared across buckets' events"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Mỗi thumbnail ghi vào `uploads/thumbs/` cũng khớp filter `uploads/`, nên tạo thêm event, sinh thumbnail của thumbnail và cứ thế lặp vô hạn, đốt tiền Lambda lẫn request S3. Cách sửa: ghi kết quả sang bucket khác hoặc prefix nằm ngoài filter (ví dụ `thumbs/`), và thêm kiểm tra bỏ qua key đầu ra trong code. Nên có lớp bảo vệ: reserved concurrency làm trần, budget/anomaly alarm; Lambda recursive loop detection có thể chặn một số vòng lặp nhưng chỉ nên coi là lưới an toàn. `unquote_plus` là đúng vì key trong event được URL-encode; tạo client ngoài handler là best practice.",
+        "en": "Each thumbnail written to `uploads/thumbs/` also matches the `uploads/` filter, so it fires another event, producing a thumbnail of the thumbnail, looping forever and burning money on both Lambda and S3 requests. Fix: write output to another bucket or a prefix outside the filter (e.g. `thumbs/`), and skip output keys in code as well. Add guardrails: reserved concurrency as a ceiling and budget/anomaly alarms; Lambda's recursive loop detection may stop some loops but should only be treated as a safety net. `unquote_plus` is correct because event keys are URL-encoded, and creating the client outside the handler is best practice."
+      }
+    },
+    {
+      "id": "aws.database.008",
+      "contentVersion": 1,
+      "trackId": "aws",
+      "topicId": "database",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Ứng dụng dùng Aurora PostgreSQL: ghi vào writer endpoint, đọc qua reader endpoint. Đôi khi người dùng vừa đổi avatar xong, tải lại trang profile vẫn thấy avatar cũ trong chốc lát. Cách xử lý hợp lý nhất là gì?",
+        "en": "The app uses Aurora PostgreSQL: writes go to the writer endpoint and reads to the reader endpoint. Sometimes, right after changing their avatar, users reload the profile page and briefly still see the old one. What is the most reasonable fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Bật Multi-AZ cho writer để các replica nhận dữ liệu theo kiểu đồng bộ",
+            "en": "Enable Multi-AZ on the writer so the replicas receive data synchronously"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Đọc từ writer ngay sau khi chính user đó vừa ghi (read-your-writes)",
+            "en": "Read from the writer right after that same user writes (read-your-writes)"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thêm reader instance để độ trễ replication giảm hẳn về 0",
+            "en": "Add more reader instances so replication lag drops to zero"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Tắt cache trình duyệt vì đọc trên Aurora luôn nhất quán ngay lập tức",
+            "en": "Disable browser caching, since Aurora reads are always immediately consistent"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Aurora replica dùng chung storage nhưng vẫn áp dụng thay đổi vào cache của mình một cách bất đồng bộ, nên có replica lag (thường vài chục ms, có thể lâu hơn khi tải nặng). Với luồng cần read-your-writes như vừa sửa profile, hãy đọc từ writer trong một khoảng ngắn sau khi ghi (ví dụ đánh dấu trong session), còn các trang khác vẫn đọc replica. Thêm reader không làm giảm lag, Multi-AZ không biến replica đọc thành đồng bộ, và vấn đề không nằm ở cache trình duyệt.",
+        "en": "Aurora replicas share storage but still apply changes to their own caches asynchronously, so there is replica lag (usually tens of ms, longer under heavy load). For flows that need read-your-writes, like just after editing a profile, read from the writer for a short window after the write (for example via a session flag) while other pages keep reading from replicas. Adding readers does not reduce lag, Multi-AZ does not make replica reads synchronous, and the browser cache is not the problem."
+      }
+    },
+    {
+      "id": "aws.database.009",
+      "contentVersion": 1,
+      "trackId": "aws",
+      "topicId": "database",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Hàm giữ hàng dưới được gọi song song từ nhiều instance. Sau một đợt sale, vài SKU có `stock` âm. Lỗi nằm ở đâu?",
+        "en": "The reservation function below is called concurrently from many instances. After a sale, several SKUs end up with negative `stock`. Where is the bug?"
+      },
+      "code": {
+        "language": "python",
+        "source": "import boto3\n\ntable = boto3.resource(\"dynamodb\").Table(\"inventory\")\n\n\ndef reserve(sku: str, qty: int) -> None:\n    table.update_item(\n        Key={\"pk\": sku},\n        UpdateExpression=\"SET stock = stock - :qty\",\n        ConditionExpression=\"stock > :zero\",\n        ExpressionAttributeValues={\":qty\": qty, \":zero\": 0},\n    )"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`update_item` không atomic, phải đọc `stock` rồi ghi lại trong một transaction",
+            "en": "`update_item` isn't atomic; it must read `stock` and write it back in a transaction"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Phải dùng `ADD stock :qty` thay vì `SET` thì DynamoDB mới chặn giá trị âm",
+            "en": "It must use `ADD stock :qty` instead of `SET` for DynamoDB to block negatives"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thiếu `ConsistentRead=True` nên điều kiện được kiểm tra trên dữ liệu cũ",
+            "en": "`ConsistentRead=True` is missing, so the condition runs against stale data"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Điều kiện chỉ kiểm tra `stock > 0`; phải là `stock >= :qty` để không bán quá",
+            "en": "The condition only checks `stock > 0`; it should be `stock >= :qty`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`update_item` kèm `ConditionExpression` là thao tác atomic trên một item và điều kiện luôn được kiểm tra trên bản mới nhất, nên không cần transaction hay `ConsistentRead` (tham số này không áp dụng cho ghi). Lỗi là điều kiện sai: còn 2 sản phẩm mà đặt 5 thì `stock > 0` vẫn đúng và stock thành -3. Sửa thành `stock >= :qty` và bắt `ConditionalCheckFailedException` để báo hết hàng. `ADD` chỉ là cách cộng/trừ khác, không chặn số âm.",
+        "en": "`update_item` with a `ConditionExpression` is atomic on a single item and the condition is always evaluated against the latest state, so no transaction or `ConsistentRead` is needed (that parameter doesn't apply to writes). The bug is the condition itself: with 2 left and an order of 5, `stock > 0` still holds and stock becomes -3. Change it to `stock >= :qty` and catch `ConditionalCheckFailedException` to report out-of-stock. `ADD` is just another way to increment/decrement and does not block negatives."
+      }
+    },
+    {
+      "id": "aws.database.010",
+      "contentVersion": 1,
+      "trackId": "aws",
+      "topicId": "database",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "RDS PostgreSQL production đột ngột lên CPU 95-100%, API timeout hàng loạt, dù traffic không tăng nhiều. Bạn điều tra và xử lý thế nào?",
+        "en": "A production RDS PostgreSQL instance suddenly hits 95–100% CPU and the API times out across the board, although traffic hasn't grown much. How do you investigate and fix it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Dùng Performance Insights/Database Insights tìm top SQL và wait event đang chiếm tải",
+          "en": "Use Performance Insights / Database Insights to find the top SQL and wait events driving load"
+        },
+        {
+          "vi": "Xem `pg_stat_statements` và `EXPLAIN (ANALYZE, BUFFERS)` để thấy full scan, thiếu index, plan đổi",
+          "en": "Check `pg_stat_statements` and `EXPLAIN (ANALYZE, BUFFERS)` for full scans, missing indexes or plan changes"
+        },
+        {
+          "vi": "Đối chiếu deploy/migration gần nhất, thống kê cũ (`ANALYZE`), autovacuum và bloat",
+          "en": "Correlate with recent deploys/migrations, stale statistics (`ANALYZE`), autovacuum and bloat"
+        },
+        {
+          "vi": "Kiểm tra số connection, CPU credit của dòng `t`, giới hạn IOPS/throughput của volume",
+          "en": "Check connection counts, CPU credits on `t` classes and volume IOPS/throughput limits"
+        },
+        {
+          "vi": "Giảm tải trước (kill query, rollback, dừng job), rồi sửa gốc: index, query, cache, replica",
+          "en": "Relieve load first (kill queries, roll back, pause jobs), then fix the root cause: indexes, queries, caching, replicas"
+        }
+      ],
+      "explanation": {
+        "vi": "Traffic không tăng mà CPU vọt lên thường là do một vài query đổi hành vi: deploy mới thêm query thiếu index, plan đổi vì thống kê cũ, hoặc bảng phình to làm query cũ thành full scan. Performance Insights cho biết ngay SQL nào và wait event nào chiếm tải; `pg_stat_statements` và `EXPLAIN (ANALYZE, BUFFERS)` xác nhận nguyên nhân. Cũng phải loại trừ yếu tố hạ tầng như instance `t` hết CPU credit, quá nhiều connection, hoặc chạm giới hạn IOPS. Khi đang có sự cố, ưu tiên khôi phục dịch vụ bằng cách kill query, rollback hay dừng job nặng, rồi mới sửa gốc và thêm alarm để phát hiện sớm hơn.",
+        "en": "CPU spiking without more traffic usually means some queries changed behaviour: a deploy added an unindexed query, a plan flipped due to stale statistics, or a growing table turned an old query into a full scan. Performance Insights immediately shows which SQL and wait events dominate; `pg_stat_statements` and `EXPLAIN (ANALYZE, BUFFERS)` confirm the cause. Also rule out infrastructure factors such as a `t` instance out of CPU credits, too many connections, or hitting IOPS limits. During the incident, restore service first by killing queries, rolling back or pausing heavy jobs, then fix the root cause and add alarms to catch it earlier."
+      }
+    },
+    {
+      "id": "aws.database.011",
+      "contentVersion": 1,
+      "trackId": "aws",
+      "topicId": "database",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn phải chuyển một MySQL 8.0 tự quản trên EC2 (2 TB, ghi liên tục 24/7) sang Aurora MySQL với downtime dưới 5 phút. Trình bày chiến lược migration của bạn.",
+        "en": "You must move a self-managed MySQL 8.0 on EC2 (2 TB, writes 24/7) to Aurora MySQL with under 5 minutes of downtime. Describe your migration strategy."
+      },
+      "keyPoints": [
+        {
+          "vi": "Sao chép ban đầu (restore Percona XtraBackup hoặc DMS full load), rồi đồng bộ liên tục qua binlog replication/DMS CDC",
+          "en": "Initial copy (Percona XtraBackup restore or DMS full load), then continuous sync via binlog replication or DMS CDC"
+        },
+        {
+          "vi": "Kiểm tra tương thích trước: version, storage engine, charset/collation, stored procedure, quyền user",
+          "en": "Check compatibility up front: version, storage engine, charset/collation, stored procedures, user grants"
+        },
+        {
+          "vi": "Theo dõi replication lag, đối soát dữ liệu (row count, checksum) và load test trên Aurora",
+          "en": "Monitor replication lag, validate data (row counts, checksums) and load-test on Aurora"
+        },
+        {
+          "vi": "Cutover: chặn ghi/read-only, chờ lag về 0, chuyển endpoint qua DNS hoặc config",
+          "en": "Cutover: block writes/read-only, wait for zero lag, switch the endpoint via DNS or config"
+        },
+        {
+          "vi": "Có kế hoạch rollback: replicate ngược từ Aurora về nguồn cũ trong một thời gian",
+          "en": "Have a rollback plan: reverse replication from Aurora back to the old source for a while"
+        }
+      ],
+      "explanation": {
+        "vi": "Với 2 TB và ghi liên tục, không thể dump/restore trong cửa sổ downtime, nên phải sao chép dữ liệu nền trước rồi giữ Aurora bắt kịp nguồn bằng binlog replication (hoặc DMS CDC). Trong lúc đồng bộ, đối soát dữ liệu và chạy load test với query thật để phát hiện khác biệt hiệu năng hay tương thích. Cutover chỉ còn vài phút: đưa nguồn về read-only, chờ lag bằng 0, đổi endpoint cho ứng dụng (DNS TTL thấp hoặc config), rồi mở ghi trên Aurora. Luôn chuẩn bị đường lui, ví dụ cấu hình Aurora làm binlog source để replicate ngược về MySQL cũ cho tới khi hệ thống mới ổn định.",
+        "en": "With 2 TB and constant writes you can't dump/restore within the downtime window, so copy the bulk data first and keep Aurora caught up with binlog replication (or DMS CDC). While syncing, validate the data and load-test with real queries to catch performance or compatibility differences. Cutover then takes only minutes: set the source read-only, wait for zero lag, point the application at the new endpoint (low DNS TTL or config), and open writes on Aurora. Always keep a way back, for example making Aurora a binlog source that replicates back to the old MySQL until the new system is stable."
+      }
+    },
+    {
+      "id": "aws.database.012",
+      "contentVersion": 1,
+      "trackId": "aws",
+      "topicId": "database",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một ví điện tử dùng DynamoDB global tables (chế độ mặc định multi-Region eventual consistency), chạy active-active ở 2 region. Hai request ở 2 region gần như cùng lúc cộng tiền vào cùng item `balance` bằng cách read-modify-write. Điều gì xảy ra?",
+        "en": "An e-wallet uses DynamoDB global tables (the default multi-Region eventual consistency mode) running active-active in 2 Regions. Two requests in the two Regions almost simultaneously add money to the same `balance` item using read-modify-write. What happens?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Mỗi region ghi thành công cục bộ, rồi last writer wins nên mất một khoản cộng",
+            "en": "Each Region commits locally, then last writer wins and one credit is lost"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "DynamoDB tự merge hai thay đổi nên balance luôn phản ánh đủ cả hai khoản",
+            "en": "DynamoDB merges both changes, so the balance always reflects both credits"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Request thứ hai luôn nhận `ConditionalCheckFailedException` dù không có điều kiện",
+            "en": "The second request always gets `ConditionalCheckFailedException` with no condition"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Global tables khoá item ở cả hai region nên request sau chờ request trước xong",
+            "en": "Global tables lock the item in both Regions, so the later request waits"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Ở chế độ mặc định, mỗi region nhận ghi cục bộ rồi replicate bất đồng bộ; khi hai region sửa cùng một item gần như đồng thời, DynamoDB giải quyết xung đột bằng last writer wins theo từng item, nên một khoản cộng biến mất mà không có lỗi nào. Condition expression chỉ được kiểm tra trên bản sao của region nhận request. Cách thiết kế: gán home region cho mỗi tài khoản để mọi ghi của nó đi về một nơi, lưu giao dịch dạng ledger append-only thay vì sửa balance trực tiếp, hoặc dùng chế độ multi-Region strong consistency nếu chấp nhận latency ghi cao hơn.",
+        "en": "In the default mode each Region accepts writes locally and replicates asynchronously; when two Regions modify the same item almost simultaneously, DynamoDB resolves the conflict with last writer wins per item, so one credit disappears without any error. Condition expressions are only evaluated against the replica in the Region that received the request. Design options: give each account a home Region so all its writes go to one place, store transactions as an append-only ledger instead of mutating a balance, or use multi-Region strong consistency mode if higher write latency is acceptable."
+      }
+    },
+    {
+      "id": "aws.security_network.008",
+      "contentVersion": 1,
+      "trackId": "aws",
+      "topicId": "security_network",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Hoá đơn tháng có hàng nghìn USD phí `NatGateway-Bytes`. Các ECS task trong private subnet liên tục đọc/ghi S3 và pull image từ ECR. Cách giảm chi phí hiệu quả nhất mà vẫn giữ task trong private subnet là gì?",
+        "en": "The monthly bill shows thousands of dollars in `NatGateway-Bytes` charges. ECS tasks in private subnets constantly read/write S3 and pull images from ECR. What is the most effective way to cut this cost while keeping the tasks in private subnets?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chuyển task sang public subnet và gán public IP để bỏ hẳn NAT",
+            "en": "Move tasks to public subnets with public IPs to drop NAT entirely"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Thay NAT Gateway bằng một NAT instance nhỏ để giảm phí theo giờ",
+            "en": "Replace the NAT Gateway with a small NAT instance to cut hourly fees"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thêm VPC endpoint cho S3 (gateway) và ECR (interface) để tránh NAT",
+            "en": "Add VPC endpoints for S3 (gateway) and ECR (interface) to bypass NAT"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Bật nén dữ liệu phía S3 để giảm bớt số byte phải đi qua NAT Gateway",
+            "en": "Turn on S3-side compression to shrink the bytes that pass through NAT"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "NAT Gateway tính phí theo từng GB xử lý, nên traffic lớn tới S3 và ECR đi qua NAT rất tốn. Gateway endpoint cho S3 miễn phí và chỉ cần thêm route; ECR cần interface endpoint `ecr.api` và `ecr.dkr`, cộng với S3 gateway endpoint vì layer image nằm trên S3. Interface endpoint có phí theo giờ và theo GB nhưng thấp hơn NAT nhiều; cũng nên thêm endpoint cho CloudWatch Logs, Secrets Manager nếu dùng nhiều. Đưa task ra public subnet đi ngược mục tiêu bảo mật, NAT instance thêm gánh vận hành và điểm lỗi đơn, còn S3 không có tính năng nén phía server như vậy.",
+        "en": "NAT Gateway charges per GB processed, so heavy S3 and ECR traffic through NAT is expensive. The S3 gateway endpoint is free and only needs a route; ECR needs the `ecr.api` and `ecr.dkr` interface endpoints plus the S3 gateway endpoint, because image layers are stored in S3. Interface endpoints have hourly and per-GB fees but far lower than NAT; adding endpoints for CloudWatch Logs or Secrets Manager also helps if they're heavily used. Moving tasks to public subnets defeats the security goal, a NAT instance adds operational burden and a single point of failure, and S3 has no such server-side compression feature."
+      }
+    },
+    {
+      "id": "aws.security_network.009",
+      "contentVersion": 1,
+      "trackId": "aws",
+      "topicId": "security_network",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Pipeline GitHub Actions assume role `deploy-prod` qua OIDC bằng trust policy dưới. Security review đánh dấu đây là lỗi nghiêm trọng. Vì sao?",
+        "en": "A GitHub Actions pipeline assumes the `deploy-prod` role via OIDC using the trust policy below. A security review flags it as critical. Why?"
+      },
+      "code": {
+        "language": "python",
+        "source": "trust_policy = {\n    \"Version\": \"2012-10-17\",\n    \"Statement\": [\n        {\n            \"Effect\": \"Allow\",\n            \"Principal\": {\n                \"Federated\": \"arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com\"\n            },\n            \"Action\": \"sts:AssumeRoleWithWebIdentity\",\n            \"Condition\": {\n                \"StringEquals\": {\n                    \"token.actions.githubusercontent.com:aud\": \"sts.amazonaws.com\"\n                }\n            },\n        }\n    ],\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thiếu điều kiện `sub`, nên workflow của mọi repo GitHub đều assume được role",
+            "en": "There is no `sub` condition, so workflows from any GitHub repo can assume the role"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`Action` phải là `sts:AssumeRole` vì `AssumeRoleWithWebIdentity` đã bị ngừng",
+            "en": "`Action` must be `sts:AssumeRole` because `AssumeRoleWithWebIdentity` is deprecated"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Giá trị `aud` phải là URL của repo thay vì `sts.amazonaws.com`",
+            "en": "The `aud` value must be the repo URL instead of `sts.amazonaws.com`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Trust policy không được có `Condition`; giới hạn phải nằm ở permission policy",
+            "en": "Trust policies can't have a `Condition`; limits belong in the permission policy"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "OIDC provider `token.actions.githubusercontent.com` dùng chung cho mọi repo trên GitHub, và `aud` = `sts.amazonaws.com` là giá trị chuẩn của mọi workflow, nên điều kiện hiện tại không giới hạn gì. Phải thêm điều kiện trên claim `sub`, ví dụ `repo:my-org/my-repo:environment:production` hoặc `repo:my-org/my-repo:ref:refs/heads/main`, tốt nhất dùng `StringEquals` thay vì wildcard rộng. Kết hợp GitHub environment có người duyệt cho prod và permission policy tối thiểu cho role. `AssumeRoleWithWebIdentity` chính là API đúng cho OIDC.",
+        "en": "The OIDC provider `token.actions.githubusercontent.com` is shared by every repo on GitHub, and `aud` = `sts.amazonaws.com` is the standard value for every workflow, so the current condition restricts nothing. You must add a condition on the `sub` claim, for example `repo:my-org/my-repo:environment:production` or `repo:my-org/my-repo:ref:refs/heads/main`, preferably with `StringEquals` rather than broad wildcards. Combine it with a GitHub environment that requires approval for prod and a least-privilege permission policy on the role. `AssumeRoleWithWebIdentity` is exactly the right API for OIDC."
+      }
+    },
+    {
+      "id": "aws.security_network.010",
+      "contentVersion": 1,
+      "trackId": "aws",
+      "topicId": "security_network",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn thiết kế VPC cho một ứng dụng web 3 tầng (ALB, service trên ECS, RDS) cần chịu được sự cố một AZ. Bạn chia subnet, routing và security group thế nào?",
+        "en": "You are designing a VPC for a 3-tier web app (ALB, services on ECS, RDS) that must survive the loss of one AZ. How do you lay out subnets, routing and security groups?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Ít nhất 2-3 AZ, mỗi AZ có subnet public, private (app) và isolated (DB)",
+          "en": "At least 2–3 AZs, each with public, private (app) and isolated (DB) subnets"
+        },
+        {
+          "vi": "Chỉ ALB/NAT nằm ở public subnet; app và DB không có public IP",
+          "en": "Only the ALB/NAT live in public subnets; app and DB have no public IPs"
+        },
+        {
+          "vi": "Security group tham chiếu lẫn nhau: ALB SG → cổng app, app SG → cổng DB",
+          "en": "Security groups reference each other: ALB SG → app port, app SG → DB port"
+        },
+        {
+          "vi": "NAT Gateway mỗi AZ để HA (đổi lại tốn phí), VPC endpoint cho dịch vụ AWS",
+          "en": "A NAT Gateway per AZ for HA (at a cost), VPC endpoints for AWS services"
+        },
+        {
+          "vi": "Quy hoạch CIDR đủ rộng, không trùng VPC/on-prem khác để sau này peering/Transit Gateway",
+          "en": "Plan CIDRs wide enough and non-overlapping with other VPCs/on-prem for future peering/Transit Gateway"
+        }
+      ],
+      "explanation": {
+        "vi": "Mỗi tầng nằm trong subnet riêng trải trên nhiều AZ: ALB ở public subnet, ECS task ở private subnet đi ra Internet qua NAT, RDS ở isolated subnet không có route ra ngoài, và RDS Multi-AZ dùng DB subnet group trên các AZ đó. Thay vì mở theo CIDR, security group của DB chỉ cho phép từ security group của app, app chỉ nhận từ ALB, nên scale hay đổi IP không phải sửa rule. Một NAT Gateway dùng chung là điểm lỗi theo AZ, nên production thường đặt mỗi AZ một NAT, còn traffic tới S3/ECR đi qua VPC endpoint để giảm phí. CIDR cần quy hoạch từ đầu vì đổi về sau rất khó và trùng dải sẽ chặn việc kết nối với VPC khác.",
+        "en": "Each tier sits in its own subnets spread across AZs: the ALB in public subnets, ECS tasks in private subnets reaching the Internet via NAT, and RDS in isolated subnets with no outbound route, with RDS Multi-AZ using a DB subnet group across those AZs. Instead of opening by CIDR, the DB security group only allows the app security group, and the app only accepts the ALB, so scaling or IP changes need no rule edits. A single shared NAT Gateway is a per-AZ point of failure, so production usually has one NAT per AZ, while S3/ECR traffic goes through VPC endpoints to save cost. CIDRs must be planned up front because changing them later is painful and overlapping ranges block connectivity with other VPCs."
+      }
+    },
+    {
+      "id": "aws.security_network.011",
+      "contentVersion": 1,
+      "trackId": "aws",
+      "topicId": "security_network",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Công ty đang để dev, staging và production chung một AWS account, 30 kỹ sư đăng nhập bằng IAM user. Bạn đề xuất chiến lược multi-account và quản lý truy cập thế nào?",
+        "en": "The company runs dev, staging and production in a single AWS account, and 30 engineers sign in with IAM users. What multi-account and access strategy do you propose?"
+      },
+      "keyPoints": [
+        {
+          "vi": "AWS Organizations (hoặc Control Tower) với account riêng cho prod, non-prod, security, log archive",
+          "en": "AWS Organizations (or Control Tower) with separate accounts for prod, non-prod, security and log archive"
+        },
+        {
+          "vi": "Đăng nhập qua IAM Identity Center (SSO) với permission set, bỏ IAM user và access key dài hạn",
+          "en": "Sign in through IAM Identity Center (SSO) with permission sets, retiring IAM users and long-lived keys"
+        },
+        {
+          "vi": "SCP làm guardrail: chặn tắt CloudTrail, giới hạn region, cấm hành động nguy hiểm",
+          "en": "SCPs as guardrails: block disabling CloudTrail, restrict Regions, deny dangerous actions"
+        },
+        {
+          "vi": "Tập trung CloudTrail, Config, GuardDuty, Security Hub về account security/log",
+          "en": "Centralize CloudTrail, Config, GuardDuty and Security Hub in the security/log accounts"
+        },
+        {
+          "vi": "Truy cập prod tối thiểu, có audit và role break-glass; migrate dần từng workload",
+          "en": "Minimal, audited prod access with a break-glass role; migrate workloads incrementally"
+        }
+      ],
+      "explanation": {
+        "vi": "Account là ranh giới cô lập mạnh nhất của AWS: tách prod khỏi non-prod giới hạn blast radius khi bị lộ credential hay lỡ tay, đồng thời tách quota và hoá đơn. Organizations/Control Tower giúp tạo account theo chuẩn, áp SCP làm hàng rào mà ngay cả admin trong account cũng không vượt được. Người dùng chuyển sang IAM Identity Center để có SSO, MFA và credential ngắn hạn; quyền vào prod nên hẹp, có ghi log và có quy trình break-glass cho sự cố. Log và dịch vụ phát hiện được gom về account riêng mà team ứng dụng không xoá được. Việc chuyển workload sang account mới nên làm dần, bắt đầu từ môi trường dev.",
+        "en": "Accounts are AWS's strongest isolation boundary: separating prod from non-prod limits the blast radius of leaked credentials or mistakes, and also separates quotas and billing. Organizations/Control Tower create accounts from a baseline and apply SCPs as guardrails that even in-account admins can't bypass. People move to IAM Identity Center for SSO, MFA and short-lived credentials; prod access should be narrow, logged, with a break-glass process for incidents. Logs and detection services are centralized in dedicated accounts that application teams can't delete from. Moving workloads to the new accounts should happen gradually, starting with dev."
+      }
+    },
+    {
+      "id": "aws.security_network.012",
+      "contentVersion": 1,
+      "trackId": "aws",
+      "topicId": "security_network",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "GuardDuty báo finding `UnauthorizedAccess:IAMUser/InstanceCredentialExfiltration.OutsideAWS`: credentials của role gắn trên một EC2 đang được dùng từ IP bên ngoài AWS. Ứng dụng trên instance có tính năng tải ảnh từ URL người dùng nhập. Bạn xử lý sự cố và phòng ngừa thế nào?",
+        "en": "GuardDuty raises `UnauthorizedAccess:IAMUser/InstanceCredentialExfiltration.OutsideAWS`: credentials of the role attached to an EC2 instance are being used from an IP outside AWS. The app on that instance fetches images from user-supplied URLs. How do you handle the incident and prevent it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Ngăn chặn ngay: revoke các session đang có của role, siết quyền, cô lập instance bằng security group",
+          "en": "Contain now: revoke the role's active sessions, tighten its permissions, isolate the instance with a security group"
+        },
+        {
+          "vi": "Giữ bằng chứng (snapshot EBS) và dùng CloudTrail xem kẻ tấn công đã gọi những API nào",
+          "en": "Preserve evidence (EBS snapshots) and use CloudTrail to see which APIs the attacker called"
+        },
+        {
+          "vi": "Nguyên nhân khả dĩ là SSRF tới `169.254.169.254`: bắt buộc IMDSv2 và đặt hop limit hợp lý",
+          "en": "Likely root cause is SSRF to `169.254.169.254`: require IMDSv2 and set an appropriate hop limit"
+        },
+        {
+          "vi": "Sửa ứng dụng: allowlist domain, chặn IP nội bộ/link-local, tải qua egress proxy",
+          "en": "Fix the app: allowlist domains, block private/link-local IPs, fetch through an egress proxy"
+        },
+        {
+          "vi": "Thu hẹp role theo least privilege, rà soát và dọn mọi tài nguyên kẻ tấn công đã tạo",
+          "en": "Shrink the role to least privilege, then review and remove anything the attacker created"
+        }
+      ],
+      "explanation": {
+        "vi": "Credentials của instance role là tạm thời nhưng vẫn dùng được tới khi hết hạn, nên bước đầu là revoke session cũ (gắn policy deny theo `aws:TokenIssueTime`) và cô lập instance, đồng thời snapshot để điều tra. CloudTrail theo access key bị lộ cho biết kẻ tấn công đã đọc dữ liệu hay tạo user, key, instance nào để dọn sạch. Tính năng tải ảnh từ URL là dấu hiệu SSRF: với IMDSv1 chỉ một request GET tới `169.254.169.254` là lấy được credentials, còn IMDSv2 yêu cầu token qua PUT kèm header nên chặn được phần lớn SSRF. Ứng dụng phải kiểm tra URL đích, chặn dải nội bộ và link-local, và role chỉ nên có đúng quyền cần thiết để giảm thiệt hại nếu bị lộ lần nữa.",
+        "en": "Instance role credentials are temporary but remain valid until they expire, so first revoke existing sessions (a deny policy on `aws:TokenIssueTime`) and isolate the instance, taking snapshots for forensics. CloudTrail filtered by the leaked access key shows whether the attacker read data or created users, keys or instances that must be cleaned up. Fetching images from URLs is a classic SSRF vector: with IMDSv1 a single GET to `169.254.169.254` returns credentials, while IMDSv2 requires a token obtained via PUT with a header, which blocks most SSRF. The app must validate destination URLs and block private and link-local ranges, and the role should have only the permissions it needs to limit damage if it leaks again."
+      }
     }
   ]
 }

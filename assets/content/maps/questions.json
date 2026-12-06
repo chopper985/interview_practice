@@ -1323,6 +1323,885 @@
         "vi": "Bước đầu là xác định chính xác API, SKU và key nào gây ra phần tăng, rồi đối chiếu với số người dùng hoạt động để biết đó là tăng trưởng thật hay lỗi. Nguyên nhân thường gặp là key không giới hạn bị lấy dùng, vòng lặp gọi geocoding trong UI, hoặc Places trả về các trường đắt tiền không cần thiết. Sau khi sửa, cần quota cap và alert để lần sau phát hiện trong vài giờ thay vì cuối tháng.",
         "en": "The first step is to pinpoint which API, SKU and key drove the increase, then compare against active users to tell real growth from a bug. Common causes are an unrestricted key being reused by others, a geocoding call loop in the UI, or Places returning expensive fields nobody needs. After fixing it, add quota caps and alerts so next time it is caught within hours rather than at month end."
       }
+    },
+    {
+      "id": "maps.map_sdk.009",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "map_sdk",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong `google_maps_flutter`, mỗi lần state thay đổi app lại render widget thành ảnh (`BitmapDescriptor.bytes`) cho từng marker trong 300 marker, nên bản đồ giật ở mỗi lần cập nhật. Hướng xử lý phù hợp nhất là gì?",
+        "en": "In `google_maps_flutter`, every state change re-renders a widget into an image (`BitmapDescriptor.bytes`) for each of 300 markers, so the map janks on every update. What is the most appropriate fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chuyển việc render widget thành ảnh sang `compute()` để chạy trên isolate nền ở mỗi lần cập nhật",
+            "en": "Move the widget-to-image rendering into `compute()` so it runs on a background isolate on every update"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Bật `liteModeEnabled: true` để SDK vẽ toàn bộ marker thành một ảnh tĩnh duy nhất cho nhẹ",
+            "en": "Turn on `liteModeEnabled: true` so the SDK draws all markers into one lightweight static image"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Tạo sẵn một `BitmapDescriptor` cho mỗi loại/trạng thái marker, cache lại và dùng chung",
+            "en": "Build one `BitmapDescriptor` per marker kind/state up front, cache it and reuse it"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Tăng `zIndex` cho mọi marker để SDK bỏ qua việc vẽ lại các marker nằm phía dưới",
+            "en": "Raise every marker's `zIndex` so the SDK skips redrawing the markers underneath"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Render widget thành ảnh cần engine (`dart:ui`) nên phải chạy trên UI isolate; làm việc đó 300 lần mỗi lần state đổi chính là nguồn jank. Số loại icon thường rất ít (vd. rảnh/bận/đã chọn), nên tạo một lần, lưu trong map `kind → BitmapDescriptor` rồi chỉ gán lại. Lite mode chỉ có trên Android và biến bản đồ thành ảnh không tương tác, còn `zIndex` chỉ đổi thứ tự vẽ.",
+        "en": "Rendering a widget to an image needs the engine (`dart:ui`), so it must run on the UI isolate; doing it 300 times per state change is the source of the jank. There are usually only a few icon kinds (e.g. free/busy/selected), so build each once, keep a `kind → BitmapDescriptor` map and just reassign. Lite mode is Android-only and turns the map into a non-interactive image, and `zIndex` only changes draw order."
+      }
+    },
+    {
+      "id": "maps.map_sdk.010",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "map_sdk",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Mỗi khi danh sách cửa hàng được cập nhật (kể cả khi dữ liệu không đổi), toàn bộ marker nhấp nháy và info window đang mở bị đóng. Lỗi nằm ở đâu?",
+        "en": "Whenever the store list is refreshed (even with unchanged data), every marker flickers and any open info window closes. Where is the bug?"
+      },
+      "code": {
+        "language": "dart",
+        "source": "Set<Marker> buildMarkers(List<Store> stores) {\n  return stores\n      .map((s) => Marker(\n            markerId: MarkerId(UniqueKey().toString()),\n            position: LatLng(s.lat, s.lng),\n            infoWindow: InfoWindow(title: s.name),\n          ))\n      .toSet();\n}\n\n// In build():\n// GoogleMap(markers: buildMarkers(state.stores), ...)"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`MarkerId` ngẫu nhiên mỗi lần build nên plugin coi mọi marker là mới, xoá rồi thêm lại",
+            "en": "`MarkerId` is random per build, so the plugin sees every marker as new and re-adds them all"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`toSet()` làm mất thứ tự cửa hàng nên plugin phải sắp xếp lại rồi vẽ lại toàn bộ marker",
+            "en": "`toSet()` loses the store order, so the plugin has to re-sort and then redraw every marker"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`LatLng` phải được tạo sẵn trong `initState`, tạo trong `build` khiến bản đồ phải dựng lại",
+            "en": "`LatLng` must be created in `initState`; creating it in `build` forces the map to rebuild"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`InfoWindow` cần `title` là hằng số `const`, nếu không SDK sẽ đóng nó sau mỗi frame",
+            "en": "`InfoWindow` needs a `const` `title`; otherwise the SDK closes it after every frame"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Plugin so sánh tập marker cũ và mới theo `MarkerId` để quyết định thêm, sửa hay xoá. `UniqueKey()` sinh id mới mỗi lần build nên mọi marker đều bị xoá và thêm lại, gây nhấp nháy và đóng info window. Hãy dùng id ổn định từ dữ liệu (`MarkerId(s.id)`); khi đó marker không đổi sẽ được giữ nguyên và chỉ marker thay đổi mới được cập nhật.",
+        "en": "The plugin diffs the old and new marker sets by `MarkerId` to decide what to add, update or remove. `UniqueKey()` produces a new id on every build, so every marker is removed and re-added, causing flicker and closing info windows. Use a stable id from the data (`MarkerId(s.id)`); unchanged markers are then kept and only changed ones are updated."
+      }
+    },
+    {
+      "id": "maps.map_sdk.011",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "map_sdk",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "App cho nhân viên hiện trường cần bản đồ dùng được ở vùng sóng yếu hoặc mất mạng. Bạn thiết kế bản đồ offline thế nào?",
+        "en": "A field-worker app needs maps that work in areas with weak or no signal. How do you design offline maps?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Chọn SDK hỗ trợ offline region (Mapbox, MapLibre) hoặc gói MBTiles/PMTiles; Google Maps SDK không cho tự cache tile",
+          "en": "Pick an SDK with offline regions (Mapbox, MapLibre) or MBTiles/PMTiles packs; the Google Maps SDK does not allow caching tiles yourself"
+        },
+        {
+          "vi": "Giới hạn vùng và dải zoom tải về, ước lượng dung lượng trước và cho người dùng chọn khu vực",
+          "en": "Bound the region and zoom range, estimate size up front and let users pick the area"
+        },
+        {
+          "vi": "Chỉ tải khi có Wi-Fi/sạc, hỗ trợ resume, hiển thị tiến độ và dung lượng đã dùng",
+          "en": "Download only on Wi-Fi/charging, support resume, and show progress and storage used"
+        },
+        {
+          "vi": "Có chiến lược hết hạn/cập nhật tile và xoá vùng cũ; tôn trọng điều khoản/quota của nhà cung cấp",
+          "en": "Have an expiry/update strategy and purge old regions; respect the provider's terms and quotas"
+        },
+        {
+          "vi": "Dữ liệu nghiệp vụ (điểm, tuyến) lưu local và đồng bộ sau; geocoding/routing cần phương án offline hoặc fallback",
+          "en": "Keep business data (points, routes) locally and sync later; geocoding/routing need an offline option or fallback"
+        }
+      ],
+      "explanation": {
+        "vi": "Offline không chỉ là tile nền: dữ liệu nghiệp vụ, tìm kiếm và chỉ đường cũng phải chạy được khi mất mạng. Phần lớn chi phí nằm ở dung lượng (tile tăng gấp ~4 lần mỗi mức zoom) và việc cập nhật, nên cần giới hạn vùng, zoom tối đa và cách dọn dẹp. Kiểm tra điều khoản: nhiều nhà cung cấp tính phí hoặc giới hạn số tile offline, còn Google Maps chỉ cho dùng cache nội bộ của SDK.",
+        "en": "Offline is not just base tiles: business data, search and routing must also work without a network. Most of the cost is storage (tiles grow ~4x per zoom level) and updates, so bound the area, the max zoom and how data is purged. Check the terms: many providers bill or cap offline tiles, and Google Maps only permits the SDK's own internal cache."
+      }
+    },
+    {
+      "id": "maps.map_sdk.012",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "map_sdk",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "App nhúng bản đồ ở nhiều nơi: thumbnail trong danh sách đơn, màn chi tiết, checkout. Crash do OOM trên máy Android yếu và hoá đơn Maps cùng tăng. Bạn định hướng kiến trúc thế nào?",
+        "en": "The app embeds maps in many places: thumbnails in the order list, the detail screen, checkout. OOM crashes on low-end Android and the Maps bill both rise. How do you steer the architecture?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Thumbnail/preview dùng ảnh tĩnh (Static Maps, snapshot) có cache thay cho map tương tác",
+          "en": "Use static images (Static Maps, snapshots) with caching for thumbnails/previews instead of interactive maps"
+        },
+        {
+          "vi": "Mỗi màn hình tối đa một map instance, giải phóng khi rời màn; tránh map trong item của list",
+          "en": "At most one map instance per screen, released on leave; avoid maps inside list items"
+        },
+        {
+          "vi": "Hiểu chi phí platform view trong Flutter (Hybrid Composition vs texture) và đo frame time trên máy yếu",
+          "en": "Understand platform-view cost in Flutter (Hybrid Composition vs texture) and measure frame times on low-end devices"
+        },
+        {
+          "vi": "Mỗi lần khởi tạo map động có thể tính phí theo map load; gom số liệu theo màn hình/SKU",
+          "en": "Each dynamic map initialisation may be billed as a map load; break usage down by screen/SKU"
+        },
+        {
+          "vi": "Theo dõi crash/memory theo màn và thiết bị, rollout thay đổi sau feature flag",
+          "en": "Track crashes/memory by screen and device and roll changes out behind a feature flag"
+        }
+      ],
+      "explanation": {
+        "vi": "Map tương tác là component nặng: mỗi instance giữ GL context, cache tile và (trong Flutter) một platform view, nên đặt nhiều cái trong list dễ gây OOM và jank. Phần lớn chỗ chỉ cần \"xem vị trí\" có thể thay bằng ảnh tĩnh rẻ hơn nhiều, còn map thật chỉ mở khi người dùng cần tương tác. Gắn số liệu chi phí và crash theo màn hình giúp chứng minh hiệu quả và tránh hồi quy.",
+        "en": "An interactive map is a heavy component: each instance holds a GL context, a tile cache and (in Flutter) a platform view, so several in a list easily cause OOM and jank. Most places that only need to \"show where\" can use a far cheaper static image, with a real map opened only when users need to interact. Attributing cost and crashes to screens proves the gain and prevents regressions."
+      }
+    },
+    {
+      "id": "maps.map_sdk.013",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "map_sdk",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "App 3 triệu MAU muốn chuyển từ Google Maps SDK sang MapLibre với tile tự host. Chiến lược rollout nào hợp lý nhất?",
+        "en": "A 3M-MAU app wants to move from the Google Maps SDK to MapLibre with self-hosted tiles. Which rollout strategy is most sound?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thay toàn bộ trong một bản phát hành lớn để tránh phải duy trì hai SDK song song quá lâu",
+            "en": "Replace everything in one big release to avoid maintaining two SDKs side by side for too long"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Hiển thị cả hai bản đồ chồng lên nhau trong vài tuần để người dùng tự so sánh và quen dần",
+            "en": "Render both maps on top of each other for a few weeks so users can compare and adjust gradually"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chuyển hết iOS trước vì ít thiết bị hơn, đo xong mới làm Android, không cần cờ để quay lại",
+            "en": "Switch all of iOS first since it has fewer devices, then Android, with no flag needed to go back"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Bọc map sau interface, bật MapLibre qua remote flag theo %, so sánh crash/FPS rồi mở rộng",
+            "en": "Wrap the map in an interface, enable MapLibre by % via remote flag, compare crashes/FPS, widen"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Với nhiều triệu người dùng, rủi ro lớn nhất là lỗi chỉ xuất hiện trên một số thiết bị hoặc vùng (GPU, tile thiếu, style sai). Một lớp abstraction cho phép hai implementation cùng tồn tại; remote flag theo phần trăm giúp so sánh số liệu và tắt ngay khi có sự cố mà không cần phát hành lại. Hạ tầng tile tự host cũng cần load test và CDN trước khi tăng traffic.",
+        "en": "With millions of users, the biggest risk is failures that only show up on some devices or regions (GPUs, missing tiles, broken styles). An abstraction layer lets both implementations coexist; a percentage-based remote flag lets you compare metrics and switch off instantly without a release. The self-hosted tile stack also needs load testing and a CDN before traffic ramps up."
+      }
+    },
+    {
+      "id": "maps.location.009",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "location",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trên iOS 14+, người dùng đã tắt Precise Location cho app. Tính năng \"tìm xe đã đỗ\" cần vị trí chính xác trong lúc dùng. Cách làm đúng là gì?",
+        "en": "On iOS 14+, the user has turned off Precise Location for the app. The \"find my parked car\" feature needs an exact location while in use. What is the right approach?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đặt `desiredAccuracy = kCLLocationAccuracyBestForNavigation` để ghi đè lựa chọn Precise Location của người dùng",
+            "en": "Set `desiredAccuracy = kCLLocationAccuracyBestForNavigation`, which overrides the user's Precise Location choice"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Kiểm tra `accuracyAuthorization`, gọi `requestTemporaryFullAccuracyAuthorization(withPurposeKey:)` khi cần",
+            "en": "Check `accuracyAuthorization` and call `requestTemporaryFullAccuracyAuthorization(withPurposeKey:)` when needed"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Gọi lại `requestAlwaysAuthorization()` vì hộp thoại đó luôn bật lại vị trí chính xác cho app",
+            "en": "Call `requestAlwaysAuthorization()` again, because that dialog always re-enables precise location"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Tự mở Settings ngay khi khởi động app cho tới khi người dùng chịu bật lại Precise Location",
+            "en": "Open Settings on every app launch until the user agrees to turn Precise Location back on"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Khi `accuracyAuthorization == .reducedAccuracy`, hệ thống chỉ trả vị trí gần đúng (sai số vài km) bất kể `desiredAccuracy`. iOS cho phép xin quyền chính xác tạm thời cho phiên hiện tại bằng `requestTemporaryFullAccuracyAuthorization(withPurposeKey:)`, với lý do khai báo trong `NSLocationTemporaryUsageDescriptionDictionary` của Info.plist. Hãy hỏi đúng lúc người dùng bấm tính năng và có phương án dự phòng nếu họ từ chối.",
+        "en": "When `accuracyAuthorization == .reducedAccuracy`, the system only returns an approximate location (several km of error) regardless of `desiredAccuracy`. iOS lets you request temporary full accuracy for the current session via `requestTemporaryFullAccuracyAuthorization(withPurposeKey:)`, with the reason declared in Info.plist's `NSLocationTemporaryUsageDescriptionDictionary`. Ask at the moment the user taps the feature and have a fallback if they decline."
+      }
+    },
+    {
+      "id": "maps.location.010",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "location",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "App tài xế (đã có quyền Always và bật background mode Location updates) bị mất tuyến đường sau khi tài xế dừng đèn đỏ lâu hoặc chờ trong bãi xe khi app ở background, và không tự ghi tiếp. Lỗi nằm ở đâu?",
+        "en": "A driver app (with Always permission and the Location updates background mode) loses the route after the driver waits a long time at a light or in a car park while the app is in the background, and never resumes. Where is the bug?"
+      },
+      "code": {
+        "language": "swift",
+        "source": "final class ShiftTracker: NSObject, CLLocationManagerDelegate {\n    private let manager = CLLocationManager()\n\n    func startShift() {\n        manager.delegate = self\n        manager.desiredAccuracy = kCLLocationAccuracyBest\n        manager.distanceFilter = 20\n        manager.allowsBackgroundLocationUpdates = true\n        manager.startUpdatingLocation()\n    }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`distanceFilter = 20` khiến Core Location tắt hẳn dịch vụ khi xe đứng yên quá vài phút",
+            "en": "`distanceFilter = 20` makes Core Location shut the service down once the car stays still for minutes"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`kCLLocationAccuracyBest` không được phép dùng ở background nên hệ thống tự hạ rồi dừng hẳn",
+            "en": "`kCLLocationAccuracyBest` is not allowed in the background, so the system downgrades and then stops it"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`pausesLocationUpdatesAutomatically` mặc định là `true` nên iOS tạm dừng khi đứng yên và không tự chạy lại ở background",
+            "en": "`pausesLocationUpdatesAutomatically` defaults to `true`, so iOS pauses when stationary and does not resume in the background"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Phải gọi `startMonitoringSignificantLocationChanges()` thay cho `startUpdatingLocation()` khi có quyền Always",
+            "en": "It must call `startMonitoringSignificantLocationChanges()` instead of `startUpdatingLocation()` with Always permission"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Mặc định Core Location được phép tự tạm dừng cập nhật khi thấy thiết bị đứng yên để tiết kiệm pin; khi đang ở background, app có thể bị suspend và cập nhật không tự tiếp tục. Với app ghi hành trình, đặt `pausesLocationUpdatesAutomatically = false` (hoặc `activityType = .automotiveNavigation` và xử lý `locationManagerDidPauseLocationUpdates`), kết hợp `distanceFilter` để vẫn tiết kiệm pin. `distanceFilter` chỉ bớt số sự kiện chứ không tắt dịch vụ.",
+        "en": "By default Core Location may pause updates by itself when the device seems stationary to save battery; in the background the app can then be suspended and updates do not resume on their own. For a trip-recording app, set `pausesLocationUpdatesAutomatically = false` (or use `activityType = .automotiveNavigation` and handle `locationManagerDidPauseLocationUpdates`), and keep `distanceFilter` to still save battery. `distanceFilter` only reduces events; it does not stop the service."
+      }
+    },
+    {
+      "id": "maps.location.011",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "location",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Người dùng Android báo thông báo khi đến gần cửa hàng (geofence) đến muộn hoặc không đến. Bạn debug và cải thiện thế nào?",
+        "en": "Android users report that near-store (geofence) notifications arrive late or not at all. How do you debug and improve them?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Bán kính tối thiểu khoảng 100–150 m; dùng `DWELL`/loitering delay để tránh báo sai ở ranh giới",
+          "en": "Use a radius of at least ~100–150 m; use `DWELL`/loitering delay to avoid false triggers at the boundary"
+        },
+        {
+          "vi": "Geofence ở background cần quyền background location (Android 10+); kiểm tra quyền thực tế đang có",
+          "en": "Background geofencing needs background location permission (Android 10+); check what is actually granted"
+        },
+        {
+          "vi": "Đăng ký lại sau reboot, cập nhật app hoặc xoá dữ liệu Play services; giới hạn 100 geofence mỗi app",
+          "en": "Re-register after reboot, app update or Play services data clear; respect the 100-geofence-per-app limit"
+        },
+        {
+          "vi": "`setNotificationResponsiveness` và Doze/OEM battery saver làm trễ sự kiện; đặt kỳ vọng phút chứ không phải giây",
+          "en": "`setNotificationResponsiveness` and Doze/OEM battery savers delay events; expect minutes, not seconds"
+        },
+        {
+          "vi": "Chỉ đăng ký các cửa hàng gần nhất và làm mới danh sách khi người dùng di chuyển xa; log trigger để đo",
+          "en": "Register only the nearest stores and refresh the set as the user moves; log triggers to measure"
+        }
+      ],
+      "explanation": {
+        "vi": "Geofencing dựa trên vị trí tiết kiệm pin (Wi-Fi, cell) nên sai số vài chục đến vài trăm mét và độ trễ phụ thuộc trạng thái máy. Các geofence bị xoá sau khi reboot hoặc cập nhật, nên app cần lắng nghe `BOOT_COMPLETED` và đăng ký lại. Khi có nhiều cửa hàng hơn giới hạn, giữ một tập động các điểm gần nhất và cập nhật nó dựa trên một geofence lớn bao quanh vị trí hiện tại.",
+        "en": "Geofencing relies on low-power location (Wi-Fi, cell), so errors are tens to hundreds of metres and latency depends on device state. Geofences are cleared after reboot or app update, so the app must listen for `BOOT_COMPLETED` and re-register. With more stores than the limit, keep a dynamic set of the nearest points and refresh it using one large geofence around the current position."
+      }
+    },
+    {
+      "id": "maps.location.012",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "location",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Thiết kế backend chia sẻ vị trí thời gian thực cho 1 triệu thiết bị đang hoạt động, mỗi thiết bị gửi vị trí khoảng 5 giây một lần, người xem (gia đình, khách hàng) theo dõi trên bản đồ.",
+        "en": "Design a real-time location-sharing backend for 1 million active devices, each sending its position about every 5 seconds, with viewers (family, customers) following on a map."
+      },
+      "keyPoints": [
+        {
+          "vi": "Ingest qua kết nối bền (MQTT/WebSocket) hoặc HTTP theo lô; client gửi thích ứng theo tốc độ và trạng thái",
+          "en": "Ingest over persistent connections (MQTT/WebSocket) or batched HTTP; clients send adaptively by speed and state"
+        },
+        {
+          "vi": "Vị trí mới nhất giữ trong store in-memory (Redis) có TTL; lịch sử ghi vào storage rẻ theo thời gian, có retention",
+          "en": "Keep the latest position in an in-memory store (Redis) with TTL; history goes to cheap time-series storage with retention"
+        },
+        {
+          "vi": "Fan-out qua pub/sub chỉ tới người xem đang mở màn hình; không đẩy khi không ai xem",
+          "en": "Fan out via pub/sub only to viewers who have the screen open; push nothing when nobody watches"
+        },
+        {
+          "vi": "Ước tính tải: ~200k write/giây; partition theo device/vùng, scale ngang và có backpressure",
+          "en": "Estimate load: ~200k writes/second; partition by device/region, scale horizontally and apply backpressure"
+        },
+        {
+          "vi": "Quyền riêng tư: consent, chia sẻ có thời hạn, kiểm soát ai được xem, mã hoá và audit truy cập",
+          "en": "Privacy: consent, time-limited sharing, control over who can view, encryption and access audits"
+        }
+      ],
+      "explanation": {
+        "vi": "1 triệu thiết bị gửi mỗi 5 giây là khoảng 200k điểm mỗi giây, nên không thể ghi từng điểm vào database quan hệ. Tách đường nóng (vị trí mới nhất, đọc/ghi liên tục) khỏi đường lạnh (lịch sử, phân tích) và chỉ fan-out cho những ai đang xem sẽ giảm tải đáng kể. Giảm tần suất ở client khi đứng yên hoặc không có người xem thường tiết kiệm nhiều hơn mọi tối ưu phía server.",
+        "en": "1 million devices every 5 seconds is about 200k points per second, so writing each point to a relational database is not an option. Splitting the hot path (latest position, constant reads/writes) from the cold path (history, analytics) and fanning out only to active viewers cuts load sharply. Lowering client frequency when stationary or unwatched usually saves more than any server-side optimisation."
+      }
+    },
+    {
+      "id": "maps.location.013",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "location",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Google Play từ chối bản cập nhật vì quyền background location. Tính năng cốt lõi là gợi ý khuyến mãi khi người dùng đi ngang cửa hàng. Bạn xử lý và thiết kế lại thế nào?",
+        "en": "Google Play rejects an update over background location. The core feature is suggesting deals when users walk past a store. How do you respond and redesign?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Đọc kỹ chính sách: background location chỉ cho tính năng cốt lõi, có lợi rõ cho người dùng, kèm khai báo và video",
+          "en": "Read the policy: background location is only for core features with clear user benefit, plus a declaration and video"
+        },
+        {
+          "vi": "Cân nhắc lại: thông báo khi mở app, hoặc chỉ dùng vị trí khi người dùng chủ động bật một phiên",
+          "en": "Reconsider: notify when the app is opened, or use location only while the user actively starts a session"
+        },
+        {
+          "vi": "Nếu thật sự cần: prominent disclosure trong app trước khi xin quyền, xin sau quyền foreground, đúng ngữ cảnh",
+          "en": "If truly needed: an in-app prominent disclosure before the request, asked after foreground permission, in context"
+        },
+        {
+          "vi": "Tách tính năng sau cờ để bản phát hành khác không bị chặn; app vẫn chạy tốt khi bị từ chối quyền",
+          "en": "Put the feature behind a flag so other releases are not blocked; the app still works when permission is denied"
+        },
+        {
+          "vi": "Đồng bộ với Apple (purpose string, App Privacy) và pháp lý; đo tỷ lệ chấp nhận và giá trị thực của tính năng",
+          "en": "Align with Apple (purpose strings, App Privacy) and legal; measure acceptance and the feature's real value"
+        }
+      ],
+      "explanation": {
+        "vi": "Background location là một trong những quyền bị review chặt nhất trên cả hai store, và gợi ý quảng cáo thường khó được chấp nhận là \"tính năng cốt lõi\". Senior cần đánh giá lại giá trị thật so với rủi ro chính sách và quyền riêng tư, thay vì chỉ sửa văn bản khai báo. Thiết kế để app vẫn hữu ích khi người dùng từ chối quyền, và để tính năng có thể tắt mà không chặn các bản phát hành khác.",
+        "en": "Background location is one of the most tightly reviewed permissions on both stores, and promotional suggestions rarely qualify as a \"core feature\". A senior should re-evaluate the real value against policy and privacy risk rather than just rewording the declaration. Design the app to stay useful when users deny the permission, and make the feature switchable so it never blocks other releases."
+      }
+    },
+    {
+      "id": "maps.geo.008",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "geo",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Đoạn code lọc các điểm nằm trong bounding box quanh Fiji (vắt qua kinh tuyến 180°) in ra gì?",
+        "en": "What does this code that filters points inside a bounding box around Fiji (crossing the 180° meridian) print?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "const bbox = { minLng: 179.5, maxLng: -179.5, minLat: -17.5, maxLat: -16.5 };\nconst pts = [\n  { id: 'A', lng: 179.8, lat: -17.0 },\n  { id: 'B', lng: -179.9, lat: -17.0 },\n];\n\nconst inBox = pts.filter((p) =>\n  p.lng >= bbox.minLng && p.lng <= bbox.maxLng &&\n  p.lat >= bbox.minLat && p.lat <= bbox.maxLat);\n\nconsole.log(inBox.map((p) => p.id));"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`[ 'A', 'B' ]`",
+            "en": "`[ 'A', 'B' ]`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`[ 'A' ]`",
+            "en": "`[ 'A' ]`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`[ 'B' ]`",
+            "en": "`[ 'B' ]`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`[]`",
+            "en": "`[]`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Khi box vắt qua kinh tuyến 180°, `minLng` (179.5) lớn hơn `maxLng` (-179.5), nên điều kiện `lng >= minLng && lng <= maxLng` không bao giờ đúng: A có 179.8 > -179.5, B có -179.9 < 179.5. Cả hai điểm đều thực sự nằm trong box nên kết quả `[]` là sai. Cần xử lý riêng trường hợp `minLng > maxLng` bằng `lng >= minLng || lng <= maxLng`, hoặc tách thành hai box; các thư viện/DB không gian thường đã xử lý việc này.",
+        "en": "When the box crosses the 180° meridian, `minLng` (179.5) is greater than `maxLng` (-179.5), so `lng >= minLng && lng <= maxLng` can never be true: A has 179.8 > -179.5 and B has -179.9 < 179.5. Both points really are inside the box, so `[]` is wrong. Handle `minLng > maxLng` with `lng >= minLng || lng <= maxLng`, or split it into two boxes; spatial libraries/databases usually handle this already."
+      }
+    },
+    {
+      "id": "maps.geo.009",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "geo",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Tuyến đường lấy từ Valhalla được vẽ lệch hoàn toàn, toạ độ có vĩ độ trên 100. Lỗi nằm ở đâu?",
+        "en": "A route fetched from Valhalla is drawn completely off, with latitudes above 100. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "import polyline from '@mapbox/polyline';\n\nconst res = await fetch(`${VALHALLA_URL}/route`, {\n  method: 'POST',\n  body: JSON.stringify({ locations: [from, to], costing: 'auto' }),\n});\nconst { trip } = await res.json();\n\n// Single destination, so there is only one leg.\nconst coords = polyline.decode(trip.legs[0].shape);\ndrawRoute(coords.map(([lat, lng]) => ({ lat, lng })));"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Valhalla trả `shape` dạng base64 nên phải gọi `atob` trước khi đưa vào `polyline.decode`",
+            "en": "Valhalla returns `shape` as base64, so it must go through `atob` before `polyline.decode`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`shape` của Valhalla mã hoá với độ chính xác 6 chữ số, phải gọi `polyline.decode(shape, 6)`",
+            "en": "Valhalla encodes `shape` with 6-digit precision, so it must call `polyline.decode(shape, 6)`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`polyline.decode` trả về `[lng, lat]` nên cần đảo thứ tự hai phần tử trước khi tạo `LatLng`",
+            "en": "`polyline.decode` returns `[lng, lat]`, so the pair must be swapped before creating a `LatLng`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chỉ đọc `legs[0]` nên các đoạn sau bị bỏ, làm toạ độ cuối cùng bị cộng dồn sai lệch",
+            "en": "It only reads `legs[0]`, so later legs are dropped and the final coordinates accumulate an offset"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Encoded polyline lưu toạ độ dưới dạng số nguyên sau khi nhân với 10^precision. Google dùng precision 5, còn Valhalla (và OSRM khi chọn `polyline6`) dùng 6; giải mã bằng 5 làm mọi toạ độ lớn gấp 10 lần nên vĩ độ vượt 90. `@mapbox/polyline` trả về `[lat, lng]` và mặc định precision 5, nên chỉ cần truyền đúng `6`. Luôn kiểm tra tài liệu của routing engine về định dạng geometry.",
+        "en": "An encoded polyline stores coordinates as integers multiplied by 10^precision. Google uses precision 5, while Valhalla (and OSRM with `polyline6`) uses 6; decoding with 5 makes every coordinate 10 times too large, so latitudes exceed 90. `@mapbox/polyline` returns `[lat, lng]` and defaults to precision 5, so passing `6` is all that is needed. Always check the routing engine's docs for its geometry format."
+      }
+    },
+    {
+      "id": "maps.geo.010",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "geo",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "App giao hàng ở Việt Nam có nhiều đơn giao sai vì địa chỉ geocode lệch (hẻm, ngõ, tên viết tắt). Bạn cải thiện luồng nhập và xử lý địa chỉ thế nào?",
+        "en": "A delivery app in Vietnam has many misdelivered orders because addresses geocode to the wrong place (alleys, abbreviations). How do you improve address entry and handling?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Dùng autocomplete có session token và bias theo vị trí hiện tại thay vì geocode text tự do",
+          "en": "Use autocomplete with session tokens and bias by current location instead of geocoding free text"
+        },
+        {
+          "vi": "Cho người dùng xác nhận/kéo ghim trên bản đồ; lưu toạ độ đã xác nhận cùng địa chỉ gốc",
+          "en": "Let users confirm/drag a pin on the map; store the confirmed coordinates alongside the raw address"
+        },
+        {
+          "vi": "Chuẩn hoá địa chỉ (P., Q., hẻm/ngõ, có dấu/không dấu) và tách trường số nhà, đường, phường",
+          "en": "Normalise addresses (P., Q., hẻm/ngõ, with/without diacritics) and split house number, street, ward"
+        },
+        {
+          "vi": "Theo kịp thay đổi địa giới hành chính (sáp nhập tỉnh, bỏ cấp huyện) và ánh xạ địa chỉ cũ",
+          "en": "Keep up with administrative boundary changes (province mergers, removing districts) and map old addresses"
+        },
+        {
+          "vi": "Đo tỷ lệ geocode sai từ phản hồi tài xế, dùng điểm giao thành công thực tế để sửa dữ liệu",
+          "en": "Measure bad-geocode rates from driver feedback and use actual successful drop-off points to correct data"
+        }
+      ],
+      "explanation": {
+        "vi": "Địa chỉ Việt Nam có nhiều tầng hẻm/ngõ, cách viết không thống nhất và dữ liệu nhà cung cấp thường chỉ chính xác tới đầu đường, nên chỉ dựa vào geocoding sẽ sai nhiều. Cách hiệu quả là để người dùng xác nhận vị trí trên bản đồ và coi toạ độ đó là nguồn tin cậy, còn chuỗi địa chỉ để hiển thị. Lịch sử giao thành công là nguồn dữ liệu rất giá trị để tự cải thiện theo thời gian.",
+        "en": "Vietnamese addresses have nested alleys, inconsistent spellings, and provider data is often only accurate to the street entrance, so relying on geocoding alone fails often. The effective fix is letting users confirm the location on a map and treating those coordinates as the source of truth, with the text kept for display. The history of successful drop-offs is a very valuable dataset for improving over time."
+      }
+    },
+    {
+      "id": "maps.geo.011",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "geo",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Nền tảng giao đồ ăn cần ETA chính xác hơn (hiện lệch trung bình 9 phút). Bạn thiết kế hệ thống tính ETA thế nào?",
+        "en": "A food delivery platform needs more accurate ETAs (currently off by 9 minutes on average). How do you design the ETA system?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Tách ETA thành các chặng: chuẩn bị món, tài xế tới quán, chờ lấy, quán tới khách",
+          "en": "Split ETA into stages: food prep, driver to restaurant, pickup wait, restaurant to customer"
+        },
+        {
+          "vi": "Routing engine (tự host OSRM/Valhalla hoặc API trả phí) với tốc độ lịch sử theo giờ/ngày",
+          "en": "A routing engine (self-hosted OSRM/Valhalla or a paid API) with historical speeds by hour/day"
+        },
+        {
+          "vi": "Mô hình ML hiệu chỉnh trên ETA routing với đặc trưng: thời tiết, khu vực, quán, tải hệ thống",
+          "en": "An ML model correcting routing ETA with features: weather, area, restaurant, system load"
+        },
+        {
+          "vi": "Đo MAE và p90, theo dõi theo vùng/thời gian; A/B test ảnh hưởng tới huỷ đơn và đánh giá",
+          "en": "Measure MAE and p90 by region/time; A/B test the impact on cancellations and ratings"
+        },
+        {
+          "vi": "Cache ma trận khoảng cách, fallback khi provider lỗi, cập nhật ETA trong lúc giao",
+          "en": "Cache distance matrices, fall back when a provider fails, and update the ETA during delivery"
+        }
+      ],
+      "explanation": {
+        "vi": "Sai số ETA giao đồ ăn thường đến từ thời gian chuẩn bị và chờ ở quán hơn là đường đi, nên phải tách chặng để biết sai ở đâu. Routing engine cho baseline, còn mô hình học từ dữ liệu giao thực tế sửa phần lệch có hệ thống. Chi phí cũng là yếu tố: gọi API trả phí cho mọi cặp tài xế–quán rất đắt, nên self-host hoặc cache thường cần thiết ở quy mô lớn.",
+        "en": "Food-delivery ETA errors usually come from prep time and restaurant waits more than from driving, so splitting stages shows where the error is. A routing engine gives the baseline, and a model trained on real deliveries corrects systematic bias. Cost matters too: calling a paid API for every driver–restaurant pair is expensive, so self-hosting or caching is often needed at scale."
+      }
+    },
+    {
+      "id": "maps.geo.012",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "geo",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Dịch vụ ghép chuyến shard vị trí tài xế theo tiền tố geohash 4 ký tự. Giờ cao điểm, node giữ ô trung tâm/sân bay quá tải trong khi các node khác nhàn rỗi. Hướng xử lý hợp lý nhất là gì?",
+        "en": "A matching service shards driver locations by 4-character geohash prefix. At peak, the node owning the downtown/airport cell is overloaded while other nodes sit idle. What is the most sensible direction?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Dùng ô nhỏ (H3/S2) gán vào shard bằng consistent hashing, tách ô nóng, query cả ô lân cận",
+            "en": "Use small H3/S2 cells mapped to shards by consistent hashing, split hot cells, query neighbours"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Shard ngẫu nhiên theo driver id để tải chia đều, mọi query bán kính gửi tới toàn bộ các shard",
+            "en": "Shard randomly by driver id so load spreads evenly, and send every radius query to all shards"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Giảm tiền tố geohash xuống 2 ký tự để mỗi node bao một vùng rộng hơn và ít phải chuyển tài xế",
+            "en": "Shorten the geohash prefix to 2 characters so each node covers a wider area and moves fewer drivers"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Nâng cấp riêng node đó lên máy lớn hơn và giữ nguyên sơ đồ shard vì tải cao điểm chỉ tạm thời",
+            "en": "Scale up just that node to a bigger machine and keep the shard map, since peak load is only temporary"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Mật độ tài xế phân bố rất lệch, nên chia theo ô lớn cố định sẽ luôn tạo hot spot. Ô nhỏ (H3/S2) cộng consistent hashing giúp phân tán tải và tách riêng ô nóng; query bán kính chỉ cần chạm vài shard của các ô lân cận. Shard theo driver id thì tải đều nhưng mọi query phải scatter-gather toàn cụm, còn ô to hơn hoặc scale dọc chỉ dời vấn đề.",
+        "en": "Driver density is highly skewed, so fixed large cells will always create hot spots. Small cells (H3/S2) plus consistent hashing spread load and let hot cells be split; a radius query only touches the few shards owning neighbouring cells. Sharding by driver id balances load but makes every query scatter-gather across the cluster, while bigger cells or vertical scaling only move the problem."
+      }
+    },
+    {
+      "id": "maps.cost_privacy.008",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "cost_privacy",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Ô tìm địa chỉ dùng Places API (New) trên web. Hoá đơn Autocomplete cao bất thường dù số đơn hàng không tăng. Lỗi nằm ở đâu?",
+        "en": "An address box uses the Places API (New) on the web. The Autocomplete bill is unusually high even though orders have not grown. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "const { AutocompleteSuggestion, AutocompleteSessionToken } =\n  await google.maps.importLibrary('places');\n\ninput.addEventListener('input', async (e) => {\n  const sessionToken = new AutocompleteSessionToken();\n  const { suggestions } =\n    await AutocompleteSuggestion.fetchAutocompleteSuggestions({\n      input: e.target.value,\n      sessionToken,\n    });\n  render(suggestions);\n});"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`sessionToken` phải là chuỗi UUID tự sinh, truyền object khiến Google bỏ qua và tính phí từng request",
+            "en": "`sessionToken` must be a self-generated UUID string; passing an object makes Google ignore it and bill each request"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`fetchAutocompleteSuggestions` cần truyền API key trong từng lời gọi, nếu không sẽ bị tính theo giá cao nhất",
+            "en": "`fetchAutocompleteSuggestions` needs the API key in every call, otherwise it is billed at the highest rate"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Tạo session token mới ở mỗi lần gõ nên mỗi request là một phiên riêng; cần giữ token tới khi chọn địa chỉ",
+            "en": "A new session token per keystroke makes each request its own session; keep one token until an address is chosen"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Phải bọc lời gọi trong `Promise.all` để Google gộp các request của cùng người dùng thành một phiên",
+            "en": "The call must be wrapped in `Promise.all` so Google merges one user's requests into a single session"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Session token gom các request autocomplete của một lượt tìm kiếm với lần lấy chi tiết địa điểm cuối cùng thành một phiên tính phí. Tạo token mới mỗi lần gõ phá vỡ việc gom này, nên mỗi ký tự thành một request tính phí riêng. Tạo token khi bắt đầu tìm, dùng lại cho mọi lần gõ, kết thúc bằng `fetchFields` trên địa điểm được chọn rồi mới tạo token mới; thêm debounce và số ký tự tối thiểu để giảm thêm.",
+        "en": "A session token groups one search's autocomplete requests with the final place-details call into a single billing session. Creating a new token per keystroke breaks that grouping, so every character becomes a separately billed request. Create the token when the search starts, reuse it for every keystroke, finish with `fetchFields` on the chosen place and only then create a new token; add a debounce and a minimum length to cut more."
+      }
+    },
+    {
+      "id": "maps.cost_privacy.009",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "cost_privacy",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Team analytics muốn lấy toàn bộ hành trình GPS thô của người dùng để phân tích hành vi di chuyển. Cách làm phù hợp nhất là gì?",
+        "en": "The analytics team wants every user's raw GPS traces to analyse movement behaviour. What is the most appropriate approach?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Hash `user_id` bằng SHA-256 rồi chia sẻ nguyên hành trình, vì dữ liệu đã không còn định danh trực tiếp",
+            "en": "Hash `user_id` with SHA-256 and share the full traces, since there is no direct identifier left"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Gộp theo ô (H3/geohash), bỏ điểm đầu/cuối gần nhà, dùng id luân phiên, giới hạn thời gian lưu",
+            "en": "Aggregate into H3/geohash cells, trim start/end points near home, rotate ids, cap retention"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chia sẻ nguyên dữ liệu vì người dùng đã đồng ý điều khoản sử dụng khi cài app từ trước",
+            "en": "Share the raw data as is, since users already agreed to the terms of service when installing"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chỉ cần mã hoá dữ liệu khi lưu trữ, còn team analytics được truy cập toàn bộ dữ liệu thô",
+            "en": "Only encrypt the data at rest, while the analytics team gets full access to the raw records"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Hành trình vị trí tự nó là định danh: chỉ vài điểm (nơi ngủ, nơi làm) đủ để nhận ra một người, nên hash `user_id` không phải ẩn danh hoá. Phân tích hành vi thường chỉ cần dữ liệu đã gộp theo ô và thời gian, với id luân phiên và điểm nhạy cảm bị loại bỏ. Tối thiểu hoá dữ liệu, giới hạn mục đích và thời gian lưu là yêu cầu của GDPR và quy định bảo vệ dữ liệu cá nhân của Việt Nam.",
+        "en": "Location traces are identifiers in themselves: a few points (where someone sleeps and works) are enough to recognise a person, so hashing `user_id` is not anonymisation. Behaviour analysis usually only needs data aggregated by cell and time, with rotating ids and sensitive points removed. Data minimisation, purpose limitation and limited retention are required by GDPR and Vietnam's personal data protection rules."
+      }
+    },
+    {
+      "id": "maps.cost_privacy.010",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "cost_privacy",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "App dùng MapLibre với nhà cung cấp tile tính phí theo lượt tải tile. Lượng dùng tăng 5 lần sau một chiến dịch. Bạn giảm chi phí thế nào?",
+        "en": "The app uses MapLibre with a tile provider billed per tile request. Usage grew 5x after a campaign. How do you reduce the cost?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Đo theo màn hình và hành vi: màn nào tải nhiều tile, có prefetch hay reload không cần thiết không",
+          "en": "Measure by screen and behaviour: which screens load most tiles, any needless prefetch or reloads"
+        },
+        {
+          "vi": "Bật cache tile phía client đủ lớn, tôn trọng `Cache-Control`; tránh xoá cache khi cập nhật style",
+          "en": "Enable a large enough client tile cache that honours `Cache-Control`; avoid wiping it on style updates"
+        },
+        {
+          "vi": "Giới hạn maxZoom/vùng hiển thị, dùng vector tile thay raster, ảnh tĩnh cho chỗ chỉ cần xem",
+          "en": "Limit maxZoom/visible area, use vector instead of raster tiles, and static images where viewing is enough"
+        },
+        {
+          "vi": "Đặt CDN phía trước nếu giấy phép cho phép, hoặc tự host PMTiles/OpenMapTiles trên object storage",
+          "en": "Put a CDN in front if the licence allows, or self-host PMTiles/OpenMapTiles on object storage"
+        },
+        {
+          "vi": "So sánh tổng chi phí tự host (cập nhật dữ liệu, vận hành) với giá thương lượng theo khối lượng",
+          "en": "Compare the total cost of self-hosting (data updates, operations) with negotiated volume pricing"
+        }
+      ],
+      "explanation": {
+        "vi": "Chi phí tile tỷ lệ với số tile thực sự được tải, nên trước tiên cần biết chúng đến từ đâu: thường là cache bị vô hiệu, zoom quá sâu hoặc map mở ở những màn không cần. Vector tile nhẹ hơn và có thể đổi style mà không phải tải lại. Ở quy mô lớn, tự host bộ tile tĩnh (PMTiles) sau CDN có thể rẻ hơn nhiều, nhưng phải tính cả công cập nhật dữ liệu OSM và vận hành.",
+        "en": "Tile cost scales with tiles actually fetched, so first find where they come from: usually an invalidated cache, overly deep zoom or maps opened on screens that do not need them. Vector tiles are lighter and can be restyled without refetching. At scale, self-hosting a static tile set (PMTiles) behind a CDN can be much cheaper, but you must budget for OSM data updates and operations."
+      }
+    },
+    {
+      "id": "maps.cost_privacy.011",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "cost_privacy",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Lượng geocoding và reverse geocoding đạt 50 triệu request/tháng và trở thành dòng chi phí lớn nhất. Bạn đánh giá build vs buy và thiết kế giải pháp thế nào?",
+        "en": "Geocoding and reverse geocoding reach 50 million requests a month and become the biggest cost line. How do you evaluate build vs buy and design a solution?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Phân tích request: bao nhiêu là trùng lặp, reverse geocode lặp vị trí, gọi không cần thiết",
+          "en": "Analyse requests: how many are duplicates, repeated reverse geocodes of the same spot, or unnecessary calls"
+        },
+        {
+          "vi": "Cache theo điều khoản: Google chỉ cho lưu place ID lâu dài; dữ liệu OSM/nhà cung cấp khác thường thoáng hơn",
+          "en": "Cache within the terms: Google only allows long-term storage of place IDs; OSM/other providers are often looser"
+        },
+        {
+          "vi": "Tự host (Pelias/Nominatim/Photon) cho phần lớn request, provider trả phí làm fallback khi độ tin cậy thấp",
+          "en": "Self-host (Pelias/Nominatim/Photon) for most requests, with a paid provider as fallback on low confidence"
+        },
+        {
+          "vi": "Xây bộ đánh giá chất lượng bằng địa chỉ thực tế trước khi chuyển; theo dõi tỷ lệ fallback",
+          "en": "Build a quality evaluation set of real addresses before switching; track the fallback rate"
+        },
+        {
+          "vi": "Tính tổng chi phí sở hữu: hạ tầng, cập nhật dữ liệu, đội vận hành, so với giá thương lượng",
+          "en": "Compute total cost of ownership: infrastructure, data updates, an ops team, versus negotiated pricing"
+        }
+      ],
+      "explanation": {
+        "vi": "Ở quy mô này, đòn bẩy lớn nhất thường là bỏ request trùng lặp và gọi thừa, trước khi tính đến chuyện đổi nhà cung cấp. Kiến trúc lai (tự host cho phần phổ biến, provider trả phí cho phần khó) cân bằng chi phí và chất lượng, nhưng phải đo chất lượng trên dữ liệu thật của thị trường mình. Luôn kiểm tra điều khoản cache và trộn dữ liệu, vì vi phạm có thể dẫn tới bị khoá API.",
+        "en": "At this scale, the biggest lever is usually removing duplicate and wasted requests, before considering a provider switch. A hybrid architecture (self-hosted for common cases, a paid provider for hard ones) balances cost and quality, but quality must be measured on real data from your market. Always check the caching and data-mixing terms, since violations can get your API access suspended."
+      }
+    },
+    {
+      "id": "maps.cost_privacy.012",
+      "contentVersion": 1,
+      "trackId": "maps",
+      "topicId": "cost_privacy",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Product muốn giữ lịch sử vị trí chính xác của mọi người dùng vô thời hạn \"để sau này làm ML\". App sắp ra mắt ở EU. Phản hồi phù hợp của một senior là gì?",
+        "en": "Product wants to keep every user's precise location history forever \"for future ML\". The app is about to launch in the EU. What is the appropriate senior response?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Xác định mục đích cụ thể, xin consent, đặt thời hạn lưu và tự động xoá/gộp, xoá được cả ở backup",
+            "en": "Define a concrete purpose, get consent, set a retention period with auto delete/aggregate, incl. backups"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Đồng ý lưu vô thời hạn nhưng mã hoá toàn bộ dữ liệu khi lưu trữ để đáp ứng yêu cầu GDPR",
+            "en": "Agree to keep it forever but encrypt all of it at rest so that GDPR requirements are covered"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Bỏ cột `user_id` khỏi bảng lịch sử để dữ liệu thành ẩn danh, sau đó có thể giữ vô thời hạn",
+            "en": "Drop the `user_id` column from the history table so the data is anonymous and can be kept forever"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Lưu toàn bộ trong region EU là đủ tuân thủ, vì GDPR chủ yếu quy định vị trí đặt dữ liệu",
+            "en": "Store everything in an EU region, which is enough, since GDPR mainly regulates where data is kept"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "GDPR yêu cầu giới hạn mục đích, tối thiểu hoá dữ liệu và thời hạn lưu; \"có thể hữu ích sau này\" không phải mục đích hợp lệ. Lịch sử vị trí vẫn nhận diện được người dùng dù đã bỏ `user_id`, và mã hoá hay chọn region không thay thế được các nguyên tắc đó. Senior nên đề xuất giữ dữ liệu chi tiết trong thời gian ngắn cho mục đích rõ ràng, phần còn lại gộp/ẩn danh thật sự, và có quy trình xoá theo yêu cầu người dùng.",
+        "en": "GDPR requires purpose limitation, data minimisation and storage limits; \"it might be useful later\" is not a valid purpose. Location history still identifies people even without `user_id`, and encryption or region choice does not replace those principles. A senior should propose keeping detailed data briefly for a clear purpose, truly aggregating/anonymising the rest, and having a deletion process for user requests."
+      }
     }
   ]
 }

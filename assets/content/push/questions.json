@@ -1327,6 +1327,885 @@
         "vi": "Opt-in thấp thường do hỏi quá sớm, còn opt-out cao thường do gửi quá nhiều hoặc không liên quan. Giải pháp có hai nửa: hỏi khéo (pre-permission, đúng ngữ cảnh, provisional) và giữ chân bằng thông báo có giá trị (cho chọn loại, giới hạn tần suất, tôn trọng giờ địa phương). Interruption level của iOS (`passive`, `active`, `time-sensitive`) giúp tin ít quan trọng không làm phiền, và mọi thay đổi nên được đo bằng thử nghiệm A/B.",
         "en": "Low opt-in usually comes from asking too early, and high opt-out from sending too much or irrelevant content. The fix has two halves: ask well (pre-permission, in context, provisional) and retain with valuable notifications (type choices, frequency caps, respecting local time). iOS interruption levels (`passive`, `active`, `time-sensitive`) keep minor messages from interrupting, and every change should be measured with A/B tests."
       }
+    },
+    {
+      "id": "push.fcm_apns.009",
+      "contentVersion": 1,
+      "trackId": "push",
+      "topicId": "fcm_apns",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Worker gọi `sendPush` cho từng tin trong 200k tin. Throughput rất thấp và log có nhiều lỗi từ endpoint cấp OAuth token của Google. Lỗi nằm ở đâu?",
+        "en": "A worker calls `sendPush` for each of 200k messages. Throughput is very low and the logs show many errors from Google's OAuth token endpoint. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "const { GoogleAuth } = require('google-auth-library');\n\nasync function sendPush(token, title, body) {\n  const auth = new GoogleAuth({\n    keyFile: 'service-account.json',\n    scopes: ['https://www.googleapis.com/auth/firebase.messaging'],\n  });\n  const client = await auth.getClient();\n  const { token: accessToken } = await client.getAccessToken();\n\n  return fetch(`https://fcm.googleapis.com/v1/projects/${PROJECT_ID}/messages:send`, {\n    method: 'POST',\n    headers: { Authorization: `Bearer ${accessToken}` },\n    body: JSON.stringify({ message: { token, notification: { title, body } } }),\n  });\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Scope sai: backend phải dùng `cloud-platform`, scope `firebase.messaging` chỉ dành cho app client",
+            "en": "Wrong scope: the backend must use `cloud-platform`; the `firebase.messaging` scope is for client apps"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Mỗi tin tạo `GoogleAuth` mới nên đọc lại key, xin token mới; hãy dùng chung một client",
+            "en": "Each message builds a new `GoogleAuth` and fetches a fresh token; reuse one client instead"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "HTTP v1 yêu cầu header `Authorization: key=<token>`, còn `Bearer` chỉ dùng được cho API legacy",
+            "en": "HTTP v1 requires an `Authorization: key=<token>` header; `Bearer` only works with the legacy API"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "HTTP v1 bắt buộc gửi theo lô 500 token qua `registration_ids` thay vì từng token một",
+            "en": "HTTP v1 requires sending batches of 500 tokens via `registration_ids` instead of one token at a time"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Access token OAuth có hạn khoảng 1 giờ và client của `google-auth-library` tự cache rồi làm mới trước khi hết hạn, nhưng chỉ trong cùng một instance. Tạo `GoogleAuth` mới cho mỗi tin nghĩa là mỗi tin thêm một vòng đọc file và gọi token endpoint, vừa chậm vừa dễ bị giới hạn. Khởi tạo client một lần (hoặc dùng Firebase Admin SDK) và tái sử dụng; scope `firebase.messaging` và header `Bearer` là đúng với HTTP v1, còn `registration_ids` là của API legacy đã bị tắt.",
+        "en": "OAuth access tokens last about an hour and the `google-auth-library` client caches and refreshes them before expiry, but only within the same instance. Creating a new `GoogleAuth` per message adds a file read and a token-endpoint call to every message, which is slow and easily rate-limited. Create the client once (or use the Firebase Admin SDK) and reuse it; the `firebase.messaging` scope and `Bearer` header are correct for HTTP v1, and `registration_ids` belongs to the shut-down legacy API."
+      }
+    },
+    {
+      "id": "push.fcm_apns.010",
+      "contentVersion": 1,
+      "trackId": "push",
+      "topicId": "fcm_apns",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Trên máy dùng chung, sau khi người dùng A đăng xuất và B đăng nhập, máy vẫn nhận push của A. Bạn thiết kế vòng đời token gắn với tài khoản thế nào?",
+        "en": "On a shared device, after user A logs out and B logs in, the device still receives A's pushes. How do you design the token lifecycle tied to accounts?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Token là khoá duy nhất trong DB; upsert khi đăng nhập để chuyển quyền sở hữu sang user hiện tại",
+          "en": "Make the token a unique key in the DB; upsert on login so ownership moves to the current user"
+        },
+        {
+          "vi": "Khi đăng xuất, gọi API gỡ liên kết token khỏi user (và có thể `deleteToken()`) trước khi xoá session",
+          "en": "On logout, call an API to unlink the token from the user (and optionally `deleteToken()`) before clearing the session"
+        },
+        {
+          "vi": "Một user có nhiều token (nhiều thiết bị); lưu thêm platform, app version, lần cuối hoạt động",
+          "en": "One user has many tokens (devices); also store platform, app version and last-active time"
+        },
+        {
+          "vi": "Cập nhật khi `onTokenRefresh` và mỗi lần mở app; dọn token không hoạt động lâu (vd. ~2 tháng)",
+          "en": "Update on `onTokenRefresh` and on every app start; prune tokens inactive for long (e.g. ~2 months)"
+        },
+        {
+          "vi": "Server kiểm tra người nhận trước khi gửi nội dung nhạy cảm; push chỉ chứa id, nội dung lấy qua API có auth",
+          "en": "The server checks the recipient before sending sensitive content; pushes carry ids and content comes via an authenticated API"
+        }
+      ],
+      "explanation": {
+        "vi": "Token FCM định danh bản cài app trên thiết bị, không định danh người dùng, nên ánh xạ token → user phải do backend quản lý và cập nhật ở mỗi lần đăng nhập/đăng xuất. Nếu đăng xuất thất bại vì mất mạng, upsert khi đăng nhập vẫn sửa được quyền sở hữu. Đây cũng là lớp bảo vệ quyền riêng tư: nội dung nhạy cảm không nên nằm trong payload mà lấy sau qua API kiểm tra session hiện tại.",
+        "en": "An FCM token identifies an app install on a device, not a user, so the token → user mapping must be owned by the backend and updated on every login/logout. If logout fails offline, the upsert on the next login still fixes ownership. This is also a privacy safeguard: sensitive content should not sit in the payload but be fetched later through an API that checks the current session."
+      }
+    },
+    {
+      "id": "push.fcm_apns.011",
+      "contentVersion": 1,
+      "trackId": "push",
+      "topicId": "fcm_apns",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Team đang dùng chứng chỉ APNs `.p12` và cân nhắc chuyển sang key xác thực `.p8` trong Firebase. Nhận định nào đúng?",
+        "en": "The team uses an APNs `.p12` certificate and is considering switching to a `.p8` auth key in Firebase. Which statement is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Key `.p8` không hết hạn hằng năm, một key dùng được cho mọi app trong team và cả sandbox lẫn production",
+            "en": "A `.p8` key does not expire yearly; one key covers every team app, sandbox and production"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Key `.p8` chỉ dùng được với APNs sandbox, bản production phát hành lên store vẫn cần chứng chỉ `.p12`",
+            "en": "A `.p8` key only works with the APNs sandbox; production builds on the store still need a `.p12` certificate"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Firebase chỉ chấp nhận chứng chỉ `.p12`, nên key `.p8` phải được chuyển đổi sang `.p12` trước khi tải lên",
+            "en": "Firebase only accepts `.p12` certificates, so a `.p8` key must be converted to `.p12` before uploading"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Key `.p8` cũng hết hạn sau một năm như chứng chỉ, nên vẫn phải thay trong Firebase mỗi năm",
+            "en": "A `.p8` key also expires after a year like a certificate, so it still has to be replaced in Firebase yearly"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Token-based authentication với key `.p8` dùng JWT ký bằng key, không có hạn dùng như chứng chỉ, và áp dụng cho mọi app ID của team cũng như cả hai môi trường APNs. Chứng chỉ `.p12` gắn với một app, tách sandbox/production và hết hạn hằng năm, nên là nguồn sự cố quen thuộc khi quên gia hạn. Chỉ cần tải key cùng Key ID và Team ID lên Firebase; vẫn nên giới hạn ai được tải key và thu hồi nếu bị lộ.",
+        "en": "Token-based authentication with a `.p8` key uses JWTs signed by the key, which does not expire like a certificate, and covers every app ID in the team and both APNs environments. A `.p12` certificate is tied to one app, split between sandbox/production and expires yearly, a familiar source of incidents when renewal is forgotten. Upload the key with its Key ID and Team ID to Firebase; still restrict who can download keys and revoke one if it leaks."
+      }
+    },
+    {
+      "id": "push.fcm_apns.012",
+      "contentVersion": 1,
+      "trackId": "push",
+      "topicId": "fcm_apns",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "App 10 triệu người dùng muốn chuyển từ một dịch vụ push bên thứ ba sang hệ thống tự xây trên FCM/APNs mà không mất khả năng tiếp cận người dùng. Bạn lên kế hoạch migration thế nào?",
+        "en": "A 10M-user app wants to move from a third-party push service to an in-house system on FCM/APNs without losing reach. How do you plan the migration?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Bản app mới đăng ký token với cả hai hệ thống (dual-write) trong giai đoạn chuyển tiếp",
+          "en": "New app versions register tokens with both systems (dual-write) during the transition"
+        },
+        {
+          "vi": "Người dùng không cập nhật app chỉ có token ở hệ cũ: giữ provider cũ cho nhóm đuôi dài tới khi đủ nhỏ",
+          "en": "Users who never update only have tokens in the old system: keep the old provider for the long tail until it is small"
+        },
+        {
+          "vi": "Di chuyển cả segment, tag, tuỳ chọn nhận tin và lịch sử opt-out, không chỉ token",
+          "en": "Migrate segments, tags, notification preferences and opt-out history, not just tokens"
+        },
+        {
+          "vi": "Mỗi người dùng chỉ được gửi qua đúng một hệ thống; dùng khoá idempotency để tránh gửi trùng khi chạy song song",
+          "en": "Each user is sent through exactly one system; use idempotency keys to avoid duplicates while both run"
+        },
+        {
+          "vi": "Chuyển traffic theo % hoặc loại thông báo, so sánh tỷ lệ delivered/open, có kill switch quay về",
+          "en": "Shift traffic by % or notification type, compare delivered/open rates, keep a kill switch to roll back"
+        }
+      ],
+      "explanation": {
+        "vi": "Rủi ro chính là không có token cho những người dùng không cập nhật app và gửi trùng khi hai hệ thống cùng chạy. Dual-write token cộng với một lớp định tuyến phía backend quyết định gửi qua đâu cho từng người dùng giúp chuyển dần mà không mất ai. Quyền chọn không nhận thông báo là dữ liệu pháp lý quan trọng, mất nó trong lúc chuyển có thể gây khiếu nại và vi phạm quy định.",
+        "en": "The main risks are having no tokens for users who never update and double-sending while both systems run. Dual-writing tokens plus a backend routing layer that decides which system serves each user allows a gradual move without losing anyone. Opt-out choices are legally important data; losing them during the move can cause complaints and regulatory breaches."
+      }
+    },
+    {
+      "id": "push.fcm_apns.013",
+      "contentVersion": 1,
+      "trackId": "push",
+      "topicId": "fcm_apns",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Backend gửi FCM bằng file JSON key của service account được commit trong repo cấu hình. Đợt review bảo mật đánh dấu đây là rủi ro cao. Hướng xử lý tốt nhất là gì?",
+        "en": "The backend sends FCM using a service-account JSON key committed in the config repo. A security review flags it as high risk. What is the best direction?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Giữ JSON key nhưng chuyển vào biến môi trường đã mã hoá và thay key định kỳ vài năm một lần",
+            "en": "Keep the JSON key but move it into an encrypted environment variable and rotate it every few years"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chuyển việc gửi push sang app client, nhúng key vào app để backend không còn phải giữ bí mật",
+            "en": "Move sending into the client apps with the key embedded, so the backend no longer holds the secret"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Dùng workload identity/ADC, bỏ key dài hạn, role tối thiểu cho FCM, project riêng từng môi trường",
+            "en": "Use workload identity/ADC instead of long-lived keys, a least-privilege FCM role, per-env projects"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Giới hạn key theo địa chỉ IP của server trong Firebase console để key lộ ra cũng không dùng được",
+            "en": "Restrict the key to the server's IP addresses in the Firebase console so a leaked key is useless"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Ai có key này đều có thể gửi push tới toàn bộ người dùng, và tuỳ role còn truy cập được tài nguyên khác của project. Cách bền vững là loại bỏ key dài hạn: chạy trên GCP thì dùng service account gắn với workload, ngoài GCP thì dùng workload identity federation, cấp đúng role cho FCM và bật audit log. Key bị commit cần được thu hồi ngay và kiểm tra lịch sử sử dụng; service account key không hỗ trợ giới hạn theo IP như API key.",
+        "en": "Anyone holding this key can push to every user and, depending on its roles, reach other project resources. The durable fix is removing long-lived keys: on GCP use a service account attached to the workload, elsewhere use workload identity federation, grant only the FCM role and enable audit logs. A committed key must be revoked immediately and its usage history reviewed; service-account keys do not support IP restrictions the way API keys do."
+      }
+    },
+    {
+      "id": "push.payload.009",
+      "contentVersion": 1,
+      "trackId": "push",
+      "topicId": "payload",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Server gửi notification message với `android.notification.channel_id: \"orders\"`. Người dùng chưa từng mở tab Đơn hàng nhận thông báo trong kênh mặc định, không có heads-up và không tắt riêng được. Lỗi nằm ở đâu?",
+        "en": "The server sends notification messages with `android.notification.channel_id: \"orders\"`. Users who never opened the Orders tab get them in the default channel, with no heads-up and no way to mute them separately. Where is the bug?"
+      },
+      "code": {
+        "language": "kotlin",
+        "source": "class OrdersFragment : Fragment(R.layout.fragment_orders) {\n    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {\n        super.onViewCreated(view, savedInstanceState)\n        val channel = NotificationChannel(\n            \"orders\",\n            getString(R.string.channel_orders),\n            NotificationManager.IMPORTANCE_HIGH,\n        )\n        requireContext()\n            .getSystemService(NotificationManager::class.java)\n            .createNotificationChannel(channel)\n    }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`IMPORTANCE_HIGH` cần thêm quyền `USE_FULL_SCREEN_INTENT`, thiếu quyền nên hệ thống hạ kênh xuống mặc định",
+            "en": "`IMPORTANCE_HIGH` also needs `USE_FULL_SCREEN_INTENT`; without it the system demotes the channel to default"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tên kênh lấy từ `getString` nên đổi ngôn ngữ sẽ tạo ra một kênh mới và kênh cũ bị bỏ qua",
+            "en": "The channel name comes from `getString`, so a language change creates a new channel and ignores the old one"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`createNotificationChannel` phải được gọi trên background thread, gọi trên main thread sẽ bị bỏ qua",
+            "en": "`createNotificationChannel` must run on a background thread; calling it on the main thread is ignored"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Kênh chỉ được tạo khi mở màn Đơn hàng nên trước đó FCM dùng kênh dự phòng; cần tạo kênh khi app khởi động",
+            "en": "The channel only exists after Orders opens, so FCM falls back before that; create it at startup"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Khi `channel_id` trong payload chưa tồn tại trên máy, FCM hiển thị thông báo ở kênh mặc định (khai báo qua `default_notification_channel_id` trong manifest, hoặc kênh \"Miscellaneous\"). Kênh nên được tạo trong `Application.onCreate` (gọi lại nhiều lần là an toàn), để mọi thông báo luôn rơi đúng kênh với importance và tuỳ chọn người dùng mong đợi. Tên kênh có thể đổi theo ngôn ngữ, chỉ id mới cần cố định.",
+        "en": "When the payload's `channel_id` does not exist on the device yet, FCM shows the notification in the default channel (declared via `default_notification_channel_id` in the manifest, or the \"Miscellaneous\" channel). Create channels in `Application.onCreate` (calling it again is safe) so every notification lands in the right channel with the importance and user settings expected. The channel name may change with language; only the id must stay fixed."
+      }
+    },
+    {
+      "id": "push.payload.010",
+      "contentVersion": 1,
+      "trackId": "push",
+      "topicId": "payload",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Push đồng bộ nền dưới đây (không có alert) hiếm khi đánh thức app iOS, kể cả trên máy đang cắm sạc và có mạng tốt. Lỗi nằm ở đâu?",
+        "en": "The background-sync push below (no alert) rarely wakes the iOS app, even on devices that are charging with a good network. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "await getMessaging().send({\n  token,\n  data: { type: 'sync', since: '1717000000' },\n  apns: {\n    headers: { 'apns-priority': '10' },\n    payload: { aps: { contentAvailable: true } },\n  },\n});"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`contentAvailable` phải là số `1`, giá trị boolean bị gửi đi dưới dạng chuỗi `\"true\"`",
+            "en": "`contentAvailable` must be the number `1`; a boolean is sent out as the string `\"true\"`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Giá trị trong `data` phải là số trên iOS, nên `since` cần chuyển thành kiểu number",
+            "en": "Values in `data` must be numbers on iOS, so `since` needs to be converted to a number"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Push nền phải dùng `apns-priority: 5` (kèm `apns-push-type: background`), priority 10 dành cho alert",
+            "en": "A background push must use `apns-priority: 5` (with `apns-push-type: background`); priority 10 is for alerts"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Phải thêm `alert` vào `aps`, vì từ iOS 13 Apple đã bỏ hẳn cơ chế silent push",
+            "en": "An `alert` must be added to `aps`, because Apple removed silent pushes entirely in iOS 13"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Apple yêu cầu background notification (chỉ có `content-available`) gửi với `apns-push-type: background` và `apns-priority: 5`; priority 10 chỉ dành cho thông báo hiển thị cho người dùng, dùng sai có thể khiến push bị từ chối hoặc không được giao. Admin SDK tự chuyển `contentAvailable: true` thành `content-available: 1`, và `data` của FCM luôn là chuỗi. Ngay cả khi cấu hình đúng, iOS vẫn giới hạn số lần đánh thức và không giao cho app đã bị người dùng vuốt tắt, nên đừng dùng nó cho việc bắt buộc phải xảy ra.",
+        "en": "Apple requires background notifications (only `content-available`) to use `apns-push-type: background` and `apns-priority: 5`; priority 10 is only for user-visible notifications, and misusing it can get the push rejected or not delivered. The Admin SDK turns `contentAvailable: true` into `content-available: 1`, and FCM `data` is always strings. Even when configured correctly, iOS throttles wake-ups and skips apps the user swiped away, so never rely on it for must-happen work."
+      }
+    },
+    {
+      "id": "push.payload.011",
+      "contentVersion": 1,
+      "trackId": "push",
+      "topicId": "payload",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "App hỗ trợ tiếng Việt và tiếng Anh. Làm sao để nội dung push hiển thị đúng ngôn ngữ của từng người dùng, kể cả thông báo marketing?",
+        "en": "The app supports Vietnamese and English. How do you make push content appear in each user's language, including marketing notifications?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Lưu ngôn ngữ chọn trong app ở backend (đồng bộ khi đổi), không chỉ dựa vào locale của thiết bị",
+          "en": "Store the in-app language choice on the backend (synced on change), not just the device locale"
+        },
+        {
+          "vi": "Cách 1: server render template theo ngôn ngữ của từng người dùng trước khi gửi",
+          "en": "Option 1: the server renders a template in each user's language before sending"
+        },
+        {
+          "vi": "Cách 2: gửi `title_loc_key`/`loc-key` kèm tham số để thiết bị tra chuỗi trong resource của app",
+          "en": "Option 2: send `title_loc_key`/`loc-key` with arguments so the device looks up strings in app resources"
+        },
+        {
+          "vi": "Loc-key mới không có trong bản app cũ: chỉ dùng cho chuỗi ổn định, có fallback hoặc target theo version",
+          "en": "New loc-keys are missing from old app versions: use them only for stable strings, with fallback or version targeting"
+        },
+        {
+          "vi": "Kiểm tra độ dài sau khi dịch (bị cắt trên màn khoá), dấu tiếng Việt và emoji; A/B test theo từng ngôn ngữ",
+          "en": "Check length after translation (lock-screen truncation), Vietnamese diacritics and emoji; A/B test per language"
+        }
+      ],
+      "explanation": {
+        "vi": "Locale thiết bị và ngôn ngữ người dùng chọn trong app thường khác nhau, nên backend cần biết lựa chọn thực tế. Render phía server linh hoạt cho marketing (nội dung đổi liên tục), còn loc-key phù hợp với thông báo giao dịch cố định và tự đổi theo ngôn ngữ thiết bị. Hai cách có thể kết hợp, miễn là luôn có fallback khi bản app cũ không có chuỗi mới.",
+        "en": "The device locale and the language chosen in the app often differ, so the backend needs the actual choice. Server-side rendering is flexible for marketing (content changes constantly), while loc-keys suit fixed transactional notifications and follow the device language automatically. The two can be combined, as long as there is always a fallback when an old app version lacks a new string."
+      }
+    },
+    {
+      "id": "push.payload.012",
+      "contentVersion": 1,
+      "trackId": "push",
+      "topicId": "payload",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Nhiều phiên bản app cùng tồn tại (bản cũ nhất đã 2 năm). Mỗi quý backend thêm loại thông báo mới và bản cũ crash hoặc mở sai màn khi nhận. Bạn thiết kế hợp đồng payload thế nào?",
+        "en": "Many app versions coexist (the oldest is 2 years old). Every quarter the backend adds notification types and old versions crash or open the wrong screen. How do you design the payload contract?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Payload có `type` và `schemaVersion`; client bỏ qua an toàn hoặc mở inbox khi gặp loại không biết",
+          "en": "Payloads carry `type` and `schemaVersion`; clients safely ignore unknown types or fall back to the inbox"
+        },
+        {
+          "vi": "Server biết khả năng từng thiết bị (app version, capability) và chỉ gửi loại mà bản đó hỗ trợ",
+          "en": "The server knows each device's capabilities (app version, features) and only sends types that version supports"
+        },
+        {
+          "vi": "Chỉ thêm trường tuỳ chọn, không đổi nghĩa trường cũ; thay đổi phá vỡ thì tạo `type` mới",
+          "en": "Only add optional fields and never change existing meanings; breaking changes get a new `type`"
+        },
+        {
+          "vi": "Payload nhỏ gọn: id và loại, nội dung đầy đủ lấy qua API có version",
+          "en": "Keep payloads small: an id and a type, with full content fetched via a versioned API"
+        },
+        {
+          "vi": "Schema chung và contract test giữa backend với client; có cửa sổ hỗ trợ và force update khi cần",
+          "en": "A shared schema and contract tests between backend and clients; a support window and forced updates when needed"
+        }
+      ],
+      "explanation": {
+        "vi": "Push là API công khai gửi tới những client bạn không còn kiểm soát được phiên bản, nên phải tuân thủ tương thích ngược như mọi API khác. Client cần phòng thủ: parse lỗi hoặc loại lạ không được crash mà chuyển sang hành vi chung. Backend nắm capability của từng thiết bị sẽ chủ động tránh gửi thứ bản cũ không hiểu, thay vì chờ người dùng báo lỗi.",
+        "en": "Push is a public API sent to clients whose versions you no longer control, so it must follow backward compatibility like any other API. Clients must be defensive: parse errors or unknown types must never crash but fall back to generic behaviour. A backend that knows each device's capabilities can avoid sending what old versions cannot understand, instead of waiting for bug reports."
+      }
+    },
+    {
+      "id": "push.payload.013",
+      "contentVersion": 1,
+      "trackId": "push",
+      "topicId": "payload",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bảng giá thay đổi mỗi giờ. Team định gửi data push tới toàn bộ 2 triệu thiết bị để app tải bảng giá mới ngay lập tức. Thiết kế nào hợp lý nhất?",
+        "en": "The price list changes hourly. The team plans a data push to all 2 million devices so apps fetch the new list immediately. Which design is most sensible?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đưa toàn bộ bảng giá vào payload để thiết bị không phải gọi API nào sau khi nhận được push",
+            "en": "Put the whole price list in the payload so devices never have to call an API after receiving it"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Push chỉ mang số version; client so sánh, tải từ endpoint có CDN cache với jitter ngẫu nhiên",
+            "en": "Push only a version; clients compare and fetch from a CDN-cached endpoint after random jitter"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Gửi tất cả với priority cao để mọi máy đồng bộ trong cùng một phút, rồi tạm scale API cho phút đó",
+            "en": "Send everything at high priority so all devices sync in the same minute, then scale the API for that minute"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Cho client thử lại ngay liên tục khi tải lỗi để đảm bảo mọi thiết bị đều có bảng giá mới nhất",
+            "en": "Have clients retry immediately in a loop on failure so every device is sure to end up with the latest list"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Gửi đồng loạt khiến hàng triệu thiết bị gọi API trong cùng vài giây, tạo thundering herd, còn retry tức thì làm sự cố tồi tệ hơn. Push nên là tín hiệu nhỏ (version), client tự bỏ qua nếu đã mới, tải với jitter ngẫu nhiên và exponential backoff, từ tài nguyên cache được trên CDN. Payload FCM giới hạn khoảng 4 KB, và high priority cho tin không hiển thị dễ bị hệ thống hạ ưu tiên; nhiều trường hợp chỉ cần tải lại khi người dùng mở app.",
+        "en": "Sending to everyone at once makes millions of devices call the API within seconds, a thundering herd, and immediate retries make the outage worse. The push should be a tiny signal (a version); clients skip it if already current, then fetch with random jitter and exponential backoff from a CDN-cacheable resource. FCM payloads are capped at about 4 KB, and high priority for non-visible messages tends to get deprioritised; often refreshing on app open is enough."
+      }
+    },
+    {
+      "id": "push.delivery.008",
+      "contentVersion": 1,
+      "trackId": "push",
+      "topicId": "delivery",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Backend gán mỗi đơn hàng một `collapse_key` riêng (`order_1` … `order_20`) trên Android. Một máy mất mạng trong lúc 20 cập nhật được gửi. Khi máy kết nối lại, điều gì xảy ra?",
+        "en": "The backend gives each order its own `collapse_key` (`order_1` … `order_20`) on Android. A device is offline while 20 updates are sent. What happens when it reconnects?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "FCM chỉ giữ tối đa 4 collapse key khác nhau mỗi thiết bị, không đảm bảo giữ lại key nào",
+            "en": "FCM keeps at most 4 distinct collapse keys per device, with no guarantee about which ones are kept"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "FCM giữ cả 20 tin vì mỗi collapse key là duy nhất, nên mọi cập nhật đều được giao theo đúng thứ tự",
+            "en": "FCM keeps all 20 because each collapse key is unique, so every update is delivered in the right order"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "FCM từ chối các lần gửi sau key thứ tư và trả về lỗi cho backend với những tin còn lại",
+            "en": "FCM rejects sends after the fourth key and returns an error to the backend for the remaining ones"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chỉ tin mới nhất được giao, vì các tin collapsible luôn thay thế lẫn nhau bất kể collapse key",
+            "en": "Only the newest message is delivered, because collapsible messages always replace each other regardless of key"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Collapse key dùng để thay tin cũ bằng tin mới cùng loại, như điểm số mới nhất. FCM chỉ lưu tối đa 4 collapse key khác nhau cho một thiết bị; vượt quá thì chỉ giữ 4 key mà không đảm bảo là key nào, và việc gửi không báo lỗi. Với cập nhật theo từng đơn, hãy dùng collapse key theo loại (vd. `order_status`) và để app tải trạng thái mới nhất, hoặc dùng tin non-collapsible kèm xử lý `onDeletedMessages`.",
+        "en": "A collapse key replaces an old message with a newer one of the same kind, like the latest score. FCM stores at most 4 distinct collapse keys per device; beyond that it keeps only 4 with no guarantee which, and sends do not report an error. For per-order updates, use a collapse key per kind (e.g. `order_status`) and let the app fetch the latest state, or use non-collapsible messages and handle `onDeletedMessages`."
+      }
+    },
+    {
+      "id": "push.delivery.009",
+      "contentVersion": 1,
+      "trackId": "push",
+      "topicId": "delivery",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "`notifySegment` chạy tốt với segment nhỏ nhưng luôn ném lỗi với segment `vip`. Lỗi nằm ở đâu?",
+        "en": "`notifySegment` works for small segments but always throws for the `vip` segment. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "const { getMessaging } = require('firebase-admin/messaging');\n\nasync function notifySegment(segment, title, body) {\n  const tokens = await db.getTokensForSegment(segment); // vip: ~1,200 tokens\n  const res = await getMessaging().sendEachForMulticast({\n    tokens,\n    notification: { title, body },\n  });\n  console.log(`sent ${res.successCount}/${tokens.length}`);\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`sendEachForMulticast` đã bị deprecate, cần đổi sang `sendMulticast` để gửi cho nhiều token",
+            "en": "`sendEachForMulticast` is deprecated; switch to `sendMulticast` to send to multiple tokens"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Với multicast, `notification` phải nằm trong khối `android` và `apns` thay vì ở cấp ngoài cùng",
+            "en": "For multicast, `notification` must sit inside the `android` and `apns` blocks, not at the top level"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`successCount` chỉ có khi bật `dryRun`, nên đọc nó ở chế độ gửi thật sẽ ném ra lỗi",
+            "en": "`successCount` only exists when `dryRun` is on, so reading it during a real send throws"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Mỗi lời gọi multicast nhận tối đa 500 token; segment ~1.200 token phải chia thành từng lô 500",
+            "en": "A multicast call takes at most 500 tokens; split the ~1,200-token segment into batches of 500"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Admin SDK kiểm tra và ném lỗi khi `tokens` có hơn 500 phần tử, nên segment lớn luôn thất bại trước khi gửi. Hãy chia lô 500, gửi tuần tự hoặc giới hạn song song, và xử lý `responses` từng lô. `sendMulticast` mới là API đã bị bỏ; với segment hàng trăm nghìn người dùng, nên dùng topic hoặc hàng đợi worker thay vì nạp mọi token vào một tiến trình.",
+        "en": "The Admin SDK validates and throws when `tokens` has more than 500 entries, so large segments always fail before sending. Split into batches of 500, send sequentially or with limited concurrency, and handle each batch's `responses`. `sendMulticast` is the API that was removed; for segments of hundreds of thousands, use topics or a worker queue rather than loading every token into one process."
+      }
+    },
+    {
+      "id": "push.delivery.010",
+      "contentVersion": 1,
+      "trackId": "push",
+      "topicId": "delivery",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Tỷ lệ gỡ app tăng và người dùng phàn nàn nhận quá nhiều thông báo từ nhiều team khác nhau. Bạn thiết kế chính sách tần suất và ưu tiên thông báo thế nào?",
+        "en": "Uninstalls are rising and users complain about too many notifications from many different teams. How do you design a notification frequency and priority policy?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Phân loại: giao dịch (OTP, đơn hàng) luôn gửi; marketing/gợi ý chịu giới hạn tần suất",
+          "en": "Classify: transactional (OTP, orders) always goes out; marketing/recommendations are frequency-capped"
+        },
+        {
+          "vi": "Giới hạn theo người dùng/loại/ngày tại một dịch vụ trung tâm, không để từng team tự gửi",
+          "en": "Enforce per-user/per-type/per-day caps in a central service instead of letting each team send directly"
+        },
+        {
+          "vi": "Giờ yên tĩnh theo múi giờ người dùng; dời tin không gấp sang khung giờ phù hợp",
+          "en": "Quiet hours in the user's time zone; defer non-urgent messages to a suitable window"
+        },
+        {
+          "vi": "Gộp và khử trùng lặp (digest), ưu tiên theo điểm liên quan khi vượt quota",
+          "en": "Aggregate and dedupe (digests), and rank by relevance score when over quota"
+        },
+        {
+          "vi": "Trung tâm tuỳ chọn theo loại (khớp kênh Android); đo opt-out, gỡ app và holdout",
+          "en": "A preference centre per type (matching Android channels); measure opt-outs, uninstalls and holdouts"
+        }
+      ],
+      "explanation": {
+        "vi": "Khi mỗi team tự gửi, người dùng nhận tổng lượng thông báo không ai kiểm soát. Một dịch vụ trung tâm áp quota, giờ yên tĩnh và ưu tiên giúp tin quan trọng không bị chìm và tin kém giá trị bị loại. Đo cả tác động tiêu cực (tắt thông báo, gỡ app) so với nhóm holdout để biết thông báo có thực sự tạo giá trị hay không.",
+        "en": "When every team sends on its own, users receive a total volume nobody controls. A central service applying quotas, quiet hours and prioritisation keeps important messages visible and drops low-value ones. Measure the negative effects (disabling notifications, uninstalls) against a holdout group to know whether notifications truly add value."
+      }
+    },
+    {
+      "id": "push.delivery.011",
+      "contentVersion": 1,
+      "trackId": "push",
+      "topicId": "delivery",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Thiết kế pipeline gửi thông báo tin cậy cho nhiều loại sự kiện (đơn hàng, chat, marketing) qua FCM và APNs, không mất và không gửi trùng.",
+        "en": "Design a reliable notification pipeline for many event types (orders, chat, marketing) via FCM and APNs, without losing or duplicating messages."
+      },
+      "keyPoints": [
+        {
+          "vi": "Sự kiện ghi vào outbox cùng transaction nghiệp vụ, rồi đẩy vào hàng đợi bền (Kafka, Pub/Sub, SQS)",
+          "en": "Write events to an outbox in the business transaction, then publish to a durable queue (Kafka, Pub/Sub, SQS)"
+        },
+        {
+          "vi": "Worker gửi với khoá idempotency theo (sự kiện, thiết bị); retry có backoff, lỗi vĩnh viễn vào DLQ",
+          "en": "Workers send with an idempotency key per (event, device); retry with backoff, permanent failures go to a DLQ"
+        },
+        {
+          "vi": "Hàng đợi tách theo độ ưu tiên để marketing không làm trễ OTP/giao dịch; rate limit theo quota provider",
+          "en": "Separate queues by priority so marketing never delays OTP/transactions; rate-limit to provider quotas"
+        },
+        {
+          "vi": "Dọn token chết theo mã lỗi của provider; lưu trạng thái từng lần gửi để tra cứu và hỗ trợ",
+          "en": "Prune dead tokens based on provider error codes; store each send's status for lookup and support"
+        },
+        {
+          "vi": "Quan sát end-to-end: độ trễ sự kiện→gửi, tỷ lệ lỗi theo provider, delivered/open; cảnh báo khi lệch",
+          "en": "End-to-end observability: event→send latency, error rate per provider, delivered/open; alert on anomalies"
+        }
+      ],
+      "explanation": {
+        "vi": "Mất tin thường xảy ra giữa lúc commit nghiệp vụ và lúc gửi, nên outbox pattern đảm bảo mọi sự kiện đã commit đều được xử lý. Hàng đợi có retry đem lại at-least-once, còn idempotency key biến nó thành gần exactly-once ở góc nhìn người dùng. Tách ưu tiên và rate limit giúp một chiến dịch marketing lớn không làm OTP đến trễ vài phút.",
+        "en": "Messages are usually lost between the business commit and the send, so the outbox pattern guarantees every committed event gets processed. A queue with retries gives at-least-once delivery, and idempotency keys make it effectively exactly-once from the user's view. Priority separation and rate limits keep a big marketing campaign from delaying OTPs by minutes."
+      }
+    },
+    {
+      "id": "push.delivery.012",
+      "contentVersion": 1,
+      "trackId": "push",
+      "topicId": "delivery",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "App ngân hàng gửi cảnh báo giao dịch đáng ngờ qua push và cần người dùng nhận được trong vòng 1 phút. Push không đảm bảo giao tin. Bạn thiết kế thế nào?",
+        "en": "A banking app sends suspicious-transaction alerts via push and users must get them within 1 minute. Push delivery is not guaranteed. How do you design it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Push priority cao với TTL ngắn; iOS dùng `interruption-level: time-sensitive`",
+          "en": "High-priority push with a short TTL; on iOS use `interruption-level: time-sensitive`"
+        },
+        {
+          "vi": "App gửi ack khi nhận/hiển thị; server đo thời gian từ lúc gửi tới lúc ack",
+          "en": "The app acks on receipt/display; the server measures time from send to ack"
+        },
+        {
+          "vi": "Không có ack trong N giây thì fallback sang SMS/gọi tự động, tránh gửi trùng khi ack đến muộn",
+          "en": "No ack within N seconds triggers an SMS/automated call fallback, avoiding duplicates if the ack arrives late"
+        },
+        {
+          "vi": "Thiết bị không còn token hợp lệ hoặc tắt thông báo thì đi thẳng kênh dự phòng",
+          "en": "Devices without a valid token or with notifications off go straight to the fallback channel"
+        },
+        {
+          "vi": "Theo dõi độ trễ/tỷ lệ ack theo OS, OEM, nhà mạng; kênh cảnh báo tách khỏi marketing",
+          "en": "Track latency/ack rates by OS, OEM and carrier; keep the alert channel separate from marketing"
+        }
+      ],
+      "explanation": {
+        "vi": "FCM/APNs chỉ hứa best-effort: máy có thể offline, OEM có thể chặn app, người dùng có thể tắt thông báo. Với tin quan trọng, cần vòng phản hồi (ack) để biết tin đã tới và một kênh dự phòng được kích hoạt tự động. Chi phí SMS chỉ phát sinh khi push thất bại, nên thiết kế này vừa tin cậy vừa kiểm soát được chi phí.",
+        "en": "FCM/APNs only promise best effort: the device may be offline, the OEM may kill the app, the user may disable notifications. Critical messages need a feedback loop (acks) to know they arrived and an automatically triggered fallback channel. SMS cost only applies when push fails, so this design stays reliable while keeping cost under control."
+      }
+    },
+    {
+      "id": "push.ux.008",
+      "contentVersion": 1,
+      "trackId": "push",
+      "topicId": "ux",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "App giao đồ ăn muốn thông báo \"Tài xế đã tới\" vẫn hiện khi người dùng iOS bật Focus. Cách làm đúng là gì?",
+        "en": "A food delivery app wants its \"Your driver has arrived\" notification to show even when iOS users have Focus on. What is the right approach?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đặt `interruption-level: critical` trong `aps`; app nào cũng dùng được để phát âm thanh vượt Focus",
+            "en": "Set `interruption-level: critical` in `aps`; any app may use it to play sound through Focus"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Gửi với `apns-priority: 10`, bản thân priority cao đã đủ để thông báo vượt qua mọi chế độ Focus",
+            "en": "Send with `apns-priority: 10`; high priority on its own is enough to break through any Focus mode"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Dùng `interruption-level: time-sensitive` kèm capability Time Sensitive; người dùng vẫn tắt được",
+            "en": "Use `interruption-level: time-sensitive` with the Time Sensitive capability; users can opt out"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đặt `relevance-score: 1.0` để iOS luôn đưa thông báo lên đầu và bỏ qua chế độ Focus hiện tại",
+            "en": "Set `relevance-score: 1.0` so iOS always puts the notification on top and skips the current Focus"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Từ iOS 15, mức `time-sensitive` cho phép thông báo cần hành động ngay vượt qua Focus và Scheduled Summary, nhưng app phải bật capability Time Sensitive Notifications và người dùng có thể tắt riêng. Mức `critical` cần entitlement do Apple cấp cho các trường hợp như y tế, an toàn. `apns-priority` chỉ ảnh hưởng thời điểm giao, còn `relevance-score` dùng để sắp xếp trong bản tóm tắt; lạm dụng time-sensitive cho marketing sẽ khiến người dùng tắt nó.",
+        "en": "Since iOS 15, the `time-sensitive` level lets notifications that need immediate action break through Focus and the Scheduled Summary, but the app needs the Time Sensitive Notifications capability and users can disable it separately. The `critical` level needs an Apple-granted entitlement for cases such as health or safety. `apns-priority` only affects delivery timing and `relevance-score` orders items in the summary; abusing time-sensitive for marketing makes users switch it off."
+      }
+    },
+    {
+      "id": "push.ux.009",
+      "contentVersion": 1,
+      "trackId": "push",
+      "topicId": "ux",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Bấm vào thông báo đơn hàng không mở được màn chi tiết trên máy Android 12+ (app target SDK 34), trong khi Android 11 vẫn chạy bình thường. Lỗi nằm ở đâu?",
+        "en": "Tapping an order notification does not open the detail screen on Android 12+ devices (the app targets SDK 34), while Android 11 still works. Where is the bug?"
+      },
+      "code": {
+        "language": "kotlin",
+        "source": "fun orderNotification(context: Context, orderId: String): Notification {\n    val intent = Intent(context, PushClickReceiver::class.java)\n        .putExtra(\"orderId\", orderId)\n    val pending = PendingIntent.getBroadcast(\n        context, orderId.hashCode(), intent, PendingIntent.FLAG_IMMUTABLE)\n    return NotificationCompat.Builder(context, \"orders\")\n        .setSmallIcon(R.drawable.ic_notification)\n        .setContentTitle(context.getString(R.string.order_updated))\n        .setContentIntent(pending)\n        .setAutoCancel(true)\n        .build()\n}\n\nclass PushClickReceiver : BroadcastReceiver() {\n    override fun onReceive(context: Context, intent: Intent) {\n        Analytics.log(\"push_open\", intent.getStringExtra(\"orderId\"))\n        context.startActivity(\n            Intent(context, OrderActivity::class.java)\n                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)\n                .putExtras(intent))\n    }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Bấm thông báo mở BroadcastReceiver rồi mới mở Activity, là trampoline bị chặn từ Android 12",
+            "en": "The tap starts a BroadcastReceiver that then starts the Activity, a trampoline blocked since Android 12"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`FLAG_IMMUTABLE` xoá hết extras trong Intent nên `orderId` bị mất và Activity từ chối mở",
+            "en": "`FLAG_IMMUTABLE` strips all Intent extras, so `orderId` is lost and the Activity refuses to open"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Dùng `orderId.hashCode()` làm request code dễ trùng nên Android bỏ qua PendingIntent thứ hai",
+            "en": "Using `orderId.hashCode()` as the request code may collide, so Android ignores the second PendingIntent"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Khi mở Activity từ receiver phải dùng `FLAG_ACTIVITY_CLEAR_TOP` thay cho `FLAG_ACTIVITY_NEW_TASK`",
+            "en": "Starting an Activity from a receiver requires `FLAG_ACTIVITY_CLEAR_TOP` instead of `FLAG_ACTIVITY_NEW_TASK`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Từ Android 12 (target 31+), app không được mở Activity từ service hoặc broadcast receiver được kích hoạt bởi thao tác bấm thông báo (notification trampoline); hệ thống chặn lệnh `startActivity`. Hãy dùng `PendingIntent.getActivity` (hoặc `TaskStackBuilder` để có back stack đúng) trỏ thẳng tới `OrderActivity`, rồi ghi analytics trong Activity. `FLAG_IMMUTABLE` chỉ ngăn bên khác sửa Intent, extras đặt lúc tạo vẫn còn nguyên.",
+        "en": "Since Android 12 (target 31+), apps may not start an Activity from a service or broadcast receiver launched by a notification tap (a notification trampoline); the system blocks the `startActivity` call. Use `PendingIntent.getActivity` (or `TaskStackBuilder` for a proper back stack) pointing straight at `OrderActivity`, and log analytics inside the Activity. `FLAG_IMMUTABLE` only stops others from modifying the Intent; extras set at creation stay intact."
+      }
+    },
+    {
+      "id": "push.ux.010",
+      "contentVersion": 1,
+      "trackId": "push",
+      "topicId": "ux",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "App chat nhận nhiều tin nhắn liên tiếp từ nhiều cuộc trò chuyện, khay thông báo bị tràn và người dùng không trả lời nhanh được. Bạn thiết kế thông báo thế nào trên Android và iOS?",
+        "en": "A chat app receives many messages in a row from many conversations, the notification shade overflows and users cannot reply quickly. How do you design notifications on Android and iOS?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Android: `MessagingStyle` theo cuộc trò chuyện, cập nhật cùng notification id thay vì tạo mới",
+          "en": "Android: `MessagingStyle` per conversation, updating the same notification id instead of posting new ones"
+        },
+        {
+          "vi": "Gom nhóm bằng `setGroup` + summary (Android) và `threadIdentifier` (iOS)",
+          "en": "Group with `setGroup` + a summary (Android) and `threadIdentifier` (iOS)"
+        },
+        {
+          "vi": "Action trả lời nhanh: `RemoteInput` trên Android, category có text input action trên iOS",
+          "en": "Quick reply actions: `RemoteInput` on Android, a category with a text input action on iOS"
+        },
+        {
+          "vi": "Đã đọc trên thiết bị khác thì gửi tin ẩn để gỡ thông báo; badge tính từ server",
+          "en": "When read on another device, send a silent message to remove the notification; compute badges server-side"
+        },
+        {
+          "vi": "Kênh/thiết lập riêng cho tin nhắn và nhóm; tôn trọng chế độ tắt tiếng từng cuộc trò chuyện",
+          "en": "Separate channels/settings for direct and group messages; respect per-conversation mute"
+        }
+      ],
+      "explanation": {
+        "vi": "Mỗi tin một thông báo riêng làm khay đầy nhanh và người dùng mất ngữ cảnh. Gom theo cuộc trò chuyện, cập nhật thông báo hiện có và cho phép trả lời ngay từ thông báo giúp trải nghiệm gần với ứng dụng nhắn tin quen thuộc. Đồng bộ trạng thái đã đọc giữa các thiết bị là chi tiết hay bị quên nhưng gây khó chịu nhất.",
+        "en": "One notification per message fills the shade quickly and users lose context. Grouping by conversation, updating the existing notification and allowing replies straight from it makes the experience match familiar messaging apps. Syncing read state across devices is an often-forgotten detail that annoys users the most."
+      }
+    },
+    {
+      "id": "push.ux.011",
+      "contentVersion": 1,
+      "trackId": "push",
+      "topicId": "ux",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Product muốn một hộp thư thông báo trong app nhất quán trên mọi thiết bị của người dùng, gắn với push. Bạn thiết kế kiến trúc thế nào?",
+        "en": "Product wants an in-app notification inbox that is consistent across all of a user's devices and tied to push. How do you design the architecture?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Inbox lưu ở server là nguồn sự thật; push chỉ là tín hiệu trỏ tới một mục trong inbox",
+          "en": "A server-side inbox is the source of truth; a push is only a signal pointing to an inbox item"
+        },
+        {
+          "vi": "Trạng thái đọc/xoá đồng bộ giữa thiết bị và dùng để gỡ thông báo đã hiển thị ở máy khác",
+          "en": "Read/delete state syncs across devices and is used to clear already-shown notifications elsewhere"
+        },
+        {
+          "vi": "Badge do server tính từ số chưa đọc và gửi kèm; không để từng máy tự cộng dồn",
+          "en": "The server computes the badge from the unread count and sends it; devices never increment on their own"
+        },
+        {
+          "vi": "Phân trang, retention theo loại, tin hết hạn tự ẩn; tin không cần push vẫn vào inbox",
+          "en": "Pagination, per-type retention, auto-hiding expired items; items that skip push still land in the inbox"
+        },
+        {
+          "vi": "Deep link từ inbox và từ push dùng chung router; xử lý khi chưa đăng nhập hoặc dữ liệu đã bị xoá",
+          "en": "Inbox and push deep links share one router; handle not-logged-in states and deleted data"
+        }
+      ],
+      "explanation": {
+        "vi": "Nếu push là nơi duy nhất chứa nội dung, người dùng sẽ mất tin khi vuốt bỏ, đổi máy hoặc tắt thông báo. Đặt inbox ở server làm nguồn sự thật giúp mọi thiết bị thấy cùng trạng thái, còn push chỉ thông báo có thứ mới. Badge và trạng thái đọc tính phía server tránh được tình trạng badge sai lệch kinh điển khi người dùng có nhiều thiết bị.",
+        "en": "If push is the only place holding content, users lose messages when they swipe them away, switch phones or disable notifications. A server-side inbox as source of truth gives every device the same state, with push merely announcing something new. Computing badges and read state on the server avoids the classic badge drift when users have several devices."
+      }
+    },
+    {
+      "id": "push.ux.012",
+      "contentVersion": 1,
+      "trackId": "push",
+      "topicId": "ux",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Công cụ marketing cho phép nhân viên nhập URL bất kỳ làm deep link của push. App mở URL đó trong WebView nội bộ và tự gắn cookie phiên đăng nhập. Rủi ro chính và cách xử lý là gì?",
+        "en": "A marketing tool lets staff enter any URL as a push deep link. The app opens it in an in-app WebView and attaches the session cookie automatically. What is the main risk and fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Không có rủi ro đáng kể, vì push chỉ có thể đến từ server của chính mình nên mọi URL đều tin cậy",
+            "en": "No real risk, because pushes can only come from our own servers, so every URL in them is trusted"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tài khoản marketing bị chiếm có thể phát tán phishing, lấy phiên; chỉ cho route trong allowlist, không gắn credential",
+            "en": "A hijacked marketing account can phish or steal sessions; allow only allowlisted routes and attach no credentials"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Rủi ro chính là kích thước payload, URL dài vượt 4 KB nên cần chuyển sang dùng dịch vụ rút gọn link",
+            "en": "The main risk is payload size, as long URLs exceed 4 KB, so the team should switch to a link shortener"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Rủi ro chính là WebView chậm, nên khởi tạo sẵn WebView khi mở app để link mở nhanh hơn",
+            "en": "The main risk is a slow WebView, so pre-warm it at app launch so that links open faster"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Push được người dùng tin tưởng vì đến từ app thật, nên mọi hệ thống có quyền gửi push (công cụ marketing, CMS) đều là bề mặt tấn công. Gắn cookie phiên cho URL tuỳ ý có thể làm lộ phiên đăng nhập cho domain bên ngoài. Deep link nên là route nội bộ trong allowlist (vd. `app://order/123`), URL web chỉ mở domain của mình, credential không bao giờ gửi ra ngoài; công cụ gửi push cần MFA, phân quyền và duyệt nội dung.",
+        "en": "Users trust pushes because they come from the real app, so every system allowed to send them (marketing tools, CMS) is attack surface. Attaching the session cookie to arbitrary URLs can leak the login session to outside domains. Deep links should be allowlisted internal routes (e.g. `app://order/123`), web URLs limited to your own domains and credentials never sent elsewhere; push tools need MFA, role-based access and content review."
+      }
     }
   ]
 }

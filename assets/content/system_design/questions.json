@@ -1331,6 +1331,885 @@
         "vi": "Người phỏng vấn muốn thấy quy trình có hệ thống chứ không phải \"thêm server\". CPU 40% cho thấy API server không phải nút thắt; thời gian đang mất ở chỗ chờ, thường là DB hoặc pool connection. Ứng viên middle dùng tracing để chứng minh, sửa đúng chỗ, rồi thêm cơ chế bảo vệ và load test để sự cố không lặp lại.",
         "en": "Interviewers want a systematic process, not \"add more servers\". 40% CPU shows the API servers aren't the bottleneck; time is lost waiting, usually on the DB or the connection pool. A middle-level candidate proves it with tracing, fixes the right spot, then adds protections and load tests so it doesn't happen again."
       }
+    },
+    {
+      "id": "system_design.fundamentals.009",
+      "contentVersion": 1,
+      "trackId": "system_design",
+      "topicId": "fundamentals",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Ước lượng số server API bằng Little's Law. Đoạn code sau in ra gì?",
+        "en": "Sizing an API fleet with Little's Law. What does this code print?"
+      },
+      "code": {
+        "language": "python",
+        "source": "import math\n\npeak_qps = 12_000\navg_latency_s = 0.25            # time a request spends in the server\nmax_in_flight_per_server = 200\ntarget_utilization = 0.7        # keep 30% headroom\n\nin_flight = peak_qps * avg_latency_s\nservers = math.ceil(in_flight / max_in_flight_per_server / target_utilization)\nprint(int(in_flight), servers)"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`3000 15`",
+            "en": "`3000 15`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`48000 343`",
+            "en": "`48000 343`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`3000 21`",
+            "en": "`3000 21`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`3000 22`",
+            "en": "`3000 22`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Little's Law: số request đang xử lý đồng thời = throughput × thời gian xử lý = 12.000 × 0,25 = 3.000. Mỗi server chịu 200 request đồng thời nên chạy 100% cần 15 server; giữ 30% dư địa thì 15 / 0,7 ≈ 21,4, làm tròn lên thành 22. `48000` là kết quả nếu chia cho latency thay vì nhân; `21` là lỗi làm tròn xuống, khiến hệ thống chạy vượt mức sử dụng mục tiêu ngay lúc cao điểm.",
+        "en": "Little's Law: requests in flight = throughput × time in system = 12,000 × 0.25 = 3,000. Each server handles 200 concurrent requests, so 15 servers at 100%; keeping 30% headroom gives 15 / 0.7 ≈ 21.4, rounded up to 22. `48000` comes from dividing by latency instead of multiplying; `21` rounds down, which pushes the fleet past its target utilization exactly at peak."
+      }
+    },
+    {
+      "id": "system_design.fundamentals.010",
+      "contentVersion": 1,
+      "trackId": "system_design",
+      "topicId": "fundamentals",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Mỗi request của user fan-out song song tới 50 service con; mỗi service có 1% request chậm hơn p99 của nó, độc lập với nhau. Đoạn code tính tỉ lệ request của user phải chờ ít nhất một phản hồi chậm. Kết quả in ra là gì?",
+        "en": "Each user request fans out in parallel to 50 backends; each backend is slower than its p99 for 1% of calls, independently. The code computes the share of user requests that wait on at least one slow response. What does it print?"
+      },
+      "code": {
+        "language": "python",
+        "source": "fanout = 50\np_slow = 0.01   # each backend is slower than its p99 1% of the time\n\np_user_slow = 1 - (1 - p_slow) ** fanout\nprint(f\"{p_user_slow:.0%}\")"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`1%`",
+            "en": "`1%`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`39%`",
+            "en": "`39%`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`50%`",
+            "en": "`50%`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`61%`",
+            "en": "`61%`"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Xác suất cả 50 lời gọi đều nhanh là 0,99^50 ≈ 0,605, nên khoảng 39% request của user dính ít nhất một lời gọi chậm: p99 của từng service trở thành gần như p60 của cả hệ thống. `61%` là kết quả nếu quên lấy phần bù. Đây là hiện tượng \"tail at scale\"; cách giảm: hedged request (gửi bản dự phòng sau một ngưỡng thời gian), giảm fan-out, timeout kèm trả kết quả từng phần, và tối ưu tail latency của từng service.",
+        "en": "The probability that all 50 calls are fast is 0.99^50 ≈ 0.605, so about 39% of user requests hit at least one slow call: each backend's p99 becomes roughly the system's p60. `61%` is what you get if you forget the complement. This is the \"tail at scale\" effect; mitigations include hedged requests (send a backup after a delay), less fan-out, timeouts with partial results, and tuning each backend's tail latency."
+      }
+    },
+    {
+      "id": "system_design.fundamentals.011",
+      "contentVersion": 1,
+      "trackId": "system_design",
+      "topicId": "fundamentals",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Cổng thanh toán bên thứ ba thỉnh thoảng chậm tới 30 giây. Mỗi lần như vậy toàn bộ API của bạn chậm theo, kể cả các endpoint không liên quan tới thanh toán. Vì sao và bạn thiết kế thế nào để tránh lỗi dây chuyền?",
+        "en": "A third-party payment gateway occasionally takes 30 seconds to respond. Each time, your whole API slows down, including endpoints unrelated to payments. Why, and how do you design against cascading failures?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Nguyên nhân: thread/connection bị giữ chờ dependency chậm làm cạn pool dùng chung, request khác phải xếp hàng",
+          "en": "Cause: threads/connections stuck waiting on the slow dependency exhaust a shared pool, so other requests queue up"
+        },
+        {
+          "vi": "Đặt timeout cho mọi lời gọi ra ngoài, ngắn hơn nhiều so với timeout mà client của bạn đang chờ",
+          "en": "Put a timeout on every outbound call, well below the timeout your own clients are waiting with"
+        },
+        {
+          "vi": "Retry có giới hạn, exponential backoff + jitter, chỉ retry thao tác idempotent; tránh retry chồng ở nhiều tầng",
+          "en": "Bounded retries with exponential backoff + jitter, only for idempotent operations; avoid retries stacked across layers"
+        },
+        {
+          "vi": "Circuit breaker để fail fast khi dependency lỗi liên tục; bulkhead: pool riêng cho từng dependency",
+          "en": "A circuit breaker to fail fast when a dependency keeps failing; bulkheads: a separate pool per dependency"
+        },
+        {
+          "vi": "Load shedding và graceful degradation: trả lỗi nhanh hoặc chức năng rút gọn, chuyển việc chậm sang xử lý bất đồng bộ",
+          "en": "Load shedding and graceful degradation: fail fast or serve a reduced feature, and move slow work to async processing"
+        }
+      ],
+      "explanation": {
+        "vi": "Lỗi dây chuyền hiếm khi do dependency chết hẳn mà thường do nó chậm: tài nguyên bị giữ lâu nên cạn dần. Ứng viên middle nêu được cơ chế cạn pool, rồi kết hợp các pattern bổ trợ nhau: timeout giới hạn thời gian chờ, bulkhead giới hạn vùng ảnh hưởng, circuit breaker ngừng gọi khi vô ích, và retry có kiểm soát để không biến sự cố nhỏ thành retry storm.",
+        "en": "Cascading failures rarely come from a dependency being dead; they come from it being slow, holding resources until pools run dry. A middle-level candidate explains pool exhaustion and combines complementary patterns: timeouts cap waiting, bulkheads cap the blast radius, circuit breakers stop pointless calls, and controlled retries keep a small incident from turning into a retry storm."
+      }
+    },
+    {
+      "id": "system_design.fundamentals.012",
+      "contentVersion": 1,
+      "trackId": "system_design",
+      "topicId": "fundamentals",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn phụ trách độ tin cậy của luồng checkout. Bạn định nghĩa SLI/SLO, error budget và cảnh báo thế nào để vừa bảo vệ người dùng vừa không cản tốc độ phát triển?",
+        "en": "You own reliability for the checkout flow. How do you define SLIs/SLOs, error budgets and alerting so they protect users without blocking delivery speed?"
+      },
+      "keyPoints": [
+        {
+          "vi": "SLI đo từ góc người dùng: tỉ lệ checkout thành công và tỉ lệ request dưới ngưỡng latency (vd 800 ms), đo ở load balancer hoặc client",
+          "en": "SLIs from the user's view: checkout success rate and the share of requests under a latency threshold (e.g. 800 ms), measured at the load balancer or client"
+        },
+        {
+          "vi": "SLO 99,95% thành công trong 28 ngày cho error budget khoảng 20 phút lỗi toàn phần; SLO đặt theo nhu cầu, không phải 100%",
+          "en": "A 99.95% success SLO over 28 days gives an error budget of about 20 minutes of full outage; set SLOs by need, never 100%"
+        },
+        {
+          "vi": "Cảnh báo theo burn rate nhiều cửa sổ (vd 1 giờ và 6 giờ) thay vì theo CPU hay từng lỗi lẻ",
+          "en": "Alert on multi-window burn rates (e.g. 1 hour and 6 hours) rather than on CPU or individual errors"
+        },
+        {
+          "vi": "Chính sách error budget: còn budget thì release bình thường; hết budget thì ưu tiên ổn định, tạm dừng thay đổi rủi ro",
+          "en": "Error budget policy: with budget left, ship normally; when it is spent, prioritise reliability and pause risky changes"
+        },
+        {
+          "vi": "SLO bị giới hạn bởi dependency (PSP, DB): đo SLO của chúng, có fallback, và postmortem không đổ lỗi để học từ sự cố",
+          "en": "SLOs are bounded by dependencies (PSP, DB): measure theirs, add fallbacks, and run blameless postmortems to learn from incidents"
+        }
+      ],
+      "explanation": {
+        "vi": "Ứng viên senior biến \"độ tin cậy\" thành con số có thể thương lượng giữa product và engineering. SLI phải phản ánh trải nghiệm thật của người dùng, error budget là công cụ quyết định tốc độ release, còn cảnh báo theo burn rate giúp gọi người dậy chỉ khi SLO thực sự bị đe doạ. Họ cũng hiểu SLO của checkout không thể cao hơn tích độ khả dụng của các dependency nếu không có fallback.",
+        "en": "A senior candidate turns \"reliability\" into a number product and engineering can negotiate. SLIs must reflect real user experience, the error budget decides release pace, and burn-rate alerts page people only when the SLO is genuinely at risk. They also understand that without fallbacks, the checkout SLO cannot exceed the combined availability of its dependencies."
+      }
+    },
+    {
+      "id": "system_design.fundamentals.013",
+      "contentVersion": 1,
+      "trackId": "system_design",
+      "topicId": "fundamentals",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một cụm Raft 5 replica: 2 ở Singapore (có leader), 2 ở Tokyo, 1 ở Frankfurt. RTT Singapore–Tokyo khoảng 70 ms, Singapore–Frankfurt khoảng 160 ms, trong cùng region khoảng 1 ms. Độ trễ commit tối thiểu của một lần ghi xấp xỉ bao nhiêu?",
+        "en": "A 5-replica Raft cluster: 2 in Singapore (including the leader), 2 in Tokyo, 1 in Frankfurt. Singapore–Tokyo RTT is about 70 ms, Singapore–Frankfurt about 160 ms, within a region about 1 ms. Roughly what is the minimum commit latency of a write?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Khoảng 1 ms, vì leader và một replica khác cùng nằm ở Singapore",
+            "en": "About 1 ms, since the leader and another replica both sit in Singapore"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Khoảng 160 ms, vì leader phải chờ replica xa nhất xác nhận",
+            "en": "About 160 ms, since the leader must wait for the farthest replica"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Khoảng 70 ms, vì quorum 3/5 cần thêm ít nhất một replica ở Tokyo",
+            "en": "About 70 ms, since a 3-of-5 quorum needs at least one Tokyo replica"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Khoảng 230 ms, vì leader phải chờ lần lượt Tokyo rồi mới tới Frankfurt",
+            "en": "About 230 ms, since the leader waits for Tokyo and then Frankfurt in turn"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Raft commit khi đa số (3/5) đã ghi log: leader, follower cùng region Singapore và follower Tokyo gần nhất, nên độ trễ xấp xỉ một RTT tới Tokyo, khoảng 70 ms. Leader gửi song song nên không cộng dồn, và không cần chờ Frankfurt. Nhưng nếu Tokyo mất kết nối, quorum phải dựa vào Frankfurt và độ trễ ghi nhảy lên khoảng 160 ms. Vị trí đặt replica quyết định cả độ trễ lẫn khả năng chịu lỗi: đó là cái giá của strong consistency đa region.",
+        "en": "Raft commits once a majority (3 of 5) has the log entry: the leader, its Singapore peer and the nearest Tokyo follower, so latency is about one RTT to Tokyo, around 70 ms. The leader replicates in parallel, so delays do not add up, and Frankfurt is not needed. But if Tokyo becomes unreachable, the quorum must include Frankfurt and write latency jumps to about 160 ms. Replica placement drives both latency and fault tolerance: that is the price of strong consistency across regions."
+      }
+    },
+    {
+      "id": "system_design.building_blocks.009",
+      "contentVersion": 1,
+      "trackId": "system_design",
+      "topicId": "building_blocks",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Hệ thống WebSocket có 10 instance sau load balancer dùng round-robin. Sau khi autoscale thêm 5 instance, instance mới gần như không có kết nối còn instance cũ vẫn quá tải. Nguyên nhân và cách xử lý?",
+        "en": "A WebSocket service runs 10 instances behind a round-robin load balancer. After autoscaling adds 5 more, the new ones get almost no connections while the old ones stay overloaded. What is the cause and the fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Kết nối dài hạn không tự dời đi; dùng least-connections và chủ động ngắt bớt để client kết nối lại",
+            "en": "Long-lived connections never move; use least-connections and shed some so clients reconnect"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Round-robin chỉ áp dụng cho HTTP; WebSocket luôn được gắn cố định vào instance đầu tiên trong pool",
+            "en": "Round-robin only applies to HTTP; WebSockets always stick to the first instance in the pool"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Instance mới chưa warm-up JIT nên load balancer cố tình tránh chuyển kết nối tới chúng",
+            "en": "New instances haven't warmed up their JIT, so the load balancer deliberately avoids them"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Cần bật sticky session theo cookie để load balancer chia lại các kết nối đang mở",
+            "en": "Enable cookie-based sticky sessions so the load balancer redistributes open connections"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Load balancer chỉ chọn backend lúc mở kết nối; kết nối WebSocket sống hàng giờ nên các instance cũ giữ nguyên tải dù đã thêm máy. Least-connections giúp kết nối mới vào instance rảnh, nhưng để cân bằng nhanh cần server chủ động đóng một phần kết nối (kèm tín hiệu reconnect và jitter để tránh bão kết nối lại). Sticky session làm ngược lại: giữ client ở instance cũ.",
+        "en": "A load balancer only picks a backend when a connection opens; WebSocket connections live for hours, so old instances keep their load even after scaling out. Least-connections steers new connections to idle instances, but rebalancing quickly requires servers to close some connections deliberately (with a reconnect hint and jitter to avoid a reconnect storm). Sticky sessions do the opposite: they keep clients on the old instances."
+      }
+    },
+    {
+      "id": "system_design.building_blocks.010",
+      "contentVersion": 1,
+      "trackId": "system_design",
+      "topicId": "building_blocks",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Sau khi đổi giá, một số trang sản phẩm vẫn hiện giá cũ suốt cả giờ, dù code đã xoá cache khi cập nhật. Lỗi ở đâu?",
+        "en": "After a price change, some product pages keep showing the old price for a whole hour, even though the code deletes the cache on update. Where is the bug?"
+      },
+      "code": {
+        "language": "python",
+        "source": "def update_price(product_id: int, price: int) -> None:\n    cache.delete(f\"product:{product_id}\")\n    db.execute(\"UPDATE products SET price = %s WHERE id = %s\", (price, product_id))\n    db.commit()\n\ndef get_product(product_id: int) -> dict:\n    key = f\"product:{product_id}\"\n    if (cached := cache.get(key)) is not None:\n        return cached\n    row = db.query_one(\"SELECT * FROM products WHERE id = %s\", (product_id,))\n    cache.set(key, row, ex=3600)\n    return row"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`ex=3600` quá dài; chỉ cần giảm TTL là hết hẳn hiện tượng hiển thị giá cũ",
+            "en": "`ex=3600` is too long; shortening the TTL alone eliminates the stale prices"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Xoá cache trước khi commit: request đọc chen giữa nạp lại giá cũ vào cache",
+            "en": "The cache is deleted before the commit, so a concurrent read re-caches the old price"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`cache.get` trả `None` khi Redis lỗi nên luôn đọc DB, khiến giá hiển thị bị sai",
+            "en": "`cache.get` returns `None` on Redis errors, so it always reads the DB and shows wrong prices"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Phải gọi `cache.set(key, new_row)` thay vì xoá, vì xoá cache không an toàn với cache-aside",
+            "en": "It must call `cache.set(key, new_row)` instead of deleting, since deletes are unsafe with cache-aside"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Trình tự lỗi: writer xoá cache → reader miss, đọc DB lúc transaction chưa commit nên thấy giá cũ → writer commit → reader ghi giá cũ vào cache với TTL 1 giờ. Sửa: xoá cache sau khi commit. Vẫn còn một khe nhỏ (reader đọc trước commit nhưng ghi cache sau lệnh xoá), nên kết hợp TTL hợp lý, delayed double delete hoặc invalidation qua CDC. Ghi đè bằng `cache.set` khi update cũng có race giữa các writer đồng thời, nên xoá vẫn là lựa chọn phổ biến hơn.",
+        "en": "The failing sequence: the writer deletes the key → a reader misses and reads the DB before the commit, seeing the old price → the writer commits → the reader caches the old price for an hour. Fix: delete after the commit. A small window still remains (a reader reads before the commit but caches after the delete), so combine a sensible TTL with a delayed double delete or CDC-driven invalidation. Overwriting with `cache.set` on update has its own race between concurrent writers, which is why deleting is still the more common choice."
+      }
+    },
+    {
+      "id": "system_design.building_blocks.011",
+      "contentVersion": 1,
+      "trackId": "system_design",
+      "topicId": "building_blocks",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Trang thương mại điện tử có lượng truy cập lớn vào ảnh, JS/CSS và trang danh mục sản phẩm. Bạn thiết kế chiến lược cache ở CDN và trình duyệt thế nào, kể cả khi cần cập nhật nội dung ngay lập tức?",
+        "en": "An e-commerce site gets heavy traffic to images, JS/CSS and category pages. How do you design CDN and browser caching, including when content must update immediately?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Asset tĩnh dùng tên file có hash (`app.3f9a.js`) với `Cache-Control: public, max-age=31536000, immutable`; deploy mới đổi URL nên không cần purge",
+          "en": "Static assets use hashed file names (`app.3f9a.js`) with `Cache-Control: public, max-age=31536000, immutable`; a new deploy changes the URL, so no purge is needed"
+        },
+        {
+          "vi": "HTML và trang danh mục: TTL ngắn ở CDN (`s-maxage`) kèm `stale-while-revalidate` để luôn phản hồi nhanh",
+          "en": "HTML and category pages: a short CDN TTL (`s-maxage`) with `stale-while-revalidate` so responses stay fast"
+        },
+        {
+          "vi": "Cache key gọn: bỏ query param không ảnh hưởng nội dung (utm…), cẩn thận với `Vary` để cache không bị phân mảnh",
+          "en": "Lean cache keys: drop query params that don't change content (utm…), and be careful with `Vary` so the cache doesn't fragment"
+        },
+        {
+          "vi": "Nội dung theo người dùng (giỏ hàng, giá riêng) phải `private`/`no-store`, hoặc tách sang API riêng không cache ở CDN",
+          "en": "Per-user content (cart, personal prices) must be `private`/`no-store`, or moved to a separate API not cached at the CDN"
+        },
+        {
+          "vi": "Cần cập nhật ngay: purge theo URL hoặc surrogate key/tag; theo dõi cache hit ratio và tải origin để chỉnh TTL",
+          "en": "For immediate updates: purge by URL or surrogate key/tag; watch cache hit ratio and origin load to tune TTLs"
+        }
+      ],
+      "explanation": {
+        "vi": "Ứng viên middle phân loại nội dung theo mức độ thay đổi và mức độ cá nhân hoá, rồi chọn header cache tương ứng thay vì một TTL chung. Điểm quan trọng nhất là không bao giờ để CDN cache nội dung riêng của người dùng: đó là lỗi gây lộ dữ liệu đã xảy ra ở nhiều công ty.",
+        "en": "A middle-level candidate classifies content by how often it changes and how personalised it is, then picks cache headers accordingly instead of one TTL for everything. The most important point is never letting the CDN cache per-user content: that mistake has leaked user data at many companies."
+      }
+    },
+    {
+      "id": "system_design.building_blocks.012",
+      "contentVersion": 1,
+      "trackId": "system_design",
+      "topicId": "building_blocks",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Flash sale: một sản phẩm nhận khoảng 1 triệu request đọc mỗi giây vào trang chi tiết và số tồn kho. Shard Redis giữ key đó quá tải trong khi các shard khác rảnh. Bạn thiết kế lại tầng cache thế nào?",
+        "en": "Flash sale: one product receives about 1 million reads per second for its detail page and stock count. The Redis shard holding that key is overloaded while the other shards are idle. How do you redesign the caching layer?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Phát hiện hot key qua monitoring theo key; thêm shard không giúp vì một key vẫn chỉ nằm trên một shard",
+          "en": "Detect hot keys with per-key monitoring; adding shards doesn't help, since one key still lives on one shard"
+        },
+        {
+          "vi": "Thêm cache in-process (L1) với TTL rất ngắn (1–2 giây) trên mỗi API instance, chấp nhận dữ liệu cũ vài giây",
+          "en": "Add an in-process (L1) cache with a very short TTL (1–2 seconds) on each API instance, accepting a few seconds of staleness"
+        },
+        {
+          "vi": "Nhân bản key thành nhiều bản (`product:42#0..N`) trên các shard khác nhau, đọc ngẫu nhiên một bản, ghi thì cập nhật tất cả",
+          "en": "Replicate the key into copies (`product:42#0..N`) on different shards, read a random copy, and update all of them on write"
+        },
+        {
+          "vi": "Request coalescing (singleflight) để khi miss chỉ một request xuống DB; phần tĩnh của trang đẩy lên CDN",
+          "en": "Request coalescing (singleflight) so only one request hits the DB on a miss; push the static parts of the page to the CDN"
+        },
+        {
+          "vi": "Tồn kho khi mua không đọc từ cache: trừ atomic (Lua/`DECR` hoặc UPDATE có điều kiện), số hiển thị được phép xấp xỉ",
+          "en": "Stock at purchase time never comes from cache: decrement atomically (Lua/`DECR` or a conditional UPDATE); the displayed number may be approximate"
+        }
+      ],
+      "explanation": {
+        "vi": "Hot key là giới hạn của sharding: phân tán theo key không giúp được khi tải dồn vào một key. Ứng viên senior xếp lớp giải pháp từ gần người dùng nhất (CDN, cache trong process) tới nhân bản key, và tách rõ dữ liệu được phép cũ (trang hiển thị) với dữ liệu phải chính xác (trừ tồn kho). Họ cũng nêu cách kiểm chứng trước sự kiện bằng load test với traffic dồn vào một sản phẩm.",
+        "en": "Hot keys are where sharding stops helping: spreading by key does nothing when load piles onto one key. A senior candidate layers fixes from closest to the user (CDN, in-process cache) to key replication, and clearly separates data that may be stale (the displayed page) from data that must be exact (stock decrements). They also mention validating beforehand with a load test that concentrates traffic on a single product."
+      }
+    },
+    {
+      "id": "system_design.building_blocks.013",
+      "contentVersion": 1,
+      "trackId": "system_design",
+      "topicId": "building_blocks",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Topic Kafka `order-events` có 12 partition, key là `order_id`, consumer dựa vào thứ tự sự kiện của từng đơn. Để tăng throughput, team muốn tăng lên 48 partition ngay trên topic đang chạy. Rủi ro chính và cách làm an toàn?",
+        "en": "The Kafka topic `order-events` has 12 partitions keyed by `order_id`, and consumers rely on per-order event ordering. To raise throughput, the team wants to bump it to 48 partitions on the live topic. What is the main risk and the safe approach?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Kafka không cho tăng partition của topic có sẵn; phải xoá topic và tạo lại ngay",
+            "en": "Kafka can't add partitions to an existing topic; you must delete and recreate it right away"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Không có rủi ro, vì Kafka tự chuyển dữ liệu cũ sang partition mới theo hash của key",
+            "en": "No risk, because Kafka moves existing data to the new partitions by key hash"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Consumer group phải giảm xuống còn 12 consumer, vì mỗi consumer chỉ đọc được đúng một partition",
+            "en": "The consumer group must shrink to 12 consumers, since each consumer can read only one partition"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Key đổi partition nên sự kiện mới có thể chạy trước sự kiện cũ; cần cutover sang topic mới",
+            "en": "Keys remap to other partitions, so new events may overtake old ones; cut over to a new topic"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Partitioner mặc định chọn partition theo `hash(key) % số partition`. Tăng partition là hợp lệ, nhưng dữ liệu cũ nằm yên trong partition cũ còn sự kiện mới của cùng `order_id` sang partition khác, nên consumer có thể xử lý sự kiện mới trước khi xử lý xong sự kiện cũ. Cách an toàn: tạo topic mới 48 partition, dừng ghi hoặc drain topic cũ rồi chuyển producer và consumer theo thứ tự có kiểm soát, hoặc consumer kiểm tra version của đơn để bỏ sự kiện lỗi thời. Bài học: chọn số partition dư từ đầu. Một consumer có thể đọc nhiều partition.",
+        "en": "The default partitioner picks `hash(key) % partition count`. Adding partitions is allowed, but old data stays in the old partitions while new events for the same `order_id` land elsewhere, so a consumer may process a newer event before finishing older ones. The safe route: create a new 48-partition topic, stop writes or drain the old topic, then move producers and consumers in a controlled order, or have consumers check an order version to drop stale events. Lesson: over-provision partitions up front. One consumer can read many partitions."
+      }
+    },
+    {
+      "id": "system_design.case_studies.008",
+      "contentVersion": 1,
+      "trackId": "system_design",
+      "topicId": "case_studies",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Thiết kế rate limiter cho API gateway chạy 50 instance: giới hạn theo API key (vd 1.000 request/phút), gói trả phí có hạn mức cao hơn, và độ trễ thêm vào phải rất thấp.",
+        "en": "Design a rate limiter for an API gateway running 50 instances: limits per API key (e.g. 1,000 requests/minute), higher limits for paid plans, and very little added latency."
+      },
+      "keyPoints": [
+        {
+          "vi": "Chọn thuật toán: token bucket (cho phép burst có kiểm soát) hoặc sliding window counter (chính xác hơn fixed window ở biên cửa sổ)",
+          "en": "Pick an algorithm: token bucket (controlled bursts) or a sliding window counter (more accurate than a fixed window at window edges)"
+        },
+        {
+          "vi": "Trạng thái dùng chung trong Redis, kiểm tra và cập nhật trong một Lua script để atomic; mọi key có TTL",
+          "en": "Shared state in Redis, checked and updated in one Lua script for atomicity; every key has a TTL"
+        },
+        {
+          "vi": "Giảm độ trễ: Redis đặt gần gateway, pipeline; hoặc đếm cục bộ rồi đồng bộ định kỳ nếu chấp nhận vượt nhẹ",
+          "en": "Keep latency low: Redis close to the gateways, pipelining; or count locally and sync periodically if slight overshoot is fine"
+        },
+        {
+          "vi": "Trả `429` kèm `Retry-After` và header hạn mức còn lại; hạn mức theo gói đọc từ config có cache",
+          "en": "Return `429` with `Retry-After` and remaining-quota headers; per-plan limits come from cached config"
+        },
+        {
+          "vi": "Khi Redis lỗi: chọn fail-open hay fail-closed theo mức rủi ro, kèm limit cục bộ thô làm lưới an toàn",
+          "en": "When Redis fails: choose fail-open or fail-closed by risk, with a coarse local limit as a safety net"
+        }
+      ],
+      "explanation": {
+        "vi": "Ứng viên middle không chỉ chọn thuật toán mà còn xử lý phần phân tán: bộ đếm dùng chung phải atomic, độ trễ thêm vào mỗi request phải nhỏ, và hành vi khi chính rate limiter gặp sự cố phải được quyết định trước. Fail-open giữ dịch vụ chạy nhưng mất bảo vệ; fail-closed an toàn hơn cho API đắt hoặc nhạy cảm.",
+        "en": "A middle-level candidate goes beyond choosing an algorithm to handle the distributed part: the shared counter must be atomic, the latency added per request must be small, and the behaviour when the limiter itself fails must be decided up front. Failing open keeps the service up but drops protection; failing closed is safer for expensive or sensitive APIs."
+      }
+    },
+    {
+      "id": "system_design.case_studies.009",
+      "contentVersion": 1,
+      "trackId": "system_design",
+      "topicId": "case_studies",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Thiết kế hệ thống notification gửi push, email và SMS cho 50 triệu người dùng, gồm cả thông báo giao dịch cần gửi ngay và chiến dịch marketing gửi hàng loạt.",
+        "en": "Design a notification system that sends push, email and SMS to 50 million users, covering both transactional messages that must go out immediately and bulk marketing campaigns."
+      },
+      "keyPoints": [
+        {
+          "vi": "API nhận yêu cầu rồi đưa vào queue; worker riêng cho từng kênh (push, email, SMS) để scale và cô lập lỗi theo provider",
+          "en": "The API accepts requests and enqueues them; separate workers per channel (push, email, SMS) scale independently and isolate provider failures"
+        },
+        {
+          "vi": "Tách hàng đợi theo mức ưu tiên để thông báo giao dịch không bị kẹt sau chiến dịch marketing hàng triệu tin",
+          "en": "Separate queues by priority so transactional messages never wait behind a multi-million-message campaign"
+        },
+        {
+          "vi": "Kiểm tra preference, opt-out, quiet hours và giới hạn tần suất của từng người dùng trước khi gửi",
+          "en": "Check each user's preferences, opt-outs, quiet hours and frequency caps before sending"
+        },
+        {
+          "vi": "Retry với backoff khi provider lỗi, dedupe bằng idempotency key, dead-letter queue cho tin lỗi vĩnh viễn",
+          "en": "Retry with backoff on provider errors, dedupe with idempotency keys, and a dead-letter queue for permanent failures"
+        },
+        {
+          "vi": "Tôn trọng rate limit của provider (APNs, FCM, SMS gateway), theo dõi trạng thái gửi/mở và dọn device token hết hạn",
+          "en": "Respect provider rate limits (APNs, FCM, SMS gateways), track delivery/open status and prune expired device tokens"
+        }
+      ],
+      "explanation": {
+        "vi": "Phần khó của notification không phải là gọi API của provider mà là vận hành ở quy mô lớn: ưu tiên đúng loại tin, không gửi trùng, không làm phiền người dùng, và không bị provider chặn vì gửi quá nhanh. Ứng viên middle tách rõ đường giao dịch và đường marketing, và nêu được cách xử lý lỗi theo từng kênh.",
+        "en": "The hard part of notifications isn't calling provider APIs but operating at scale: prioritising the right messages, never sending duplicates, not spamming users, and not getting throttled by providers for sending too fast. A middle-level candidate clearly separates the transactional and marketing paths and explains per-channel failure handling."
+      }
+    },
+    {
+      "id": "system_design.case_studies.010",
+      "contentVersion": 1,
+      "trackId": "system_design",
+      "topicId": "case_studies",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "API news feed phân trang như sau. Khi người dùng kéo xuống trang 2 trong lúc có bài mới được đăng, họ thấy lại vài bài đã xem ở trang 1. Lỗi ở đâu?",
+        "en": "The news feed API paginates as below. When users scroll to page 2 while new posts are published, they see some page-1 posts again. Where is the bug?"
+      },
+      "code": {
+        "language": "sql",
+        "source": "-- :offset = (page - 1) * 20\nSELECT id, author_id, content, created_at\nFROM posts\nWHERE author_id IN (:followed_ids)\nORDER BY created_at DESC\nLIMIT 20 OFFSET :offset;"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thiếu index trên `created_at` nên DB trả về thứ tự ngẫu nhiên giữa các lần gọi",
+            "en": "There is no index on `created_at`, so the DB returns rows in a random order between calls"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`IN (:followed_ids)` khiến DB đọc bài lần lượt theo từng tác giả nên thứ tự chung của feed bị đảo lộn",
+            "en": "`IN (:followed_ids)` makes the DB read posts author by author, which scrambles the overall order"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Bài mới chèn vào đầu làm OFFSET dịch đi; dùng cursor `(created_at, id) < (:last_ts, :last_id)`",
+            "en": "New posts at the top shift the OFFSET; use a cursor `(created_at, id) < (:last_ts, :last_id)`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`LIMIT` phải đứng trước `ORDER BY`, nếu không DB phân trang trước khi sắp xếp",
+            "en": "`LIMIT` must come before `ORDER BY`, otherwise the DB paginates before sorting"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "OFFSET đếm theo vị trí: khi có 3 bài mới ở đầu, 3 bài cuối của trang 1 bị đẩy sang vị trí 21–23 và xuất hiện lại ở trang 2. Cursor (keyset) pagination nhớ bài cuối đã trả về và lấy các bài cũ hơn nó, nên ổn định khi có dữ liệu mới và còn nhanh hơn vì không phải bỏ qua N dòng. Thêm `id` làm tiêu chí phụ vì `created_at` có thể trùng; câu `ORDER BY` cũng phải là `created_at DESC, id DESC` cho khớp. Index không đổi kết quả của `ORDER BY`, và cú pháp SQL đặt `LIMIT` sau `ORDER BY`.",
+        "en": "OFFSET counts positions: when 3 new posts appear at the top, the last 3 posts of page 1 shift to positions 21–23 and reappear on page 2. Cursor (keyset) pagination remembers the last item returned and fetches items older than it, so it stays stable as data arrives and is faster because it doesn't skip N rows. Add `id` as a tiebreaker because `created_at` can collide, with `ORDER BY created_at DESC, id DESC` to match. An index doesn't change what `ORDER BY` returns, and SQL syntax puts `LIMIT` after `ORDER BY`."
+      }
+    },
+    {
+      "id": "system_design.case_studies.011",
+      "contentVersion": 1,
+      "trackId": "system_design",
+      "topicId": "case_studies",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Thiết kế hệ thống thanh toán cho một sàn thương mại điện tử tích hợp nhiều cổng thanh toán (PSP): không được trừ tiền hai lần, không mất giao dịch và đối soát được với ngân hàng.",
+        "en": "Design the payment system for an e-commerce marketplace that integrates several payment service providers (PSPs): never charge twice, never lose a transaction, and reconcile with the banks."
+      },
+      "keyPoints": [
+        {
+          "vi": "Idempotency key cho mọi API tạo thanh toán; lưu key cùng kết quả để retry trả lại đúng kết quả cũ",
+          "en": "An idempotency key on every payment-creating API; store the key with its result so retries return the original outcome"
+        },
+        {
+          "vi": "Payment là state machine (`created → pending → succeeded/failed → refunded`) với chuyển trạng thái có điều kiện, không ghi đè mù",
+          "en": "A payment is a state machine (`created → pending → succeeded/failed → refunded`) with conditional transitions, never blind overwrites"
+        },
+        {
+          "vi": "Sổ cái kép (double-entry ledger) chỉ ghi thêm: mỗi giao dịch có bút toán nợ/có cân bằng; số dư tính từ ledger",
+          "en": "An append-only double-entry ledger: every transaction has balanced debit/credit entries, and balances derive from the ledger"
+        },
+        {
+          "vi": "Gọi PSP có timeout; khi kết quả không rõ thì không retry trừ tiền mà truy vấn lại PSP hoặc chờ webhook (xác thực chữ ký, xử lý trùng)",
+          "en": "Call PSPs with timeouts; on an unknown outcome, never retry the charge but query the PSP or wait for its webhook (signature-verified, deduplicated)"
+        },
+        {
+          "vi": "Job đối soát hằng ngày so file của PSP/ngân hàng với ledger; sự kiện phát qua outbox; tokenize thẻ để không lưu số thẻ (PCI DSS)",
+          "en": "A daily reconciliation job compares PSP/bank files with the ledger; events go out via an outbox; tokenize cards so no card numbers are stored (PCI DSS)"
+        }
+      ],
+      "explanation": {
+        "vi": "Thanh toán là nơi \"exactly-once\" phải được xây bằng idempotency và đối soát, vì mạng và PSP luôn có thể timeout giữa chừng. Ứng viên senior coi trạng thái \"không rõ\" là trạng thái hợp lệ cần xử lý chứ không phải lỗi để retry mù, dùng ledger bất biến làm nguồn sự thật, và có quy trình đối soát để bắt mọi lệch lạc còn sót lại.",
+        "en": "Payments are where \"exactly once\" must be built from idempotency and reconciliation, because networks and PSPs can always time out midway. A senior candidate treats \"unknown\" as a legitimate state to resolve rather than an error to blindly retry, uses an immutable ledger as the source of truth, and runs reconciliation to catch any remaining discrepancies."
+      }
+    },
+    {
+      "id": "system_design.case_studies.012",
+      "contentVersion": 1,
+      "trackId": "system_design",
+      "topicId": "case_studies",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Thiết kế news feed có xếp hạng cho 300 triệu người dùng hoạt động mỗi tháng, mỗi người theo dõi trung bình 300 tài khoản, feed phải mở trong dưới 300 ms.",
+        "en": "Design a ranked news feed for 300 million monthly active users, each following 300 accounts on average, with the feed loading in under 300 ms."
+      },
+      "keyPoints": [
+        {
+          "vi": "Ước lượng số bài/ngày, số lần mở feed/ngày và dung lượng feed cache (chỉ lưu `post_id`, vài trăm mục mỗi user)",
+          "en": "Estimate posts/day, feed opens/day and feed-cache size (store only `post_id`s, a few hundred entries per user)"
+        },
+        {
+          "vi": "Hybrid fan-out: fan-out-on-write cho tài khoản thường, fan-out-on-read cho celebrity và user ít hoạt động để tiết kiệm ghi",
+          "en": "Hybrid fan-out: fan-out-on-write for regular accounts, fan-out-on-read for celebrities and inactive users to save writes"
+        },
+        {
+          "vi": "Tách candidate generation (vài trăm bài ứng viên) và ranking (model chấm điểm theo tương tác, độ mới), có fallback theo thời gian",
+          "en": "Separate candidate generation (a few hundred candidates) from ranking (a model scoring engagement and freshness), with a chronological fallback"
+        },
+        {
+          "vi": "Hydrate nội dung bài, tác giả, số like từ cache riêng; phân trang bằng cursor để feed ổn định khi có bài mới",
+          "en": "Hydrate post content, authors and like counts from dedicated caches; paginate with cursors so the feed stays stable as posts arrive"
+        },
+        {
+          "vi": "Xử lý xoá bài, chặn người dùng, quyền riêng tư lúc đọc (lọc lại khi hydrate); theo dõi chi phí lưu trữ và độ trễ fan-out",
+          "en": "Handle deleted posts, blocks and privacy at read time (re-filter on hydrate); track storage cost and fan-out lag"
+        }
+      ],
+      "explanation": {
+        "vi": "So với câu hỏi fan-out cơ bản, bài senior đòi hỏi ghép đủ các mảnh: ước lượng để chọn chiến lược lưu trữ, hybrid fan-out để cân bằng chi phí ghi và đọc, pipeline ranking có ngân sách thời gian rõ ràng, và các ràng buộc đúng đắn (xoá, chặn, quyền riêng tư) mà cache dễ làm sai. Ứng viên tốt cũng nói được mình sẽ đo gì để biết thiết kế đang hoạt động.",
+        "en": "Compared with the basic fan-out question, the senior version requires assembling every piece: estimates that drive the storage strategy, hybrid fan-out to balance write and read cost, a ranking pipeline with an explicit latency budget, and correctness constraints (deletes, blocks, privacy) that caches easily get wrong. A strong candidate also says what they would measure to know the design is working."
+      }
+    },
+    {
+      "id": "system_design.tradeoffs.008",
+      "contentVersion": 1,
+      "trackId": "system_design",
+      "topicId": "tradeoffs",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Service `order` lưu đơn vào PostgreSQL rồi gửi sự kiện `OrderCreated` lên Kafka. Thỉnh thoảng process bị kill giữa hai bước: đơn có trong DB nhưng service kho không bao giờ nhận được sự kiện. Cách sửa phù hợp nhất?",
+        "en": "The `order` service saves an order to PostgreSQL, then publishes `OrderCreated` to Kafka. Occasionally the process is killed between the two steps: the order exists in the DB but the inventory service never gets the event. What is the most suitable fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Outbox: ghi đơn và một dòng outbox trong cùng transaction, relay/CDC đẩy sự kiện lên Kafka",
+            "en": "Outbox: write the order and an outbox row in one transaction; a relay/CDC publishes to Kafka"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Gửi sự kiện lên Kafka trước rồi mới ghi DB, để service kho luôn nhận được sự kiện",
+            "en": "Publish to Kafka first and write the DB afterwards, so inventory always gets the event"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Bật `acks=all` và `enable.idempotence=true` trên producer để Kafka không bao giờ làm mất sự kiện",
+            "en": "Enable `acks=all` and `enable.idempotence=true` on the producer so Kafka can never lose an event"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Bọc cả lệnh ghi DB lẫn lệnh gửi Kafka bên trong cùng một transaction PostgreSQL",
+            "en": "Wrap both the DB write and the Kafka send inside the same PostgreSQL transaction"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Đây là bài toán dual write: hai hệ thống không chung transaction nên crash giữa chừng sẽ làm chúng lệch nhau. Outbox biến nó thành một lần ghi DB atomic; relay hoặc CDC (vd Debezium) đọc outbox và publish ít nhất một lần, nên consumer phải idempotent. Gửi Kafka trước chỉ đảo chiều lỗi (có sự kiện mà không có đơn). Cấu hình producer chỉ bảo vệ sau khi đã gửi, còn transaction PostgreSQL không thể rollback một message đã gửi sang Kafka.",
+        "en": "This is the dual-write problem: the two systems share no transaction, so a crash in between leaves them inconsistent. The outbox turns it into one atomic DB write; a relay or CDC (e.g. Debezium) reads the outbox and publishes at least once, so consumers must be idempotent. Publishing first just flips the failure (an event without an order). Producer settings only help once a send happens, and a PostgreSQL transaction can't roll back a message already sent to Kafka."
+      }
+    },
+    {
+      "id": "system_design.tradeoffs.009",
+      "contentVersion": 1,
+      "trackId": "system_design",
+      "topicId": "tradeoffs",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Flash sale có 100 suất nhưng hệ thống ghi nhận 117 đơn thành công. Code đặt hàng như sau (PostgreSQL, isolation mặc định Read Committed). Lỗi ở đâu?",
+        "en": "A flash sale has 100 units, yet the system records 117 successful orders. The ordering code is below (PostgreSQL, default Read Committed isolation). Where is the bug?"
+      },
+      "code": {
+        "language": "python",
+        "source": "def place_order(conn, product_id: int, user_id: int) -> bool:\n    with conn.transaction():\n        stock = conn.execute(\n            \"SELECT stock FROM products WHERE id = %s\", (product_id,)\n        ).fetchone()[0]\n        if stock <= 0:\n            return False\n        conn.execute(\n            \"UPDATE products SET stock = %s WHERE id = %s\",\n            (stock - 1, product_id),\n        )\n        conn.execute(\n            \"INSERT INTO orders (product_id, user_id) VALUES (%s, %s)\",\n            (product_id, user_id),\n        )\n    return True"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thiếu `conn.commit()` sau khối `with`, nên một số đơn bị ghi hai lần vào bảng",
+            "en": "There is no `conn.commit()` after the `with` block, so some orders are written twice"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`fetchone()[0]` có thể trả giá trị do connection pool cache thay vì giá trị mới nhất",
+            "en": "`fetchone()[0]` may return a value cached by the connection pool instead of the latest one"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Phải kiểm tra `stock < 0` thay vì `stock <= 0`, nếu không suất cuối cùng bị tính sai",
+            "en": "The check must be `stock < 0` instead of `stock <= 0`, or the last unit is miscounted"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Hai transaction đọc cùng `stock` rồi ghi đè nhau; dùng `SET stock = stock - 1 WHERE stock > 0`",
+            "en": "Two transactions read the same `stock` and overwrite each other; use `SET stock = stock - 1 WHERE stock > 0`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Đây là lost update: Read Committed không khoá dòng khi `SELECT`, nên nhiều transaction cùng đọc `stock = 5`, cùng ghi `4` và cùng tạo đơn. Sửa bằng lệnh cập nhật có điều kiện `UPDATE products SET stock = stock - 1 WHERE id = %s AND stock > 0` rồi kiểm tra số dòng bị ảnh hưởng, hoặc `SELECT ... FOR UPDATE`, hoặc optimistic locking bằng cột `version`. Với psycopg 3, khối `conn.transaction()` tự commit khi thoát bình thường.",
+        "en": "This is a lost update: Read Committed doesn't lock rows on `SELECT`, so several transactions read `stock = 5`, all write `4` and all create orders. Fix it with a conditional update `UPDATE products SET stock = stock - 1 WHERE id = %s AND stock > 0` and check the affected row count, or use `SELECT ... FOR UPDATE`, or optimistic locking with a `version` column. In psycopg 3, a `conn.transaction()` block commits automatically on normal exit."
+      }
+    },
+    {
+      "id": "system_design.tradeoffs.010",
+      "contentVersion": 1,
+      "trackId": "system_design",
+      "topicId": "tradeoffs",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Quy tắc: luôn có ít nhất 1 bác sĩ trực. Hai bác sĩ đang trực cùng bấm \"xin nghỉ\"; mỗi transaction đếm thấy 2 người trực rồi cập nhật dòng của chính mình. Dưới snapshot isolation (Repeatable Read của PostgreSQL), cả hai đều thành công. Đây là hiện tượng gì và cách phòng?",
+        "en": "Rule: at least 1 doctor must be on call. Two on-call doctors press \"go off call\" at the same time; each transaction counts 2 doctors on call, then updates its own row. Under snapshot isolation (PostgreSQL Repeatable Read), both succeed. What is this anomaly and how do you prevent it?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Dirty read; chỉ cần chuyển về Read Committed là đủ để chặn trường hợp này",
+            "en": "A dirty read; switching to Read Committed is enough to prevent this case"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Lost update trên cùng một dòng; thêm cột `version` vào dòng của từng bác sĩ để phát hiện ghi đè",
+            "en": "A lost update on one row; add a `version` column to each doctor's row to detect the overwrites"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Write skew; dùng Serializable hoặc `SELECT ... FOR UPDATE` các dòng ca trực trước khi đếm",
+            "en": "Write skew; use Serializable or `SELECT ... FOR UPDATE` on the shift's rows before counting"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Phantom read; chỉ cần thêm một unique index trên cột `on_call` của bảng ca trực",
+            "en": "A phantom read; just add a unique index on the `on_call` column of the shifts table"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Hai transaction đọc cùng một tập dữ liệu nhưng ghi vào hai dòng khác nhau, nên snapshot isolation không phát hiện xung đột ghi-ghi: đó là write skew. Serializable (SSI trong PostgreSQL) sẽ huỷ một transaction để ứng dụng retry; hoặc khoá tường minh các dòng liên quan bằng `FOR UPDATE` để transaction thứ hai phải chờ rồi đếm lại. Cột `version` trên từng dòng không giúp vì mỗi người sửa dòng riêng, còn Read Committed còn yếu hơn Repeatable Read.",
+        "en": "The two transactions read the same set of rows but write to different rows, so snapshot isolation sees no write-write conflict: that is write skew. Serializable (SSI in PostgreSQL) aborts one transaction so the application retries; alternatively, lock the relevant rows explicitly with `FOR UPDATE` so the second transaction waits and recounts. A per-row `version` column doesn't help because each doctor edits a different row, and Read Committed is weaker than Repeatable Read."
+      }
+    },
+    {
+      "id": "system_design.tradeoffs.011",
+      "contentVersion": 1,
+      "trackId": "system_design",
+      "topicId": "tradeoffs",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn cần chuyển bảng `orders` 2 TB từ một PostgreSQL đơn sang datastore mới (vd PostgreSQL đã shard hoặc DynamoDB) trong khi hệ thống vẫn nhận ghi liên tục. Chiến lược migration không downtime và rollback được là gì?",
+        "en": "You must move a 2 TB `orders` table from a single PostgreSQL to a new datastore (e.g. sharded PostgreSQL or DynamoDB) while writes keep flowing. What is your zero-downtime, reversible migration strategy?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Backfill dữ liệu cũ theo lô có throttle, kết hợp CDC (vd Debezium) để bắt mọi thay đổi trong lúc backfill",
+          "en": "Backfill historical data in throttled batches, combined with CDC (e.g. Debezium) to capture every change during the backfill"
+        },
+        {
+          "vi": "Tránh dual-write trực tiếp từ ứng dụng nếu không có cơ chế bù: hai lệnh ghi không atomic sẽ lệch; nếu dùng thì cần job đối soát",
+          "en": "Avoid direct dual writes from the app without compensation: two non-atomic writes drift apart; if you use them, add a reconciliation job"
+        },
+        {
+          "vi": "Shadow read: đọc cả hai nơi, so sánh kết quả và đo tỉ lệ lệch trước khi tin tưởng hệ mới",
+          "en": "Shadow reads: read from both, compare results and measure the mismatch rate before trusting the new system"
+        },
+        {
+          "vi": "Cutover dần theo feature flag, phần trăm traffic hoặc nhóm tenant; giữ đồng bộ ngược về hệ cũ để rollback",
+          "en": "Cut over gradually by feature flag, traffic percentage or tenant group; keep reverse replication to the old system for rollback"
+        },
+        {
+          "vi": "Định nghĩa tiêu chí hoàn tất và thời điểm tắt hệ cũ; kiểm tra khác biệt ngữ nghĩa (transaction, index, kiểu dữ liệu, query)",
+          "en": "Define completion criteria and when to retire the old system; check semantic differences (transactions, indexes, data types, queries)"
+        }
+      ],
+      "explanation": {
+        "vi": "Migration dữ liệu sống là bài toán rủi ro hơn là bài toán kỹ thuật thuần: ứng viên senior chia nhỏ thành các bước có thể kiểm chứng và quay lui. Backfill + CDC giữ hai bên đồng bộ, shadow read chứng minh hệ mới đúng bằng dữ liệu thật, cutover dần giới hạn ảnh hưởng nếu sai, và đồng bộ ngược giữ cửa rollback cho tới khi đủ tự tin. Họ cũng lưu ý datastore mới có thể không hỗ trợ transaction hay query mà code cũ ngầm dựa vào.",
+        "en": "Migrating live data is more a risk problem than a pure technical one: a senior candidate breaks it into verifiable, reversible steps. Backfill + CDC keeps both sides in sync, shadow reads prove correctness on real data, gradual cutover limits the blast radius, and reverse replication keeps rollback open until confidence is high. They also flag that the new datastore may lack transactions or queries the old code silently relies on."
+      }
+    },
+    {
+      "id": "system_design.tradeoffs.012",
+      "contentVersion": 1,
+      "trackId": "system_design",
+      "topicId": "tradeoffs",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Đặt hàng đi qua 3 microservice có DB riêng: `payment` (gọi PSP bên ngoài), `inventory` và `shipping`. Thanh toán đã thành công nhưng giữ hàng ở `inventory` thất bại vì hết hàng. Thiết kế nào phù hợp?",
+        "en": "Ordering spans 3 microservices with their own databases: `payment` (calls an external PSP), `inventory` and `shipping`. The payment succeeded, but reserving stock in `inventory` failed because it sold out. Which design fits?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Saga với hành động bù (hoàn tiền, nhả hàng), các bước idempotent và orchestrator lưu trạng thái",
+            "en": "A saga with compensations (refund, release stock), idempotent steps and a stateful orchestrator"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Two-phase commit trải qua cả ba DB và PSP để rollback thanh toán một cách atomic",
+            "en": "Two-phase commit across all three databases and the PSP to roll back the payment atomically"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Rollback transaction của DB `payment` là đủ, vì tiền chưa thực sự rời khỏi tài khoản khách",
+            "en": "Rolling back the `payment` DB transaction is enough, since the money hasn't really left the account"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Retry `inventory` vô hạn cho tới khi có hàng trở lại, vì thanh toán đã xong thì không đảo ngược được",
+            "en": "Retry `inventory` forever until stock appears, since a completed payment cannot be reversed"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "PSP bên ngoài không tham gia 2PC và tiền đã thực sự bị trừ, nên rollback DB nội bộ không đảo được giao dịch. Saga chia luồng thành các bước local, mỗi bước có hành động bù; orchestrator lưu trạng thái để tiếp tục sau crash, và mọi bước lẫn hành động bù phải idempotent vì có thể bị gọi lại. Thiết kế tốt hơn còn sắp thứ tự bước để giảm phải bù: giữ hàng (có hạn) trước, trừ tiền sau. Retry vô hạn để khách chờ không có hồi kết.",
+        "en": "An external PSP doesn't take part in 2PC and the money has really been charged, so rolling back an internal DB can't undo it. A saga splits the flow into local steps, each with a compensating action; the orchestrator persists state to resume after crashes, and every step and compensation must be idempotent because they may run again. A better design also orders steps to reduce compensation: reserve stock (with expiry) first, charge afterwards. Retrying forever leaves the customer waiting indefinitely."
+      }
     }
   ]
 }

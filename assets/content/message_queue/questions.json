@@ -1323,6 +1323,885 @@
         "vi": "Hai công cụ giải hai bài toán khác nhau: RabbitMQ là broker \"smart broker, dumb consumer\", mạnh ở định tuyến và quản lý vòng đời từng message, rất hợp cho job queue với retry, DLQ và ưu tiên. Kafka là commit log phân tán, giữ event theo retention để nhiều team đọc độc lập và replay khi cần, hợp với luồng event nghiệp vụ và tích hợp dữ liệu. Câu trả lời senior không dừng ở bảng so sánh tính năng mà gắn với yêu cầu cụ thể (thứ tự, replay, throughput, độ trễ), chi phí vận hành, năng lực đội và hợp đồng dữ liệu giữa các team. Cũng nên biết các hướng hội tụ như RabbitMQ Streams hay Queues for Kafka (KIP-932), nhưng chọn theo mức độ trưởng thành thực tế.",
         "en": "The two tools solve different problems: RabbitMQ is a \"smart broker, dumb consumer\" system, strong at routing and managing each message's lifecycle, ideal for job queues with retries, DLQs and priorities. Kafka is a distributed commit log that keeps events by retention so many teams can read independently and replay when needed, suiting business event streams and data integration. A senior answer goes beyond a feature table and ties the choice to concrete requirements (ordering, replay, throughput, latency), operating cost, team skills and data contracts between teams. It also helps to know about convergence such as RabbitMQ Streams or Queues for Kafka (KIP-932), while choosing by actual maturity."
       }
+    },
+    {
+      "id": "message_queue.concepts.009",
+      "contentVersion": 1,
+      "trackId": "message_queue",
+      "topicId": "concepts",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Service upload cần giao job xử lý video (file 50–500 MB) cho worker qua message broker. Cách nào phù hợp nhất?",
+        "en": "An upload service must hand video-processing jobs (50–500 MB files) to workers through a message broker. Which approach fits best?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Tăng giới hạn kích thước message của broker lên 1 GB rồi gửi nguyên file trong payload",
+            "en": "Raise the broker's max message size to 1 GB and send the whole file in the payload"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chia file thành các chunk 1 MB, gửi lần lượt và để worker tự ráp lại theo thứ tự nhận được",
+            "en": "Split the file into 1 MB chunks, send them in turn, and let the worker reassemble them as received"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Lưu file vào object storage (S3/GCS), message chỉ chứa đường dẫn và metadata (claim check)",
+            "en": "Store the file in object storage (S3/GCS) and send only its location and metadata (claim check)"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Nén file bằng gzip trước khi gửi để mọi message đều nằm dưới giới hạn mặc định của broker",
+            "en": "Gzip the file before sending so that every message stays under the broker's default size limit"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Broker được tối ưu cho message nhỏ: Kafka mặc định giới hạn khoảng 1 MB, RabbitMQ cũng có giới hạn và message lớn gây áp lực bộ nhớ, replication và làm nghẽn các message khác. Claim check đặt dữ liệu lớn vào kho phù hợp, còn message chỉ mang tham chiếu nhỏ gọn, dễ retry và dễ đưa vào DLQ. Cần lo thêm quyền truy cập (presigned URL hoặc IAM) và vòng đời object để dọn file khi job xong. Chia chunk thì phải tự lo thứ tự và ráp lại, còn video vốn đã nén nên gzip gần như vô ích.",
+        "en": "Brokers are optimised for small messages: Kafka defaults to about 1 MB, RabbitMQ has limits too, and large messages strain memory and replication and hold up other messages. A claim check puts the big data in a suitable store while the message carries a small reference that is easy to retry and dead-letter. You also need access control (presigned URLs or IAM) and an object lifecycle to clean up files when jobs finish. Chunking forces you to handle ordering and reassembly yourself, and video is already compressed, so gzip barely helps."
+      }
+    },
+    {
+      "id": "message_queue.concepts.010",
+      "contentVersion": 1,
+      "trackId": "message_queue",
+      "topicId": "concepts",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Event `OrderPlaced` được 6 team consume, mỗi team deploy theo lịch riêng. Bạn cần thêm vài trường và đổi cấu trúc trường `amount`. Làm sao tiến hoá schema mà không làm vỡ consumer?",
+        "en": "The `OrderPlaced` event is consumed by 6 teams, each deploying on its own schedule. You need to add fields and restructure the `amount` field. How do you evolve the schema without breaking consumers?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Chỉ thay đổi tương thích: thêm field optional có default, không xoá hay đổi kiểu/ý nghĩa của field đang dùng",
+          "en": "Make only compatible changes: add optional fields with defaults; never remove or change the type or meaning of a used field"
+        },
+        {
+          "vi": "Consumer theo nguyên tắc tolerant reader: bỏ qua field lạ, không fail khi thiếu field optional",
+          "en": "Consumers follow the tolerant reader principle: ignore unknown fields and don't fail when optional fields are missing"
+        },
+        {
+          "vi": "Thay đổi phá vỡ (như `amount` thành object có currency) thì thêm field mới, publish song song, chỉ bỏ field cũ khi mọi consumer đã chuyển",
+          "en": "For breaking changes (like `amount` becoming an object with currency), add a new field, publish both, and drop the old one only after every consumer moves"
+        },
+        {
+          "vi": "Dùng schema registry (Avro/Protobuf/JSON Schema) có kiểm tra compatibility trong CI, kèm version trong header",
+          "en": "Use a schema registry (Avro/Protobuf/JSON Schema) with compatibility checks in CI, plus a version in the headers"
+        },
+        {
+          "vi": "Nhớ rằng message cũ vẫn nằm trong queue/topic và có thể bị replay, nên consumer phải đọc được cả phiên bản cũ",
+          "en": "Remember old messages remain in queues/topics and may be replayed, so consumers must still read older versions"
+        }
+      ],
+      "explanation": {
+        "vi": "Event là một hợp đồng công khai: producer không thể bắt mọi consumer deploy cùng lúc, nên mọi thay đổi phải tương thích hai chiều trong một khoảng thời gian. Câu trả lời tốt phân biệt thay đổi cộng thêm (an toàn) với thay đổi phá vỡ (cần thêm field hoặc topic mới, chạy song song rồi mới bỏ cái cũ). Schema registry biến quy tắc thành kiểm tra tự động trong CI thay vì dựa vào trí nhớ, và đừng quên dữ liệu cũ còn nằm trong log có thể bị đọc lại.",
+        "en": "An event is a public contract: the producer can't make every consumer deploy at once, so changes must stay compatible in both directions for a while. A good answer separates additive changes (safe) from breaking ones (needing a new field or topic, running both in parallel, then retiring the old). A schema registry turns the rules into automated CI checks instead of relying on memory, and don't forget that old data still in the log may be read again."
+      }
+    },
+    {
+      "id": "message_queue.concepts.011",
+      "contentVersion": 1,
+      "trackId": "message_queue",
+      "topicId": "concepts",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Consumer Kafka đẩy message lỗi sang topic `orders.retry` để thử lại sau 5 phút. Hậu quả: `OrderCancelled` của một đơn được xử lý trước `OrderPaid` đang nằm ở retry, làm trạng thái đơn sai. Cách sửa hợp lý nhất?",
+        "en": "A Kafka consumer sends failed messages to an `orders.retry` topic to retry 5 minutes later. As a result, an order's `OrderCancelled` is processed before its `OrderPaid` sitting in retry, corrupting the order state. What is the most sensible fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Khi một key đang có message chờ retry thì xếp các message sau của key đó vào hàng chờ, và handler kiểm tra version",
+            "en": "While a key has a message in retry, park that key's later messages behind it, and have handlers check versions"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Cho `orders.retry` số partition bằng topic chính để giữ nguyên thứ tự giữa hai topic với nhau",
+            "en": "Give `orders.retry` the same partition count as the main topic so order holds across both topics"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Giảm thời gian chờ retry xuống vài mili-giây để message lỗi gần như không bị tụt lại phía sau",
+            "en": "Cut the retry delay to a few milliseconds so failed messages barely fall behind the others"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Bật `enable.idempotence=true` ở producer để Kafka sắp xếp lại message theo thứ tự gửi ban đầu",
+            "en": "Set `enable.idempotence=true` on the producer so Kafka restores messages to their original send order"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Retry topic đổi lấy throughput bằng việc phá thứ tự: message lỗi rời partition gốc trong khi các message sau của cùng key vẫn chạy tiếp. Với luồng cần thứ tự theo key, cần \"park\" các message tiếp theo của key đang lỗi (lưu tạm và phát lại theo thứ tự sau khi message đầu thành công), đồng thời làm handler bền vững hơn bằng cách kiểm tra version hoặc state machine để từ chối chuyển trạng thái cũ. Số partition giống nhau không giữ thứ tự giữa hai topic, retry vài mili-giây không giúp với lỗi kéo dài, còn idempotent producer chỉ chống trùng và giữ thứ tự khi producer gửi lại.",
+        "en": "A retry topic trades ordering for throughput: the failed message leaves its partition while later messages for the same key keep flowing. For key-ordered flows, park the following messages of a failing key (store them and replay in order once the first succeeds), and make handlers robust with version checks or a state machine that rejects stale transitions. Equal partition counts don't order across two topics, a millisecond retry doesn't help with longer outages, and an idempotent producer only prevents duplicates and keeps order on producer resends."
+      }
+    },
+    {
+      "id": "message_queue.concepts.012",
+      "contentVersion": 1,
+      "trackId": "message_queue",
+      "topicId": "concepts",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một queue dùng chung xử lý job export cho mọi khách hàng SaaS. Một khách lớn đẩy 2 triệu job cùng lúc khiến các khách khác chờ hàng giờ. Bạn thiết kế lại thế nào để công bằng giữa các tenant?",
+        "en": "A shared queue processes export jobs for all SaaS customers. One large customer enqueued 2 million jobs at once and everyone else waited for hours. How do you redesign it for fairness across tenants?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Một queue FIFO không có khái niệm công bằng; cần tách theo tenant hoặc theo lane (nhỏ/lớn/ưu tiên)",
+          "en": "A single FIFO queue has no notion of fairness; split by tenant or by lane (small/large/priority)"
+        },
+        {
+          "vi": "Scheduler kiểu round-robin hoặc weighted fair queuing lấy job luân phiên giữa các tenant, giới hạn concurrency mỗi tenant",
+          "en": "A round-robin or weighted-fair scheduler takes jobs from tenants in turn, with a per-tenant concurrency cap"
+        },
+        {
+          "vi": "Quota và rate limit ở phía producer/API theo gói dịch vụ, để chặn đột biến ngay từ đầu vào",
+          "en": "Quotas and rate limits at the producer/API, per plan, to stop bursts at the entry point"
+        },
+        {
+          "vi": "Tránh tạo hàng nghìn queue/partition tĩnh; dùng số shard cố định hash theo tenant và tách riêng các tenant cực lớn",
+          "en": "Avoid thousands of static queues/partitions; use a fixed number of shards hashed by tenant and isolate the very largest tenants"
+        },
+        {
+          "vi": "Giám sát lag và thời gian chờ theo tenant, có SLO riêng và autoscale worker dựa trên các tín hiệu đó",
+          "en": "Monitor lag and wait time per tenant, with per-tenant SLOs, and autoscale workers on those signals"
+        }
+      ],
+      "explanation": {
+        "vi": "Đây là bài toán noisy neighbor: FIFO tối ưu cho tổng throughput chứ không cho độ trễ của từng khách. Câu trả lời senior kết hợp nhiều lớp: chặn từ đầu vào bằng quota, tách luồng xử lý để một tenant không chiếm hết worker, và một scheduler công bằng. Cũng cần nói về chi phí vận hành (không thể có một queue cho mỗi tenant khi có hàng chục nghìn tenant) và cách đo sự công bằng bằng metric theo tenant.",
+        "en": "This is the noisy-neighbour problem: FIFO optimises total throughput, not each customer's latency. A senior answer layers several measures: quotas at the entry point, separate processing lanes so one tenant can't take every worker, and a fair scheduler. It should also cover operating cost (one queue per tenant doesn't scale to tens of thousands of tenants) and how to measure fairness with per-tenant metrics."
+      }
+    },
+    {
+      "id": "message_queue.concepts.013",
+      "contentVersion": 1,
+      "trackId": "message_queue",
+      "topicId": "concepts",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn cần autoscale số consumer cho các hàng đợi trên Kubernetes. Team đang scale theo CPU nhưng lag vẫn tăng vào giờ cao điểm. Bạn chọn tín hiệu và cơ chế nào, và giới hạn của việc scale là gì?",
+        "en": "You need to autoscale consumers for several queues on Kubernetes. The team scales on CPU, yet lag still grows at peak. Which signals and mechanisms do you choose, and what limits scaling?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Consumer chủ yếu chờ I/O nên CPU không phản ánh tải; scale theo độ dài queue/consumer lag, tốt nhất là tuổi của message cũ nhất",
+          "en": "Consumers mostly wait on I/O, so CPU doesn't reflect load; scale on queue depth/consumer lag, ideally the age of the oldest message"
+        },
+        {
+          "vi": "Dùng KEDA hoặc HPA với external metric, có cooldown/stabilization window để tránh dao động",
+          "en": "Use KEDA or an HPA on external metrics, with cooldown/stabilization windows to avoid flapping"
+        },
+        {
+          "vi": "Với Kafka, số consumer hữu ích tối đa bằng số partition, và mỗi lần scale đều gây rebalance",
+          "en": "With Kafka, useful consumers max out at the partition count, and every scale event triggers a rebalance"
+        },
+        {
+          "vi": "Downstream (DB, API bên thứ ba) thường là nút thắt thật; scale consumer quá mức chỉ đẩy nghẽn xuống dưới",
+          "en": "Downstreams (DB, third-party APIs) are often the real bottleneck; over-scaling consumers just moves the jam"
+        },
+        {
+          "vi": "Đặt min/max replica, cân nhắc scale-to-zero cho queue ít dùng, và alert theo SLO độ trễ xử lý",
+          "en": "Set min/max replicas, consider scale-to-zero for quiet queues, and alert on processing-delay SLOs"
+        }
+      ],
+      "explanation": {
+        "vi": "Tín hiệu đúng cho consumer là \"việc đang chờ\" chứ không phải tài nguyên đang dùng: độ dài queue, lag, và đặc biệt tuổi của message cũ nhất vì nó gắn trực tiếp với SLO độ trễ. Câu trả lời senior còn nêu các giới hạn cứng: số partition, chi phí rebalance, và năng lực của hệ thống phía sau, vì thêm consumer vào một DB đã bão hoà chỉ làm mọi thứ tệ hơn. Cơ chế chống dao động và ngưỡng min/max giúp autoscale không tự gây sự cố.",
+        "en": "The right signal for consumers is \"work waiting\", not resources in use: queue depth, lag, and especially the age of the oldest message, which maps directly to a latency SLO. A senior answer also names the hard limits: partition count, rebalance cost and downstream capacity, since adding consumers to a saturated DB only makes things worse. Anti-flapping settings and min/max bounds keep autoscaling from causing incidents itself."
+      }
+    },
+    {
+      "id": "message_queue.rabbitmq.008",
+      "contentVersion": 1,
+      "trackId": "message_queue",
+      "topicId": "rabbitmq",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Consumer gửi email dưới đây đặt prefetch 10, nhưng mỗi lần deploy hay pod bị OOM kill lại mất hàng trăm email, và RAM consumer tăng vọt khi queue dài. Lỗi chính ở đâu?",
+        "en": "The email consumer below sets prefetch to 10, but every deploy or OOM kill loses hundreds of emails, and its RAM spikes when the queue is long. What is the main bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "const ch = await conn.createChannel();\nawait ch.prefetch(10);\nawait ch.consume('emails', async (msg) => {\n  const job = JSON.parse(msg.content.toString());\n  await sendEmail(job);\n}, { noAck: true });"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`ch.prefetch(10)` phải gọi sau `ch.consume`, nếu không giới hạn sẽ không bao giờ được áp dụng cho consumer này",
+            "en": "`ch.prefetch(10)` must be called after `ch.consume`, otherwise the limit is never applied to this consumer"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Queue `emails` chưa được `assertQueue` với `durable: true`, nên message biến mất mỗi khi consumer khởi động lại",
+            "en": "`emails` was never asserted with `durable: true`, so its messages vanish whenever the consumer restarts"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Phải dùng `ch.get` trong vòng lặp thay cho `consume`, vì push consumer của amqplib không hỗ trợ prefetch",
+            "en": "Poll with `ch.get` in a loop instead of `consume`, because amqplib push consumers don't support prefetch"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`noAck: true` khiến broker coi message là xong ngay khi gửi đi và bỏ qua prefetch; cần `noAck: false` và `ch.ack(msg)`",
+            "en": "`noAck: true` makes the broker treat messages as done once sent and ignore prefetch; use `noAck: false` and `ch.ack(msg)`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Ở chế độ auto-ack (`noAck: true`), RabbitMQ xoá message ngay khi đẩy xuống socket, và prefetch chỉ giới hạn số message chưa ack nên không còn tác dụng: broker đẩy nhanh hết mức mạng cho phép, mọi thứ dồn vào bộ nhớ consumer. Khi process chết, toàn bộ message đang buffer hoặc đang xử lý mất luôn. Hãy dùng manual ack, `ack` sau khi `sendEmail` thành công và `nack` (không requeue) sang DLX khi lỗi. Vì amqplib không await callback async, prefetch chính là thứ giới hạn số email gửi song song. Prefetch đặt trước `consume` là đúng, còn `durable` liên quan tới restart broker chứ không phải consumer.",
+        "en": "In auto-ack mode (`noAck: true`), RabbitMQ removes a message as soon as it's written to the socket, and prefetch only limits unacked messages, so it no longer applies: the broker pushes as fast as the network allows and everything piles up in consumer memory. When the process dies, every buffered or in-flight message is gone. Use manual acks, `ack` after `sendEmail` succeeds, and `nack` (without requeue) to a DLX on failure. Since amqplib doesn't await async callbacks, prefetch is what bounds concurrent sends. Setting prefetch before `consume` is correct, and `durable` is about broker restarts, not consumer restarts."
+      }
+    },
+    {
+      "id": "message_queue.rabbitmq.009",
+      "contentVersion": 1,
+      "trackId": "message_queue",
+      "topicId": "rabbitmq",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn muốn RabbitMQ retry message lỗi sau 10 giây, 1 phút rồi 10 phút trước khi đưa vào DLQ, không dùng plugin. Cách nào đúng?",
+        "en": "You want RabbitMQ to retry failed messages after 10 seconds, 1 minute and then 10 minutes before sending them to a DLQ, without plugins. Which approach works?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Một retry queue duy nhất, đặt TTL riêng cho từng message (`expiration`) là 10s, 60s hay 600s tuỳ lần thử",
+            "en": "A single retry queue with a per-message TTL (`expiration`) of 10s, 60s or 600s depending on the attempt"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Mỗi mức delay một retry queue có `x-message-ttl`, dead-letter về exchange chính; đếm số lần bằng header `x-death`",
+            "en": "One retry queue per delay with `x-message-ttl`, dead-lettering to the main exchange; count attempts via `x-death`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Trong consumer, `setTimeout` đúng khoảng delay rồi mới `nack` với `requeue: true` để message quay lại",
+            "en": "In the consumer, wait with `setTimeout` for the delay, then `nack` with `requeue: true` to send it back"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Gọi `basic.reject` với `requeue: false`; khi đó RabbitMQ sẽ tự áp dụng backoff tăng dần trước khi giao lại message",
+            "en": "Call `basic.reject` with `requeue: false`; RabbitMQ then applies an increasing backoff automatically before redelivery"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Message chỉ hết hạn khi nằm ở đầu queue, nên nếu dùng TTL theo từng message trong một queue chung, message 600s ở đầu sẽ chặn các message 10s phía sau. Tách mỗi mức delay thành một queue riêng (cùng một TTL) rồi dead-letter về exchange chính tránh được head-of-line blocking; header `x-death` cho biết đã qua bao nhiêu lần để quyết định chuyển sang DLQ. `setTimeout` giữ message chưa ack chiếm slot prefetch và mất delay khi crash; `reject` không requeue chỉ dead-letter hoặc bỏ message, không có backoff nào cả. Quorum queue còn có `delivery-limit` làm chốt chặn cuối.",
+        "en": "Messages only expire at the head of a queue, so with per-message TTLs in one shared queue, a 600s message at the head blocks the 10s ones behind it. Giving each delay its own queue (with one TTL) that dead-letters back to the main exchange avoids head-of-line blocking, and the `x-death` header tells you how many rounds have passed so you can route to the DLQ. `setTimeout` keeps unacked messages occupying prefetch slots and loses the delay on a crash; `reject` without requeue just dead-letters or drops the message, with no backoff at all. Quorum queues also offer `delivery-limit` as a final safeguard."
+      }
+    },
+    {
+      "id": "message_queue.rabbitmq.010",
+      "contentVersion": 1,
+      "trackId": "message_queue",
+      "topicId": "rabbitmq",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Queue `jobs` được khai báo như dưới và chưa có consumer nào. Sau đó một consumer đọc hết queue. Consumer nhận được những message nào?",
+        "en": "The `jobs` queue is declared as below and has no consumers yet. Later a consumer drains the queue. Which messages does it receive?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "await ch.assertQueue('jobs', {\n  durable: true,\n  arguments: { 'x-max-length': 3 },\n});\nfor (const n of [1, 2, 3, 4, 5]) {\n  ch.sendToQueue('jobs', Buffer.from(String(n)), { persistent: true });\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`3`, `4`, `5`",
+            "en": "`3`, `4`, `5`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`1`, `2`, `3`",
+            "en": "`1`, `2`, `3`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`1`, `2`, `3`, `4`, `5`",
+            "en": "`1`, `2`, `3`, `4`, `5`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`1`, `2`, `3`; gửi `4`, `5` ném lỗi",
+            "en": "`1`, `2`, `3`; sending `4`, `5` throws"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Khi queue đạt `x-max-length`, hành vi overflow mặc định là `drop-head`: message cũ nhất ở đầu queue bị bỏ (hoặc dead-letter nếu có cấu hình DLX) để nhường chỗ cho message mới. Vì vậy sau 5 lần gửi chỉ còn `3`, `4`, `5`. Muốn từ chối message mới thay vì bỏ message cũ, đặt `x-overflow: reject-publish` và bật publisher confirms để producer nhận nack. `sendToQueue` của amqplib không ném lỗi trong trường hợp này.",
+        "en": "When a queue reaches `x-max-length`, the default overflow behaviour is `drop-head`: the oldest message at the head is dropped (or dead-lettered if a DLX is configured) to make room for the new one. So after 5 sends only `3`, `4`, `5` remain. To reject new messages instead of dropping old ones, set `x-overflow: reject-publish` and enable publisher confirms so the producer receives nacks. amqplib's `sendToQueue` doesn't throw in this case."
+      }
+    },
+    {
+      "id": "message_queue.rabbitmq.011",
+      "contentVersion": 1,
+      "trackId": "message_queue",
+      "topicId": "rabbitmq",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Hệ thống thanh toán yêu cầu không được mất message nào từ lúc service A publish tới khi service B xử lý xong qua RabbitMQ, kể cả khi broker hay consumer crash. Bạn cấu hình và thiết kế những gì?",
+        "en": "A payment system requires that no message is lost between service A publishing and service B finishing processing through RabbitMQ, even if the broker or a consumer crashes. What do you configure and design?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Publisher confirms (chờ broker ack) và retry khi nack/timeout; cờ `mandatory` kèm xử lý `basic.return` cho message không route được",
+          "en": "Publisher confirms (wait for broker acks) with retries on nack/timeout; the `mandatory` flag plus `basic.return` handling for unroutable messages"
+        },
+        {
+          "vi": "Quorum queue (replicate bằng Raft) thay cho classic queue, message persistent, cluster 3 node trải trên nhiều AZ",
+          "en": "Quorum queues (Raft-replicated) instead of classic queues, persistent messages, and a 3-node cluster across AZs"
+        },
+        {
+          "vi": "Consumer ack thủ công chỉ sau khi xử lý và commit xong; lỗi thì dead-letter chứ không bỏ qua",
+          "en": "Consumers ack manually only after processing and committing; failures dead-letter rather than being dropped"
+        },
+        {
+          "vi": "Outbox ở phía A để DB và publish nhất quán; consumer B idempotent vì retry sẽ sinh ra trùng lặp",
+          "en": "An outbox in A keeps the DB and publishing consistent; B is idempotent because retries create duplicates"
+        },
+        {
+          "vi": "Theo dõi alarm memory/disk (connection bị block), độ dài queue, DLQ và đối soát end-to-end định kỳ",
+          "en": "Monitor memory/disk alarms (blocked connections), queue length and DLQs, and reconcile end to end periodically"
+        }
+      ],
+      "explanation": {
+        "vi": "\"Không mất message\" là chuỗi đảm bảo qua từng chặng: từ DB của A tới broker (outbox + publisher confirms), trong broker (quorum queue, persistent, nhiều node), và từ broker tới kết quả của B (manual ack sau khi commit). Mỗi chặng dùng retry, nên cái giá phải trả là trùng lặp, và B bắt buộc phải idempotent. Câu trả lời senior còn tính tới message không route được, alarm làm block publisher, và một lớp đối soát độc lập vì mọi cơ chế đều có thể có bug.",
+        "en": "\"No lost messages\" is a chain of guarantees across each hop: from A's DB to the broker (outbox plus publisher confirms), inside the broker (quorum queues, persistence, multiple nodes), and from the broker to B's result (manual acks after commit). Every hop relies on retries, so the price is duplicates and B must be idempotent. A senior answer also covers unroutable messages, alarms that block publishers, and an independent reconciliation layer, since every mechanism can have bugs."
+      }
+    },
+    {
+      "id": "message_queue.rabbitmq.012",
+      "contentVersion": 1,
+      "trackId": "message_queue",
+      "topicId": "rabbitmq",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Sự cố: RabbitMQ bật memory alarm và chặn mọi publisher, kể cả luồng thanh toán quan trọng. Nguyên nhân là một queue analytics tích tụ 20 triệu message vì consumer của nó đã chết hai ngày mà không ai biết. Bạn đề xuất gì để không lặp lại?",
+        "en": "Incident: RabbitMQ raised a memory alarm and blocked every publisher, including the critical payment flow. The cause was an analytics queue that piled up 20 million messages because its consumer had been dead for two days unnoticed. What do you propose so it doesn't happen again?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Alarm memory/disk có hiệu lực toàn node: chặn mọi connection đang publish, nên một queue xấu ảnh hưởng tất cả",
+          "en": "Memory/disk alarms are node-wide: they block every publishing connection, so one bad queue hurts everyone"
+        },
+        {
+          "vi": "Giới hạn queue bằng policy: `max-length`/`max-length-bytes`, `message-ttl`, overflow `reject-publish` hoặc dead-letter cho dữ liệu chấp nhận mất",
+          "en": "Bound queues with policies: `max-length`/`max-length-bytes`, `message-ttl`, and `reject-publish` or dead-lettering for data that may be dropped"
+        },
+        {
+          "vi": "Cô lập workload: luồng quan trọng chạy trên cluster/vhost riêng, tách connection publish và consume",
+          "en": "Isolate workloads: critical flows on a separate cluster/vhost, with separate publishing and consuming connections"
+        },
+        {
+          "vi": "Alert theo độ dài queue, số consumer bằng 0, tuổi message, tốc độ publish/ack, thay vì chỉ chờ alarm",
+          "en": "Alert on queue length, zero consumers, message age and publish/ack rates, not just on alarms"
+        },
+        {
+          "vi": "Postmortem: health check và ownership cho từng consumer, runbook xả backlog an toàn, cân nhắc stream hoặc Kafka cho dữ liệu analytics",
+          "en": "Postmortem: consumer health checks and ownership, a runbook to drain backlogs safely, and streams or Kafka for analytics data"
+        }
+      ],
+      "explanation": {
+        "vi": "Bài học chính là blast radius: một queue không quan trọng đã làm sập luồng quan trọng nhất vì chúng dùng chung tài nguyên của node. Câu trả lời senior đề xuất giới hạn cứng cho từng queue, tách hạ tầng theo mức độ quan trọng, và phát hiện sớm (consumer bằng 0, message già đi) thay vì đợi alarm. Cũng nên hỏi liệu analytics có cần queue kiểu RabbitMQ không: log-based như stream hay Kafka chịu backlog lớn tốt hơn nhiều.",
+        "en": "The key lesson is blast radius: a non-critical queue took down the most critical flow because they shared a node's resources. A senior answer proposes hard limits per queue, separates infrastructure by criticality, and detects problems early (zero consumers, ageing messages) rather than waiting for alarms. It should also ask whether analytics needs a RabbitMQ-style queue at all: log-based streams or Kafka tolerate large backlogs far better."
+      }
+    },
+    {
+      "id": "message_queue.kafka.009",
+      "contentVersion": 1,
+      "trackId": "message_queue",
+      "topicId": "kafka",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Topic `payments` có replication factor 3. Bạn muốn message đã được ack không bị mất khi một broker chết, và producer vẫn ghi được khi một broker đang bảo trì. Cấu hình nào đúng?",
+        "en": "The `payments` topic has replication factor 3. You want acknowledged messages to survive a broker failure, and producers to keep writing while one broker is down for maintenance. Which configuration is right?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`acks=1`, `min.insync.replicas=1`, bật `enable.idempotence`",
+            "en": "`acks=1`, `min.insync.replicas=1`, with `enable.idempotence` on"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`acks=all`, `min.insync.replicas=3`, bật `enable.idempotence`",
+            "en": "`acks=all`, `min.insync.replicas=3`, with `enable.idempotence` on"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`acks=all`, `min.insync.replicas=2`, bật `enable.idempotence`",
+            "en": "`acks=all`, `min.insync.replicas=2`, with `enable.idempotence` on"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`acks=0`, `min.insync.replicas=2`, đặt `retries` ở mức tối đa",
+            "en": "`acks=0`, `min.insync.replicas=2`, with `retries` at the maximum"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Với `acks=all` và `min.insync.replicas=2`, một ghi chỉ được ack khi ít nhất 2 replica đã có dữ liệu, nên mất một broker không làm mất message đã ack, và vẫn còn đủ 2 replica để tiếp tục ghi khi một broker bảo trì. `min.insync.replicas=3` khiến producer nhận lỗi `NotEnoughReplicas` ngay khi một broker vắng mặt. `acks=1` chỉ chờ leader, nên leader chết trước khi replicate là mất dữ liệu (và idempotence yêu cầu `acks=all`). `acks=0` thì không chờ gì cả nên `retries` vô nghĩa. Giữ `unclean.leader.election.enable=false` như mặc định.",
+        "en": "With `acks=all` and `min.insync.replicas=2`, a write is acknowledged only once at least 2 replicas have it, so losing a broker loses no acked message, and 2 replicas remain to keep accepting writes during maintenance. `min.insync.replicas=3` makes producers get `NotEnoughReplicas` as soon as one broker is away. `acks=1` waits only for the leader, so a leader dying before replication loses data (and idempotence requires `acks=all`). `acks=0` waits for nothing, so `retries` is meaningless. Keep `unclean.leader.election.enable=false`, the default."
+      }
+    },
+    {
+      "id": "message_queue.kafka.010",
+      "contentVersion": 1,
+      "trackId": "message_queue",
+      "topicId": "kafka",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Topic `users` dùng `cleanup.policy=compact`. Các record được produce theo thứ tự dưới đây. Giả sử chúng đều đã nằm trong segment đã đóng, compaction đã chạy và `delete.retention.ms` đã trôi qua. Một consumer mới đọc từ đầu sẽ thấy gì?",
+        "en": "The `users` topic uses `cleanup.policy=compact`. Records were produced in the order below. Assume they all sit in closed segments, compaction has run, and `delete.retention.ms` has elapsed. What does a new consumer reading from the beginning see?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "# key:value, produced in this order\nu1:alice\nu2:bob\nu1:alice_v2\nu2:null      # tombstone (null value)\nu3:carol"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`u1:alice`, `u2:bob`, `u3:carol`",
+            "en": "`u1:alice`, `u2:bob`, `u3:carol`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`u1:alice_v2`, `u3:carol`",
+            "en": "`u1:alice_v2`, `u3:carol`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`u1:alice_v2`, `u2:null`, `u3:carol`",
+            "en": "`u1:alice_v2`, `u2:null`, `u3:carol`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đủ 5 record, vì chưa có consumer nào đọc",
+            "en": "All 5 records, as nobody has read them yet"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Compaction giữ lại record mới nhất cho mỗi key: `u1` còn `alice_v2`, `u3` còn `carol`. Tombstone (`u2` với value null) đánh dấu xoá key `u2`; nó được giữ thêm `delete.retention.ms` để consumer đang đọc kịp thấy việc xoá, sau đó bị dọn hẳn. Offset của các record còn lại không đổi, nên log có khoảng trống offset. Compaction không phụ thuộc consumer đã đọc hay chưa, và segment đang active không bao giờ bị compact.",
+        "en": "Compaction keeps the latest record per key: `u1` keeps `alice_v2`, `u3` keeps `carol`. The tombstone (`u2` with a null value) marks key `u2` as deleted; it is retained for `delete.retention.ms` so active readers see the deletion, then removed for good. The remaining records keep their offsets, so the log has offset gaps. Compaction doesn't depend on whether consumers have read anything, and the active segment is never compacted."
+      }
+    },
+    {
+      "id": "message_queue.kafka.011",
+      "contentVersion": 1,
+      "trackId": "message_queue",
+      "topicId": "kafka",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Consumer KafkaJS dưới đây chạy rất nhanh trong test, nhưng sau mỗi lần pod restart lại có đơn hàng không bao giờ được xử lý, và các đơn bị xử lý lệch thứ tự. Lỗi ở đâu?",
+        "en": "The KafkaJS consumer below is very fast in tests, but after every pod restart some orders are never processed, and orders get processed out of sequence. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "await consumer.subscribe({ topics: ['orders'] });\nawait consumer.run({\n  eachMessage: async ({ message }) => {\n    const order = JSON.parse(message.value.toString());\n    processOrder(order); // returns a Promise\n  },\n});"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`subscribe` thiếu `fromBeginning: true`, nên message gửi trong lúc pod restart đều bị bỏ qua",
+            "en": "`subscribe` lacks `fromBeginning: true`, so any messages sent while the pod restarts are all skipped"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`eachMessage` không giữ thứ tự; phải chuyển sang `eachBatch` mới giữ đúng thứ tự trong partition",
+            "en": "`eachMessage` doesn't preserve order; only `eachBatch` keeps messages in order within a partition"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`message.value` vốn là string, gọi thêm `toString()` làm hỏng payload UTF-8 của một số đơn hàng",
+            "en": "`message.value` is already a string, so the extra `toString()` corrupts some orders' UTF-8 payloads"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Thiếu `await` trước `processOrder`: handler trả về ngay, offset được commit trước khi xử lý xong",
+            "en": "`processOrder` isn't awaited: the handler returns at once, so offsets commit before the work is done"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "KafkaJS chờ promise của `eachMessage` resolve rồi mới coi message là đã xử lý và commit offset. Không có `await`, handler resolve ngay, các đơn chạy chồng lên nhau (mất thứ tự trong partition) và offset được commit dù việc chưa xong; pod restart giữa chừng là mất đơn. `fromBeginning` chỉ áp dụng khi group chưa có offset đã commit, `eachMessage` vẫn xử lý tuần tự trong một partition, còn `message.value` là Buffer nên `toString()` là đúng.",
+        "en": "KafkaJS waits for the `eachMessage` promise to resolve before treating the message as processed and committing its offset. Without `await`, the handler resolves immediately, orders run concurrently (breaking per-partition order), and offsets are committed for unfinished work, so a restart midway loses orders. `fromBeginning` only applies when the group has no committed offset, `eachMessage` already processes a partition sequentially, and `message.value` is a Buffer, so `toString()` is correct."
+      }
+    },
+    {
+      "id": "message_queue.kafka.012",
+      "contentVersion": 1,
+      "trackId": "message_queue",
+      "topicId": "kafka",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Topic `orders` (key là `orderId`) có 12 partition và đã không theo kịp tải; team muốn tăng lên 48. Bạn cân nhắc những gì khi chọn và thay đổi số partition?",
+        "en": "The `orders` topic (keyed by `orderId`) has 12 partitions and can no longer keep up; the team wants 48. What do you weigh when choosing and changing the partition count?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Ước lượng từ throughput: throughput mục tiêu chia cho throughput mỗi partition ở phía producer và consumer (lấy số lớn hơn), cộng dư cho tăng trưởng",
+          "en": "Size from throughput: target throughput divided by per-partition producer and consumer throughput (take the larger), plus growth headroom"
+        },
+        {
+          "vi": "Tăng partition làm `hash(key) % n` thay đổi, key chuyển sang partition khác nên tạm mất thứ tự; số partition không giảm được",
+          "en": "Adding partitions changes `hash(key) % n`, moving keys and temporarily breaking order; partition counts can never be reduced"
+        },
+        {
+          "vi": "Nếu thứ tự quan trọng: dừng producer và drain trước khi đổi, hoặc tạo topic mới và migrate consumer có kiểm soát",
+          "en": "If ordering matters: pause producers and drain before the change, or create a new topic and migrate consumers deliberately"
+        },
+        {
+          "vi": "Quá nhiều partition tăng chi phí: metadata, file handle, thời gian rebalance và bầu leader, latency end-to-end",
+          "en": "Too many partitions cost more: metadata, file handles, rebalance and leader-election time, end-to-end latency"
+        },
+        {
+          "vi": "Kiểm tra key skew/hot partition trước — thêm partition không cứu được một key quá nóng, và consumer cũng phải scale theo",
+          "en": "Check key skew and hot partitions first: more partitions won't fix one very hot key, and consumers must scale too"
+        }
+      ],
+      "explanation": {
+        "vi": "Số partition là quyết định gần như một chiều: tăng thì dễ, giảm thì không, và việc tăng phá vỡ ánh xạ key → partition mà ứng dụng dựa vào để giữ thứ tự. Câu trả lời senior bắt đầu bằng đo đạc (nút thắt nằm ở partition, consumer hay downstream?), tính toán dựa trên throughput thực tế, rồi chọn cách chuyển đổi phù hợp với yêu cầu thứ tự. Cũng cần nói tới chi phí của quá nhiều partition và trường hợp hot key mà thêm partition không giải quyết được.",
+        "en": "Partition count is a nearly one-way decision: increasing is easy, decreasing isn't, and increasing breaks the key → partition mapping the application relies on for ordering. A senior answer starts with measurement (is the bottleneck partitions, consumers or downstream?), sizes from real throughput, then picks a migration path that respects ordering requirements. It should also cover the cost of too many partitions and the hot-key case that more partitions can't fix."
+      }
+    },
+    {
+      "id": "message_queue.kafka.013",
+      "contentVersion": 1,
+      "trackId": "message_queue",
+      "topicId": "kafka",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Trong đợt sale, lag của consumer group `fulfillment` tăng lên hàng giờ và vẫn đang tăng; topic có retention 24 giờ. Bạn điều tra và xử lý sự cố thế nào?",
+        "en": "During a sale, the `fulfillment` consumer group's lag grows to hours and is still rising; the topic has 24-hour retention. How do you investigate and handle the incident?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Xem lag theo từng partition: lag đều nghĩa là thiếu năng lực, dồn vào vài partition là hot key/skew hoặc consumer bị kẹt",
+          "en": "Look at per-partition lag: even lag means missing capacity; lag on a few partitions means hot keys/skew or a stuck consumer"
+        },
+        {
+          "vi": "Kiểm tra rebalance liên tục, thời gian xử lý mỗi message, vòng retry lặp lại và downstream (DB, API) chậm",
+          "en": "Check for rebalance loops, per-message processing time, repeating retry loops and slow downstreams (DB, APIs)"
+        },
+        {
+          "vi": "Tăng năng lực: thêm consumer tới số partition, xử lý song song theo key bên trong consumer, ghi DB theo batch",
+          "en": "Add capacity: consumers up to the partition count, per-key parallelism inside each consumer, batched DB writes"
+        },
+        {
+          "vi": "Rủi ro lớn nhất là lag vượt retention làm mất dữ liệu: tạm tăng `retention.ms` và escalate ngay",
+          "en": "The biggest risk is lag outrunning retention and losing data: raise `retention.ms` temporarily and escalate"
+        },
+        {
+          "vi": "Sau sự cố: alert lag theo thời gian, load test trước sale, tách luồng chậm hoặc ít quan trọng sang topic riêng",
+          "en": "Afterwards: time-based lag alerts, pre-sale load tests, and moving slow or less critical work to separate topics"
+        }
+      ],
+      "explanation": {
+        "vi": "Điều phân biệt câu trả lời senior là nhận ra rủi ro thật: nếu lag vượt 24 giờ retention, message chưa xử lý sẽ bị xoá vĩnh viễn, nên việc đầu tiên là mua thời gian bằng cách tăng retention. Sau đó chẩn đoán dựa trên dữ liệu: lag theo partition, rebalance, thời gian xử lý, downstream. Thêm consumer chỉ giúp tới số partition và khi downstream còn dư năng lực; xử lý song song theo key trong consumer vượt được giới hạn đó mà vẫn giữ thứ tự từng đơn.",
+        "en": "What sets a senior answer apart is spotting the real risk: if lag exceeds the 24-hour retention, unprocessed messages are deleted for good, so the first move is buying time by raising retention. Then diagnose from data: per-partition lag, rebalances, processing time, downstreams. More consumers only help up to the partition count and while downstreams have spare capacity; per-key parallelism inside consumers goes beyond that limit while keeping each order in sequence."
+      }
+    },
+    {
+      "id": "message_queue.patterns.008",
+      "contentVersion": 1,
+      "trackId": "message_queue",
+      "topicId": "patterns",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Hàm retry dưới đây bọc lệnh gọi API đối tác bên trong consumer. Khi đối tác trả `400 Bad Request` cho một message, queue bị kẹt và message đó không bao giờ tới DLQ. Lỗi chính là gì?",
+        "en": "The retry helper below wraps a partner API call inside a consumer. When the partner returns `400 Bad Request` for one message, the queue stalls and that message never reaches the DLQ. What is the main bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "async function withRetry(fn) {\n  for (let attempt = 0; ; attempt++) {\n    try {\n      return await fn();\n    } catch (err) {\n      const cap = Math.min(30_000, 200 * 2 ** attempt);\n      await sleep(Math.random() * cap);\n    }\n  }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Retry vô hạn với mọi lỗi, kể cả lỗi vĩnh viễn như 400; cần giới hạn số lần và chỉ retry lỗi tạm thời",
+            "en": "It retries forever on every error, even permanent ones like 400; cap attempts, retry only transient errors"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`Math.random() * cap` có thể cho delay gần bằng 0, làm các lần retry dồn dập liên tục vào đối tác",
+            "en": "`Math.random() * cap` can give a near-zero delay, hammering the partner with back-to-back retries"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`2 ** attempt` tràn số sau vài chục lần thử, làm `Math.min` trả về `NaN` và vòng lặp tự dừng hẳn lại",
+            "en": "`2 ** attempt` overflows after a few dozen tries, so `Math.min` yields `NaN` and the whole retry loop just stops"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`return await fn()` trong `try` không bắt được lỗi bất đồng bộ; phải gắn `.catch()` lên promise",
+            "en": "`return await fn()` inside `try` can't catch async errors; you must attach `.catch()` to the promise"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Vòng `for` không có điều kiện dừng và `catch` nuốt mọi lỗi, nên một lỗi vĩnh viễn như 400 bị retry mãi, message không bao giờ được nack để sang DLQ và chặn luôn các message phía sau. Hãy phân loại lỗi (timeout, 429, 5xx thì retry; 4xx khác thì fail ngay), giới hạn số lần hoặc tổng thời gian, rồi ném lỗi để consumer dead-letter. `Math.random() * cap` là full jitter, cố ý và hợp lệ; `2 ** attempt` tiến tới `Infinity` chứ không ra `NaN`, nên `Math.min` vẫn trả 30000; còn `await` trong `try` bắt được lỗi async bình thường.",
+        "en": "The `for` loop has no exit condition and `catch` swallows every error, so a permanent error like 400 is retried forever, the message is never nacked to the DLQ, and it blocks everything behind it. Classify errors (retry timeouts, 429 and 5xx; fail fast on other 4xx), cap attempts or total time, then throw so the consumer dead-letters. `Math.random() * cap` is full jitter, intentional and valid; `2 ** attempt` grows to `Infinity`, not `NaN`, so `Math.min` still returns 30000; and `await` inside `try` catches async errors just fine."
+      }
+    },
+    {
+      "id": "message_queue.patterns.009",
+      "contentVersion": 1,
+      "trackId": "message_queue",
+      "topicId": "patterns",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn chạy 3 instance relay cùng poll bảng outbox để publish event lên broker cho HA. Kết quả là nhiều event bị publish 2–3 lần. Cách khắc phục hợp lý nhất?",
+        "en": "You run 3 relay instances polling the outbox table to publish events to the broker for HA. As a result, many events get published 2–3 times. What is the most sensible fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Xoá dòng outbox ngay trước khi publish, để các instance khác không còn nhìn thấy dòng đó nữa",
+            "en": "Delete each outbox row right before publishing so the other instances can no longer see it"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Claim batch bằng `FOR UPDATE SKIP LOCKED`, đánh dấu đã gửi sau khi broker confirm; consumer vẫn idempotent",
+            "en": "Claim batches with `FOR UPDATE SKIP LOCKED`, mark rows sent after broker confirms; keep consumers idempotent"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Bật `enable.idempotence` ở phía producer để broker tự loại event trùng đến từ nhiều instance relay khác nhau",
+            "en": "Turn on producer `enable.idempotence` so the broker drops duplicates arriving from different relay instances"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Giữ 3 instance nhưng tăng chu kỳ poll lên 30 giây để giảm khả năng hai instance đọc trùng một dòng",
+            "en": "Keep 3 instances but poll every 30 seconds to make two instances reading the same row less likely"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`SELECT ... FOR UPDATE SKIP LOCKED` trong một transaction cho mỗi relay khoá riêng một nhóm dòng mà relay khác sẽ bỏ qua, nên các instance chia việc thay vì làm trùng. Đánh dấu đã gửi chỉ sau khi broker xác nhận, nghĩa là relay crash giữa chừng vẫn có thể gửi lại, nên consumer vẫn phải idempotent. Lưu ý chia việc song song có thể đảo thứ tự event của cùng aggregate; nếu cần thứ tự, chia dòng theo hash của aggregate cho từng relay, dùng leader election, hoặc dùng CDC như Debezium. Xoá trước khi gửi có thể mất event, còn idempotent producer chỉ chống trùng do chính producer đó retry.",
+        "en": "`SELECT ... FOR UPDATE SKIP LOCKED` inside a transaction lets each relay lock its own batch of rows that the others skip, so instances share the work instead of duplicating it. Marking rows sent only after the broker confirms means a relay crashing midway can still resend, so consumers must remain idempotent. Note that parallel relays can reorder events of the same aggregate; if order matters, assign rows to relays by aggregate hash, use leader election, or use CDC such as Debezium. Deleting before sending can lose events, and an idempotent producer only dedupes that producer's own retries."
+      }
+    },
+    {
+      "id": "message_queue.patterns.010",
+      "contentVersion": 1,
+      "trackId": "message_queue",
+      "topicId": "patterns",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Service A cần gọi service B qua message queue và chờ kết quả (request–reply), ví dụ kiểm tra tồn kho. Bạn triển khai thế nào, và khi nào không nên làm vậy?",
+        "en": "Service A needs to call service B over a message queue and wait for the result (request–reply), e.g. a stock check. How do you implement it, and when should you avoid it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Gửi request kèm `correlationId` và `replyTo` (reply queue riêng cho mỗi instance hoặc direct reply-to của RabbitMQ)",
+          "en": "Send the request with a `correlationId` and `replyTo` (a per-instance reply queue or RabbitMQ direct reply-to)"
+        },
+        {
+          "vi": "A giữ map correlationId → promise, có timeout và dọn dẹp; reply đến muộn hoặc không khớp thì bỏ qua",
+          "en": "A keeps a correlationId → promise map with timeouts and cleanup; late or unknown replies are discarded"
+        },
+        {
+          "vi": "Request nên có TTL/expiration để B không xử lý những request mà A đã bỏ cuộc",
+          "en": "Give requests a TTL/expiration so B doesn't process requests that A has already given up on"
+        },
+        {
+          "vi": "B phải idempotent vì A có thể retry sau timeout, và reply có thể mất khi A restart",
+          "en": "B must be idempotent, because A may retry after a timeout and replies can be lost when A restarts"
+        },
+        {
+          "vi": "Nếu cần câu trả lời đồng bộ với độ trễ thấp thì HTTP/gRPC thường đơn giản hơn; dùng queue khi cần buffer, retry hoặc xử lý lâu",
+          "en": "For a low-latency synchronous answer, HTTP/gRPC is usually simpler; use a queue when you need buffering, retries or long processing"
+        }
+      ],
+      "explanation": {
+        "vi": "Request–reply qua queue khả thi nhưng bạn phải tự xây những thứ HTTP có sẵn: ghép reply với request, timeout, xử lý reply lạc. Điểm dễ quên là request hết hạn: nếu A đã timeout mà B vẫn xử lý thì vừa tốn tài nguyên vừa có thể gây tác dụng phụ. Câu trả lời tốt biết đặt câu hỏi ngược: nếu A phải chờ đồng bộ thì queue mang lại gì? Queue đáng giá khi cần buffer tải, retry bền vững hoặc việc chạy lâu, còn không thì gọi trực tiếp đơn giản hơn.",
+        "en": "Request–reply over a queue works, but you must build what HTTP gives you for free: matching replies to requests, timeouts, handling stray replies. The easily forgotten part is request expiry: if A has timed out but B still processes the request, it wastes resources and may cause side effects. A good answer also questions the premise: if A must wait synchronously, what does the queue add? A queue pays off for load buffering, durable retries or long-running work; otherwise a direct call is simpler."
+      }
+    },
+    {
+      "id": "message_queue.patterns.011",
+      "contentVersion": 1,
+      "trackId": "message_queue",
+      "topicId": "patterns",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Order service đang gọi REST đồng bộ tới inventory, notification và loyalty khi tạo đơn; một service chậm là cả luồng chậm theo. Bạn chuyển sang event-driven thế nào mà không downtime và không mất đơn?",
+        "en": "The order service synchronously calls inventory, notification and loyalty over REST when creating an order; one slow service slows the whole flow. How do you move to event-driven without downtime or lost orders?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Phân loại: bước bắt buộc đồng bộ (giữ hàng) và bước có thể bất đồng bộ (thông báo, điểm thưởng); chuyển phần dễ trước",
+          "en": "Classify steps: what must stay synchronous (reserving stock) versus what can go async (notifications, loyalty points); move the easy ones first"
+        },
+        {
+          "vi": "Publish event qua outbox trong cùng transaction tạo đơn, tránh dual-write vào DB và broker",
+          "en": "Publish events through an outbox in the order-creation transaction, avoiding a dual write to the DB and broker"
+        },
+        {
+          "vi": "Chạy song song: consumer mới ở chế độ shadow để so sánh kết quả, rồi bật bằng feature flag và gỡ lời gọi REST tương ứng",
+          "en": "Run in parallel: new consumers in shadow mode to compare results, then switch via feature flag and remove the matching REST call"
+        },
+        {
+          "vi": "Consumer idempotent và có DLQ, contract event có version, tracing/correlation ID xuyên suốt",
+          "en": "Idempotent consumers with DLQs, versioned event contracts, and tracing/correlation IDs end to end"
+        },
+        {
+          "vi": "Chấp nhận eventual consistency trên UI và nghiệp vụ, có kế hoạch rollback và theo dõi lag/lỗi trong lúc chuyển",
+          "en": "Accept eventual consistency in the UI and business flow, keep a rollback plan, and watch lag and errors during the move"
+        }
+      ],
+      "explanation": {
+        "vi": "Không phải mọi bước đều nên bất đồng bộ: giữ hàng thường cần kết quả ngay để trả lời khách, còn thông báo và tích điểm thì không. Câu trả lời senior đi theo kiểu strangler: thêm outbox, chạy consumer mới song song, so sánh, chuyển từng phần sau feature flag và luôn có đường lui. Cũng phải nói rõ cái giá: hệ thống trở thành eventual consistency, cần idempotency, quản lý contract event và tracing xuyên service để debug.",
+        "en": "Not every step should go async: reserving stock usually needs an immediate answer for the customer, while notifications and loyalty points don't. A senior answer follows a strangler approach: add an outbox, run new consumers in parallel, compare, switch piece by piece behind feature flags, and always keep a way back. It must also state the cost: the system becomes eventually consistent and needs idempotency, event contract management and cross-service tracing for debugging."
+      }
+    },
+    {
+      "id": "message_queue.patterns.012",
+      "contentVersion": 1,
+      "trackId": "message_queue",
+      "topicId": "patterns",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Hệ thống CQRS cập nhật read model từ event bất đồng bộ (trễ 1–3 giây). User tạo bài viết xong được chuyển sang trang danh sách nhưng không thấy bài vừa tạo, và bấm tạo lại. Cách xử lý phù hợp nhất?",
+        "en": "A CQRS system updates its read model from events asynchronously (1–3 s delay). After creating a post, users land on the list page, don't see the new post, and create it again. What fits best?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Cập nhật read model đồng bộ trong cùng transaction DB với mọi command trên toàn bộ hệ thống",
+            "en": "Make every command update the read model synchronously in the same DB transaction, across the whole system"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tắt cache ở read model và thêm consumer để kéo độ trễ xuống dưới thời gian chuyển trang",
+            "en": "Disable read-model caching and add consumers to push the delay below page-transition time"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Command trả về ID/version; UI hiển thị lạc quan, hoặc query chờ read model đạt version đó",
+            "en": "Command returns ID/version; the UI shows it optimistically, or the query waits for that version"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Cho trang danh sách luôn đọc từ write model và bỏ hẳn read model khỏi kiến trúc hiện tại",
+            "en": "Have list pages always read from the write model and drop the read model from the design"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Vấn đề là read-your-writes chứ không phải độ trễ tổng thể: chỉ chính người vừa ghi cần thấy ngay thay đổi của họ. Trả về ID/version từ command cho phép UI hiển thị lạc quan hoặc query chờ có giới hạn tới khi read model bắt kịp, giữ được lợi ích của CQRS. Cập nhật đồng bộ toàn hệ thống hay bỏ read model là đập bỏ kiến trúc vì một trường hợp, còn giảm độ trễ không bao giờ đảm bảo được. Nên thêm idempotency key cho command tạo bài để lần bấm lặp không tạo bản trùng.",
+        "en": "The issue is read-your-writes, not overall latency: only the user who just wrote needs to see their change immediately. Returning an ID/version from the command lets the UI show it optimistically or lets the query wait, with a bound, until the read model catches up, keeping CQRS's benefits. Making everything synchronous or dropping the read model tears down the architecture for one case, and lowering latency never guarantees anything. Also add an idempotency key to the create command so a repeated click doesn't create a duplicate."
+      }
     }
   ]
 }

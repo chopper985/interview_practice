@@ -1316,6 +1316,885 @@
         "vi": "Các vụ này cho thấy mối nguy không chỉ là CVE đã biết mà là code độc được phát hành bằng tài khoản maintainer hợp lệ, thường chạy qua `postinstall` để đánh cắp token trên máy dev và CI. Vì vậy cần kết hợp: cố định và kiểm soát cái gì được cài, giảm quyền của môi trường build để token bị lộ không lan rộng, và khả năng truy vết nhanh \"dự án nào đang dùng bản bị nhiễm\" nhờ SBOM. OWASP 2025 nâng nhóm này thành A03 Software Supply Chain Failures.",
         "en": "These incidents show the threat is not just known CVEs but malicious code published with legitimate maintainer accounts, often running via `postinstall` to steal tokens from developer machines and CI. So combine: pin and control what gets installed, reduce build-environment privileges so leaked tokens do not spread, and quickly answer \"which projects use the infected version\" with SBOMs. OWASP 2025 elevates this to A03 Software Supply Chain Failures."
       }
+    },
+    {
+      "id": "security.owasp.009",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "owasp",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Endpoint này cho người dùng cập nhật hồ sơ của chính mình. Code review cần chỉ ra lỗ hổng gì?",
+        "en": "This endpoint lets users update their own profile. What vulnerability should the code review flag?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "app.patch('/api/me', requireAuth, async (req, res) => {\n  // body mong đợi: { displayName, avatarUrl }\n  const user = await User.findByIdAndUpdate(req.user.id, req.body, { new: true });\n  res.json(user);\n});"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "IDOR: người dùng đổi được `req.user.id` để sửa hồ sơ của người khác",
+            "en": "IDOR: users can change `req.user.id` to edit someone else's profile"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "NoSQL injection, vì `findByIdAndUpdate` nối chuỗi `req.body` thẳng vào câu truy vấn MongoDB",
+            "en": "NoSQL injection, since `findByIdAndUpdate` concatenates `req.body` straight into the MongoDB query"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Mass assignment: body có thể chứa `role` hay `emailVerified`; chỉ nhận field cho phép",
+            "en": "Mass assignment: the body may carry `role` or `emailVerified`; accept allowlisted fields only"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Thiếu CSRF token, nên chỉ cần đổi PATCH thành POST là an toàn",
+            "en": "A missing CSRF token, so switching PATCH to POST makes it safe"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`req.body` được đưa thẳng vào update, nên client có thể gửi `{\"role\": \"admin\"}` hoặc `{\"emailVerified\": true}` và tự nâng quyền. `req.user.id` lấy từ session nên đây không phải IDOR. Cách sửa: chọn rõ field được phép (`const { displayName, avatarUrl } = req.body`) hoặc validate bằng schema strict (zod, Joi). Ngoài ra, trả nguyên document có thể lộ password hash hay field nội bộ, nên chỉ trả về DTO gồm field công khai.",
+        "en": "`req.body` goes straight into the update, so a client can send `{\"role\": \"admin\"}` or `{\"emailVerified\": true}` and escalate privileges. `req.user.id` comes from the session, so this is not IDOR. Fix: pick allowed fields explicitly (`const { displayName, avatarUrl } = req.body`) or validate with a strict schema (zod, Joi). Also, returning the whole document can leak the password hash or internal fields, so return a DTO with public fields only."
+      }
+    },
+    {
+      "id": "security.owasp.010",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "owasp",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Cookie session đặt `SameSite=Lax`. App có link `GET /account/delete?confirm=1` để xoá tài khoản. Một trang độc hại ở site khác có thể kích hoạt việc xoá tài khoản không?",
+        "en": "The session cookie uses `SameSite=Lax`. The app has a `GET /account/delete?confirm=1` link that deletes the account. Can a malicious page on another site trigger the deletion?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Có: Lax vẫn gửi cookie khi điều hướng top-level bằng GET; đổi trạng thái không được dùng GET",
+            "en": "Yes: Lax still sends cookies on top-level GET navigations; state changes must never use GET"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Không: `SameSite=Lax` chặn cookie trong mọi request bắt nguồn từ site khác",
+            "en": "No: `SameSite=Lax` blocks cookies on every request that originates from another site"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chỉ khi trang độc hại dùng `fetch` với `credentials: 'include'`, vì Lax cho phép request đó",
+            "en": "Only if the malicious page uses `fetch` with `credentials: 'include'`, which Lax allows"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Không, vì trình duyệt luôn chặn redirect cross-site tới URL có query string `confirm`",
+            "en": "No, because browsers always block cross-site redirects to URLs with a `confirm` query string"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`SameSite=Lax` không gửi cookie trong request cross-site dạng subresource (img, iframe, fetch) và POST, nhưng vẫn gửi khi người dùng được điều hướng top-level bằng GET (click link, `window.location`). Vì vậy một link hay redirect tới `/account/delete?confirm=1` vẫn mang theo session. Thao tác đổi trạng thái phải dùng POST/DELETE kèm CSRF token hoặc kiểm tra header `Origin`/`Sec-Fetch-Site`; với hành động nguy hiểm như xoá tài khoản, nên yêu cầu xác thực lại.",
+        "en": "`SameSite=Lax` withholds cookies on cross-site subresource requests (img, iframe, fetch) and POSTs, but still sends them on top-level GET navigations (clicking a link, `window.location`). So a link or redirect to `/account/delete?confirm=1` carries the session. State-changing actions must use POST/DELETE with a CSRF token or an `Origin`/`Sec-Fetch-Site` check; for dangerous actions like deleting an account, require re-authentication."
+      }
+    },
+    {
+      "id": "security.owasp.011",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "owasp",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn làm tính năng cho người dùng upload ảnh đại diện và file đính kèm (PDF) rồi chia sẻ link. Hãy liệt kê các lớp phòng thủ bạn sẽ áp dụng.",
+        "en": "You are building a feature where users upload avatars and attachments (PDF) and share links to them. List the layers of defence you would apply."
+      },
+      "keyPoints": [
+        {
+          "vi": "Validate theo nội dung thật (magic bytes), allowlist định dạng, giới hạn kích thước; không tin `Content-Type` và đuôi file từ client",
+          "en": "Validate real content (magic bytes), allowlist formats and cap size; never trust the client's `Content-Type` or extension"
+        },
+        {
+          "vi": "Dùng tên file do server sinh (UUID), không đưa tên gốc vào đường dẫn để tránh path traversal và ghi đè",
+          "en": "Use server-generated names (UUIDs), never the original name in paths, to avoid traversal and overwrites"
+        },
+        {
+          "vi": "Lưu ngoài web root (object storage), không bao giờ cho thực thi; phục vụ từ domain riêng với `Content-Disposition` và `nosniff`",
+          "en": "Store outside the web root (object storage), never executable; serve from a separate domain with `Content-Disposition` and `nosniff`"
+        },
+        {
+          "vi": "Xử lý lại ảnh (re-encode, xoá EXIF chứa vị trí), quét malware, giới hạn kích thước sau giải nén để chống decompression bomb",
+          "en": "Re-encode images (strip location EXIF), scan for malware, and cap decoded size to stop decompression bombs"
+        },
+        {
+          "vi": "Chia sẻ bằng signed URL có hạn và kiểm tra quyền; không dùng đường dẫn đoán được",
+          "en": "Share via expiring signed URLs with authorization checks, never guessable paths"
+        }
+      ],
+      "explanation": {
+        "vi": "Upload là cửa ngõ của nhiều lỗi: webshell nếu file được thực thi, stored XSS nếu SVG/HTML được phục vụ cùng origin với app, SSRF hoặc RCE qua thư viện xử lý ảnh, và lộ dữ liệu nếu link đoán được. Phục vụ từ domain riêng (kiểu `usercontent.example.com`) giúp file độc hại không chạm được cookie của app. SVG đặc biệt nguy hiểm vì có thể chứa script, nên hoặc từ chối hoặc chuyển sang PNG.",
+        "en": "Uploads open the door to many bugs: webshells if files get executed, stored XSS if SVG/HTML is served from the app's origin, SSRF or RCE through image libraries, and data leaks via guessable links. Serving from a separate domain (like `usercontent.example.com`) keeps malicious files away from the app's cookies. SVG is especially risky because it can contain script, so reject it or convert it to PNG."
+      }
+    },
+    {
+      "id": "security.owasp.012",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "owasp",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Lúc 2 giờ sáng, cảnh báo WAF và log cho thấy một endpoint tìm kiếm đang bị khai thác SQL injection, có dấu hiệu dữ liệu khách hàng đã bị đọc ra. Là incident commander, bạn làm gì trong vài giờ đầu và sau đó?",
+        "en": "At 2 a.m., WAF alerts and logs show a search endpoint being exploited via SQL injection, with signs that customer data was read. As incident commander, what do you do in the first hours and afterwards?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Ngăn chặn trước: tắt hoặc chặn endpoint (feature flag, rule WAF) và giữ nguyên bằng chứng; không xoá log, không vội build lại server",
+          "en": "Contain first: disable or block the endpoint (feature flag, WAF rule) and preserve evidence; do not wipe logs or rebuild servers hastily"
+        },
+        {
+          "vi": "Mở kênh sự cố, phân vai (điều phối, kỹ thuật, truyền thông), ghi timeline; mời pháp chế và DPO từ sớm",
+          "en": "Open an incident channel, assign roles (lead, technical, comms), keep a timeline; involve legal and the DPO early"
+        },
+        {
+          "vi": "Xác định phạm vi: query nào đã chạy, bảng nào bị đọc, từ khi nào, bằng tài khoản DB nào; kiểm tra có leo thang hay ghi dữ liệu không",
+          "en": "Scope it: which queries ran, which tables were read, since when, under which DB account; check for escalation or writes"
+        },
+        {
+          "vi": "Sửa gốc bằng parameterized query, rà các chỗ tương tự; xoay vòng credential DB và mọi secret có thể đã lộ",
+          "en": "Fix the root cause with parameterized queries, sweep for similar code, and rotate DB credentials and any exposed secrets"
+        },
+        {
+          "vi": "Thông báo cơ quan quản lý và khách hàng theo luật (GDPR 72 giờ, Nghị định 13), rồi postmortem không đổ lỗi với hành động phòng ngừa",
+          "en": "Notify regulators and customers as the law requires (GDPR 72 hours, Decree 13), then run a blameless postmortem with preventive actions"
+        }
+      ],
+      "explanation": {
+        "vi": "Thứ tự ưu tiên là ngăn thiệt hại tiếp diễn, giữ bằng chứng, rồi mới điều tra và khắc phục. Query log, access log và audit log của DB là cơ sở để trả lời \"dữ liệu của ai bị lộ\", câu hỏi quyết định nghĩa vụ thông báo. Phòng ngừa dài hạn gồm: tài khoản DB theo least privilege (endpoint tìm kiếm không cần đọc bảng thanh toán), SAST bắt việc nối chuỗi SQL, và alert trên mẫu truy vấn bất thường.",
+        "en": "The priorities are stopping further damage, preserving evidence, and only then investigating and fixing. Query logs, access logs and DB audit logs are what answer \"whose data was exposed\", the question that drives notification duties. Long-term prevention includes least-privilege DB accounts (a search endpoint does not need payment tables), SAST that flags SQL string concatenation, and alerts on unusual query patterns."
+      }
+    },
+    {
+      "id": "security.owasp.013",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "owasp",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Sản phẩm cho khách hàng tự viết template email bằng HTML/CSS và xem trước ngay trong dashboard của app. Kiến trúc nào an toàn nhất cho phần xem trước?",
+        "en": "The product lets customers write their own HTML/CSS email templates and preview them inside the app dashboard. Which architecture is safest for the preview?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Dùng regex xoá thẻ `<script>` và thuộc tính `on*` trước khi chèn HTML vào trang dashboard",
+            "en": "Strip `<script>` tags and `on*` attributes with a regex before inserting the HTML into the dashboard"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Escape toàn bộ HTML khi hiển thị, vì auto-escape của template engine luôn chặn được XSS",
+            "en": "Escape all the HTML when displaying it, because template auto-escaping always stops XSS"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chèn thẳng vào dashboard nhưng thêm CSP `script-src 'self' 'unsafe-inline'` để giới hạn script",
+            "en": "Insert it into the dashboard directly but add a CSP of `script-src 'self' 'unsafe-inline'` to limit scripts"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Sanitize bằng thư viện allowlist, rồi render trong iframe `sandbox` ở domain riêng",
+            "en": "Sanitize with an allowlist library, then render in a `sandbox` iframe on a separate cookieless domain"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Regex không thể parse HTML an toàn: có vô số cách chèn script (SVG, URL `javascript:`, thẻ lồng sai chuẩn). Escape toàn bộ thì an toàn nhưng phá tính năng, vì người dùng muốn thấy HTML được render. CSP có `'unsafe-inline'` gần như vô hiệu với XSS. Phòng thủ nhiều lớp nghĩa là sanitize bằng thư viện được duy trì tốt (DOMPurify hoặc tương đương) và cô lập phần render trong iframe `sandbox` (không có `allow-same-origin`) trên origin riêng, nên dù sanitizer bị vượt qua, script cũng không chạm được session của app.",
+        "en": "Regex cannot parse HTML safely: there are countless ways to inject script (SVG, `javascript:` URLs, malformed nesting). Escaping everything is safe but breaks the feature, since users want to see the rendered HTML. A CSP with `'unsafe-inline'` is nearly useless against XSS. Defence in depth means sanitizing with a well-maintained allowlist library (DOMPurify or similar) and isolating rendering in a `sandbox` iframe (without `allow-same-origin`) on a separate origin, so even if the sanitizer is bypassed, script cannot reach the app's session."
+      }
+    },
+    {
+      "id": "security.auth.009",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "auth",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Thiết kế luồng \"Quên mật khẩu\" an toàn cho một web app. Token reset cần những tính chất gì, và còn những chỗ nào hay bị làm sai?",
+        "en": "Design a secure \"Forgot password\" flow for a web app. What properties must the reset token have, and where else do people often get it wrong?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Token sinh bằng CSPRNG (≥128 bit), DB chỉ lưu hash của token, gắn với đúng một user",
+          "en": "Generate the token with a CSPRNG (≥128 bits), store only its hash in the DB, bound to one user"
+        },
+        {
+          "vi": "Hết hạn ngắn (15–60 phút), dùng một lần, và bị vô hiệu khi tạo token mới hoặc đổi mật khẩu",
+          "en": "Short expiry (15–60 minutes), single use, invalidated when a new token is issued or the password changes"
+        },
+        {
+          "vi": "Phản hồi giống nhau dù email có tồn tại hay không; rate limit theo email và theo IP",
+          "en": "Respond identically whether or not the email exists; rate-limit per email and per IP"
+        },
+        {
+          "vi": "Link dựng từ domain cấu hình sẵn, không lấy từ header `Host` (host header poisoning); trang reset đặt `Referrer-Policy: no-referrer`",
+          "en": "Build the link from a configured domain, never the `Host` header (host header poisoning); set `Referrer-Policy: no-referrer` on the reset page"
+        },
+        {
+          "vi": "Sau khi đổi: thu hồi mọi session và refresh token, gửi email thông báo; không tự đăng nhập vượt qua bước MFA",
+          "en": "After the change: revoke all sessions and refresh tokens, send a notification email; do not auto-login past an MFA step"
+        }
+      ],
+      "explanation": {
+        "vi": "Token reset tương đương một mật khẩu tạm thời, nên phải khó đoán, sống ngắn và không dùng lại được. Lưu hash giúp kẻ đọc được DB (qua SQLi hay backup bị lộ) không dùng ngay được token. Lỗi hay gặp trong thực tế: dùng `Math.random()` hay timestamp làm token, link reset lấy domain từ header `Host` khiến token bị gửi tới server của kẻ tấn công, và quên thu hồi session cũ nên kẻ đã chiếm tài khoản vẫn ở lại.",
+        "en": "A reset token is effectively a temporary password, so it must be unguessable, short-lived and non-reusable. Storing a hash means someone who reads the DB (via SQLi or a leaked backup) cannot use tokens directly. Common real-world mistakes: using `Math.random()` or a timestamp as the token, building the reset link from the `Host` header so tokens get sent to an attacker's server, and forgetting to revoke old sessions so an intruder stays logged in."
+      }
+    },
+    {
+      "id": "security.auth.010",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "auth",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "App mobile dùng access token 15 phút và refresh token 30 ngày. Bạn lo refresh token bị đánh cắp (ví dụ từ máy nhiễm malware). Cơ chế nào giúp phát hiện và hạn chế thiệt hại tốt nhất?",
+        "en": "A mobile app uses 15-minute access tokens and 30-day refresh tokens. You worry about stolen refresh tokens (for example from a malware-infected device). Which mechanism best detects and limits the damage?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Ký refresh token bằng RS256 thay vì HS256 để kẻ trộm không thể dùng lại token ở bất kỳ đâu",
+            "en": "Sign refresh tokens with RS256 instead of HS256 so a thief can no longer replay them anywhere"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Rotation: mỗi lần refresh cấp token mới; token cũ bị dùng lại thì thu hồi cả chuỗi",
+            "en": "Rotation: each refresh issues a new token; if an old one is reused, revoke the whole family"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Rút access token xuống 1 phút, còn refresh token giữ nguyên 30 ngày như hiện tại",
+            "en": "Cut access tokens to 1 minute while keeping refresh tokens at 30 days as they are"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Mã hoá refresh token bằng AES trước khi lưu vào Keychain/Keystore của thiết bị",
+            "en": "Encrypt the refresh token with AES before saving it in the device Keychain/Keystore"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Với rotation, refresh token chỉ dùng được một lần. Nếu kẻ trộm và app thật cùng giữ một token, bên dùng sau sẽ trình ra token đã bị tiêu, server coi đó là dấu hiệu bị lộ và thu hồi cả \"family\" token, buộc đăng nhập lại. Thuật toán ký không liên quan tới việc token bị trộm. Access token ngắn hơn không giúp gì khi refresh token còn sống 30 ngày. Mã hoá thêm trên thiết bị không chống được malware chạy với quyền của app. Có thể bổ sung sender-constrained token (DPoP, mTLS) để token bị trộm không dùng được ở máy khác.",
+        "en": "With rotation, a refresh token works once. If a thief and the real app hold the same token, whoever uses it second presents a spent token, which the server treats as a compromise signal and revokes the whole token family, forcing re-login. The signing algorithm has nothing to do with theft. Shorter access tokens do not help while the refresh token lives 30 days. Extra encryption on the device does not stop malware running with the app's privileges. Sender-constrained tokens (DPoP, mTLS) can be added so a stolen token is useless elsewhere."
+      }
+    },
+    {
+      "id": "security.auth.011",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "auth",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Session có idle timeout 30 phút và absolute timeout 8 giờ. Người dùng (hoặc kẻ giữ cookie bị đánh cắp) gửi request mỗi 20 phút trong 10 giờ. Đoạn code in ra gì?",
+        "en": "Sessions have a 30-minute idle timeout and an 8-hour absolute timeout. A user (or whoever holds a stolen cookie) sends a request every 20 minutes for 10 hours. What does the code print?"
+      },
+      "code": {
+        "language": "python",
+        "source": "IDLE_MIN, ABSOLUTE_MIN = 30, 480\n\ndef is_valid(session, now):\n    if now - session[\"last_seen\"] > IDLE_MIN:\n        return False\n    session[\"last_seen\"] = now\n    return True\n\nsession = {\"created\": 0, \"last_seen\": 0}\nresults = [is_valid(session, t) for t in range(20, 601, 20)]\nprint(all(results), session[\"last_seen\"])"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`True 600`",
+            "en": "`True 600`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`False 480`, vì phiên chạm giới hạn tuyệt đối ở phút 480",
+            "en": "`False 480`, since the session hits its absolute limit at minute 480"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`True 480`",
+            "en": "`True 480`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`False 500`",
+            "en": "`False 500`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Các request cách nhau 20 phút, nhỏ hơn idle 30 phút, nên đều hợp lệ và `last_seen` được đẩy tới 600. `ABSOLUTE_MIN` được khai báo nhưng không bao giờ được kiểm tra, nên phiên sống mãi miễn là còn hoạt động; một cookie bị đánh cắp có thể được script giữ \"ấm\" vô thời hạn. Cần thêm điều kiện `now - session[\"created\"] > ABSOLUTE_MIN` và buộc đăng nhập lại; việc kiểm tra phải nằm ở server, không dựa vào thời hạn của cookie.",
+        "en": "Each request is 20 minutes apart, below the 30-minute idle limit, so all are valid and `last_seen` advances to 600. `ABSOLUTE_MIN` is declared but never checked, so the session lives forever as long as it stays active; a stolen cookie could be kept \"warm\" indefinitely by a script. Add a `now - session[\"created\"] > ABSOLUTE_MIN` check and force re-login; enforce it on the server, not via cookie expiry."
+      }
+    },
+    {
+      "id": "security.auth.012",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "auth",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Hệ thống có 40 service nội bộ, gọi nhau qua HTTP không xác thực vì \"đã nằm trong VPC\". Bạn thiết kế lại xác thực và phân quyền giữa các service, kể cả việc truyền danh tính người dùng, như thế nào?",
+        "en": "The system has 40 internal services that call each other over unauthenticated HTTP because \"it is all inside the VPC\". How would you redesign authentication and authorization between services, including propagating the end user's identity?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Zero trust: mạng nội bộ không phải ranh giới tin cậy; chỉ một pod bị chiếm (SSRF, RCE) là gọi được mọi service",
+          "en": "Zero trust: the internal network is not a trust boundary; one compromised pod (SSRF, RCE) could call every service"
+        },
+        {
+          "vi": "Danh tính workload bằng mTLS với cert ngắn hạn tự xoay vòng (SPIFFE/SPIRE, service mesh), không dùng secret tĩnh dùng chung",
+          "en": "Workload identity via mTLS with short-lived, auto-rotated certs (SPIFFE/SPIRE, a service mesh), not shared static secrets"
+        },
+        {
+          "vi": "Policy allowlist service nào được gọi endpoint nào (AuthorizationPolicy, OPA), mặc định từ chối",
+          "en": "Allowlist which service may call which endpoint (AuthorizationPolicy, OPA), denying by default"
+        },
+        {
+          "vi": "Truyền danh tính người dùng bằng token ký (token exchange, audience hẹp) để service phía sau tự kiểm tra quyền, không tin header `X-User-Id` trần",
+          "en": "Propagate user identity with signed tokens (token exchange, narrow audience) so downstream services authorize themselves, never trusting a bare `X-User-Id` header"
+        },
+        {
+          "vi": "Triển khai dần: chế độ permissive/audit để thu thập luồng gọi thật, rồi bật strict theo từng namespace",
+          "en": "Roll out gradually: permissive/audit mode to learn real call graphs, then enforce strict mode namespace by namespace"
+        }
+      ],
+      "explanation": {
+        "vi": "\"Nằm trong VPC\" chỉ là một lớp phòng thủ; khi kẻ tấn công vào được một service, mạng phẳng không xác thực cho phép di chuyển ngang (lateral movement) không giới hạn. mTLS trả lời \"service nào đang gọi\", token người dùng trả lời \"thay mặt ai\", và cần cả hai để tránh confused deputy: service A được phép gọi B nhưng không được dùng quyền đó để đọc dữ liệu của người dùng khác. Rollout từ từ là bắt buộc, vì bật strict một lần dễ làm gãy những luồng gọi không ai biết tới.",
+        "en": "\"Inside the VPC\" is just one layer; once an attacker owns one service, a flat unauthenticated network allows unlimited lateral movement. mTLS answers \"which service is calling\", user tokens answer \"on whose behalf\", and you need both to avoid the confused deputy problem: service A may call B but must not use that to read another user's data. A gradual rollout is essential, since enforcing strict mode in one go tends to break call paths nobody knew about."
+      }
+    },
+    {
+      "id": "security.auth.013",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "auth",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn phát hiện private key dùng để ký JWT access token của toàn hệ thống đã bị commit vào một repo công khai 3 ngày trước. Bạn xử lý sự cố thế nào, và thiết kế lại ra sao để lần sau thiệt hại nhỏ hơn?",
+        "en": "You discover that the private key used to sign every JWT access token was committed to a public repo three days ago. How do you handle the incident, and how would you redesign so the next leak does less damage?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Sinh key mới, publish qua JWKS với `kid` mới, gỡ key cũ khỏi JWKS để mọi token ký bằng key cũ bị từ chối",
+          "en": "Generate a new key, publish it in the JWKS with a new `kid`, and remove the old key so tokens signed with it are rejected"
+        },
+        {
+          "vi": "Chấp nhận buộc mọi người đăng nhập lại; thu hồi refresh token/session được cấp trong khoảng thời gian bị lộ",
+          "en": "Accept forcing everyone to log in again; revoke refresh tokens/sessions issued during the exposure window"
+        },
+        {
+          "vi": "Điều tra: tìm token có claim bất thường (role, `sub` lạ, `iat` không khớp log đăng nhập), rà các hành động nhạy cảm trong 3 ngày",
+          "en": "Investigate: look for tokens with odd claims (roles, unknown `sub`, `iat` not matching login logs) and review sensitive actions over the 3 days"
+        },
+        {
+          "vi": "Xoá key khỏi lịch sử git là không đủ, key đã phải coi là lộ; thêm secret scanning và push protection",
+          "en": "Scrubbing git history is not enough, the key is already compromised; add secret scanning and push protection"
+        },
+        {
+          "vi": "Thiết kế lại: key nằm trong KMS/HSM (ký qua API, không export được), xoay vòng định kỳ, access token ngắn hạn để giới hạn thời gian lạm dụng",
+          "en": "Redesign: keep the key in KMS/HSM (sign via API, non-exportable), rotate regularly, and keep access tokens short-lived to limit abuse"
+        }
+      ],
+      "explanation": {
+        "vi": "Ai có private key thì tự ký được token cho bất kỳ user và quyền nào, nên đây là sự cố nghiêm trọng nhất của một hệ thống xác thực. Service verify phải đọc JWKS động và tôn trọng `kid`; nếu public key bị hard-code trong từng service, rotation sẽ cần deploy lại hàng loạt, và đó cũng là một bài học thiết kế. Key không bao giờ rời HSM/KMS thì không thể bị commit nhầm.",
+        "en": "Whoever holds the private key can mint tokens for any user and role, making this the most serious incident an auth system can have. Verifiers must load the JWKS dynamically and honour `kid`; if the public key is hard-coded in each service, rotation requires a mass redeploy, which is a design lesson in itself. A key that never leaves the HSM/KMS cannot be committed by mistake."
+      }
+    },
+    {
+      "id": "security.data_protection.008",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "data_protection",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn phải mã hoá số CCCD (12 chữ số) của khách hàng trong DB nhưng vẫn hỗ trợ tra cứu chính xác theo số CCCD. Thiết kế nào phù hợp?",
+        "en": "You must encrypt customers' national ID numbers (12 digits) in the DB yet still support exact lookups by ID number. Which design fits?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Lưu thêm cột SHA-256 của số CCCD để tra cứu, còn giá trị gốc mã hoá bằng AES-GCM",
+            "en": "Add a SHA-256 column of the ID for lookups, with the value itself encrypted with AES-GCM"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Mã hoá AES-GCM với nonce cố định để cùng số CCCD luôn ra cùng ciphertext, rồi tra theo ciphertext",
+            "en": "Encrypt with AES-GCM using a fixed nonce so equal IDs give equal ciphertexts, then look up by ciphertext"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "AES-GCM nonce ngẫu nhiên cho giá trị, kèm cột HMAC-SHA256 với key trong KMS làm blind index",
+            "en": "AES-GCM with random nonces for the value, plus an HMAC-SHA256 blind index column keyed from KMS"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Hash số CCCD bằng bcrypt có salt, vừa an toàn vừa tra cứu được bằng `WHERE` thông thường",
+            "en": "Hash the ID with salted bcrypt, which is both secure and searchable with a normal `WHERE`"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Không gian 12 chữ số chỉ khoảng 10¹² giá trị, nên SHA-256 không có key có thể bị brute-force toàn bộ trong vài giờ bằng GPU. Dùng nonce cố định với GCM là lỗi nghiêm trọng: lặp nonce làm lộ XOR của các plaintext và cho phép giả mạo tag. Bcrypt dùng salt ngẫu nhiên nên mỗi bản ghi cho hash khác nhau, không thể tra bằng `WHERE`. HMAC với key bí mật (blind index) cho giá trị xác định để tra cứu, mà kẻ chỉ có DB không thể brute-force nếu không có key.",
+        "en": "A 12-digit space is only about 10¹² values, so an unkeyed SHA-256 can be brute-forced completely in hours on GPUs. A fixed nonce with GCM is a severe bug: nonce reuse leaks the XOR of plaintexts and enables tag forgery. Bcrypt uses a random salt, so each row hashes differently and a `WHERE` lookup is impossible. An HMAC with a secret key (a blind index) gives a deterministic value for lookups that someone holding only the DB cannot brute-force without the key."
+      }
+    },
+    {
+      "id": "security.data_protection.009",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "data_protection",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Để \"sửa nhanh\" lỗi `self-signed certificate in certificate chain` khi gọi payment-service nội bộ, một dev đã thêm đoạn code sau. Vấn đề là gì và sửa đúng thế nào?",
+        "en": "To \"quick-fix\" a `self-signed certificate in certificate chain` error when calling the internal payment-service, a developer added this code. What is the problem and what is the proper fix?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "const https = require('node:https');\nconst axios = require('axios');\n\nconst paymentClient = axios.create({\n  baseURL: 'https://payments.internal:8443',\n  httpsAgent: new https.Agent({ rejectUnauthorized: false }),\n});"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Không có vấn đề, vì traffic vẫn được mã hoá TLS nên không ai đọc được dữ liệu",
+            "en": "No problem: traffic is still TLS-encrypted, so nobody can read the data"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tắt kiểm tra certificate cho phép MITM; nên cấu hình `ca` bằng CA nội bộ để verify đúng",
+            "en": "Disabling certificate checks allows MITM; configure `ca` with the internal CA to verify properly"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Nên đặt biến môi trường `NODE_TLS_REJECT_UNAUTHORIZED=0` thay vì sửa trong code",
+            "en": "It should set `NODE_TLS_REJECT_UNAUTHORIZED=0` in the environment instead of in code"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Nên đổi sang `http://` thuần, vì mạng nội bộ không cần TLS và còn đỡ tốn CPU cho handshake",
+            "en": "It should switch to plain `http://`, since internal networks need no TLS and it saves handshake CPU"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`rejectUnauthorized: false` vẫn mã hoá nhưng không xác minh server là ai, nên bất kỳ ai chen vào đường truyền (pod bị chiếm, DNS spoofing) đều có thể giả làm payment-service bằng cert tự ký, đọc và sửa dữ liệu. Mã hoá mà không xác thực thì gần như vô nghĩa trước MITM. Biến môi trường `NODE_TLS_REJECT_UNAUTHORIZED=0` còn tệ hơn vì tắt kiểm tra cho cả process. Cách đúng: truyền CA nội bộ qua `ca: fs.readFileSync('internal-ca.pem')` (hoặc `NODE_EXTRA_CA_CERTS`), hoặc để service mesh/mTLS lo việc này.",
+        "en": "`rejectUnauthorized: false` still encrypts but never verifies who the server is, so anyone on the path (a compromised pod, DNS spoofing) can impersonate payment-service with a self-signed cert and read or alter data. Encryption without authentication is nearly worthless against MITM. The `NODE_TLS_REJECT_UNAUTHORIZED=0` variable is worse, as it disables checks for the whole process. The proper fix: pass the internal CA via `ca: fs.readFileSync('internal-ca.pem')` (or `NODE_EXTRA_CA_CERTS`), or let a service mesh/mTLS handle it."
+      }
+    },
+    {
+      "id": "security.data_protection.010",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "data_protection",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Team bạn chạy 30 service trên Kubernetes; secret (mật khẩu DB, API key) nằm trong các file YAML `Secret` commit vào repo và được đọc qua biến môi trường. Bạn cải thiện việc quản lý secret thế nào?",
+        "en": "Your team runs 30 services on Kubernetes; secrets (DB passwords, API keys) live in `Secret` YAML files committed to the repo and are read via environment variables. How would you improve secret management?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`Secret` của Kubernetes chỉ là base64, không phải mã hoá; xoá khỏi repo, coi các secret đã commit là bị lộ và xoay vòng",
+          "en": "A Kubernetes `Secret` is only base64, not encryption; remove them from the repo, treat committed ones as leaked and rotate them"
+        },
+        {
+          "vi": "Dùng secret manager (Vault, AWS Secrets Manager) đồng bộ vào cluster (External Secrets, CSI driver) hoặc commit dạng mã hoá (Sealed Secrets, SOPS)",
+          "en": "Use a secret manager (Vault, AWS Secrets Manager) synced into the cluster (External Secrets, CSI driver), or commit encrypted (Sealed Secrets, SOPS)"
+        },
+        {
+          "vi": "Bật mã hoá etcd at rest và RBAC chặt: chỉ service account cần thiết được `get` secret, hạn chế ai được `exec` vào pod",
+          "en": "Enable etcd encryption at rest and tight RBAC: only the needed service accounts can `get` secrets; limit who can `exec` into pods"
+        },
+        {
+          "vi": "Ưu tiên credential ngắn hạn, cấp động (Vault database engine, IAM role cho workload) thay vì mật khẩu sống lâu",
+          "en": "Prefer short-lived, dynamically issued credentials (Vault database engine, workload IAM roles) over long-lived passwords"
+        },
+        {
+          "vi": "Mount secret dạng file thay vì env (env dễ lộ qua crash dump, log debug, process con); có quy trình rotation và audit truy cập",
+          "en": "Mount secrets as files rather than env vars (env leaks via crash dumps, debug logs, child processes); have rotation and access audits"
+        }
+      ],
+      "explanation": {
+        "vi": "Mục tiêu là giảm số nơi secret tồn tại ở dạng rõ và rút ngắn thời gian sống của nó. Secret trong git sống mãi trong lịch sử và trong mọi bản clone, nên phải xoay vòng chứ không chỉ xoá. Credential động (mỗi pod một user DB có TTL) khiến một lần lộ chỉ có giá trị vài giờ và truy vết được tới đúng service. Thêm secret scanning trong CI để ngăn tái diễn.",
+        "en": "The goal is fewer places where secrets exist in plain form and shorter lifetimes. A secret in git lives forever in history and every clone, so it must be rotated, not just deleted. Dynamic credentials (one DB user per pod with a TTL) make a leak worth only hours and traceable to a specific service. Add secret scanning in CI to stop it happening again."
+      }
+    },
+    {
+      "id": "security.data_protection.011",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "data_protection",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Dữ liệu nhạy cảm trong 50 triệu bản ghi được mã hoá ở tầng ứng dụng bằng envelope encryption. Bạn thiết kế việc xoay vòng key (định kỳ và khi nghi bị lộ) mà không downtime như thế nào? Làm sao để \"xoá\" dữ liệu của một khách hàng bằng cách xoá key?",
+        "en": "Sensitive data in 50 million rows is encrypted at the application layer with envelope encryption. How do you design key rotation (scheduled and on suspected compromise) without downtime? How can you \"delete\" one customer's data by deleting a key?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Lưu kèm mỗi bản ghi thông tin key (key ID/version, DEK đã wrap) để giải mã được cả dữ liệu cũ lẫn mới trong lúc chuyển",
+          "en": "Store key metadata (key ID/version, wrapped DEK) with each record so old and new data both decrypt during the transition"
+        },
+        {
+          "vi": "Xoay vòng KEK định kỳ chỉ cần re-wrap DEK, không phải mã hoá lại 50 triệu bản ghi; KMS giữ các version cũ để giải mã",
+          "en": "Scheduled KEK rotation only re-wraps DEKs, not 50 million rows; the KMS keeps old versions for decryption"
+        },
+        {
+          "vi": "Khi nghi DEK bị lộ: ghi mới bằng key mới ngay, chạy job nền re-encrypt theo batch, idempotent, có throttle và theo dõi tiến độ",
+          "en": "If a DEK is suspected compromised: write new data with a new key at once, re-encrypt in background batches, idempotent, throttled and tracked"
+        },
+        {
+          "vi": "Crypto-shredding: mỗi khách hàng (tenant) một DEK riêng; huỷ key thì dữ liệu trong DB, backup và log mã hoá đều không đọc được nữa",
+          "en": "Crypto-shredding: one DEK per customer (tenant); destroying the key makes their data unreadable in the DB, backups and encrypted logs"
+        },
+        {
+          "vi": "Kiểm soát và audit lời gọi KMS, cache DEK có giới hạn thời gian, diễn tập khôi phục để không tự khoá mất dữ liệu",
+          "en": "Control and audit KMS calls, cache DEKs with a time limit, and rehearse recovery so you never lock yourself out of your data"
+        }
+      ],
+      "explanation": {
+        "vi": "Envelope encryption tách hai lớp key nên rotation rẻ: đổi KEK chỉ tác động tới các DEK nhỏ. Chỉ khi chính DEK bị lộ mới cần mã hoá lại dữ liệu, và việc đó phải chạy dần để không làm quá tải DB. Crypto-shredding giải bài toán xoá dữ liệu trong backup bất biến, nơi không thể xoá từng bản ghi. Rủi ro lớn nhất của mọi thiết kế mã hoá là mất key, nên thời gian chờ khi xoá key trong KMS và quy trình phê duyệt là bắt buộc.",
+        "en": "Envelope encryption separates key layers, so rotation is cheap: changing the KEK only touches small DEKs. Data needs re-encrypting only when a DEK itself is exposed, and that must run gradually to avoid overloading the DB. Crypto-shredding solves deleting data inside immutable backups, where removing individual rows is impossible. The biggest risk in any encryption design is losing keys, so KMS deletion waiting periods and an approval process are mandatory."
+      }
+    },
+    {
+      "id": "security.data_protection.012",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "data_protection",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Team QA và team data muốn có bản sao dữ liệu production (tên, số điện thoại, địa chỉ, lịch sử giao dịch) để test và phân tích. Cách tiếp cận nào đúng nhất về bảo vệ dữ liệu?",
+        "en": "The QA and data teams want a copy of production data (names, phone numbers, addresses, transaction history) for testing and analysis. Which approach is best for data protection?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Copy nguyên bản sang staging; staging đã bật encryption at rest nên rủi ro tương đương production",
+            "en": "Copy it as is to staging; staging has encryption at rest, so the risk equals production"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Copy nguyên bản, nhưng chỉ cấp quyền cho kỹ sư senior qua VPN và đã ký cam kết bảo mật",
+            "en": "Copy it as is, but grant access only to senior engineers over VPN who have signed an NDA"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Giữ dữ liệu gốc trong warehouse và chỉ che PII ở tầng dashboard BI để người xem không bao giờ nhìn thấy",
+            "en": "Keep the raw data in the warehouse and mask PII only in the BI dashboard layer so viewers never see it"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Tối thiểu hoá trong pipeline: bỏ cột thừa, pseudonymize bằng token có key, giới hạn quyền truy cập",
+            "en": "Minimize in a pipeline: drop unneeded columns, pseudonymize with keyed tokens, limit access"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Staging thường có kiểm soát yếu hơn production (nhiều người truy cập, log debug, tích hợp bên thứ ba thử nghiệm), nên dữ liệu thật ở đó là nguồn rò rỉ phổ biến. Nguyên tắc tối thiểu hoá dữ liệu (GDPR, Nghị định 13) yêu cầu chỉ xử lý những gì mục đích cần. Che ở tầng BI vẫn để dữ liệu gốc mở cho ai truy vấn trực tiếp. Pseudonymize bằng HMAC có key vẫn cho phép JOIN và đếm theo khách hàng mà không lộ danh tính; với QA, dữ liệu tổng hợp (synthetic) thường còn tốt hơn.",
+        "en": "Staging usually has weaker controls than production (more people with access, debug logs, experimental third-party integrations), so real data there is a common leak source. Data minimization (GDPR, Decree 13) requires processing only what the purpose needs. Masking at the BI layer still leaves raw data open to anyone querying directly. Pseudonymizing with a keyed HMAC still allows joins and per-customer counts without revealing identity; for QA, synthetic data is often better still."
+      }
+    },
+    {
+      "id": "security.secure_dev.008",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "secure_dev",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Một công cụ nội bộ cho phép nhập hostname để kiểm tra kết nối. Vì sao code review cần chặn đoạn code này?",
+        "en": "An internal tool lets users enter a hostname to check connectivity. Why should code review block this code?"
+      },
+      "code": {
+        "language": "python",
+        "source": "import subprocess\nfrom flask import Flask, request\n\napp = Flask(__name__)\n\n@app.post(\"/diagnostics/ping\")\ndef ping():\n    host = request.form[\"host\"]\n    result = subprocess.run(\n        f\"ping -c 1 {host}\", shell=True, capture_output=True, text=True, timeout=5\n    )\n    return {\"output\": result.stdout}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Command injection: `shell=True` với input nối chuỗi; dùng list tham số và validate host",
+            "en": "Command injection: `shell=True` with interpolated input; use an argument list and validate the host"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chỉ thiếu rate limit, vì `timeout=5` đã chặn được mọi lệnh chạy quá lâu hoặc nguy hiểm khác",
+            "en": "Only a missing rate limit, since `timeout=5` already stops any long-running or otherwise dangerous command"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "SSRF, vì ping có thể tới IP nội bộ; đổi `ping` sang `requests.get` là an toàn",
+            "en": "SSRF, because ping can reach internal IPs; switching `ping` to `requests.get` makes it safe"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "XSS, vì `result.stdout` được trả về dạng JSON mà không escape ký tự HTML",
+            "en": "XSS, because `result.stdout` is returned as JSON without escaping HTML characters"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Với `shell=True`, chuỗi được shell diễn giải, nên giá trị như `example.com; id` sẽ chạy thêm lệnh tuỳ ý với quyền của web server. Cách sửa: `subprocess.run([\"ping\", \"-c\", \"1\", host], ...)` không qua shell, validate host bằng allowlist (hostname/IP hợp lệ, không bắt đầu bằng `-` để không bị hiểu thành option), và chạy công cụ với quyền tối thiểu. Tốt hơn nữa là dùng thư viện thay vì gọi lệnh hệ thống. `timeout` không chặn được lệnh chạy nhanh.",
+        "en": "With `shell=True` the string is interpreted by a shell, so a value like `example.com; id` runs arbitrary extra commands as the web server user. Fix: `subprocess.run([\"ping\", \"-c\", \"1\", host], ...)` without a shell, validate the host against an allowlist (a valid hostname/IP that does not start with `-`, so it is not read as an option), and run the tool with least privilege. Better still, use a library instead of shelling out. `timeout` does nothing against fast commands."
+      }
+    },
+    {
+      "id": "security.secure_dev.009",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "secure_dev",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "API dùng cookie session. Để \"hết lỗi CORS\", server trả về cho mọi request `Access-Control-Allow-Origin: <giá trị header Origin của request>` kèm `Access-Control-Allow-Credentials: true`. Rủi ro là gì?",
+        "en": "An API uses session cookies. To \"get rid of CORS errors\", the server answers every request with `Access-Control-Allow-Origin: <the request's Origin header>` plus `Access-Control-Allow-Credentials: true`. What is the risk?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Không có rủi ro, vì trình duyệt không bao giờ gửi cookie trong request cross-origin",
+            "en": "No risk, since browsers never send cookies on cross-origin requests"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chỉ là rủi ro hiệu năng, vì giờ request preflight `OPTIONS` bị gửi trước từng lời gọi",
+            "en": "Only a performance risk, because a preflight `OPTIONS` request is now sent before every single call"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Mọi website đọc được response có xác thực của người dùng; cần allowlist origin cụ thể",
+            "en": "Any website can read the user's authenticated responses; allowlist specific origins"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Rủi ro tương đương `Allow-Origin: *`, vì trình duyệt vẫn từ chối gửi cookie kèm theo",
+            "en": "Same as `Allow-Origin: *`, because the browser still refuses to attach cookies"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Trình duyệt không cho dùng `*` cùng credentials, nhưng phản chiếu Origin thì lách được giới hạn đó: trang độc hại gọi `fetch(api, { credentials: 'include' })`, cookie của nạn nhân được gửi kèm (khi SameSite cho phép, ví dụ cookie `SameSite=None` hoặc trang cùng site nhưng khác origin), và trang đó đọc được dữ liệu trả về. Đây là lỗ hổng đọc dữ liệu, nghiêm trọng hơn CSRF. Cần allowlist origin cụ thể, so sánh chính xác (không dùng `endsWith` hay regex lỏng), và thêm `Vary: Origin`.",
+        "en": "Browsers forbid `*` with credentials, but reflecting the Origin sidesteps that: a malicious page calls `fetch(api, { credentials: 'include' })`, the victim's cookie is attached (when SameSite allows it, such as `SameSite=None` cookies or a same-site but cross-origin page), and the page reads the response. This is a data-read flaw, worse than CSRF. Allowlist specific origins, compare exactly (no loose `endsWith` or regex), and add `Vary: Origin`."
+      }
+    },
+    {
+      "id": "security.secure_dev.010",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "secure_dev",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Một dev validate username bằng regex dưới đây. Chương trình in ra gì?",
+        "en": "A developer validates usernames with the regex below. What does the program print?"
+      },
+      "code": {
+        "language": "python",
+        "source": "import re\n\nUSERNAME = r\"[a-z0-9_]{3,16}\"\n\nfor name in [\"bob\", \"al\", \"eve<script>\", \"a\" * 40]:\n    print(bool(re.match(USERNAME, name)), end=\" \")"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`True False False False`",
+            "en": "`True False False False`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`True False True True`",
+            "en": "`True False True True`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`True False False True`",
+            "en": "`True False False True`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`True True True True`",
+            "en": "`True True True True`"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`re.match` chỉ neo ở đầu chuỗi, không neo ở cuối. `eve<script>` khớp phần `eve`, còn 40 chữ `a` khớp 16 ký tự đầu, nên cả hai đều \"hợp lệ\". Chỉ `al` bị loại vì quá ngắn. Hãy dùng `re.fullmatch` (hoặc thêm `\\Z`; lưu ý `$` trong Python vẫn khớp trước ký tự xuống dòng ở cuối). Lỗi này có ở mọi ngôn ngữ: chỉ validate một phần chuỗi khiến input độc hại lọt qua tầng validation.",
+        "en": "`re.match` anchors only at the start, not the end. `eve<script>` matches its `eve` prefix and 40 `a`s match the first 16 characters, so both are \"valid\". Only `al` fails, for being too short. Use `re.fullmatch` (or add `\\Z`; note that `$` in Python also matches before a trailing newline). This bug exists in every language: validating only part of a string lets malicious input through."
+      }
+    },
+    {
+      "id": "security.secure_dev.011",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "secure_dev",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn là security lead đầu tiên của một công ty có 15 team sản phẩm và chưa có quy trình bảo mật nào. Bạn xây dựng chương trình secure SDLC trong 12 tháng đầu thế nào để không làm chậm việc ship?",
+        "en": "You are the first security lead at a company with 15 product teams and no security process. How do you build a secure SDLC program in the first 12 months without slowing delivery?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Bắt đầu bằng đánh giá rủi ro: tài sản quan trọng, dữ liệu nhạy cảm, bề mặt tấn công; ưu tiên theo rủi ro chứ không theo checklist",
+          "en": "Start with a risk assessment: critical assets, sensitive data, attack surface; prioritise by risk, not by checklist"
+        },
+        {
+          "vi": "Tự động hoá trong CI: SCA, secret scanning, SAST với rule ít false positive; chỉ chặn build với lỗi nghiêm trọng",
+          "en": "Automate in CI: SCA, secret scanning and low-noise SAST rules; block builds only on severe findings"
+        },
+        {
+          "vi": "Threat modeling nhẹ cho thay đổi rủi ro cao (auth, thanh toán, dữ liệu cá nhân), không phải cho mọi ticket",
+          "en": "Lightweight threat modeling for high-risk changes (auth, payments, personal data), not every ticket"
+        },
+        {
+          "vi": "Paved road: thư viện/template an toàn mặc định (auth, ORM, header, logging) để cách dễ nhất cũng là cách an toàn",
+          "en": "A paved road: secure-by-default libraries and templates (auth, ORM, headers, logging) so the easy way is the safe way"
+        },
+        {
+          "vi": "Mạng lưới security champion ở mỗi team, đào tạo dựa trên lỗi thật, đo bằng chỉ số (thời gian vá lỗ hổng, % repo có scan)",
+          "en": "A security champion network across teams, training based on real bugs, and metrics (time to fix vulnerabilities, % repos scanned)"
+        }
+      ],
+      "explanation": {
+        "vi": "Một người không thể review mọi thay đổi của 15 team, nên chương trình phải mở rộng được: tự động hoá, mặc định an toàn và phân quyền cho champion. Công cụ nhiều cảnh báo sai sẽ bị dev phớt lờ, nên bật dần và tinh chỉnh trước khi chặn build. Chỉ số giúp chứng minh giá trị với lãnh đạo; bug bounty hoặc pentest định kỳ nên đến sau khi nền tảng cơ bản đã vững.",
+        "en": "One person cannot review every change from 15 teams, so the program must scale: automation, secure defaults and delegation to champions. Noisy tools get ignored by developers, so roll them out gradually and tune them before blocking builds. Metrics prove value to leadership, and a bug bounty or periodic pentests come once the basics are solid."
+      }
+    },
+    {
+      "id": "security.secure_dev.012",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "secure_dev",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một lỗ hổng RCE nghiêm trọng (kiểu Log4Shell) vừa được công bố trong một thư viện logging phổ biến và đã có mã khai thác công khai. Công ty bạn có khoảng 200 service. Bạn điều phối phản ứng trong 48 giờ đầu như thế nào?",
+        "en": "A critical RCE (Log4Shell-style) has just been disclosed in a popular logging library, with public exploits. Your company runs about 200 services. How do you coordinate the response in the first 48 hours?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Xác định phạm vi nhanh: dùng SBOM/SCA tìm mọi service, image và tool dùng phiên bản lỗi, kể cả dependency bắc cầu và sản phẩm mua ngoài",
+          "en": "Scope fast: use SBOMs/SCA to find every service, image and tool on a vulnerable version, including transitive deps and vendor products"
+        },
+        {
+          "vi": "Ưu tiên theo mức phơi bày: hệ thống public nhận input người dùng trước, hệ thống nội bộ sau",
+          "en": "Prioritise by exposure: internet-facing systems that take user input first, then internal ones"
+        },
+        {
+          "vi": "Giảm thiểu tạm thời trong lúc chờ vá: rule WAF, cờ cấu hình tắt tính năng lỗi, chặn egress ra ngoài",
+          "en": "Mitigate while patching: WAF rules, configuration flags that disable the vulnerable feature, blocking outbound egress"
+        },
+        {
+          "vi": "Vá và deploy theo đợt có theo dõi; một bảng tiến độ chung cho mọi team, cập nhật định kỳ cho lãnh đạo",
+          "en": "Patch and deploy in tracked waves, with one shared progress board for all teams and regular updates to leadership"
+        },
+        {
+          "vi": "Giả định đã bị khai thác: săn dấu hiệu trong log (chuỗi khai thác, kết nối ra ngoài bất thường) từ trước ngày công bố, xoay vòng secret nếu cần",
+          "en": "Assume compromise: hunt for indicators in logs (exploit strings, unusual outbound connections) from before disclosure, and rotate secrets if needed"
+        }
+      ],
+      "explanation": {
+        "vi": "Tốc độ phản ứng phụ thuộc gần như hoàn toàn vào việc đã chuẩn bị chưa: công ty có SBOM và inventory trả lời được \"ai dùng thư viện này\" trong vài phút, công ty không có thì mất nhiều ngày. Chặn egress là biện pháp mạnh vì nhiều khai thác RCE cần tải payload về hoặc gửi dữ liệu ra ngoài. Sau sự cố, biến bài học thành sự chuẩn bị: SBOM cho mọi build, cập nhật dependency tự động và kế hoạch phản ứng đã diễn tập.",
+        "en": "Speed depends almost entirely on preparation: a company with SBOMs and an inventory answers \"who uses this library\" in minutes, one without takes days. Blocking egress is powerful because many RCE exploits need to fetch a payload or send data out. Afterwards, turn the lessons into preparation: SBOMs for every build, automated dependency updates, and a rehearsed response plan."
+      }
     }
   ]
 }

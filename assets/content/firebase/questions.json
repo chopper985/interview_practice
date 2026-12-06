@@ -1323,6 +1323,885 @@
         "vi": "Mobile không rollback tức thì được vì người dùng không cập nhật ngay, nên feature flag là công cụ chính để tắt tính năng lỗi mà không cần phát hành lại. Crashlytics với custom key cho biết crash có liên quan tới flag hay bước nào, và alert khi một lỗi tăng đột biến. Analytics và Performance Monitoring đo tác động tới tỉ lệ thanh toán thành công và độ trễ. Cần định nghĩa trước ngưỡng dừng rollout và ai có quyền bật kill switch.",
         "en": "Mobile releases cannot be rolled back instantly because users do not update right away, so feature flags are the main tool for turning off a broken feature without a new release. Crashlytics custom keys show whether crashes relate to the flag or a specific step, and alerts fire when an issue spikes. Analytics and Performance Monitoring measure the impact on payment success rate and latency. Define the rollout stop thresholds and who may flip the kill switch in advance."
       }
+    },
+    {
+      "id": "firebase.auth.009",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "auth",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một app Next.js render trang riêng tư trên server và cần biết user Firebase ở mỗi request, đồng thời có thể thu hồi phiên. Cách được khuyến nghị là gì?",
+        "en": "A Next.js app renders private pages on the server and must know the Firebase user on each request, with the ability to revoke sessions. What is the recommended approach?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Lưu refresh token vào cookie rồi đổi nó lấy ID token trên server ở mỗi request",
+            "en": "Store the refresh token in a cookie and exchange it on the server on every request"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Gửi ID token trong query string của mỗi lần chuyển trang để server đọc",
+            "en": "Send the ID token in the query string of every page navigation for the server"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Tạo session cookie bằng `createSessionCookie`, kiểm tra bằng `verifySessionCookie`",
+            "en": "Mint a session cookie via `createSessionCookie`, check it via `verifySessionCookie`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Client tự đặt cookie `uid` sau khi đăng nhập, rồi server đọc cookie đó cho mỗi request",
+            "en": "Have the client set a plain `uid` cookie after sign-in, then read it on the server side"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Sau khi đăng nhập, client gửi ID token lên endpoint của server một lần, server gọi `createSessionCookie(idToken, { expiresIn })` (5 phút tới 2 tuần) và đặt cookie `httpOnly`, `secure`, `sameSite`. Mỗi request SSR gọi `verifySessionCookie(cookie, true)` để kiểm tra cả trạng thái thu hồi; `revokeRefreshTokens(uid)` sẽ vô hiệu các session cookie cũ. Cần chống CSRF cho endpoint tạo cookie. Token trong URL bị lộ qua log, refresh token trong cookie là trao quyền dài hạn, còn cookie `uid` do client đặt thì giả mạo được.",
+        "en": "After sign-in the client posts the ID token to a server endpoint once; the server calls `createSessionCookie(idToken, { expiresIn })` (5 minutes to 2 weeks) and sets an `httpOnly`, `secure`, `sameSite` cookie. Each SSR request calls `verifySessionCookie(cookie, true)` to check revocation as well; `revokeRefreshTokens(uid)` invalidates older session cookies. Protect the cookie-minting endpoint against CSRF. Tokens in URLs leak through logs, a refresh token in a cookie grants long-term access, and a client-set `uid` cookie is trivially forged."
+      }
+    },
+    {
+      "id": "firebase.auth.010",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "auth",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Chính sách của store yêu cầu cho phép xoá tài khoản trong app. Mô tả cách làm tính năng \"Xoá tài khoản\" đúng với Firebase.",
+        "en": "Store policies require in-app account deletion. Describe how to implement \"Delete my account\" correctly with Firebase."
+      },
+      "keyPoints": [
+        {
+          "vi": "`user.delete()` có thể lỗi `requires-recent-login`; phải reauthenticate trước khi xoá",
+          "en": "`user.delete()` can fail with `requires-recent-login`; reauthenticate the user before deleting"
+        },
+        {
+          "vi": "Xoá user Auth không xoá dữ liệu: phải dọn Firestore/Storage theo `uid` (extension Delete User Data, trigger hoặc job backend)",
+          "en": "Deleting the Auth user does not delete data: clean Firestore/Storage by `uid` (Delete User Data extension, a trigger or a backend job)"
+        },
+        {
+          "vi": "Xử lý phía server và idempotent: ghi nhận yêu cầu, xoá theo batch, retry khi lỗi, log khi hoàn tất",
+          "en": "Do it server-side and idempotently: record the request, delete in batches, retry on failure, log completion"
+        },
+        {
+          "vi": "Dữ liệu dùng chung: ẩn danh hoá nội dung trong nhóm, huỷ subscription, thu hồi token bên thứ ba",
+          "en": "Shared data: anonymise content in groups, cancel subscriptions, revoke third-party tokens"
+        },
+        {
+          "vi": "Tôn trọng quy định lưu trữ (hoá đơn phải giữ), hạn của backup/export, và xác nhận cho người dùng",
+          "en": "Respect retention rules (invoices must be kept), backup/export expiry, and confirm to the user"
+        }
+      ],
+      "explanation": {
+        "vi": "Xoá tài khoản là thao tác nhạy cảm nên Firebase yêu cầu đăng nhập gần đây; app phải bắt lỗi `requires-recent-login` và cho người dùng đăng nhập lại. Phần khó hơn là dữ liệu: Auth và Firestore/Storage độc lập nhau, nên cần một quy trình phía server xoá mọi thứ gắn với `uid`, chạy lại được khi lỗi giữa chừng. Dữ liệu dính tới người khác (tin nhắn nhóm, bình luận) thường được ẩn danh hoá thay vì xoá, còn dữ liệu bắt buộc lưu theo luật thì giữ lại và ghi rõ trong chính sách.",
+        "en": "Account deletion is sensitive, so Firebase requires a recent sign-in; the app must catch `requires-recent-login` and ask the user to sign in again. The harder part is data: Auth and Firestore/Storage are independent, so you need a server-side process that deletes everything tied to the `uid` and can be re-run after a partial failure. Data shared with others (group messages, comments) is usually anonymised rather than deleted, while data you must keep by law is retained and documented in the policy."
+      }
+    },
+    {
+      "id": "firebase.auth.011",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "auth",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Sau khi mở đăng nhập bằng số điện thoại, hoá đơn SMS tăng vọt, rất nhiều mã OTP được gửi tới số premium ở những quốc gia bạn không có người dùng. Giải thích và nêu cách giảm thiểu.",
+        "en": "After launching phone-number sign-in, your SMS bill spikes and many verification codes go to premium-rate numbers in countries where you have no users. Explain and mitigate."
+      },
+      "keyPoints": [
+        {
+          "vi": "Đây là SMS pumping (toll fraud): bot yêu cầu gửi mã tới số mà kẻ gian được chia tiền mỗi SMS",
+          "en": "This is SMS pumping (toll fraud): bots request codes to numbers that pay the attacker per SMS"
+        },
+        {
+          "vi": "Giới hạn vùng gửi SMS bằng allowlist/denylist quốc gia (SMS region policy) trong cài đặt Auth",
+          "en": "Restrict SMS regions with a country allowlist/denylist (SMS region policy) in Auth settings"
+        },
+        {
+          "vi": "Bật App Check và xác minh reCAPTCHA/Play Integrity để script không gọi được API gửi mã",
+          "en": "Enable App Check and reCAPTCHA/Play Integrity verification so scripts cannot trigger sends"
+        },
+        {
+          "vi": "Rate limit theo số điện thoại, thiết bị, IP; ưu tiên phương thức rẻ hơn (email link, OAuth, passkey)",
+          "en": "Rate limit per phone, device and IP; prefer cheaper methods (email link, OAuth, passkeys)"
+        },
+        {
+          "vi": "Budget alert và theo dõi số SMS theo quốc gia, cảnh báo khi bất thường",
+          "en": "Set budget alerts and monitor SMS volume per country, alerting on anomalies"
+        }
+      ],
+      "explanation": {
+        "vi": "Mỗi SMS xác minh tốn tiền, và một số nhà mạng chia doanh thu cho số premium, nên kẻ gian dùng bot liên tục yêu cầu gửi mã tới các số đó. Vì người dùng thật chỉ ở vài quốc gia, chặn theo vùng là biện pháp hiệu quả nhất ngay lập tức. App Check và reCAPTCHA khiến script khó gọi API, rate limit giới hạn thiệt hại trên mỗi số/thiết bị. Cuối cùng cần cảnh báo chi phí để phát hiện sớm, vì loại tấn công này thường được phát hiện qua hoá đơn.",
+        "en": "Every verification SMS costs money, and some carriers share revenue for premium numbers, so attackers use bots to keep requesting codes to those numbers. Since real users are in only a few countries, region restrictions are the most effective immediate measure. App Check and reCAPTCHA make it hard for scripts to call the API, and rate limits cap the damage per number or device. Finally, cost alerts are essential, because this attack is often first noticed on the bill."
+      }
+    },
+    {
+      "id": "firebase.auth.012",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "auth",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn cần chuyển 3 triệu người dùng từ hệ thống đăng nhập tự viết (mật khẩu hash bằng bcrypt) sang Firebase Auth mà không bắt ai đặt lại mật khẩu. Lập kế hoạch migration.",
+        "en": "You must move 3 million users from an in-house login system (bcrypt password hashes) to Firebase Auth without forcing anyone to reset their password. Plan the migration."
+      },
+      "keyPoints": [
+        {
+          "vi": "Import hàng loạt bằng Admin SDK `importUsers` (tối đa 1000 user mỗi lần) kèm hash, hỗ trợ BCRYPT, SCRYPT, PBKDF2…",
+          "en": "Bulk import with the Admin SDK `importUsers` (up to 1000 users per call) including hashes; BCRYPT, SCRYPT, PBKDF2… are supported"
+        },
+        {
+          "vi": "Thuật toán hash không được hỗ trợ thì migrate lười: lần đăng nhập đầu, backend kiểm tra mật khẩu cũ rồi tạo user Firebase",
+          "en": "If the hash algorithm is unsupported, migrate lazily: on first sign-in your backend checks the old password, then creates the Firebase user"
+        },
+        {
+          "vi": "Giữ id cũ làm `uid` để dữ liệu không phải map lại; chuyển role sang claims, giữ trạng thái email đã xác minh và provider",
+          "en": "Keep old ids as `uid` so data needs no remapping; move roles to claims, keep email-verified state and providers"
+        },
+        {
+          "vi": "Cutover theo giai đoạn với cờ: chạy song song, chuyển dần client, xử lý phiên đang đăng nhập (custom token để không bị đăng xuất)",
+          "en": "Phased cutover behind a flag: run both, move clients gradually, handle live sessions (custom tokens so nobody is logged out)"
+        },
+        {
+          "vi": "Theo dõi tỉ lệ đăng nhập thành công, có kế hoạch rollback, xoá hash cũ sau khi hết thời gian chuyển đổi",
+          "en": "Monitor sign-in success rate, keep a rollback plan, delete legacy hashes after the migration window"
+        }
+      ],
+      "explanation": {
+        "vi": "Firebase Auth import được hash bcrypt trực tiếp, nên phần lớn người dùng đăng nhập lại bằng mật khẩu cũ mà không biết mình đã được chuyển. Giữ nguyên id làm `uid` là quyết định quan trọng nhất vì mọi dữ liệu và rules đều dựa vào nó. Với hash lạ hoặc dữ liệu bẩn, migrate lười theo từng lần đăng nhập là đường lui an toàn. Cutover phải có cờ, số liệu và rollback, đồng thời tránh đăng xuất hàng loạt bằng cách đổi phiên cũ sang custom token.",
+        "en": "Firebase Auth can import bcrypt hashes directly, so most users sign in with their old password without noticing they were moved. Keeping old ids as `uid` is the most important decision, because all data and rules depend on it. For unusual hashes or dirty data, lazy migration at sign-in is a safe fallback. The cutover needs flags, metrics and rollback, and avoids a mass logout by exchanging old sessions for custom tokens."
+      }
+    },
+    {
+      "id": "firebase.auth.013",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "auth",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một app SaaS B2B dùng Firebase Auth bán cho doanh nghiệp; mỗi khách hàng yêu cầu IdP SAML riêng và người dùng phải tách biệt với khách hàng khác. Cách nào phù hợp nhất?",
+        "en": "A B2B SaaS app on Firebase Auth sells to enterprises; each customer requires its own SAML IdP, and its users must be isolated from other customers. Which approach fits best?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Nâng cấp lên Identity Platform và cho mỗi khách hàng một tenant với provider SAML riêng",
+            "en": "Upgrade to Identity Platform and give each customer a tenant with its own SAML provider"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tạo một Firebase project riêng cho mỗi khách hàng và build một bản app cho từng project",
+            "en": "Create a separate Firebase project per customer and ship one app build per project"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Giữ một user pool và một provider SAML dùng chung, thêm custom claim `tenantId` cho từng user",
+            "en": "Keep one user pool and one shared SAML provider, adding a `tenantId` custom claim per user"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Dùng đăng nhập ẩn danh cho mọi người rồi liên kết SAML khi khách hàng nào yêu cầu",
+            "en": "Use anonymous auth for everyone, then link a SAML credential when a customer asks for it"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Identity Platform (bản nâng cấp của Firebase Auth) hỗ trợ multi-tenancy: mỗi tenant có user pool và cấu hình provider riêng, client chọn tenant qua `auth.tenantId` trước khi đăng nhập, và token chứa `firebase.tenant` để rules/backend kiểm tra. SAML cũng chỉ có trên Identity Platform. Mỗi khách một project thì vận hành, deploy và quota rất nặng; một provider SAML chỉ trỏ tới một IdP nên không dùng chung được, và claim `tenantId` không tách biệt user pool.",
+        "en": "Identity Platform (the upgraded Firebase Auth) supports multi-tenancy: each tenant has its own user pool and provider configuration, the client selects a tenant with `auth.tenantId` before sign-in, and the token carries `firebase.tenant` for rules and backends to check. SAML is also only available with Identity Platform. A project per customer makes operations, deploys and quotas very heavy; one SAML provider points at one IdP so it cannot be shared, and a `tenantId` claim does not isolate user pools."
+      }
+    },
+    {
+      "id": "firebase.firestore.009",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "firestore",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Collection audit log nhận khoảng 2.000 ghi/giây, mỗi document có `createdAt` (được index) là thời điểm hiện tại. Độ trễ ghi tăng vọt và một số lần ghi bị timeout. Nguyên nhân có khả năng nhất?",
+        "en": "An audit-log collection receives about 2,000 writes/s, each with an indexed `createdAt` set to the current time. Write latency spikes and some writes time out. What is the most likely cause?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Mỗi document vượt giới hạn 1 MiB nên backend phải tách thành nhiều lần ghi",
+            "en": "Each document exceeds the 1 MiB limit, so the backend splits it into several writes"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Có quá nhiều listener trên collection nên mỗi lần ghi phải chờ thông báo xong cho client",
+            "en": "Too many listeners on the collection, so each write waits until every client is notified"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "ID tự sinh bị trùng ở tốc độ đó nên Firestore phải thử lại với ID khác",
+            "en": "Auto-generated IDs collide at that rate, so Firestore retries writes with new IDs"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Index trên field tăng dần tạo hotspot; miễn index field đó hoặc phân mảnh giá trị",
+            "en": "Indexing a monotonically increasing field creates a hotspot; exempt it or shard it"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Mỗi entry index của `createdAt` liên tục rơi vào cùng một vùng key (thời gian hiện tại), nên mọi lần ghi dồn vào một tablet và tạo hotspot; Firestore khuyến nghị không vượt khoảng 500 ghi/giây vào một collection có giá trị index tuần tự. Cách sửa: thêm single-field index exemption cho `createdAt` nếu không cần query theo nó, hoặc thêm tiền tố shard ngẫu nhiên, hoặc đẩy log sang nơi phù hợp hơn (BigQuery, Cloud Logging). Listener không chặn ghi, và ID tự sinh vốn được tạo ngẫu nhiên để tránh hotspot.",
+        "en": "Each `createdAt` index entry keeps landing in the same key range (the current time), so all writes pile onto one tablet and create a hotspot; Firestore recommends staying under roughly 500 writes/s to a collection with sequential indexed values. Fixes: add a single-field index exemption for `createdAt` if you do not query on it, add a random shard prefix, or send logs somewhere better suited (BigQuery, Cloud Logging). Listeners do not block writes, and auto-generated IDs are random precisely to avoid hotspots."
+      }
+    },
+    {
+      "id": "firebase.firestore.010",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "firestore",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "App hỗ trợ dùng offline (persistence bật mặc định trên mobile). Khi người dùng lưu ghi chú lúc không có mạng, spinner quay mãi. Nguyên nhân là gì?",
+        "en": "The app supports offline use (persistence is on by default on mobile). When the user saves a note without network, the spinner spins forever. What is the cause?"
+      },
+      "code": {
+        "language": "dart",
+        "source": "Future<void> save(Note note) async {\n  saving.value = true;\n  await FirebaseFirestore.instance\n      .collection('notes')\n      .doc(note.id)\n      .set(note.toJson());\n  saving.value = false;\n  router.pop();\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`set` cần `SetOptions(merge: true)` thì mới hoạt động được khi offline",
+            "en": "`set` needs `SetOptions(merge: true)` to work while the device is offline"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`Future` của `set` chỉ hoàn thành khi server xác nhận lần ghi",
+            "en": "The `Future` from `set` completes only when the server confirms the write"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Persistence mặc định tắt trên Android và iOS nên lần ghi bị bỏ",
+            "en": "Persistence is off by default on Android and iOS, so the offline write is dropped"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Lần ghi chỉ được xếp hàng khi nằm trong một transaction",
+            "en": "Writes are only queued when they are made inside a transaction"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Khi offline, Firestore ghi ngay vào cache cục bộ và listener nhận snapshot mới với `hasPendingWrites = true`, nhưng `Future` của `set` chỉ hoàn thành khi server ghi nhận. Vì vậy `await` làm UI chờ tới khi có mạng. Với app offline-first, không chặn UI bằng `await` lần ghi; điều hướng ngay, hiển thị trạng thái \"chưa đồng bộ\" dựa trên metadata và bắt lỗi qua `catchError`. Ngược lại, transaction cần server nên sẽ thất bại khi offline.",
+        "en": "Offline, Firestore writes to the local cache immediately and listeners get a new snapshot with `hasPendingWrites = true`, but the `Future` from `set` completes only once the server acknowledges it. So `await` makes the UI wait until the network returns. In an offline-first app, do not block the UI on awaiting writes; navigate right away, show a \"not synced\" state from metadata and handle errors with `catchError`. Transactions, by contrast, need the server and fail offline."
+      }
+    },
+    {
+      "id": "firebase.firestore.011",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "firestore",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Document `posts/p1` đã tồn tại và chưa có `updatedAt`; listener dưới đây đã log snapshot đầu tiên. Khi đang online, lệnh update chạy. Các dòng log tiếp theo là gì?",
+        "en": "Document `posts/p1` already exists without `updatedAt`, and the listener below has already logged its first snapshot. While online, the update runs. What are the next logs?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "const ref = doc(db, 'posts', 'p1');\n\nonSnapshot(ref, (snap) => {\n  console.log(snap.metadata.hasPendingWrites, snap.get('updatedAt'));\n});\n\n// later, after the first snapshot was logged\nawait updateDoc(ref, { updatedAt: serverTimestamp() });"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`true null`, sau đó `false` kèm một `Timestamp`",
+            "en": "`true null`, then `false` with a `Timestamp`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chỉ một dòng `false` kèm `Timestamp` khi server xác nhận",
+            "en": "Only `false` with a `Timestamp`, once the server confirms"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`true` kèm `Timestamp` cục bộ, sau đó `false` kèm giá trị server",
+            "en": "`true` with a local `Timestamp`, then `false` with the server one"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`true undefined`, rồi `false undefined` tới lần đọc kế tiếp",
+            "en": "`true undefined`, then `false undefined` until the next read"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Nhờ latency compensation, listener nhận ngay snapshot cục bộ với `hasPendingWrites = true`; lúc đó server chưa gán thời gian nên mặc định `serverTimestamps: 'none'` trả về `null`. Khi server xác nhận, dữ liệu đổi từ `null` sang `Timestamp` thật nên listener chạy lần nữa với `hasPendingWrites = false`. Nếu UI cần giá trị tạm, dùng `snap.get('updatedAt', { serverTimestamps: 'estimate' })`. Code sắp xếp hay format theo field này phải chịu được `null`.",
+        "en": "Thanks to latency compensation, the listener immediately gets a local snapshot with `hasPendingWrites = true`; the server has not assigned the time yet, so the default `serverTimestamps: 'none'` returns `null`. When the server confirms, the data changes from `null` to a real `Timestamp`, so the listener fires again with `hasPendingWrites = false`. If the UI needs a provisional value, use `snap.get('updatedAt', { serverTimestamps: 'estimate' })`. Code that sorts or formats by this field must tolerate `null`."
+      }
+    },
+    {
+      "id": "firebase.firestore.012",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "firestore",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn cần đổi cấu trúc dữ liệu Firestore (ví dụ tách `address` dạng chuỗi thành map, đổi tên collection) cho 20 triệu document, trong khi app cũ vẫn chạy. Lập kế hoạch migration.",
+        "en": "You need to change the Firestore data shape (e.g. split a string `address` into a map, rename a collection) for 20 million documents while old app versions are still running. Plan the migration."
+      },
+      "keyPoints": [
+        {
+          "vi": "Firestore không có schema nên version hoá document (`schemaVersion`) và viết code đọc được cả dạng cũ lẫn mới",
+          "en": "Firestore has no schema, so version documents (`schemaVersion`) and write code that reads both old and new shapes"
+        },
+        {
+          "vi": "Expand/contract: ghi cả field cũ và mới (dual-write) cho tới khi mọi client đã lên bản mới",
+          "en": "Expand/contract: write both old and new fields (dual-write) until every client runs the new version"
+        },
+        {
+          "vi": "Backfill bằng job phía server (Cloud Run/Dataflow) theo trang có cursor, idempotent, tăng tốc dần theo quy tắc 500/50/5",
+          "en": "Backfill with a server-side job (Cloud Run/Dataflow) paging by cursor, idempotent, ramping up per the 500/50/5 rule"
+        },
+        {
+          "vi": "Cập nhật rules và index trước khi backfill để chấp nhận dạng mới mà không chặn client cũ",
+          "en": "Update rules and indexes before the backfill so the new shape is allowed without blocking old clients"
+        },
+        {
+          "vi": "Ước tính chi phí đọc/ghi, export backup trước, có checkpoint để chạy tiếp và kế hoạch rollback",
+          "en": "Estimate read/write cost, export a backup first, checkpoint so the job can resume, and plan the rollback"
+        }
+      ],
+      "explanation": {
+        "vi": "Không có \"ALTER TABLE\" trong Firestore, nên migration là quá trình nhiều bước chứ không phải một lệnh. App mobile cũ còn chạy hàng tháng, vì vậy dữ liệu phải hợp lệ với cả hai bản trong suốt giai đoạn chuyển: đọc cả hai dạng, ghi cả hai, rồi mới bỏ dạng cũ. Backfill 20 triệu document tốn tiền và có thể gây hotspot nếu ghi quá nhanh, nên cần tăng tải dần, chạy lại được và có điểm dừng. Rules phải đi trước để không vô tình từ chối dữ liệu dạng mới.",
+        "en": "There is no \"ALTER TABLE\" in Firestore, so a migration is a multi-step process, not a command. Old mobile apps keep running for months, so data must stay valid for both versions throughout: read both shapes, write both, and only then drop the old one. Backfilling 20 million documents costs money and can create hotspots if written too fast, so ramp up gradually and make the job resumable. Rules must change first so new-shaped data is not accidentally rejected."
+      }
+    },
+    {
+      "id": "firebase.firestore.013",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "firestore",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Team muốn dashboard nội bộ với doanh thu theo ngày, theo khu vực, lọc tuỳ ý trên 50 triệu đơn hàng đang nằm trong Firestore. Bạn đề xuất kiến trúc nào?",
+        "en": "The team wants an internal dashboard with revenue per day and per region, with ad-hoc filters over 50 million orders stored in Firestore. What architecture do you propose?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Firestore tối ưu cho truy vấn theo index của app, không có GROUP BY hay join; đọc toàn bộ để tính là rất đắt",
+          "en": "Firestore is optimised for indexed app queries, with no GROUP BY or joins; reading everything to compute is very expensive"
+        },
+        {
+          "vi": "`count()`/`sum()`/`average()` chỉ hợp cho vài con số cố định, vẫn tính phí theo số entry index quét",
+          "en": "`count()`/`sum()`/`average()` suit a few fixed numbers only and are still billed by index entries scanned"
+        },
+        {
+          "vi": "Đưa dữ liệu sang BigQuery (extension Stream Firestore to BigQuery hoặc export định kỳ) để phân tích tuỳ ý",
+          "en": "Move data to BigQuery (the Stream Firestore to BigQuery extension or scheduled exports) for ad-hoc analysis"
+        },
+        {
+          "vi": "Số liệu cần realtime trong app thì duy trì document tổng hợp bằng Functions, dùng counter phân mảnh nếu ghi nhiều",
+          "en": "For realtime numbers in the app, maintain summary documents via Functions, with sharded counters if writes are heavy"
+        },
+        {
+          "vi": "Bàn về độ tươi dữ liệu, chi phí truy vấn BigQuery (partition, cluster) và phân quyền truy cập dữ liệu",
+          "en": "Discuss data freshness, BigQuery query cost (partitioning, clustering) and access control to the data"
+        }
+      ],
+      "explanation": {
+        "vi": "Firestore là database vận hành (OLTP) cho app, còn dashboard với lọc và gom nhóm tuỳ ý là bài toán phân tích (OLAP). Dùng Firestore cho việc đó buộc phải đọc hàng triệu document mỗi lần xem, rất tốn và chậm. Kiến trúc hợp lý là stream thay đổi sang BigQuery và để công cụ BI truy vấn ở đó, với bảng được partition theo ngày. Những con số cần hiện ngay trong app thì tính sẵn vào document tổng hợp, chú ý giới hạn ghi trên mỗi document.",
+        "en": "Firestore is an operational (OLTP) database for the app, while a dashboard with arbitrary filters and grouping is an analytical (OLAP) problem. Using Firestore for it means reading millions of documents per view, which is slow and expensive. The sound architecture streams changes into BigQuery and lets BI tools query there, with tables partitioned by date. Numbers the app must show instantly are precomputed into summary documents, keeping per-document write limits in mind."
+      }
+    },
+    {
+      "id": "firebase.rules_functions.008",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "rules_functions",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Pentest cho thấy bất kỳ user đã đăng nhập nào cũng đọc được tin nhắn của room mà họ không phải thành viên. Vấn đề nằm ở đâu?",
+        "en": "A pentest shows any signed-in user can read messages from rooms they are not a member of. Where is the problem?"
+      },
+      "code": {
+        "language": "rules",
+        "source": "rules_version = '2';\nservice cloud.firestore {\n  match /databases/{database}/documents {\n    match /rooms/{roomId}/messages/{msgId} {\n      allow read, write: if request.auth != null\n        && exists(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid));\n    }\n    match /{document=**} {\n      allow read: if request.auth != null;\n    }\n  }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`exists()` đọc từ cache nên dữ liệu thành viên có thể cũ vài phút",
+            "en": "`exists()` reads from a cache, so membership data can be several minutes stale"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Cần `rules_version = '2'` thì `exists()` mới thấy được subcollection `members`",
+            "en": "`rules_version = '2'` is required for `exists()` to see the `members` subcollection"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Rules được OR với nhau: match `{document=**}` cho đọc mọi path, kể cả messages",
+            "en": "Rules are OR-ed: the `{document=**}` match grants reads on every path, messages too"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`request.auth != null` chỉ đúng với user ẩn danh nên kiểm tra thành viên bị bỏ qua",
+            "en": "`request.auth != null` is only true for anonymous users, so the member check is skipped"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Khi nhiều `match` cùng khớp một path, request được chấp nhận nếu bất kỳ `allow` nào đúng; rules không có \"deny\" và match cụ thể hơn không ghi đè match rộng. Khối `{document=**}` còn sót lại cho mọi user đăng nhập đọc toàn bộ database, nên kiểm tra thành viên phía trên trở nên vô nghĩa. Cách sửa là xoá wildcard toàn cục và cấp quyền rõ ràng cho từng collection, đồng thời viết test `assertFails` cho trường hợp người ngoài đọc tin nhắn.",
+        "en": "When several `match` blocks match a path, the request is allowed if any `allow` evaluates to true; there is no \"deny\", and a more specific match does not override a broader one. The leftover `{document=**}` block lets any signed-in user read the whole database, so the membership check above is meaningless. The fix is to remove the global wildcard and grant access explicitly per collection, plus an `assertFails` test for an outsider reading messages."
+      }
+    },
+    {
+      "id": "firebase.rules_functions.009",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "rules_functions",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một HTTP Cloud Function thế hệ 2 trong luồng thanh toán có p95 latency 4 giây do cold start, trong khi request \"ấm\" chỉ 150 ms. Thay đổi nào hiệu quả nhất?",
+        "en": "An HTTP 2nd-gen Cloud Function in the checkout flow has a p95 latency of 4 s because of cold starts, while warm requests take 150 ms. Which change is most effective?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Tăng `timeoutSeconds` để cold start chậm không còn làm request thất bại",
+            "en": "Raise `timeoutSeconds` so slow cold starts no longer fail the request"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Đặt `minInstances` để giữ instance ấm và lazy-load các global nặng",
+            "en": "Set `minInstances` to keep instances warm and lazy-load heavy globals"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chuyển về thế hệ 1, vốn cho nhiều request đồng thời trên một instance",
+            "en": "Move to 1st gen, which allows many concurrent requests per instance"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Giảm `concurrency` về 1 để mỗi request có một instance mới, nhanh hơn",
+            "en": "Lower `concurrency` to 1 so each request gets a fresh, faster instance"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Cold start gồm khởi động container, nạp module và khởi tạo global (SDK, kết nối). `minInstances` giữ sẵn instance nên request không phải chờ, đổi lại bạn trả tiền cho thời gian rảnh. Kết hợp lazy-load những thứ chỉ một số route cần và giữ `concurrency` cao (thế hệ 2 cho tới 1000 request mỗi instance) để ít phải tạo instance mới. Thế hệ 1 chỉ xử lý một request mỗi instance, còn `concurrency: 1` làm cold start xảy ra nhiều hơn; tăng timeout không giảm độ trễ.",
+        "en": "A cold start includes starting the container, loading modules and initialising globals (SDKs, connections). `minInstances` keeps instances ready so requests do not wait, at the cost of paying for idle time. Combine it with lazy-loading things only some routes need, and keep `concurrency` high (2nd gen allows up to 1000 requests per instance) so fewer new instances are created. 1st gen handles one request per instance, and `concurrency: 1` causes more cold starts; a longer timeout does not reduce latency."
+      }
+    },
+    {
+      "id": "firebase.rules_functions.010",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "rules_functions",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Client tạo một document `posts/p1`. Dòng `run p1` được log bao nhiêu lần?",
+        "en": "A client creates one document `posts/p1`. How many times is `run p1` logged?"
+      },
+      "code": {
+        "language": "typescript",
+        "source": "import { onDocumentWritten } from 'firebase-functions/v2/firestore';\nimport { FieldValue } from 'firebase-admin/firestore';\n\nexport const touchPost = onDocumentWritten('posts/{id}', async (event) => {\n  const after = event.data?.after;\n  if (!after?.exists) return;\n  console.log('run', event.params.id);\n  await after.ref.update({ updatedAt: FieldValue.serverTimestamp() });\n});"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Một lần: ghi bằng Admin SDK không kích hoạt function",
+            "en": "Once: writes made by the Admin SDK do not trigger functions"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Hai lần: một cho lần tạo, một cho lần update của chính function",
+            "en": "Twice: once for the create, once for the function's own update"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Không lần nào: `onDocumentWritten` chỉ chạy khi update",
+            "en": "Never: `onDocumentWritten` only fires on updates, not creates"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Liên tục: mỗi lần update lại kích hoạt function, tạo vòng lặp",
+            "en": "Repeatedly: each update triggers it again, an endless loop"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`onDocumentWritten` chạy cho cả create, update và delete, và ghi từ Admin SDK vẫn kích hoạt trigger như mọi lần ghi khác. Function ghi `serverTimestamp()` mới vào chính document đó, nên mỗi lần chạy lại tạo một update khác giá trị, kích hoạt chính nó vô hạn và đốt tiền. Cách sửa: dùng `onDocumentCreated` nếu chỉ cần lúc tạo, hoặc so sánh `before`/`after` và thoát khi field thay đổi duy nhất là `updatedAt`.",
+        "en": "`onDocumentWritten` fires for creates, updates and deletes, and Admin SDK writes trigger it like any other write. The function writes a fresh `serverTimestamp()` to the same document, so every run produces an update with a different value, retriggering itself forever and burning money. The fix: use `onDocumentCreated` if you only need creation, or compare `before`/`after` and exit when the only changed field is `updatedAt`."
+      }
+    },
+    {
+      "id": "firebase.rules_functions.011",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "rules_functions",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Security Rules của bạn được nhiều team cùng sửa và có nhiều phiên bản app cũ đang chạy. Thiết kế quy trình phát hành rules an toàn cho production.",
+        "en": "Your Security Rules are edited by several teams and many old app versions are still running. Design a safe release process for production rules."
+      },
+      "keyPoints": [
+        {
+          "vi": "Rules nằm trong repo, review như code, test bằng emulator + `@firebase/rules-unit-testing` chạy trong CI",
+          "en": "Rules live in the repo, are reviewed like code, and are tested with the emulator + `@firebase/rules-unit-testing` in CI"
+        },
+        {
+          "vi": "Bộ test có cả trường hợp phải bị từ chối và các request mà những bản app cũ đang gửi",
+          "en": "The test suite covers cases that must be denied and the requests that old app versions still send"
+        },
+        {
+          "vi": "Deploy qua pipeline (`firebase deploy --only firestore:rules`) lên staging trước, không sửa tay trên console",
+          "en": "Deploy via pipeline (`firebase deploy --only firestore:rules`) to staging first, never edit by hand in the console"
+        },
+        {
+          "vi": "Rules không rollout theo % nên phải tương thích ngược: nới trước, thắt chặt sau khi client cũ đã cập nhật",
+          "en": "Rules have no percentage rollout, so stay backward compatible: loosen first, tighten after old clients have updated"
+        },
+        {
+          "vi": "Theo dõi metric số request bị từ chối sau deploy và rollback nhanh qua lịch sử release rules",
+          "en": "Monitor denied-request metrics after deploy and roll back quickly through the rules release history"
+        }
+      ],
+      "explanation": {
+        "vi": "Rules là lớp bảo mật duy nhất giữa client và dữ liệu, và một lần deploy áp dụng ngay cho 100% người dùng, nên lỗi theo cả hai hướng đều đắt: quá lỏng thì lộ dữ liệu, quá chặt thì app cũ hỏng hàng loạt. Quy trình an toàn coi rules như code: version control, review, test tự động gồm cả request của các bản app cũ, deploy qua CI tới staging rồi production. Sau deploy, đột biến số request bị từ chối là tín hiệu rollback, và Firebase giữ lịch sử để quay lại bản trước.",
+        "en": "Rules are the only security layer between clients and data, and a deploy applies to 100% of users instantly, so mistakes are costly both ways: too loose leaks data, too strict breaks old apps en masse. A safe process treats rules as code: version control, review, automated tests including requests from old app versions, and CI deploys to staging then production. After a deploy, a spike in denied requests is the rollback signal, and Firebase keeps a history to restore the previous release."
+      }
+    },
+    {
+      "id": "firebase.rules_functions.012",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "rules_functions",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Mạng xã hội trên Firebase: khi một người đăng bài, Cloud Function ghi bài vào feed của từng follower. Với tài khoản có 1 triệu follower, function timeout và chi phí bùng nổ. Thiết kế lại.",
+        "en": "A social app on Firebase: when someone posts, a Cloud Function writes the post into each follower's feed. For accounts with 1 million followers the function times out and costs explode. Redesign it."
+      },
+      "keyPoints": [
+        {
+          "vi": "Fan-out-on-write tốn số lần ghi tỉ lệ với số follower; với tài khoản lớn, một function không thể ghi 1 triệu document",
+          "en": "Fan-out-on-write costs writes proportional to followers; for big accounts one function cannot write 1M documents"
+        },
+        {
+          "vi": "Mô hình lai: fan-out-on-write cho tài khoản thường, fan-out-on-read (gộp bài của tài khoản lớn khi đọc) cho tài khoản nhiều follower",
+          "en": "Hybrid: fan-out-on-write for normal accounts, fan-out-on-read (merge big accounts' posts at read time) for heavily followed ones"
+        },
+        {
+          "vi": "Chia việc ghi thành chunk qua task queue (Cloud Tasks/`onTaskDispatched`) có rate limit và retry",
+          "en": "Split writes into chunks via a task queue (Cloud Tasks/`onTaskDispatched`) with rate limits and retries"
+        },
+        {
+          "vi": "Mỗi chunk idempotent (khoá theo postId + follower), để retry không tạo bài trùng",
+          "en": "Make each chunk idempotent (keyed by postId + follower) so retries do not duplicate posts"
+        },
+        {
+          "vi": "Chỉ fan-out cho follower đang hoạt động, giới hạn feed lưu trữ, và theo dõi chi phí ghi theo tài khoản",
+          "en": "Fan out only to active followers, cap stored feed size, and monitor write cost per account"
+        }
+      ],
+      "explanation": {
+        "vi": "Fan-out-on-write cho đọc rất rẻ nhưng chi phí ghi tăng theo số follower; một bài của tài khoản 1 triệu follower là 1 triệu lần ghi, vượt xa thời gian chạy của một function. Cách phổ biến là mô hình lai: tài khoản lớn không được fan-out, client tự query bài mới của các tài khoản lớn mình follow rồi trộn vào feed. Phần fan-out còn lại được chia nhỏ qua hàng đợi có kiểm soát tốc độ, idempotent để chịu được retry, và có thể bỏ qua người dùng không hoạt động để tiết kiệm.",
+        "en": "Fan-out-on-write makes reads very cheap but write cost grows with follower count; one post from a 1M-follower account means 1M writes, far beyond a single function run. The common answer is a hybrid: big accounts are not fanned out, and clients query recent posts from the big accounts they follow and merge them into the feed. The remaining fan-out is chunked through a rate-controlled queue, idempotent to survive retries, and can skip inactive users to save money."
+      }
+    },
+    {
+      "id": "firebase.services.008",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "services",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "App Flutter được build bằng `flutter build appbundle --obfuscate --split-debug-info=build/symbols`. Crashlytics hiển thị stack trace Dart toàn ký hiệu khó đọc. Còn thiếu gì?",
+        "en": "A Flutter app is built with `flutter build appbundle --obfuscate --split-debug-info=build/symbols`. Crashlytics shows Dart stack traces as unreadable symbols. What is missing?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Upload symbol Dart: `firebase crashlytics:symbols:upload --app=<id> build/symbols`",
+            "en": "Upload the Dart symbols: `firebase crashlytics:symbols:upload --app=<id> build/symbols`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Upload `mapping.txt` của R8, file này giải mã luôn cả code Dart đã obfuscate",
+            "en": "Upload R8's `mapping.txt`, which also deobfuscates the obfuscated Dart code"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Gọi `setCrashlyticsCollectionEnabled(true)` trước `runApp` ở bản release",
+            "en": "Call `setCrashlyticsCollectionEnabled(true)` before `runApp` in release builds"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Bỏ `--split-debug-info`, vì Crashlytics không đọc được symbol Dart tách riêng",
+            "en": "Drop `--split-debug-info`, since Crashlytics cannot read split Dart symbols"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Với `--obfuscate`, tên hàm Dart bị đổi và thông tin debug được tách ra thư mục chỉ định. Crashlytics cần các file symbol đó để giải mã, nên sau mỗi bản build release phải chạy `firebase crashlytics:symbols:upload --app=<FIREBASE_APP_ID> build/symbols` (nên tự động trong CI). `mapping.txt` của R8 chỉ dành cho code Java/Kotlin, còn dSYM dành cho phần native iOS. Bật collection không liên quan tới việc giải mã.",
+        "en": "With `--obfuscate`, Dart function names are renamed and debug information is split into the given directory. Crashlytics needs those symbol files to decode traces, so after every release build run `firebase crashlytics:symbols:upload --app=<FIREBASE_APP_ID> build/symbols` (ideally automated in CI). R8's `mapping.txt` only covers Java/Kotlin code, and dSYMs cover native iOS code. Enabling collection has nothing to do with symbolication."
+      }
+    },
+    {
+      "id": "firebase.services.009",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "services",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Một user upload video 3 GB và một file HTML vào thư mục avatar của họ; chi phí Storage tăng vọt. Rules dưới đây sai ở đâu?",
+        "en": "A user uploaded a 3 GB video and an HTML file into their avatar folder, and Storage costs spiked. What is wrong with these rules?"
+      },
+      "code": {
+        "language": "rules",
+        "source": "rules_version = '2';\nservice firebase.storage {\n  match /b/{bucket}/o {\n    match /avatars/{uid}/{fileName} {\n      allow read: if request.auth != null;\n      allow write: if request.auth != null && request.auth.uid == uid;\n    }\n  }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`{fileName}` phải là `{fileName=**}`, nếu không mọi path lồng nhau đều ghi được",
+            "en": "`{fileName}` must be `{fileName=**}`, otherwise any nested path is writable"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Storage rules không có `request.auth.uid`; phải dùng custom claim thay thế",
+            "en": "`request.auth.uid` does not exist in Storage rules; use a custom claim instead"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Lệnh ghi không kiểm tra kích thước hay content type của `request.resource`",
+            "en": "Writes have no size or content-type checks on `request.resource`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`allow read` phải đặt sau `allow write`, nếu không rules ghi không được xét",
+            "en": "`allow read` must come after `allow write`, or write rules are never evaluated"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Rules chỉ kiểm tra người ghi là chủ thư mục, nên chủ thư mục ghi được file bất kỳ, to bao nhiêu cũng được. Cần thêm điều kiện như `request.resource.size < 5 * 1024 * 1024 && request.resource.contentType.matches('image/.*')` cho `create, update`, và tách riêng `allow delete` vì lúc xoá `request.resource` là `null`. Content type do client khai báo nên vẫn nên resize/kiểm tra lại ảnh bằng Function nếu cần chắc chắn. `{fileName}` chỉ khớp một segment, đúng với ý đồ.",
+        "en": "The rules only check that the writer owns the folder, so the owner can write any file of any size. Add conditions such as `request.resource.size < 5 * 1024 * 1024 && request.resource.contentType.matches('image/.*')` for `create, update`, and a separate `allow delete`, since `request.resource` is `null` on delete. The content type is declared by the client, so resize or re-check images in a Function if you need certainty. `{fileName}` matches a single segment, which is what you want here."
+      }
+    },
+    {
+      "id": "firebase.services.010",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "services",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Team sản phẩm phàn nàn số liệu funnel trong Firebase Analytics lệch nhiều so với số đơn hàng ở backend. Giải thích các nguyên nhân và cách làm tracking đáng tin hơn.",
+        "en": "The product team complains that funnel numbers in Firebase Analytics differ a lot from order counts in the backend. Explain the causes and how to make tracking more reliable."
+      },
+      "keyPoints": [
+        {
+          "vi": "Analytics phía client mất event: người dùng từ chối consent, chặn tracking, app bị kill trước khi gửi batch",
+          "en": "Client analytics loses events: users decline consent, block tracking, or the app is killed before a batch is sent"
+        },
+        {
+          "vi": "Event được gửi theo batch và xử lý trễ (báo cáo có thể chậm tới 24 giờ); thresholding ẩn bớt số liệu nhỏ",
+          "en": "Events are batched and processed with delay (reports can lag up to 24 hours); thresholding hides small numbers"
+        },
+        {
+          "vi": "Khác định nghĩa: múi giờ báo cáo, user vs phiên, event bị gửi trùng khi retry hoặc màn hình build lại",
+          "en": "Definition mismatches: reporting time zone, users vs sessions, duplicate events on retries or screen rebuilds"
+        },
+        {
+          "vi": "Số liệu tiền bạc lấy từ backend làm nguồn chuẩn; Analytics dùng để thấy xu hướng hành vi",
+          "en": "Use the backend as the source of truth for money; use Analytics for behavioural trends"
+        },
+        {
+          "vi": "Có tracking plan (tên event, tham số), kiểm tra bằng DebugView, export sang BigQuery để đối soát dữ liệu thô",
+          "en": "Keep a tracking plan (event names, parameters), verify in DebugView, export to BigQuery to reconcile raw data"
+        }
+      ],
+      "explanation": {
+        "vi": "Analytics phía client là dữ liệu \"best effort\": không phải event nào cũng tới server, và báo cáo được xử lý trễ, có thể bị ẩn bớt để bảo vệ quyền riêng tư. Thêm vào đó, các định nghĩa thường không khớp: múi giờ, cách đếm người dùng, event log trong `build` bị gửi nhiều lần. Vì vậy số liệu liên quan tới tiền phải lấy từ backend, còn Analytics dùng để hiểu hành vi và tỉ lệ chuyển đổi. Tracking plan, kiểm tra trong DebugView và export BigQuery giúp phát hiện và giải thích độ lệch.",
+        "en": "Client analytics is best-effort data: not every event reaches the server, and reports are processed with delay and may be thresholded for privacy. On top of that, definitions often differ: time zones, how users are counted, events logged in `build` firing several times. So money-related numbers must come from the backend, while Analytics explains behaviour and conversion rates. A tracking plan, DebugView checks and the BigQuery export help detect and explain the gaps."
+      }
+    },
+    {
+      "id": "firebase.services.011",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "services",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn được giao bật App Check enforcement cho Firestore, Storage và Callable Functions của một app có hàng triệu người dùng, nhiều bản app cũ chưa có App Check. Lập kế hoạch rollout.",
+        "en": "You are asked to turn on App Check enforcement for Firestore, Storage and Callable Functions in an app with millions of users, many on old versions without App Check. Plan the rollout."
+      },
+      "keyPoints": [
+        {
+          "vi": "Tích hợp SDK với provider phù hợp: Play Integrity (Android), App Attest/DeviceCheck (iOS), reCAPTCHA Enterprise (web)",
+          "en": "Integrate the SDK with the right providers: Play Integrity (Android), App Attest/DeviceCheck (iOS), reCAPTCHA Enterprise (web)"
+        },
+        {
+          "vi": "Ship SDK trước, chưa enforce; theo dõi metric request đã xác minh/chưa xác minh/không hợp lệ theo từng dịch vụ",
+          "en": "Ship the SDK first without enforcing; watch verified/unverified/invalid request metrics per service"
+        },
+        {
+          "vi": "Chỉ enforce từng dịch vụ khi tỉ lệ request chưa xác minh từ người dùng thật đủ nhỏ; ép cập nhật các bản quá cũ",
+          "en": "Enforce one service at a time once unverified traffic from real users is small enough; force-update very old versions"
+        },
+        {
+          "vi": "Debug provider với token cho CI, emulator và môi trường dev; không để debug token lọt vào bản release",
+          "en": "Use the debug provider with tokens for CI, emulators and dev; never let debug tokens into release builds"
+        },
+        {
+          "vi": "Endpoint nhạy cảm dùng limited-use token (replay protection); backend riêng tự xác minh token; tính quota/chi phí attestation",
+          "en": "Use limited-use tokens (replay protection) for sensitive endpoints; verify tokens in your own backend; account for attestation quota/cost"
+        }
+      ],
+      "explanation": {
+        "vi": "Bật enforcement sai thời điểm sẽ chặn chính người dùng thật, vì bản app cũ không gửi token và một số thiết bị không vượt attestation. Vì vậy cần một giai đoạn chỉ quan sát: phát hành SDK, xem metric từng dịch vụ, rồi mới enforce từng cái khi lượng traffic chưa xác minh chủ yếu là abuse. Môi trường dev/CI dùng debug provider. Với các thao tác nhạy cảm, limited-use token chống replay, và backend tự viết phải tự xác minh token. App Check giảm abuse nhưng không thay thế Auth và rules.",
+        "en": "Enforcing at the wrong time blocks real users, because old app versions send no token and some devices fail attestation. So you need an observe-only phase: ship the SDK, watch per-service metrics, then enforce each service once the remaining unverified traffic is mostly abuse. Dev and CI use the debug provider. For sensitive operations, limited-use tokens prevent replay, and custom backends must verify tokens themselves. App Check reduces abuse but does not replace Auth or rules."
+      }
+    },
+    {
+      "id": "firebase.services.012",
+      "contentVersion": 1,
+      "trackId": "firebase",
+      "topicId": "services",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một ảnh công khai trong Cloud Storage for Firebase bị viral: một trang web bên ngoài nhúng link `getDownloadURL()` của nó và hoá đơn egress tăng vọt. Cách xử lý hiệu quả nhất?",
+        "en": "A public image in Cloud Storage for Firebase goes viral: a third-party site embeds its `getDownloadURL()` link and the egress bill explodes. What is the most effective response?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đổi rules thành `allow read: if request.auth != null` để chặn được URL hiện tại",
+            "en": "Change rules to `allow read: if request.auth != null` to block the existing URL"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Thu hồi token tải xuống đó và phục vụ file công khai qua CDN với cache dài",
+            "en": "Revoke that download token and serve public files via a CDN with long caching"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Lưu ảnh dạng base64 trong Firestore để bị tính phí theo lượt đọc document",
+            "en": "Store the image as base64 in Firestore so it is billed per document read"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đặt `Cache-Control: no-store` cho object để trình duyệt luôn tải bản mới",
+            "en": "Set `Cache-Control: no-store` on the object so browsers always fetch fresh"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Download URL chứa token cho phép bỏ qua Security Rules, nên đổi rules không chặn được link đã lộ; phải thu hồi token đó (console hoặc Admin SDK). Về lâu dài, tài sản công khai nên đi qua CDN (Firebase Hosting, Cloud CDN) với `Cache-Control` dài để phần lớn request được trả từ cache thay vì từ bucket, kèm budget alert để phát hiện sớm. `no-store` làm mọi lượt xem đều tải lại từ origin, còn base64 trong Firestore vừa đắt vừa vướng giới hạn 1 MiB mỗi document.",
+        "en": "A download URL carries a token that bypasses Security Rules, so changing rules does not stop the leaked link; you must revoke that token (console or Admin SDK). Longer term, public assets should go through a CDN (Firebase Hosting, Cloud CDN) with a long `Cache-Control` so most requests are served from cache rather than the bucket, plus budget alerts for early detection. `no-store` makes every view hit the origin again, and base64 in Firestore is expensive and runs into the 1 MiB document limit."
+      }
     }
   ]
 }

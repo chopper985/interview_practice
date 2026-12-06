@@ -1323,6 +1323,885 @@
         "vi": "Shard key quyết định cả phân bố ghi lẫn hiệu năng đọc. Key tăng đơn điệu khiến mọi insert rơi vào chunk cuối nằm trên một shard, mất ý nghĩa sharding. Key cardinality thấp (như chỉ `tenantId`) tạo chunk khổng lồ không chia được. Lựa chọn tốt thường là compound key bắt đầu bằng field có trong hầu hết truy vấn, kèm field phân tán cao, hoặc hashed key khi ưu tiên ghi đều. Ứng viên middle nên nói được trade-off giữa targeted query và phân bố ghi, và cách kiểm chứng bằng `sh.status()`/balancer.",
         "en": "The shard key drives both write distribution and read performance. A monotonically increasing key sends every insert to the last chunk on one shard, defeating sharding. A low-cardinality key (like `tenantId` alone) creates huge chunks that can't be split. A good choice is often a compound key starting with a field present in most queries plus a highly distributed field, or a hashed key when even writes matter most. A middle-level candidate should explain the targeted-query vs write-distribution trade-off and verify with `sh.status()`/the balancer."
       }
+    },
+    {
+      "id": "mongodb.modeling.009",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "modeling",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "100 nghìn cảm biến IoT, mỗi cái gửi một bản ghi mỗi 10 giây. Truy vấn chủ yếu là \"dữ liệu của cảm biến X từ t1 đến t2\", dữ liệu giữ 90 ngày. Trên MongoDB 7+, cách mô hình hoá nào phù hợp nhất?",
+        "en": "100k IoT sensors each send a reading every 10 seconds. Queries are mostly \"readings for sensor X between t1 and t2\", and data is kept for 90 days. On MongoDB 7+, which model fits best?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Mỗi cảm biến một document có mảng `readings`, mỗi bản ghi mới được thêm bằng `$push`",
+            "en": "One document per sensor with a `readings` array, appending every new reading with `$push`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Time series collection với `timeField: 'ts'`, `metaField: 'sensorId'` và `expireAfterSeconds` cho 90 ngày",
+            "en": "A time series collection with `timeField: 'ts'`, `metaField: 'sensorId'` and `expireAfterSeconds` for 90 days"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Mỗi cảm biến một collection riêng (`readings_<sensorId>`) để mỗi truy vấn chỉ phải chạm vào một collection nhỏ",
+            "en": "A separate collection per sensor (`readings_<sensorId>`) so each query only ever touches a single small collection"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Nhúng 1.000 bản ghi mới nhất vào document cảm biến bằng `$push` kèm `$slice`, phần còn lại bỏ đi",
+            "en": "Embed the latest 1,000 readings in the sensor document with `$push` plus `$slice` and discard the rest"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Time series collection (từ 5.0, hoàn thiện nhiều ở 6.x/7.x) tự gom các bản ghi cùng `metaField` và gần nhau về thời gian vào bucket nén theo cột, nên tốn ít dung lượng và index hơn nhiều so với một document mỗi bản ghi, đồng thời TTL xoá cả bucket rất rẻ. Mảng `$push` vô hạn sẽ chạm giới hạn 16MB và làm mỗi lần ghi nặng dần. 100 nghìn collection tạo ra hàng trăm nghìn file WiredTiger (collection + index), gây áp lực lên metadata và cache. `$slice` giữ 1.000 bản ghi thì mất lịch sử 90 ngày mà yêu cầu cần.",
+        "en": "Time series collections (since 5.0, much improved in 6.x/7.x) automatically group readings with the same `metaField` and nearby timestamps into column-compressed buckets, using far less storage and index space than one document per reading, and TTL removes whole buckets cheaply. An unbounded `$push` array hits the 16MB limit and makes every write heavier. 100k collections create hundreds of thousands of WiredTiger files (collections plus indexes), straining metadata and cache. Keeping 1,000 readings with `$slice` loses the 90-day history the requirement needs."
+      }
+    },
+    {
+      "id": "mongodb.modeling.010",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "modeling",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Field `recent` lưu vài sản phẩm xem gần nhất của user (subset pattern). Chạy đoạn mongosh sau, dòng cuối trả về gì?",
+        "en": "The `recent` field keeps a user's last few viewed products (the subset pattern). Running this mongosh snippet, what does the last line return?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "db.users.insertOne({ _id: 1, recent: [1, 2, 3, 4] });\n\ndb.users.updateOne(\n  { _id: 1 },\n  { $push: { recent: { $each: [5, 6], $slice: -3 } } },\n);\n\ndb.users.findOne({ _id: 1 }).recent;"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`[1, 2, 3]`",
+            "en": "`[1, 2, 3]`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`[1, 2, 3, 4, 5, 6]`",
+            "en": "`[1, 2, 3, 4, 5, 6]`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`[3, 4, 5]`",
+            "en": "`[3, 4, 5]`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`[4, 5, 6]`",
+            "en": "`[4, 5, 6]`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`$push` với `$each` nối `[5, 6]` vào cuối mảng thành `[1, 2, 3, 4, 5, 6]`, sau đó `$slice: -3` chỉ giữ 3 phần tử cuối, tức `[4, 5, 6]`. Số dương như `$slice: 3` sẽ giữ 3 phần tử đầu. Đây là cách giữ mảng có giới hạn ngay trong một lệnh atomic, tránh mảng tăng vô hạn. Kết hợp thêm `$sort` trong `$push` nếu cần giữ N phần tử theo tiêu chí khác thời gian.",
+        "en": "`$push` with `$each` appends `[5, 6]` to get `[1, 2, 3, 4, 5, 6]`, then `$slice: -3` keeps only the last 3 elements: `[4, 5, 6]`. A positive `$slice: 3` would keep the first 3. This keeps an array bounded in a single atomic update, avoiding unbounded growth. Add `$sort` inside `$push` if you need to keep the top N by some criterion other than insertion order."
+      }
+    },
+    {
+      "id": "mongodb.modeling.011",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "modeling",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Catalog e-commerce có nhiều danh mục với thuộc tính rất khác nhau (điện thoại: RAM, màn hình; áo: size, màu...). Người dùng lọc theo thuộc tính tuỳ ý. Bạn mô hình hoá và đánh index thế nào trong MongoDB?",
+        "en": "An e-commerce catalog has categories with very different attributes (phones: RAM, screen; shirts: size, colour...). Users filter on arbitrary attributes. How do you model and index this in MongoDB?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Field chung (tên, giá, danh mục) để ở top-level; thuộc tính biến đổi tách riêng",
+          "en": "Shared fields (name, price, category) stay top-level; variable attributes live separately"
+        },
+        {
+          "vi": "Attribute pattern: `attrs: [{ k: 'color', v: 'red' }, ...]` với compound multikey index `{ 'attrs.k': 1, 'attrs.v': 1 }`",
+          "en": "Attribute pattern: `attrs: [{ k: 'color', v: 'red' }, ...]` with a compound multikey index `{ 'attrs.k': 1, 'attrs.v': 1 }`"
+        },
+        {
+          "vi": "Truy vấn bằng `$elemMatch` để `k` và `v` khớp trên cùng một phần tử",
+          "en": "Query with `$elemMatch` so `k` and `v` match on the same element"
+        },
+        {
+          "vi": "Phương án khác: wildcard index trên sub-document `attrs`, đánh đổi về kích thước index và khả năng tối ưu",
+          "en": "Alternative: a wildcard index on an `attrs` sub-document, trading off index size and plan quality"
+        },
+        {
+          "vi": "Validate theo danh mục bằng `$jsonSchema`/tầng app; filter và facet phức tạp thì cân nhắc Atlas Search",
+          "en": "Validate per category with `$jsonSchema`/the app layer; consider Atlas Search for complex filtering and facets"
+        }
+      ],
+      "explanation": {
+        "vi": "Nếu mỗi thuộc tính là một field riêng, bạn sẽ cần hàng trăm index, mỗi index chỉ phục vụ một ít sản phẩm. Attribute pattern biến tên thuộc tính thành dữ liệu, nên một index duy nhất phục vụ mọi thuộc tính. Thiếu `$elemMatch` thì `k: 'color'` và `v: 'red'` có thể khớp ở hai phần tử khác nhau, trả về kết quả sai. Ứng viên middle nên biết giới hạn của cách này (khó làm range query với kiểu dữ liệu lẫn lộn) và khi nào chuyển sang search engine.",
+        "en": "If each attribute were its own field, you'd need hundreds of indexes, each serving a handful of products. The attribute pattern turns attribute names into data, so a single index serves every attribute. Without `$elemMatch`, `k: 'color'` and `v: 'red'` can match two different elements and return wrong results. A middle-level candidate should know the pattern's limits (range queries over mixed value types are awkward) and when to move to a search engine."
+      }
+    },
+    {
+      "id": "mongodb.modeling.012",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "modeling",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn xây một SaaS multi-tenant trên MongoDB với vài nghìn khách hàng, từ rất nhỏ tới vài khách enterprise rất lớn. So sánh các cách tách dữ liệu theo tenant và đề xuất thiết kế.",
+        "en": "You're building a multi-tenant SaaS on MongoDB with a few thousand customers, from tiny ones to a few very large enterprises. Compare ways to separate tenant data and propose a design."
+      },
+      "keyPoints": [
+        {
+          "vi": "Ba lựa chọn: database mỗi tenant, collection mỗi tenant, hoặc collection dùng chung có `tenantId`",
+          "en": "Three options: a database per tenant, a collection per tenant, or shared collections with a `tenantId`"
+        },
+        {
+          "vi": "Quá nhiều database/collection làm phình số file và handle của WiredTiger cùng metadata; collection chung scale tốt với nhiều tenant nhỏ",
+          "en": "Too many databases/collections bloat WiredTiger files, handles and metadata; shared collections scale well to many small tenants"
+        },
+        {
+          "vi": "Collection chung: mọi index bắt đầu bằng `tenantId`, filter tenant được ép ở tầng data-access, có test chống rò rỉ chéo",
+          "en": "Shared collections: every index starts with `tenantId`, the tenant filter is enforced in the data-access layer, with tests for cross-tenant leaks"
+        },
+        {
+          "vi": "Noisy neighbor và tenant lớn: shard theo `tenantId` (kèm hậu tố) hoặc tách tenant enterprise sang cluster riêng (mô hình lai)",
+          "en": "Noisy neighbours and big tenants: shard on `tenantId` (plus a suffix) or move enterprise tenants to dedicated clusters (hybrid)"
+        },
+        {
+          "vi": "Thiết kế sớm cho vận hành theo tenant: backup/restore, xoá dữ liệu (GDPR), mã hoá, quota và metric riêng",
+          "en": "Design early for per-tenant operations: backup/restore, data deletion (GDPR), encryption, quotas and metrics"
+        }
+      ],
+      "explanation": {
+        "vi": "Không có lựa chọn đúng cho mọi trường hợp: database riêng cho isolation và restore từng tenant dễ, nhưng không scale tới hàng chục nghìn tenant; collection chung rẻ và đơn giản, nhưng một bug thiếu filter là lộ dữ liệu của khách khác. Shard key chỉ có `tenantId` tạo jumbo chunk với tenant lớn, nên thường cần khoá kép. Mô hình lai, tenant nhỏ dùng chung còn tenant lớn hoặc có yêu cầu compliance được tách riêng, thường hợp lý nhất. Ứng viên senior nên nói về cách di chuyển một tenant giữa các mô hình khi nó lớn lên.",
+        "en": "There's no universally right choice: separate databases give isolation and easy per-tenant restores but don't scale to tens of thousands of tenants; shared collections are cheap and simple, but one bug with a missing filter leaks another customer's data. A shard key of `tenantId` alone creates jumbo chunks for big tenants, so a compound key is usually needed. A hybrid, with small tenants shared and large or compliance-heavy tenants isolated, is often best. A senior candidate should cover how to move a tenant between models as it grows."
+      }
+    },
+    {
+      "id": "mongodb.modeling.013",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "modeling",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trên production, thêm task mới bị lỗi `BSONObjectTooLarge` vì mỗi document `projects` nhúng toàn bộ `tasks` (có project tới 40 nghìn task). Cách sửa dài hạn đúng là gì?",
+        "en": "In production, adding a task fails with `BSONObjectTooLarge` because each `projects` document embeds all its `tasks` (some projects have 40k tasks). What is the right long-term fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Tách task sang collection `tasks` có `projectId` (được index), project chỉ giữ bộ đếm và vài task tóm tắt",
+            "en": "Move tasks into a `tasks` collection with an indexed `projectId`; the project keeps only counters and a few summaries"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tăng `maxBsonObjectSize` trong `mongod.conf` lên 64MB cho riêng cluster này rồi rolling restart các node",
+            "en": "Raise `maxBsonObjectSize` in `mongod.conf` to 64MB for this cluster, then rolling-restart the nodes"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chuyển mảng `tasks` vào GridFS để vượt 16MB mà vẫn truy vấn được theo từng field của task như cũ",
+            "en": "Store the `tasks` array in GridFS so it can exceed 16MB and still be queried by individual task fields"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Bật nén block `zstd` cho collection để document co lại dưới 16MB khi ghi xuống đĩa",
+            "en": "Enable `zstd` block compression on the collection so documents shrink below 16MB when written to disk"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Giới hạn 16MB của một BSON document là cố định, không cấu hình được. Nén `zstd` chỉ áp dụng cho dữ liệu trên đĩa; giới hạn tính trên kích thước BSON chưa nén. GridFS dành cho file nhị phân, chia thành chunk và không truy vấn được theo field bên trong. Lỗi này là triệu chứng của mảng không giới hạn: quan hệ one-to-many với số lượng lớn nên dùng reference, có thể giữ subset (vài task gần nhất) và computed field (đếm) trong project để màn hình chính vẫn chỉ cần một lần đọc. Migration nên chạy dần theo batch và ghi song song trong giai đoạn chuyển đổi.",
+        "en": "The 16MB BSON document limit is fixed and not configurable. `zstd` compression only affects on-disk data; the limit applies to the uncompressed BSON size. GridFS is for binary files, split into chunks, and can't be queried by inner fields. The error is a symptom of an unbounded array: large one-to-many relationships should use references, optionally keeping a subset (a few recent tasks) and computed fields (counts) in the project so the main screen still needs one read. Migrate gradually in batches with dual writes during the transition."
+      }
+    },
+    {
+      "id": "mongodb.queries.009",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "queries",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Báo cáo cần đếm các đơn có SKU `A` với số lượng lớn hơn 5, nhưng kết quả luôn cao hơn thực tế. Lỗi nằm ở đâu?",
+        "en": "A report must count orders containing SKU `A` with a quantity above 5, but the result is always higher than reality. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "// Count orders that have SKU 'A' with quantity > 5\ndb.orders.countDocuments({\n  'items.sku': 'A',\n  'items.qty': { $gt: 5 },\n});\n\n// One of the documents that gets counted:\n// { _id: 7, items: [ { sku: 'A', qty: 1 }, { sku: 'B', qty: 9 } ] }"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`countDocuments` bỏ qua điều kiện trên field lồng nhau, cần dùng `aggregate` với stage `$count` thay thế",
+            "en": "`countDocuments` ignores conditions on nested fields; use `aggregate` with a `$count` stage instead"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`$gt` trên field nằm trong mảng so sánh với độ dài của mảng `items` chứ không phải với `qty`",
+            "en": "`$gt` on a field inside an array compares against the length of `items`, not against `qty`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Hai điều kiện có thể khớp ở hai phần tử khác nhau của `items`; cần gộp lại trong `$elemMatch`",
+            "en": "The two conditions can match different elements of `items`; combine them inside `$elemMatch`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đường dẫn có dấu chấm cần multikey index, nếu không `countDocuments` trả về số ước lượng",
+            "en": "Dotted paths need a multikey index, otherwise `countDocuments` returns an estimated count"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Với mảng document, mỗi điều kiện trên `items.x` được đánh giá độc lập: chỉ cần có một phần tử có `sku: 'A'` và một phần tử (có thể khác) có `qty > 5`. Document mẫu có A với qty 1 và B với qty 9 nên vẫn bị đếm. `$elemMatch: { sku: 'A', qty: { $gt: 5 } }` buộc cả hai điều kiện đúng trên cùng một phần tử. `countDocuments` luôn đếm chính xác theo filter (khác `estimatedDocumentCount`), và index chỉ ảnh hưởng tốc độ chứ không ảnh hưởng kết quả.",
+        "en": "For arrays of documents, each condition on `items.x` is evaluated independently: it's enough that one element has `sku: 'A'` and some element (possibly another) has `qty > 5`. The sample document has A with qty 1 and B with qty 9, so it gets counted. `$elemMatch: { sku: 'A', qty: { $gt: 5 } }` forces both conditions onto the same element. `countDocuments` always counts exactly by the filter (unlike `estimatedDocumentCount`), and indexes affect speed, not results."
+      }
+    },
+    {
+      "id": "mongodb.queries.010",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "queries",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Chạy đoạn mongosh sau trên một collection trống. Aggregation trả về gì?",
+        "en": "Run this mongosh snippet on an empty collection. What does the aggregation return?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "db.posts.insertMany([\n  { _id: 1, tags: ['db', 'nosql'] },\n  { _id: 2, tags: [] },\n  { _id: 3 },\n]);\n\ndb.posts.aggregate([\n  { $unwind: '$tags' },\n  { $count: 'n' },\n]);"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`{ n: 2 }`",
+            "en": "`{ n: 2 }`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`{ n: 3 }`",
+            "en": "`{ n: 3 }`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`{ n: 4 }`",
+            "en": "`{ n: 4 }`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Lỗi vì document `_id: 3` không có field `tags`",
+            "en": "An error, because document `_id: 3` has no `tags` field"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`$unwind` tạo một document cho mỗi phần tử của mảng. Document 1 sinh ra 2 document; document 2 có mảng rỗng và document 3 thiếu field nên bị loại bỏ hoàn toàn, không báo lỗi. Vì vậy `$count` ra 2. Đây là lỗi hay gặp trong báo cáo: những bản ghi không có phần tử biến mất khỏi kết quả. Dùng `{ $unwind: { path: '$tags', preserveNullAndEmptyArrays: true } }` nếu cần giữ chúng lại.",
+        "en": "`$unwind` emits one document per array element. Document 1 yields 2 documents; document 2 has an empty array and document 3 lacks the field, so both are dropped silently without errors. So `$count` returns 2. This is a common reporting bug: records without elements vanish from results. Use `{ $unwind: { path: '$tags', preserveNullAndEmptyArrays: true } }` if you need to keep them."
+      }
+    },
+    {
+      "id": "mongodb.queries.011",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "queries",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một aggregation chạy trên `users` rồi `$lookup` sang `orders` (`localField: '_id'`, `foreignField: 'userId'`) mất vài phút; với mỗi user, `orders` bị quét toàn bộ. Cách sửa đầu tiên hiệu quả nhất là gì?",
+        "en": "An aggregation on `users` does a `$lookup` into `orders` (`localField: '_id'`, `foreignField: 'userId'`) and takes minutes; for every user, `orders` is scanned in full. What is the most effective first fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thêm `allowDiskUse: true` để stage `$lookup` spill xuống đĩa thay vì quét toàn bộ trong memory",
+            "en": "Add `allowDiskUse: true` so the `$lookup` stage spills to disk instead of scanning everything in memory"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Thay `$lookup` bằng `$graphLookup`, vốn dùng hash join nội bộ cho các collection có kích thước lớn",
+            "en": "Replace `$lookup` with `$graphLookup`, which uses an internal hash join for large collections"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Dời `$sort` và `$limit` xuống cuối pipeline để `$lookup` nhận dữ liệu đầu vào đã có thứ tự",
+            "en": "Move `$sort` and `$limit` to the very end of the pipeline so `$lookup` receives ordered input"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Tạo index trên `orders.userId` và đặt `$match` trước `$lookup` để thu nhỏ đầu vào",
+            "en": "Create an index on `orders.userId` and put `$match` before `$lookup` to shrink its input"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`$lookup` thực hiện một truy vấn vào collection `from` cho mỗi document đầu vào; không có index trên `foreignField` thì mỗi lần là một collection scan, tổng chi phí là N × M. Index trên `orders.userId` biến mỗi lần tra thành index seek, và lọc user bằng `$match` (cùng `$limit` nếu là trang danh sách) trước `$lookup` giảm số lần tra. `allowDiskUse` chỉ giúp các stage cần nhiều memory như `$sort`/`$group`, không giảm số lần quét. `$graphLookup` dành cho truy vấn đệ quy, và đẩy `$limit` xuống cuối làm `$lookup` phải chạy cho nhiều document hơn.",
+        "en": "`$lookup` runs a query against the `from` collection for every input document; without an index on `foreignField`, each one is a collection scan, for a total cost of N × M. An index on `orders.userId` turns each lookup into an index seek, and filtering users with `$match` (plus `$limit` for a list page) before `$lookup` reduces how many lookups run. `allowDiskUse` only helps memory-hungry stages like `$sort`/`$group`; it doesn't reduce scans. `$graphLookup` is for recursive queries, and pushing `$limit` to the end makes `$lookup` run on more documents."
+      }
+    },
+    {
+      "id": "mongodb.queries.012",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "queries",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn cần API danh sách sản phẩm trên 100 triệu document, có khoảng 15 bộ lọc tuỳ chọn, nhiều kiểu sắp xếp và đếm theo facet. Index không theo kịp mọi tổ hợp. Bạn thiết kế thế nào?",
+        "en": "You need a product listing API over 100 million documents with ~15 optional filters, several sort orders and facet counts. Indexes can't cover every combination. How do you design it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Phân tích pattern truy vấn thật; index cho các tổ hợp filter + sort phổ biến nhất theo ESR, không index mọi tổ hợp",
+          "en": "Analyze real query patterns; index the most common filter + sort combinations following ESR, not every combination"
+        },
+        {
+          "vi": "Ràng buộc sản phẩm: giới hạn kiểu sort, bắt buộc một filter có tính chọn lọc (ví dụ danh mục), giới hạn số trang",
+          "en": "Constrain the product: limit sort options, require a selective filter (e.g. category), cap how deep users can page"
+        },
+        {
+          "vi": "Phân trang keyset/cursor thay vì `skip`; không đếm chính xác tổng trên tập rất lớn (ước lượng hoặc chặn trên)",
+          "en": "Keyset/cursor pagination instead of `skip`; don't compute exact totals over huge sets (estimate or cap them)"
+        },
+        {
+          "vi": "Full-text, fuzzy, facet: dùng search engine (Atlas Search hoặc Elasticsearch đồng bộ qua change stream)",
+          "en": "Full-text, fuzzy matching and facets: use a search engine (Atlas Search, or Elasticsearch synced via change streams)"
+        },
+        {
+          "vi": "Cache truy vấn và facet nóng, theo dõi slow query (profiler, log) và load test theo p95/p99",
+          "en": "Cache hot queries and facets, monitor slow queries (profiler, logs) and load-test against p95/p99"
+        }
+      ],
+      "explanation": {
+        "vi": "Với 15 filter tuỳ chọn và vài kiểu sort, số tổ hợp lớn hơn rất nhiều so với số index hợp lý (mỗi index làm chậm ghi và tốn RAM). B-tree index giỏi cho vài pattern biết trước, còn lọc tuỳ ý cộng facet là bài toán của inverted index trong search engine. Đếm tổng chính xác trên hàng triệu kết quả thường là truy vấn đắt nhất trang, trong khi người dùng hiếm khi cần con số chính xác. Ứng viên senior kết hợp cả giải pháp kỹ thuật lẫn việc thương lượng yêu cầu sản phẩm.",
+        "en": "With 15 optional filters and several sorts, the number of combinations far exceeds a reasonable index count (each index slows writes and uses RAM). B-tree indexes excel at a few known patterns, while arbitrary filtering plus facets is a job for a search engine's inverted index. An exact total over millions of matches is often the most expensive query on the page, yet users rarely need the exact number. A senior candidate combines technical solutions with negotiating the product requirements."
+      }
+    },
+    {
+      "id": "mongodb.queries.013",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "queries",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong flash sale, mọi đơn đều trừ kho của cùng một document sản phẩm bằng `updateOne({ _id, stock: { $gte: 1 } }, { $inc: { stock: -1 } })`. Không còn oversell, nhưng ở khoảng 20 nghìn đơn/giây, p99 latency tăng vọt vì tranh chấp ghi trên document đó. Thiết kế nào xử lý tốt nhất?",
+        "en": "During a flash sale, every order decrements stock on the same product document with `updateOne({ _id, stock: { $gte: 1 } }, { $inc: { stock: -1 } })`. There's no overselling, but at ~20k orders/s p99 latency spikes from write contention on that one document. Which design handles it best?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Bọc mỗi lần trừ trong multi-document transaction với `readConcern: 'snapshot'` để các lần ghi đồng thời được cô lập",
+            "en": "Wrap each decrement in a multi-document transaction with `readConcern: 'snapshot'` so concurrent writes are isolated"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chia kho ra N document slot, mỗi slot giữ một phần số lượng; trừ slot ngẫu nhiên bằng `$inc` có điều kiện, hết thì thử slot khác",
+            "en": "Split stock across N slot documents, each holding part of it; decrement a random slot with a conditional `$inc`, trying others when it runs dry"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Gửi các lệnh trừ kho sang secondary bằng `readPreference: 'secondaryPreferred'` để chia tải ghi ra cả replica set",
+            "en": "Send the decrements to secondaries with `readPreference: 'secondaryPreferred'` to spread the write load across the replica set"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Hạ write concern xuống `w: 0` để app không phải chờ acknowledgement và throughput tăng lên đáng kể",
+            "en": "Lower the write concern to `w: 0` so the app doesn't wait for acknowledgements and throughput rises significantly"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Mọi lần ghi vào cùng một document đều phải tuần tự hoá, nên một document nóng là trần throughput bất kể cluster lớn đến đâu. Chia nhỏ (sharded counter) biến một điểm nóng thành N điểm, mỗi slot vẫn dùng `$inc` có điều kiện nên không oversell; tổng kho là tổng các slot. Transaction trên cùng document còn tệ hơn vì sinh write conflict và retry. `readPreference` chỉ áp dụng cho đọc, mọi lệnh ghi luôn vào primary, còn `w: 0` khiến app không biết lệnh trừ có thành công hay không. Có thể bổ sung hàng đợi hoặc token trong Redis phía trước nếu tải còn lớn hơn.",
+        "en": "Every write to the same document must be serialized, so one hot document caps throughput no matter how big the cluster is. Splitting it (a sharded counter) turns one hotspot into N, and each slot still uses a conditional `$inc`, so there's no overselling; total stock is the sum of the slots. A transaction on the same document is worse, causing write conflicts and retries. `readPreference` only applies to reads, since all writes go to the primary, and `w: 0` means the app can't tell whether a decrement succeeded. A queue or Redis tokens in front can help if load grows further."
+      }
+    },
+    {
+      "id": "mongodb.indexes.008",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "indexes",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Collection `orders` (replica set, không shard) có 10.000 document, trong đó 2.000 có `status: 'paid'`; không có field nào là mảng. Dòng cuối trả về gì?",
+        "en": "The `orders` collection (replica set, not sharded) has 10,000 documents, 2,000 of them with `status: 'paid'`; no field is an array. What does the last line return?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "db.orders.createIndex({ status: 1, createdAt: -1 });\n\ndb.orders\n  .find({ status: 'paid' }, { _id: 0, status: 1, createdAt: 1 })\n  .explain('executionStats')\n  .executionStats.totalDocsExamined;"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`2000`",
+            "en": "`2000`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`10000`",
+            "en": "`10000`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`0`",
+            "en": "`0`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`1`",
+            "en": "`1`"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Filter chỉ dùng `status`, projection chỉ lấy `status` và `createdAt` và loại `_id`, nên mọi dữ liệu cần thiết đều nằm sẵn trong index `{ status: 1, createdAt: -1 }`. Đây là covered query: MongoDB trả kết quả từ index mà không đọc document, nên `totalDocsExamined` là 0 còn `totalKeysExamined` là 2000. Nếu quên loại `_id` (mặc định luôn được trả về), query phải đọc cả 2000 document. Covered query không áp dụng khi field trong index là mảng (multikey).",
+        "en": "The filter only uses `status`, and the projection only returns `status` and `createdAt` while excluding `_id`, so everything needed lives in the `{ status: 1, createdAt: -1 }` index. This is a covered query: MongoDB answers from the index without fetching documents, so `totalDocsExamined` is 0 while `totalKeysExamined` is 2000. Forget to exclude `_id` (returned by default) and the query must fetch all 2000 documents. Covered queries don't apply when an indexed field is an array (multikey)."
+      }
+    },
+    {
+      "id": "mongodb.indexes.009",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "indexes",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "User bị xoá mềm bằng `isDeleted: true` (user đang hoạt động luôn có `isDeleted: false`). Email phải unique trong số user đang hoạt động, nhưng email của tài khoản đã xoá được phép dùng lại, kể cả nhiều lần. Index nào phù hợp?",
+        "en": "Users are soft-deleted with `isDeleted: true` (active users always have `isDeleted: false`). Email must be unique among active users, but a deleted account's email may be reused, even several times. Which index fits?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`createIndex({ email: 1 }, { unique: true, partialFilterExpression: { isDeleted: false } })`",
+            "en": "`createIndex({ email: 1 }, { unique: true, partialFilterExpression: { isDeleted: false } })`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`createIndex({ email: 1 }, { unique: true, sparse: true })` để index bỏ qua các document đã bị xoá mềm",
+            "en": "`createIndex({ email: 1 }, { unique: true, sparse: true })` so the index skips soft-deleted documents"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`createIndex({ email: 1, isDeleted: 1 }, { unique: true })` để cùng email có một bản active và một bản đã xoá",
+            "en": "`createIndex({ email: 1, isDeleted: 1 }, { unique: true })` so one email can exist once active and once deleted"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Không cần index; app gọi `findOne({ email, isDeleted: false })` để kiểm tra trước mỗi lần insert",
+            "en": "No index needed; the app calls `findOne({ email, isDeleted: false })` to check before every insert"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Partial index chỉ chứa document khớp `partialFilterExpression`, nên ràng buộc unique chỉ áp dụng cho user có `isDeleted: false`; document đã xoá không nằm trong index nên không xung đột. `sparse` chỉ bỏ qua document thiếu field `email`, không liên quan tới cờ xoá. Index compound unique chạy được lần xoá đầu nhưng lỗi duplicate key khi email đó bị xoá lần thứ hai. Kiểm tra ở tầng app có race condition khi hai request đăng ký cùng lúc. Lưu ý: query phải chứa điều kiện `isDeleted: false` thì planner mới dùng được partial index.",
+        "en": "A partial index only contains documents matching `partialFilterExpression`, so uniqueness applies only to users with `isDeleted: false`; deleted documents aren't in the index and can't conflict. `sparse` only skips documents missing `email`, which has nothing to do with the delete flag. The compound unique index works for the first deletion but throws a duplicate key error when the same email is deleted a second time. An app-level check races when two sign-ups arrive at once. Note: queries must include `isDeleted: false` for the planner to use a partial index."
+      }
+    },
+    {
+      "id": "mongodb.indexes.010",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "indexes",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn cần tạo index mới trên collection 500 triệu document đang phục vụ production. Việc build index ảnh hưởng gì và bạn làm thế nào cho an toàn?",
+        "en": "You need a new index on a 500-million-document collection serving production traffic. What is the impact of the build, and how do you do it safely?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Từ 4.2, build index chỉ giữ lock độc quyền ngắn ở đầu và cuối, nhưng vẫn tốn nhiều CPU, I/O và cache",
+          "en": "Since 4.2, index builds hold an exclusive lock only briefly at the start and end, but still use heavy CPU, I/O and cache"
+        },
+        {
+          "vi": "Trên replica set, các member build đồng thời và commit theo `commitQuorum` (4.4+); member chậm có thể kéo dài build và ảnh hưởng ghi majority",
+          "en": "On replica sets, members build simultaneously and commit per `commitQuorum` (4.4+); slow members can stretch the build and affect majority writes"
+        },
+        {
+          "vi": "Build vào giờ thấp điểm, theo dõi bằng `$currentOp`, replication lag và latency; có thể chỉnh `maxIndexBuildMemoryUsageMegabytes`",
+          "en": "Build off-peak, monitor with `$currentOp`, replication lag and latency; `maxIndexBuildMemoryUsageMegabytes` can be tuned"
+        },
+        {
+          "vi": "Cluster rất lớn hoặc nhạy cảm: rolling index build từng member, cuối cùng step down primary",
+          "en": "For very large or sensitive clusters: a rolling index build one member at a time, finally stepping down the primary"
+        },
+        {
+          "vi": "Kiểm tra dung lượng đĩa, dữ liệu trùng trước khi tạo unique index, và thử trên bản sao cỡ production",
+          "en": "Check disk space, look for duplicates before a unique index, and rehearse on a production-sized copy"
+        }
+      ],
+      "explanation": {
+        "vi": "Build index không còn khoá cả collection như foreground build cũ, nhưng quét 500 triệu document vẫn chiếm tài nguyên đáng kể và có thể làm latency tăng. Với unique index, chỉ cần một bản ghi trùng là build thất bại sau nhiều giờ, nên phải kiểm tra trước bằng aggregation. Rolling build giới hạn ảnh hưởng ở một member tại một thời điểm, đổi lại tốn công vận hành hơn. Ứng viên middle nên biết cách theo dõi tiến độ và cách huỷ build nếu ảnh hưởng tới production.",
+        "en": "Index builds no longer lock the whole collection like the old foreground builds, but scanning 500 million documents still consumes significant resources and can raise latency. For a unique index, a single duplicate fails the build after hours of work, so check beforehand with an aggregation. A rolling build confines the impact to one member at a time at the cost of more operational effort. A middle-level candidate should know how to monitor progress and how to abort a build that hurts production."
+      }
+    },
+    {
+      "id": "mongodb.indexes.011",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "indexes",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một query vốn chạy 5ms bỗng mất 3 giây sau một đợt import dữ liệu, dù không ai đổi code hay index. Log cho thấy `planSummary` đã đổi sang index khác. Bạn chẩn đoán và phòng ngừa thế nào?",
+        "en": "A query that used to take 5ms suddenly takes 3 seconds after a data import, though nobody changed code or indexes. Logs show its `planSummary` switched to a different index. How do you diagnose and prevent this?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Phát hiện qua slow query log/profiler: `planSummary` đổi, tỉ lệ `docsExamined`/`nReturned` tăng vọt",
+          "en": "Detect it via the slow query log/profiler: a changed `planSummary` and a jump in the `docsExamined`/`nReturned` ratio"
+        },
+        {
+          "vi": "Hiểu plan cache: planner chạy thử các plan rồi cache plan thắng theo query shape; dữ liệu lệch khiến plan thắng tệ với giá trị khác",
+          "en": "Understand the plan cache: the planner trials candidate plans and caches the winner per query shape; skewed data makes it bad for other values"
+        },
+        {
+          "vi": "Chẩn đoán bằng `explain('allPlansExecution')`, `$planCacheStats`; tạm thời dùng `planCacheClear` hoặc `hint`",
+          "en": "Diagnose with `explain('allPlansExecution')` and `$planCacheStats`; short-term, use `planCacheClear` or `hint`"
+        },
+        {
+          "vi": "Sửa bền vững: index khớp rõ ràng theo ESR, xoá index chồng chéo gây nhiễu planner; ghim plan bằng query settings (8.0) thay vì hint trong code",
+          "en": "Durable fix: an index that clearly fits ESR, dropping overlapping indexes that confuse the planner; pin plans with query settings (8.0) rather than hints in code"
+        },
+        {
+          "vi": "Phòng ngừa: test explain trên dữ liệu đại diện, cảnh báo latency theo query shape, review mọi thay đổi index",
+          "en": "Prevent: explain-based tests on representative data, latency alerts per query shape, reviews for every index change"
+        }
+      ],
+      "explanation": {
+        "vi": "MongoDB chọn plan bằng cách chạy thử các ứng viên trên vài trăm kết quả đầu rồi cache lại; khi phân bố dữ liệu đổi (ví dụ một tenant được import hàng triệu bản ghi), plan thắng cho giá trị này có thể rất tệ cho giá trị khác. Có nhiều index gần giống nhau làm planner dễ chọn sai hơn. `hint` trong code giải quyết nhanh nhưng cứng nhắc và dễ bị quên khi index đổi; `setQuerySettings` từ 8.0 cho phép ghim index theo query shape mà không cần deploy lại. Senior nên kể cả quy trình incident: giảm thiệt hại trước, tìm nguyên nhân gốc sau.",
+        "en": "MongoDB picks a plan by trialling candidates on the first few hundred results and caching the winner; when the data distribution changes (say one tenant imports millions of records), the winner for one value can be terrible for another. Many near-duplicate indexes make bad choices more likely. A `hint` in code is a quick fix but rigid and easily forgotten when indexes change; `setQuerySettings` since 8.0 lets you pin an index per query shape without redeploying. A senior should describe the incident flow too: mitigate first, find the root cause after."
+      }
+    },
+    {
+      "id": "mongodb.indexes.012",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "indexes",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Collection `events` tăng khoảng 1 tỉ document mỗi ngày và chỉ giữ 30 ngày. TTL index trên `createdAt` không theo kịp: việc xoá bị tụt lại, replication lag và latency ghi tăng vọt. Bạn thiết kế lại cơ chế lưu giữ dữ liệu thế nào?",
+        "en": "The `events` collection grows by about 1 billion documents a day with 30-day retention. A TTL index on `createdAt` can't keep up: deletes fall behind, and replication lag and write latency spike. How do you redesign retention?"
+      },
+      "keyPoints": [
+        {
+          "vi": "TTL monitor xoá từng document: mỗi lần xoá sinh oplog entry và cập nhật mọi index, quá đắt ở quy mô này",
+          "en": "The TTL monitor deletes document by document: each delete writes an oplog entry and touches every index, too costly at this scale"
+        },
+        {
+          "vi": "Phân vùng theo thời gian: mỗi ngày/tuần một collection, hết hạn thì drop cả collection (gần như miễn phí); app định tuyến đọc/ghi",
+          "en": "Partition by time: one collection per day/week, dropping whole collections when they expire (nearly free); the app routes reads/writes"
+        },
+        {
+          "vi": "Time series collection: lưu theo bucket, index nhỏ hơn nhiều, `expireAfterSeconds` xoá cả bucket một lần",
+          "en": "Time series collections: bucketed storage, much smaller indexes, and `expireAfterSeconds` removes whole buckets at once"
+        },
+        {
+          "vi": "Lưu trữ theo tầng: dữ liệu cũ chuyển sang object storage/data lake (Online Archive, Parquet) để phân tích giá rẻ",
+          "en": "Tiered storage: move old data to object storage/a data lake (Online Archive, Parquet) for cheap analytics"
+        },
+        {
+          "vi": "Giảm số index, bật nén; lên kế hoạch migration và load test throughput, replication lag trên tải giống production",
+          "en": "Fewer indexes, compression on; plan the migration and load-test throughput and replication lag under production-like load"
+        }
+      ],
+      "explanation": {
+        "vi": "Ở 1 tỉ bản ghi mỗi ngày, TTL phải xoá khoảng 11.500 document mỗi giây chỉ để giữ nguyên kích thước, tương đương gấp đôi tải ghi, và toàn bộ được replicate qua oplog. Drop collection chỉ là thao tác metadata, nên partition theo thời gian là cách kinh điển cho dữ liệu chỉ thêm vào. Time series collection cho hiệu quả tương tự mà app ít phải tự định tuyến. Câu trả lời senior cũng đặt câu hỏi ngược lại: dữ liệu cũ có cần nằm trên cluster đắt tiền không, hay chuyển sang tầng lưu trữ rẻ hơn.",
+        "en": "At 1 billion records a day, TTL must delete about 11,500 documents per second just to stay level, roughly doubling the write load, and all of it replicates through the oplog. Dropping a collection is a metadata operation, so time-based partitioning is the classic answer for append-only data. Time series collections achieve similar efficiency with less routing logic in the app. A senior answer also challenges the premise: does old data need to live on an expensive cluster at all, or can it move to a cheaper storage tier?"
+      }
+    },
+    {
+      "id": "mongodb.operations.008",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "operations",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Khi load test, API chậm dần, Atlas cảnh báo số connection gần chạm giới hạn và log `mongod` đầy dòng mở kết nối mới. Lỗi nằm ở đâu?",
+        "en": "Under a load test, the API slows down, Atlas warns that connections are near the limit, and the `mongod` log is flooded with new connections. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "import { MongoClient, ObjectId } from 'mongodb';\n\napp.get('/orders/:id', async (req, res) => {\n  const client = new MongoClient(process.env.MONGO_URI);\n  await client.connect();\n  const order = await client\n    .db('shop')\n    .collection('orders')\n    .findOne({ _id: new ObjectId(req.params.id) });\n  res.json(order);\n});"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`findOne` theo `_id` giữ cursor mở trên server; nên dùng `find().limit(1)` để cursor được giải phóng ngay",
+            "en": "`findOne` by `_id` keeps a cursor open on the server; use `find().limit(1)` so the cursor is released right away"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Mỗi request tạo một `MongoClient` mới với pool riêng và không bao giờ đóng; phải tạo client một lần lúc khởi động và dùng lại",
+            "en": "Each request creates a new `MongoClient` with its own pool and never closes it; create one client at startup and reuse it"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thiếu `maxPoolSize: 1`, vì mặc định pool của driver không giới hạn số connection tới mỗi server",
+            "en": "`maxPoolSize: 1` is missing, because the driver's default pool has no limit on connections per server"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Route thiếu `readPreference: 'secondary'`, nên mọi request đều dồn vào primary và làm cạn sạch toàn bộ connection hiện có của primary",
+            "en": "The route lacks `readPreference: 'secondary'`, so every single request hits the primary and exhausts all of its connection slots"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`MongoClient` được thiết kế để tạo một lần cho cả process: nó giữ connection pool (mặc định `maxPoolSize` 100), theo dõi topology replica set và tái sử dụng kết nối. Tạo mới mỗi request nghĩa là mỗi request mở thêm connection (kèm TLS handshake, xác thực) và không đóng, nên số connection tăng tới giới hạn của server. Cách sửa: khởi tạo client khi app start (hoặc ngoài handler với serverless) và inject vào route. `findOne` tự đóng cursor, còn chuyển đọc sang secondary không giải quyết việc rò rỉ connection.",
+        "en": "`MongoClient` is meant to be created once per process: it holds a connection pool (default `maxPoolSize` 100), monitors the replica set topology and reuses connections. Creating one per request means each request opens more connections (with TLS handshake and auth) that never close, so the count climbs to the server's limit. The fix: create the client at startup (or outside the handler in serverless) and inject it into routes. `findOne` closes its cursor itself, and moving reads to secondaries doesn't fix a connection leak."
+      }
+    },
+    {
+      "id": "mongodb.operations.009",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "operations",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Để ghi nhanh hơn, service đơn hàng dùng `writeConcern: { w: 1 }`. Primary bị crash vài giây sau khi đã xác nhận một đơn; sau failover, đơn đó không còn trên primary mới. Vì sao?",
+        "en": "To write faster, the order service uses `writeConcern: { w: 1 }`. The primary crashed a few seconds after acknowledging an order; after failover, the order is missing from the new primary. Why?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Primary mới chủ động bỏ mọi lệnh ghi trong vài giây gần nhất khi bầu chọn để tránh xung đột replication giữa các node",
+            "en": "The new primary deliberately discards every write from the last few seconds during the election to avoid replication conflicts"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Secondary từ chối replicate đơn đó vì lệnh ghi `w: 1` không được phép replicate nếu thiếu `j: true`",
+            "en": "The secondaries refused to replicate the order because `w: 1` writes can't replicate without `j: true`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Lệnh ghi mới chỉ được primary cũ xác nhận, chưa tới majority; primary mới không có nó và primary cũ rollback khi quay lại",
+            "en": "It was acknowledged by the old primary only, not a majority; the new primary lacks it and the old one rolls it back on rejoin"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Failover làm driver reset session, nên driver đã âm thầm retry và xoá đơn hàng đó trên primary mới",
+            "en": "Failover reset the driver session, so the driver silently retried and deleted the order on the new primary"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Với `w: 1`, primary xác nhận ngay khi tự ghi xong, trước khi secondary kịp replicate. Nếu primary chết trong khoảng đó, secondary được bầu lên không có lệnh ghi này; khi primary cũ quay lại, nó phải rollback các lệnh ghi không có trên nhánh mới (ghi ra file rollback để khôi phục tay). Chỉ `w: 'majority'` mới đảm bảo lệnh đã xác nhận sống sót qua failover, và đó là mặc định từ 5.0, nên đây là đánh đổi team đã chủ động chọn. Với dữ liệu như đơn hàng, độ trễ thêm vài ms của majority thường đáng giá.",
+        "en": "With `w: 1`, the primary acknowledges as soon as it has written locally, before secondaries replicate. If it dies in that window, the newly elected secondary doesn't have the write; when the old primary rejoins, it must roll back writes not on the new branch (saved to rollback files for manual recovery). Only `w: 'majority'` guarantees acknowledged writes survive failover, and it has been the default since 5.0, so this was a trade-off the team chose. For data like orders, majority's few extra milliseconds are usually worth it."
+      }
+    },
+    {
+      "id": "mongodb.operations.010",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "operations",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn cần đồng bộ gần real-time dữ liệu `products` từ MongoDB sang Elasticsearch để tìm kiếm. Thiết kế thế nào để không mất hoặc lệch dữ liệu?",
+        "en": "You need near-real-time sync of `products` from MongoDB to Elasticsearch for search. How do you design it so data isn't lost or drifts?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Dùng Change Streams (cần replica set hoặc sharded cluster) thay vì polling hay để app ghi kép",
+          "en": "Use Change Streams (requires a replica set or sharded cluster) instead of polling or dual writes from the app"
+        },
+        {
+          "vi": "Lưu resume token sau khi xử lý xong; khởi động lại bằng `resumeAfter`/`startAfter`; oplog window phải đủ dài để chịu được downtime",
+          "en": "Persist the resume token after processing; restart with `resumeAfter`/`startAfter`; the oplog window must outlast any downtime"
+        },
+        {
+          "vi": "Đồng bộ ban đầu: bulk load snapshot, rồi stream từ thời điểm ghi nhận trước khi snapshot; xử lý phần chồng lấn",
+          "en": "Initial sync: bulk-load a snapshot, then stream from a point captured before the snapshot; handle the overlap"
+        },
+        {
+          "vi": "At-least-once: upsert idempotent vào ES theo `_id`, xử lý thứ tự/version; dùng `fullDocument: 'updateLookup'` hoặc pre/post image",
+          "en": "At-least-once: idempotent upserts into ES by `_id`, with ordering/versioning; use `fullDocument: 'updateLookup'` or pre/post images"
+        },
+        {
+          "vi": "Theo dõi lag, xử lý `ChangeStreamHistoryLost` bằng resync; cân nhắc connector có sẵn (Kafka Connect, Debezium)",
+          "en": "Monitor lag, handle `ChangeStreamHistoryLost` with a resync; consider an existing connector (Kafka Connect, Debezium)"
+        }
+      ],
+      "explanation": {
+        "vi": "Ghi kép từ app (ghi MongoDB rồi ghi ES) dễ lệch khi một bên lỗi giữa chừng, còn polling theo `updatedAt` bỏ sót lệnh xoá. Change stream đọc từ oplog nên thấy mọi thay đổi theo thứ tự đã commit, và resume token cho phép tiếp tục đúng chỗ sau khi restart. Nếu consumer dừng lâu hơn oplog window, token không còn dùng được và phải resync toàn bộ. Ứng viên middle nên nói rõ semantics at-least-once và vì sao consumer phải idempotent.",
+        "en": "Dual writes from the app (write MongoDB, then ES) drift whenever one side fails midway, and polling on `updatedAt` misses deletes. A change stream reads from the oplog, so it sees every change in commit order, and the resume token lets it continue exactly where it left off after a restart. If the consumer is down longer than the oplog window, the token becomes unusable and a full resync is required. A middle-level candidate should spell out at-least-once semantics and why the consumer must be idempotent."
+      }
+    },
+    {
+      "id": "mongodb.operations.011",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "operations",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Cảnh báo lúc 2 giờ sáng: các secondary đang chậm hơn primary 10 phút và lag vẫn tăng. Ảnh hưởng là gì và bạn xử lý thế nào, cả ngắn hạn lẫn dài hạn?",
+        "en": "A 2 a.m. alert: secondaries are 10 minutes behind the primary and the lag keeps growing. What is the impact, and how do you handle it, short and long term?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Ảnh hưởng: đọc từ secondary bị cũ, ghi `w: 'majority'` chậm/timeout, majority commit point đứng yên gây áp lực cache trên primary; rơi khỏi oplog window thì phải resync",
+          "en": "Impact: stale secondary reads, slow or timed-out `w: 'majority'` writes, a stalled majority commit point pressuring the primary's cache; falling off the oplog means a full resync"
+        },
+        {
+          "vi": "Chẩn đoán: `rs.printSecondaryReplicationInfo()`, optime trong `replSetGetStatus`, metric `serverStatus`, CPU/disk/network của secondary",
+          "en": "Diagnose: `rs.printSecondaryReplicationInfo()`, optimes in `replSetGetStatus`, `serverStatus` metrics, the secondaries' CPU/disk/network"
+        },
+        {
+          "vi": "Nguyên nhân hay gặp: batch update lớn chạm nhiều index, build index, secondary yếu hơn primary, latency liên region, query nặng chạy trên secondary",
+          "en": "Common causes: big batch updates touching many indexes, index builds, under-provisioned secondaries, cross-region latency, heavy queries on secondaries"
+        },
+        {
+          "vi": "Ngắn hạn: dừng/throttle batch job, dựa vào flow control (4.2+), dùng `replSetResizeOplog` để nới oplog window",
+          "en": "Short term: pause or throttle batch jobs, rely on flow control (4.2+), widen the oplog window with `replSetResizeOplog`"
+        },
+        {
+          "vi": "Dài hạn: cảnh báo theo lag và oplog window, hardware đồng đều, tách analytics sang node hidden/analytics, không dựa vào secondary cho read-your-writes",
+          "en": "Long term: alerts on lag and oplog window, uniform hardware, analytics on hidden/analytics nodes, no reliance on secondaries for read-your-writes"
+        }
+      ],
+      "explanation": {
+        "vi": "Replication lag không chỉ làm dữ liệu đọc từ secondary bị cũ: khi majority commit point không tiến, primary phải giữ nhiều lịch sử trong WiredTiger cache, có thể làm chậm cả cluster. Rủi ro nguy hiểm nhất là secondary tụt khỏi oplog window, khi đó nó không thể bắt kịp và phải initial sync, mất hàng giờ với dữ liệu lớn, và trong lúc đó cluster mất dự phòng. Ưu tiên lúc trực đêm là ngăn lag tăng tiếp (dừng job gây tải, nới oplog), sau đó mới tìm nguyên nhân gốc. Senior nên biết cảnh báo phải dựa trên cả lag lẫn oplog window còn lại.",
+        "en": "Replication lag doesn't just make secondary reads stale: when the majority commit point stops advancing, the primary must keep more history in the WiredTiger cache, which can slow the whole cluster. The most dangerous risk is a secondary falling off the oplog window; it can no longer catch up and needs an initial sync, which takes hours on large data and leaves the cluster without redundancy meanwhile. On call, the priority is to stop the lag from growing (pause the offending job, widen the oplog), then find the root cause. A senior should know alerts must cover both lag and remaining oplog window."
+      }
+    },
+    {
+      "id": "mongodb.operations.012",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "operations",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Thiết kế chiến lược backup và disaster recovery cho một replica set MongoDB 3 TB chứa dữ liệu thanh toán.",
+        "en": "Design a backup and disaster-recovery strategy for a 3 TB MongoDB replica set holding payment data."
+      },
+      "keyPoints": [
+        {
+          "vi": "Xác định RPO/RTO; replica set không phải là backup vì lệnh xoá hay drop nhầm được replicate ngay lập tức",
+          "en": "Define RPO/RTO; a replica set is not a backup, since accidental deletes or drops replicate immediately"
+        },
+        {
+          "vi": "Khôi phục theo thời điểm (PITR): snapshot định kỳ cộng backup oplog liên tục (Atlas Cloud Backup, Ops Manager hoặc tự xây)",
+          "en": "Point-in-time recovery: periodic snapshots plus continuous oplog backup (Atlas Cloud Backup, Ops Manager or a custom setup)"
+        },
+        {
+          "vi": "`mongodump` chỉ hợp với dữ liệu nhỏ; 3 TB cần snapshot filesystem/volume nhất quán với journal, chụp từ secondary",
+          "en": "`mongodump` only suits small datasets; 3 TB needs filesystem/volume snapshots consistent with the journal, taken from a secondary"
+        },
+        {
+          "vi": "Đa region: member ở region khác, backup copy sang region/account khác và bất biến; mã hoá backup",
+          "en": "Multi-region: members in another region, backups copied to another region/account and made immutable; encrypt backups"
+        },
+        {
+          "vi": "Diễn tập restore định kỳ, đo RTO thực tế, kiểm tra toàn vẹn dữ liệu và có runbook rõ ràng",
+          "en": "Regular restore drills that measure the real RTO, verify data integrity and follow clear runbooks"
+        }
+      ],
+      "explanation": {
+        "vi": "Replica set bảo vệ khỏi hỏng phần cứng, không bảo vệ khỏi lỗi con người hay bug ứng dụng: một lệnh `deleteMany` sai sẽ có mặt trên mọi member trong vài mili giây. PITR cho phép quay về đúng thời điểm ngay trước sự cố, điều mà snapshot hằng ngày không làm được. Với 3 TB, `mongodump`/`mongorestore` có thể mất cả ngày và gây tải lớn, nên RTO phải tính theo phương pháp restore thực tế. Dữ liệu thanh toán còn kéo theo yêu cầu compliance về mã hoá, phân quyền truy cập backup và thời gian lưu giữ.",
+        "en": "A replica set protects against hardware failure, not against human error or application bugs: a wrong `deleteMany` reaches every member within milliseconds. PITR lets you return to the moment just before an incident, which daily snapshots can't. At 3 TB, `mongodump`/`mongorestore` can take a full day and add heavy load, so RTO must be based on the actual restore method. Payment data also brings compliance requirements around encryption, access to backups and retention periods."
+      }
     }
   ]
 }

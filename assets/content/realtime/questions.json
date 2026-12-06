@@ -1339,6 +1339,885 @@
         "vi": "Dữ liệu SSE chỉ có giá trị nếu được flush ngay, nhưng nhiều lớp trung gian (nginx, CDN, middleware nén) mặc định gom dữ liệu thành block nên client nhận theo cục. Kết nối im lặng lâu sẽ bị idle timeout cắt, vì vậy cần heartbeat dạng comment. Trên HTTP/1.1, mỗi tab mở thêm một `EventSource` chiếm một trong 6 kết nối tới domain, mở nhiều tab là treo request khác. Cuối cùng, `EventSource` không đặt được header tuỳ ý, nên xác thực thường dựa vào cookie hoặc dùng thư viện dựa trên `fetch`.",
         "en": "SSE data is only useful if flushed immediately, but many intermediaries (nginx, CDNs, compression middleware) batch output into blocks by default, so clients receive bursts. Silent connections get cut by idle timeouts, hence heartbeat comments. On HTTP/1.1, each extra `EventSource` takes one of about 6 connections to the domain, so several tabs can stall other requests. Finally, `EventSource` cannot set custom headers, so authentication usually relies on cookies or a `fetch`-based library."
       }
+    },
+    {
+      "id": "realtime.protocol.009",
+      "contentVersion": 1,
+      "trackId": "realtime",
+      "topicId": "protocol",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Sau AWS ALB, các kết nối WebSocket không có message nào bị đóng sau đúng 60 giây với code `1006`. Cách xử lý phù hợp nhất?",
+        "en": "Behind an AWS ALB, WebSocket connections that carry no messages close after exactly 60 seconds with code `1006`. What is the most appropriate fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Bật `permessage-deflate` để frame lúc rảnh được nén lại và nằm trong giới hạn",
+            "en": "Enable `permessage-deflate` so idle frames get compressed and stay within the limit"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Gửi ping/heartbeat thường xuyên hơn idle timeout, ví dụ mỗi 25–30 giây",
+            "en": "Send ping/heartbeat frames more often than the idle timeout, e.g. every 25–30 s"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chuyển listener sang HTTP/2 để load balancer multiplex luồng WebSocket",
+            "en": "Switch the listener to HTTP/2 so the load balancer multiplexes the WebSocket stream"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Tăng `maxPayload` trên server để load balancer không coi frame là đang rảnh",
+            "en": "Raise `maxPayload` on the server so the load balancer stops treating frames as idle"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "ALB có idle timeout mặc định 60 giây: nếu không có byte nào đi qua kết nối trong khoảng đó, nó cắt TCP mà không gửi close frame, nên client thấy `1006` (đóng bất thường). Cách chuẩn là heartbeat ở chu kỳ ngắn hơn mọi timeout trên đường đi (ALB, nginx, proxy công ty), có thể kết hợp tăng idle timeout của ALB. Heartbeat vẫn cần ngay cả khi tăng timeout, vì nó còn giúp phát hiện kết nối half-open. Nén hay `maxPayload` không làm kết nối bớt \"rảnh\".",
+        "en": "An ALB has a 60-second idle timeout by default: if no bytes cross the connection in that window, it drops the TCP connection without a close frame, so the client sees `1006` (abnormal closure). The standard fix is a heartbeat shorter than every timeout on the path (ALB, nginx, corporate proxies), optionally combined with raising the ALB idle timeout. You still want the heartbeat after raising the timeout, because it also detects half-open connections. Compression or `maxPayload` do not make an idle connection any less idle."
+      }
+    },
+    {
+      "id": "realtime.protocol.010",
+      "contentVersion": 1,
+      "trackId": "realtime",
+      "topicId": "protocol",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Sau một sự cố 2 phút của server, khi server lên lại thì bị quá tải ngay và sập tiếp. Code reconnect phía client dưới đây có vấn đề gì?",
+        "en": "After a 2-minute server outage, the servers are overwhelmed the moment they come back and fall over again. What is wrong with this client reconnect code?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "function connect() {\n  const ws = new WebSocket('wss://api.example.com/ws');\n  ws.onmessage = (e) => render(JSON.parse(e.data));\n  ws.onclose = () => {\n    connect();\n  };\n}\n\nconnect();"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`onclose` phải gọi `ws.close()` thêm lần nữa, nếu không socket cũ sẽ bị rò rỉ",
+            "en": "`onclose` must call `ws.close()` once more, or the old socket is leaked"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Phải bọc `new WebSocket` trong `try/catch` vì handshake lỗi sẽ ném exception ngay lập tức",
+            "en": "`new WebSocket` must be wrapped in `try/catch` because a failed handshake throws"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Phải gắn `onmessage` sau sự kiện `open`, nếu không các message đầu sẽ bị mất",
+            "en": "`onmessage` must be attached after `open`, otherwise the first messages are lost"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Reconnect ngay lập tức, không backoff hay jitter, nên sự cố biến thành bão kết nối",
+            "en": "It reconnects instantly with no backoff or jitter, so an outage becomes a storm"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Khi server chết, mỗi client thử lại liên tục trong vòng lặp chặt (handshake lỗi chỉ kích hoạt `error` rồi `close`, không ném exception), nên hàng chục nghìn client tạo ra lượng request khổng lồ và cùng ập vào lúc server vừa lên. Cần exponential backoff có giới hạn trên (ví dụ 1s, 2s, 4s… tối đa 30s) cộng random jitter, reset delay khi đã kết nối ổn định, và có thể tôn trọng gợi ý từ server (close code `1013` Try Again Later). Không nên reconnect khi đóng chủ động (code `1000` do người dùng đăng xuất).",
+        "en": "While the server is down, every client retries in a tight loop (a failed handshake only fires `error` then `close`; it does not throw), so tens of thousands of clients generate a flood of requests and all hit the server the moment it returns. Use capped exponential backoff (e.g. 1s, 2s, 4s… up to 30s) plus random jitter, reset the delay once the connection is stable, and optionally honour server hints (close code `1013` Try Again Later). Do not reconnect after an intentional close (code `1000` on logout)."
+      }
+    },
+    {
+      "id": "realtime.protocol.011",
+      "contentVersion": 1,
+      "trackId": "realtime",
+      "topicId": "protocol",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Team đề xuất bật `permessage-deflate` cho server WebSocket có 100.000 kết nối để giảm băng thông. Phân tích trade-off và cách bật an toàn.",
+        "en": "The team proposes enabling `permessage-deflate` on a WebSocket server with 100,000 connections to cut bandwidth. Analyse the trade-offs and how to enable it safely."
+      },
+      "keyPoints": [
+        {
+          "vi": "Tiết kiệm nhiều với payload JSON/text lặp lại; gần như vô ích với message nhỏ hoặc dữ liệu đã nén",
+          "en": "Big savings for repetitive JSON/text payloads; little gain for tiny messages or already-compressed data"
+        },
+        {
+          "vi": "Tốn CPU và RAM mỗi kết nối: mỗi kết nối giữ zlib context (context takeover), nhân lên ở 100k kết nối",
+          "en": "It costs CPU and memory per connection: each keeps zlib contexts (context takeover), multiplied by 100k"
+        },
+        {
+          "vi": "Tinh chỉnh: `threshold` bỏ qua message nhỏ, `serverNoContextTakeover`, giảm window bits, `concurrencyLimit` trong `ws`",
+          "en": "Tune it: `threshold` to skip small messages, `serverNoContextTakeover`, smaller window bits, `concurrencyLimit` in `ws`"
+        },
+        {
+          "vi": "Khi broadcast, cùng một message bị nén lại cho từng kết nối; cân nhắc gộp batch hoặc nén ở tầng ứng dụng",
+          "en": "On broadcast the same message is compressed again per connection; consider batching or app-level compression"
+        },
+        {
+          "vi": "Load test đo CPU, RAM mỗi kết nối, p99 latency, băng thông; bật dần và giữ công tắc tắt nhanh",
+          "en": "Load test CPU, memory per connection, p99 latency and bandwidth; roll out gradually with a quick off switch"
+        }
+      ],
+      "explanation": {
+        "vi": "`permessage-deflate` là đổi băng thông lấy CPU và bộ nhớ. Với context takeover, mỗi kết nối giữ cửa sổ nén riêng (hàng chục KB), nên 100k kết nối có thể tốn vài GB RAM và zlib có thể gây phân mảnh bộ nhớ trong Node. Nên chỉ nén message đủ lớn, tắt context takeover nếu RAM là nút thắt, giới hạn số tác vụ zlib song song, và đo trước/sau bằng load test thực tế. Nếu phần lớn traffic là message nhỏ hoặc nhị phân đã nén, thường không đáng bật.",
+        "en": "`permessage-deflate` trades bandwidth for CPU and memory. With context takeover each connection keeps its own compression window (tens of KB), so 100k connections can cost several GB of RAM, and zlib can fragment memory in Node. Compress only messages above a size threshold, disable context takeover if memory is the bottleneck, cap concurrent zlib work, and measure before and after with a realistic load test. If most traffic is small or already-compressed binary, it is usually not worth enabling."
+      }
+    },
+    {
+      "id": "realtime.protocol.012",
+      "contentVersion": 1,
+      "trackId": "realtime",
+      "topicId": "protocol",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "API WebSocket của bạn phục vụ web và mobile, các bản app cũ còn được dùng hàng tháng. Thiết kế message envelope và cách tiến hoá giao thức mà không làm vỡ client.",
+        "en": "Your WebSocket API serves web and mobile clients, and old app versions stay in use for months. Design the message envelope and how you evolve the protocol without breaking clients."
+      },
+      "keyPoints": [
+        {
+          "vi": "Envelope có `type`, `id` (để tương quan request/ack), `seq`/offset để sắp thứ tự, version và `payload`",
+          "en": "The envelope has `type`, `id` (to correlate requests/acks), `seq`/offset for ordering, a version and `payload`"
+        },
+        {
+          "vi": "Thương lượng version lúc handshake (subprotocol `Sec-WebSocket-Protocol` hoặc query), từ chối version không hỗ trợ bằng close code rõ ràng",
+          "en": "Negotiate the version at handshake (subprotocol `Sec-WebSocket-Protocol` or a query param); reject unsupported ones with a clear close code"
+        },
+        {
+          "vi": "Trong một version chỉ thay đổi kiểu thêm vào; client bỏ qua field/type lạ, không đổi nghĩa field cũ",
+          "en": "Within a version only make additive changes; clients ignore unknown fields/types, and field meanings never change"
+        },
+        {
+          "vi": "Thay đổi phá vỡ thì ra version mới chạy song song, đo lượng client mỗi version, chỉ gỡ khi đạt ngưỡng (kèm force update)",
+          "en": "Breaking changes get a new version served side by side; track clients per version and retire it at a threshold (with force update)"
+        },
+        {
+          "vi": "Định nghĩa schema (JSON Schema/Protobuf) có contract test trong CI; cân nhắc Protobuf để giảm băng thông",
+          "en": "Define a schema (JSON Schema/Protobuf) with contract tests in CI; consider Protobuf to cut bandwidth"
+        }
+      ],
+      "explanation": {
+        "vi": "Khác REST, kết nối WebSocket sống lâu và một message sai định dạng có thể làm crash vòng xử lý của client, nên hợp đồng giao thức phải được quản lý chặt. Envelope thống nhất giúp ack, retry, chống trùng và resume theo offset. Version được chốt lúc handshake để server biết cách nói chuyện với từng client; thay đổi tương thích thì chỉ thêm, thay đổi phá vỡ thì chạy song song hai version và dựa trên số liệu thực tế để gỡ bản cũ. Schema và contract test ngăn việc vô tình đổi tên field làm vỡ app đã phát hành.",
+        "en": "Unlike REST, a WebSocket connection is long-lived and one malformed message can crash a client's processing loop, so the protocol contract must be managed strictly. A uniform envelope enables acks, retries, deduplication and resuming by offset. The version is fixed at handshake so the server knows how to talk to each client; compatible changes are additive only, and breaking ones run as two versions side by side, retiring the old one based on real usage data. A schema plus contract tests stops an accidental field rename from breaking shipped apps."
+      }
+    },
+    {
+      "id": "realtime.protocol.013",
+      "contentVersion": 1,
+      "trackId": "realtime",
+      "topicId": "protocol",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Người dùng ở Đông Nam Á mất 1–2 giây (p95) để (re)connect WebSocket tới region duy nhất ở Mỹ, và mobile reconnect rất thường xuyên. Làm sao giảm độ trễ kết nối và chi phí của nó?",
+        "en": "Users in Southeast Asia take 1–2 s (p95) to (re)connect the WebSocket to your single US region, and mobile clients reconnect often. How do you cut connection latency and its cost?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Tách thời gian kết nối: DNS, TCP, TLS, HTTP Upgrade, xác thực và sync ban đầu — mỗi RTT xuyên Thái Bình Dương ~200 ms",
+          "en": "Break down connect time: DNS, TCP, TLS, HTTP Upgrade, auth and initial sync — each trans-Pacific RTT is ~200 ms"
+        },
+        {
+          "vi": "Kết thúc TCP/TLS gần người dùng (edge PoP, gateway theo region, anycast LB) và giữ kết nối backbone sẵn tới origin",
+          "en": "Terminate TCP/TLS close to users (edge PoPs, regional gateways, anycast LB) and keep warm backbone connections to the origin"
+        },
+        {
+          "vi": "TLS 1.3 và session resumption, chuỗi certificate ngắn, OCSP stapling để bớt round trip",
+          "en": "TLS 1.3 with session resumption, a short certificate chain and OCSP stapling to save round trips"
+        },
+        {
+          "vi": "Làm reconnect rẻ: resume token thay vì xác thực lại toàn bộ, sync delta theo offset thay vì tải lại snapshot",
+          "en": "Make reconnects cheap: a resume token instead of full re-auth, delta sync by offset instead of a full snapshot"
+        },
+        {
+          "vi": "Mobile: reconnect chủ động khi đổi mạng, không đóng ngay khi app vào nền ngắn; đo p95 connect time theo region làm SLI",
+          "en": "Mobile: reconnect proactively on network changes, do not drop on brief backgrounding; track p95 connect time per region as an SLI"
+        }
+      ],
+      "explanation": {
+        "vi": "Độ trễ kết nối chủ yếu là số round trip nhân với RTT: TCP, TLS, Upgrade rồi tới vài request xác thực và tải dữ liệu, mỗi bước ~200 ms khi phải vượt đại dương. Đưa điểm kết thúc TLS về gần người dùng cắt phần lớn chi phí đó, còn TLS 1.3 và session resumption bớt thêm round trip. Phía ứng dụng, resume token và sync delta giúp mỗi lần reconnect không kéo theo một lượt tải lại tốn băng thông và tài nguyên server. Đo theo region để biết cải tiến nào thực sự có tác dụng.",
+        "en": "Connection latency is mostly round trips times RTT: TCP, TLS, Upgrade, then a few auth and data requests, each ~200 ms across an ocean. Terminating TLS close to users removes most of that cost, and TLS 1.3 with session resumption saves further round trips. At the application level, resume tokens and delta sync mean each reconnect does not trigger a full reload that burns bandwidth and server resources. Measure per region to know which change actually helps."
+      }
+    },
+    {
+      "id": "realtime.socketio.009",
+      "contentVersion": 1,
+      "trackId": "realtime",
+      "topicId": "socketio",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn bật `connectionStateRecovery` trên server Socket.IO v4. Phát biểu nào đúng?",
+        "en": "You enable `connectionStateRecovery` on a Socket.IO v4 server. Which statement is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Sau lần mất kết nối ngắn, nó khôi phục id, room và gói tin bị lỡ, nếu adapter hỗ trợ",
+            "en": "After a short disconnect it restores the id, rooms and missed packets, if the adapter allows"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Nó ghi mọi event xuống đĩa nên client vẫn nhận lại event bị lỡ kể cả khi server khởi động lại",
+            "en": "It writes every event to disk, so clients still receive missed events after a server restart"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Nó đảm bảo exactly-once, nên không cần ack hay message id ở tầng ứng dụng nữa",
+            "en": "It guarantees exactly-once delivery, so app-level acks and message ids are unnecessary"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Nó chỉ hoạt động với transport long-polling vì WebSocket không giữ session nào",
+            "en": "It only works with the long-polling transport, because a WebSocket connection keeps no session"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Connection state recovery giữ tạm trạng thái socket (id, room, `socket.data`) và các gói tin gửi trong lúc client mất kết nối, trong khoảng `maxDisconnectionDuration` (mặc định 2 phút). Khi client quay lại kịp, `socket.recovered` là `true` và các gói bị lỡ được gửi bù. Nó chỉ chạy với adapter hỗ trợ (in-memory, Redis Streams, MongoDB…), không có với Redis pub/sub adapter cổ điển, và dữ liệu nằm trong bộ nhớ nên mất khi server restart. Vì vậy vẫn cần lưu trữ bền vững và đồng bộ theo offset cho dữ liệu quan trọng.",
+        "en": "Connection state recovery temporarily keeps the socket's state (id, rooms, `socket.data`) and the packets sent while the client was away, for up to `maxDisconnectionDuration` (2 minutes by default). If the client returns in time, `socket.recovered` is `true` and the missed packets are replayed. It only works with adapters that support it (in-memory, Redis Streams, MongoDB…), not the classic Redis pub/sub adapter, and the data lives in memory, so a server restart loses it. Important data still needs durable storage and offset-based sync."
+      }
+    },
+    {
+      "id": "realtime.socketio.010",
+      "contentVersion": 1,
+      "trackId": "realtime",
+      "topicId": "socketio",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Một số tin nhắn chat kẹt ở trạng thái \"đang gửi\" mãi mãi, log client không có lỗi nào. Nguyên nhân là gì?",
+        "en": "Some chat messages stay in the \"sending\" state forever, and client logs show no errors. What is the cause?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "// server\nio.on('connection', (socket) => {\n  socket.on('message:send', async (msg, ack) => {\n    if (!msg?.text) return;\n    const saved = await db.messages.insert(msg);\n    ack({ ok: true, id: saved.id });\n  });\n});\n\n// client\nsocket.emit('message:send', msg, (res) => markSent(msg.tempId, res.id));"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`ack` chỉ được gọi đồng bộ, nên gọi nó sau `await` sẽ bị Socket.IO bỏ qua",
+            "en": "`ack` must be called synchronously, so calling it after an `await` is silently ignored"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Server phải dùng `socket.emit('ack', …)` vì callback ack không chạy được trong handler `async`",
+            "en": "The server must use `socket.emit('ack', …)`, since callback acks do not work in `async` handlers"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Khi validate lỗi hoặc `insert` ném lỗi thì `ack` không được gọi, và client không có timeout",
+            "en": "When validation fails or `insert` throws, `ack` is never called and the client has no timeout"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Client phải lắng nghe lại `message:send` vì ack được gửi về như một event bình thường",
+            "en": "The client must listen for `message:send` again, because acks arrive back as normal events"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Callback ack có thể gọi bất kỳ lúc nào, kể cả sau `await`. Lỗi là có những nhánh không bao giờ gọi `ack`: `return` khi validate lỗi và exception từ `insert`. Client gửi kèm callback nhưng không có timeout nên chờ vô hạn. Cách sửa: server luôn ack (bọc `try/catch`, trả `{ ok: false, error }`), client dùng `socket.timeout(5000).emit(...)` với callback `(err, res)` hoặc `await socket.timeout(5000).emitWithAck(...)` để biết khi nào cần retry hay báo lỗi.",
+        "en": "An ack callback can be called at any time, including after `await`. The bug is that some paths never call `ack`: the early `return` on validation failure and an exception from `insert`. The client passes a callback with no timeout, so it waits forever. The fix: the server always acks (wrap in `try/catch`, reply `{ ok: false, error }`), and the client uses `socket.timeout(5000).emit(...)` with an `(err, res)` callback, or `await socket.timeout(5000).emitWithAck(...)`, so it knows when to retry or show an error."
+      }
+    },
+    {
+      "id": "realtime.socketio.011",
+      "contentVersion": 1,
+      "trackId": "realtime",
+      "topicId": "socketio",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Client A ở room `a` và `b`; B ở room `b`; C ở room `b` và `c`. Mỗi client nhận bao nhiêu event `notice`?",
+        "en": "Client A is in rooms `a` and `b`; B is in `b`; C is in `b` and `c`. How many `notice` events does each client receive?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "// on every client\nsocket.on('notice', () => console.log('notice'));\n\n// on the server, after A, B and C joined their rooms\nio.to('a').to('b').except('c').emit('notice');"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "A: 2, B: 1, C: 0",
+            "en": "A: 2, B: 1, C: 0"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "A: 1, B: 1, C: 0",
+            "en": "A: 1, B: 1, C: 0"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "A: 1, B: 0, C: 0",
+            "en": "A: 1, B: 0, C: 0"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "A: 2, B: 1, C: 1",
+            "en": "A: 2, B: 1, C: 1"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Gọi `to()` nhiều lần tạo hợp (union) các room, và mỗi socket chỉ nhận event đúng một lần dù thuộc nhiều room, nên A nhận 1. `except('c')` loại mọi socket thuộc room `c`, kể cả khi socket đó cũng ở room `b`, nên C không nhận gì. Socket.IO không có phép giao (intersection) giữa các room; nếu cần, hãy tạo một room riêng cho tổ hợp đó.",
+        "en": "Calling `to()` several times targets the union of the rooms, and each socket receives the event exactly once even if it is in several of them, so A gets 1. `except('c')` removes every socket in room `c`, even one that is also in `b`, so C gets nothing. Socket.IO has no intersection of rooms; if you need one, create a dedicated room for that combination."
+      }
+    },
+    {
+      "id": "realtime.socketio.012",
+      "contentVersion": 1,
+      "trackId": "realtime",
+      "topicId": "socketio",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Team muốn chuyển một hệ thống Socket.IO lớn (web + mobile, hàng triệu user mỗi ngày) sang WebSocket thuần để giảm overhead. Bạn quyết định và lập kế hoạch migrate không downtime thế nào?",
+        "en": "Your team wants to migrate a large Socket.IO deployment (web + mobile, millions of daily users) to plain WebSocket to cut overhead. How do you decide, and how do you migrate without downtime?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Đo lợi ích thật (CPU/RAM mỗi kết nối, băng thông, latency) so với những gì phải tự làm lại: ack, room, reconnect, buffer, fallback",
+          "en": "Measure the real gain (CPU/memory per connection, bandwidth, latency) against what you must rebuild: acks, rooms, reconnects, buffering, fallback"
+        },
+        {
+          "vi": "Thiết kế giao thức riêng (envelope, heartbeat, resume) và thư viện client trước khi chuyển traffic",
+          "en": "Design your own protocol (envelope, heartbeat, resume) and the client libraries before moving any traffic"
+        },
+        {
+          "vi": "Chạy hai stack song song trên cùng một message bus để mỗi bên đều broadcast được tới mọi user",
+          "en": "Run both stacks side by side on one message bus so either side can broadcast to every user"
+        },
+        {
+          "vi": "Chuyển client theo cờ remote và theo nhóm (%, nền tảng), so sánh metric lỗi/reconnect; app cũ ở lại Socket.IO",
+          "en": "Move clients by remote flag and cohort (percentage, platform), comparing error/reconnect metrics; old apps stay on Socket.IO"
+        },
+        {
+          "vi": "Giữ đường rollback (bật cờ về Socket.IO) và chỉ tắt stack cũ khi dữ liệu phiên bản app cho phép",
+          "en": "Keep a rollback path (flag back to Socket.IO) and retire the old stack only when app version data allows"
+        }
+      ],
+      "explanation": {
+        "vi": "Socket.IO thêm overhead nhưng cũng cho sẵn nhiều thứ mà WebSocket thuần không có, nên quyết định phải dựa trên số liệu chứ không phải cảm giác. Nếu đi tiếp, giao thức mới phải được thiết kế và test xong trước. Điểm mấu chốt là hai stack cùng chia sẻ một bus (Redis/Kafka) để user ở hai phía vẫn nhắn được cho nhau trong suốt thời gian chuyển. Mobile không thể ép cập nhật ngay, nên stack cũ phải sống tới khi lượng app cũ đủ nhỏ, và mọi bước đều phải đảo ngược được bằng cờ.",
+        "en": "Socket.IO adds overhead but also provides a lot that plain WebSocket lacks, so the decision must rest on data, not gut feeling. If you proceed, the new protocol must be designed and tested first. The key is that both stacks share one bus (Redis/Kafka) so users on either side can still reach each other throughout the move. Mobile users cannot be forced to update immediately, so the old stack lives until old app versions are rare enough, and every step must be reversible with a flag."
+      }
+    },
+    {
+      "id": "realtime.socketio.013",
+      "contentVersion": 1,
+      "trackId": "realtime",
+      "topicId": "socketio",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Phòng chat livestream có 200.000 người xem trên một cụm Socket.IO; lúc cao điểm có 2.000 tin nhắn/giây. Server bão hoà. Bạn thiết kế lại phần fan-out thế nào?",
+        "en": "A livestream chat room has 200,000 viewers on a Socket.IO cluster, and at peak 2,000 messages/s are sent. The servers saturate. How do you redesign the fan-out?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Fan-out ngây thơ là tin nhắn × người xem: 2.000 × 200.000 = 400 triệu lượt gửi/giây, nên phải giảm thứ mỗi người nhận",
+          "en": "Naive fan-out is messages × viewers: 2,000 × 200,000 = 400M deliveries/s, so you must reduce what each viewer receives"
+        },
+        {
+          "vi": "Gộp tin nhắn theo room mỗi 100–500 ms thành một frame, và giới hạn/lấy mẫu số tin hiển thị cho mỗi client",
+          "en": "Batch messages per room every 100–500 ms into one frame, and cap or sample the visible rate per client"
+        },
+        {
+          "vi": "Kiểm soát ở sản phẩm: slow mode, rate limit mỗi user, ưu tiên tin của host/trả phí và bỏ bớt phần còn lại",
+          "en": "Product controls: slow mode, per-user rate limits, prioritise host/paid messages and drop the rest"
+        },
+        {
+          "vi": "Serialize một lần cho mỗi batch rồi gửi cùng buffer; dùng emit volatile cho event không quan trọng",
+          "en": "Serialise once per batch and send the same buffer; use volatile emits for non-critical events"
+        },
+        {
+          "vi": "Chia người xem ra nhiều node cùng subscribe channel của room (sharded pub/sub); autoscale theo lượt gửi/giây, không theo số kết nối",
+          "en": "Spread viewers over nodes subscribed to the room channel (sharded pub/sub); autoscale on deliveries/s, not connections"
+        }
+      ],
+      "explanation": {
+        "vi": "Với room cực lớn, giới hạn không nằm ở số kết nối mà ở số lượt gửi. Không ai đọc được 2.000 tin/giây, nên gộp theo thời gian và lấy mẫu giảm tải hàng chục lần mà trải nghiệm gần như không đổi. Các cơ chế sản phẩm như slow mode cắt tải ngay từ nguồn. Ở tầng kỹ thuật, mỗi batch chỉ nên encode một lần và mỗi node chỉ nhận dữ liệu của room mà nó có người xem. Metric để scale phải là lượt gửi/giây và độ trễ gửi, vì một room nóng có thể làm sập node dù số kết nối vẫn bình thường.",
+        "en": "For huge rooms the limit is not the number of connections but the number of deliveries. Nobody can read 2,000 messages per second, so time-based batching and sampling cut the load tens of times with almost no change in experience. Product mechanisms like slow mode cut load at the source. Technically, each batch should be encoded once, and each node should only receive data for rooms it has viewers in. Scale on deliveries per second and send latency, because one hot room can take down a node while the connection count looks normal."
+      }
+    },
+    {
+      "id": "realtime.scaling.008",
+      "contentVersion": 1,
+      "trackId": "realtime",
+      "topicId": "scaling",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Giờ cao điểm bạn thêm 4 instance vào cụm WebSocket có kết nối sống lâu. Một giờ sau, các instance cũ vẫn gần 90% CPU còn instance mới gần như rảnh. Vì sao, và nên làm gì?",
+        "en": "At peak you add 4 instances to a WebSocket cluster with long-lived connections. An hour later the old instances are still near 90% CPU and the new ones are almost idle. Why, and what should you do?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Load balancer phải chuyển sang thuật toán round-robin thay vì dùng least connections như hiện tại",
+            "en": "The load balancer must switch to round-robin instead of least connections"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Instance mới thiếu Redis adapter nên client từ chối kết nối tới chúng",
+            "en": "The new instances lack the Redis adapter, so clients refuse to connect to them"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Phải tắt sticky session để các kết nối đang mở chuyển sang node mới",
+            "en": "Sticky sessions must be turned off so the already-open connections move to new nodes"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Kết nối đang mở không tự chuyển; cắt bớt ở node nóng để chúng nối lại sang node mới",
+            "en": "Open connections never move; shed some from hot nodes so they reconnect elsewhere"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Load balancer chỉ phân phối kết nối mới; kết nối TCP đã mở ở lại node cũ tới khi bị đóng, nên scale out không giảm tải ngay. Tắt sticky session hay đổi thuật toán không di chuyển được kết nối đang có. Cách làm là để node quá tải đóng dần một tỉ lệ nhỏ kết nối (ví dụ code `1012`/`1013`) có jitter, client reconnect và LB (least connections) đưa chúng sang node mới. Tốt hơn nữa là autoscale sớm dựa trên số kết nối và CPU, trước khi node cũ quá tải.",
+        "en": "A load balancer only distributes new connections; open TCP connections stay on the old node until they close, so scaling out does not relieve load immediately. Disabling sticky sessions or changing the algorithm cannot move existing connections. The fix is for overloaded nodes to gradually close a small fraction of connections (e.g. code `1012`/`1013`) with jitter, so clients reconnect and the LB (least connections) sends them to new nodes. Better still, autoscale early on connection count and CPU, before old nodes are overloaded."
+      }
+    },
+    {
+      "id": "realtime.scaling.009",
+      "contentVersion": 1,
+      "trackId": "realtime",
+      "topicId": "scaling",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn cần biết một node WebSocket chịu được bao nhiêu kết nối trước khi lên production. Mô tả cách load test và các metric cần theo dõi.",
+        "en": "You need to know how many connections one WebSocket node can handle before going to production. Describe how you load test it and which metrics you watch."
+      },
+      "keyPoints": [
+        {
+          "vi": "Kịch bản giống thật: tốc độ mở kết nối, tỉ lệ kết nối rảnh, tần suất và kích thước message, mức fan-out",
+          "en": "A realistic scenario: connection ramp rate, share of idle connections, message rate and size, fan-out level"
+        },
+        {
+          "vi": "Dùng công cụ như k6, Artillery hoặc tsung, chạy từ nhiều máy để bộ sinh tải không thành nút thắt",
+          "en": "Use tools such as k6, Artillery or tsung, running from several machines so the load generator is not the bottleneck"
+        },
+        {
+          "vi": "Chú ý giới hạn phía máy tạo tải: cổng ephemeral (~28k mỗi IP đích), file descriptor, nhiều IP nguồn",
+          "en": "Mind load-generator limits: ephemeral ports (~28k per destination IP), file descriptors, multiple source IPs"
+        },
+        {
+          "vi": "Metric: p99 độ trễ gửi tới client, event loop lag, RAM mỗi kết nối, CPU, GC pause, lỗi handshake",
+          "en": "Metrics: p99 delivery latency to clients, event loop lag, memory per connection, CPU, GC pauses, handshake errors"
+        },
+        {
+          "vi": "Tìm điểm gãy (knee) nơi latency tăng vọt, rồi đặt capacity thấp hơn đáng kể để chừa headroom cho reconnect storm",
+          "en": "Find the knee where latency shoots up, then set capacity well below it to leave headroom for reconnect storms"
+        }
+      ],
+      "explanation": {
+        "vi": "Số kết nối tối đa tự nó ít ý nghĩa: 100k kết nối rảnh và 10k kết nối nhận 10 message/giây là hai tải rất khác. Vì vậy kịch bản phải mô phỏng hành vi thật, kể cả cơn reconnect sau deploy. Bộ sinh tải hay là nút thắt trước cả server do giới hạn cổng và file descriptor, nên cần phân tán. Hãy tăng tải từng bậc, theo dõi latency gửi và event loop lag thay vì chỉ CPU, rồi lấy điểm an toàn thấp hơn điểm gãy làm con số capacity để cấu hình autoscale.",
+        "en": "A maximum connection count alone means little: 100k idle connections and 10k connections receiving 10 messages per second are very different loads. So the scenario must mimic real behaviour, including the reconnect wave after a deploy. The load generator often becomes the bottleneck before the server because of port and file descriptor limits, so distribute it. Increase load in steps, watch delivery latency and event loop lag rather than just CPU, and take a safe point below the knee as the capacity number for autoscaling."
+      }
+    },
+    {
+      "id": "realtime.scaling.010",
+      "contentVersion": 1,
+      "trackId": "realtime",
+      "topicId": "scaling",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Sau khi bật Redis adapter, broadcast giữa các node không hoạt động và log báo lỗi Redis liên quan tới chế độ subscriber. Sai ở đâu?",
+        "en": "After enabling the Redis adapter, cross-node broadcasts fail and the logs show Redis errors about subscriber mode. What is wrong?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "import { createClient } from 'redis';\nimport { createAdapter } from '@socket.io/redis-adapter';\n\nconst pubClient = createClient({ url: 'redis://redis:6379' });\nawait pubClient.connect();\n\nio.adapter(createAdapter(pubClient, pubClient));"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Pub và sub dùng chung kết nối; kết nối đã subscribe không publish được, cần `duplicate()`",
+            "en": "Pub and sub share a connection that cannot publish once subscribed; use `duplicate()`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Phải gọi `createAdapter` trước `pubClient.connect()`, nếu không channel sẽ không được đăng ký",
+            "en": "`createAdapter` must run before `pubClient.connect()`, or the channels are never registered"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "URL phải dùng `rediss://` vì adapter từ chối các kết nối Redis không mã hoá",
+            "en": "The URL must use `rediss://` because the adapter rejects unencrypted Redis connections"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Cần Redis Cluster; một node Redis đơn không thể chuyển message giữa các server Socket.IO",
+            "en": "Redis Cluster is required; a single Redis node cannot relay messages between servers"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Một kết nối Redis sau khi `SUBSCRIBE` sẽ vào chế độ subscriber và chỉ được chạy các lệnh pub/sub, nên không thể dùng cùng kết nối đó để `PUBLISH`. Adapter cần hai client: `const subClient = pubClient.duplicate();` rồi `await Promise.all([pubClient.connect(), subClient.connect()])` và `createAdapter(pubClient, subClient)`. Một node Redis đơn là đủ cho adapter; TLS là tuỳ hạ tầng chứ không bắt buộc.",
+        "en": "Once a Redis connection runs `SUBSCRIBE`, it enters subscriber mode and may only run pub/sub commands, so the same connection cannot `PUBLISH`. The adapter needs two clients: `const subClient = pubClient.duplicate();`, then `await Promise.all([pubClient.connect(), subClient.connect()])` and `createAdapter(pubClient, subClient)`. A single Redis node is enough for the adapter; TLS depends on your infrastructure and is not required."
+      }
+    },
+    {
+      "id": "realtime.scaling.011",
+      "contentVersion": 1,
+      "trackId": "realtime",
+      "topicId": "scaling",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Sản phẩm chat mở rộng sang Mỹ và châu Âu; người dùng ở các châu lục khác nhau chat cùng nhau. Thiết kế hệ thống realtime đa region.",
+        "en": "Your chat product expands to the US and Europe, and users on different continents chat together. Design a multi-region realtime system."
+      },
+      "keyPoints": [
+        {
+          "vi": "Gateway WebSocket ở mỗi region, client kết nối region gần nhất qua GeoDNS/anycast để có latency thấp",
+          "en": "WebSocket gateways in each region, with clients connecting to the nearest one via GeoDNS/anycast for low latency"
+        },
+        {
+          "vi": "Bus liên region (Kafka MirrorMaker, NATS supercluster, pub/sub được quản lý) chỉ chuyển event của conversation có thành viên ở region khác",
+          "en": "A cross-region bus (Kafka MirrorMaker, NATS supercluster, managed pub/sub) relaying only events for conversations with members elsewhere"
+        },
+        {
+          "vi": "Chọn region \"chủ\" cho mỗi conversation để sắp thứ tự và ghi bền vững; chấp nhận thêm latency cho user ở xa",
+          "en": "Give each conversation a home region for ordering and durable writes; accept extra latency for remote users"
+        },
+        {
+          "vi": "Failover: client reconnect sang region khác, resume theo offset; presence là dữ liệu mềm có TTL, không cần nhất quán mạnh",
+          "en": "Failover: clients reconnect to another region and resume by offset; presence is soft state with TTLs, not strongly consistent"
+        },
+        {
+          "vi": "Chi phí và tuân thủ: egress liên region tốn tiền, cần data residency (ví dụ GDPR) cho nơi lưu tin nhắn",
+          "en": "Cost and compliance: cross-region egress is expensive, and data residency (e.g. GDPR) constrains where messages are stored"
+        }
+      ],
+      "explanation": {
+        "vi": "Đưa gateway về gần người dùng giảm thời gian kết nối, nhưng tin nhắn vẫn phải đi xuyên region khi người chat ở hai nơi. Muốn giữ thứ tự mà không cần đồng thuận toàn cầu, mỗi conversation có một region chủ để đánh số thứ tự và lưu trữ, các region khác chỉ là bản sao để đọc và fan-out. Chỉ replicate những gì cần thiết để kiểm soát chi phí egress. Thiết kế cho sự cố: một region chết thì client chuyển region và đồng bộ lại theo offset, còn presence chấp nhận nhất quán cuối cùng.",
+        "en": "Moving gateways close to users cuts connection time, but messages still have to cross regions when participants are on different continents. To keep ordering without global consensus, each conversation has a home region that assigns sequence numbers and stores messages, while other regions only hold copies for reads and fan-out. Replicate only what is needed to control egress cost. Design for failure: if a region goes down, clients move to another one and resync by offset, while presence accepts eventual consistency."
+      }
+    },
+    {
+      "id": "realtime.scaling.012",
+      "contentVersion": 1,
+      "trackId": "realtime",
+      "topicId": "scaling",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Cụm Socket.IO 150 node dùng Redis adapter cổ điển. CPU của Redis bão hoà và mỗi node tốn nhiều CPU để bỏ qua broadcast của những room nó không có thành viên. Bước tiếp theo tốt nhất là gì?",
+        "en": "A 150-node Socket.IO cluster uses the classic Redis adapter. Redis CPU is saturated, and each node burns CPU discarding broadcasts for rooms it has no members in. What is the best next step?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thêm read replica cho Redis vì message pub/sub có thể được phục vụ từ replica",
+            "en": "Add Redis read replicas, since pub/sub messages can be served from the replicas too"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tăng `pingInterval` và `pingTimeout` để các node đẩy ít traffic hơn qua Redis nói chung",
+            "en": "Raise `pingInterval` and `pingTimeout` so the nodes push less traffic through Redis overall"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Dùng sharded adapter (sharded pub/sub của Redis 7) để node chỉ nhận room nó phục vụ",
+            "en": "Use the sharded adapter (Redis 7 sharded pub/sub) so nodes only get rooms they serve"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Bật sticky session theo IP để mọi thành viên của cùng một room vào chung một node",
+            "en": "Enable IP-based sticky sessions so all members of a room land on the same node"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Với adapter cổ điển, mọi node subscribe cùng một channel nên mỗi broadcast được gửi tới cả 150 node, chi phí tăng theo số node. `createShardedAdapter` dùng `SPUBLISH`/`SSUBSCRIBE` của Redis 7 trên Redis Cluster: channel được chia theo shard và node chỉ subscribe channel của room mà nó có socket, nên cả Redis lẫn node đều bớt việc. Ping/pong không đi qua Redis; sticky session theo IP không gom được thành viên một room vì room do ứng dụng quyết định, không phải do IP.",
+        "en": "With the classic adapter every node subscribes to the same channel, so each broadcast reaches all 150 nodes and cost grows with node count. `createShardedAdapter` uses Redis 7 `SPUBLISH`/`SSUBSCRIBE` on Redis Cluster: channels are spread across shards and a node only subscribes to channels of rooms where it has sockets, so both Redis and the nodes do less work. Ping/pong never goes through Redis, and IP-based stickiness cannot group a room's members because rooms are decided by the application, not by IP."
+      }
+    },
+    {
+      "id": "realtime.alternatives.008",
+      "contentVersion": 1,
+      "trackId": "realtime",
+      "topicId": "alternatives",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "`EventSource` của trình duyệt nhận stream dưới đây rồi kết nối bị rớt. Khi tự reconnect, trình duyệt gửi gì?",
+        "en": "The browser's `EventSource` receives the stream below, then the connection drops. When it reconnects automatically, what does it send?"
+      },
+      "code": {
+        "language": "http",
+        "source": "id: 41\ndata: price=10\n\ndata: price=11\n\nid: 43\nevent: trade\ndata: qty=5\n\nretry: 3000\ndata: price=12\n\n"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`Last-Event-ID: 43`, sau khoảng 3 giây",
+            "en": "`Last-Event-ID: 43`, after about 3 seconds"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`Last-Event-ID: 41`, vì chỉ event `message` mới cập nhật id",
+            "en": "`Last-Event-ID: 41`, since only `message` events update it"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Không có `Last-Event-ID`, vì event cuối không có `id`",
+            "en": "No `Last-Event-ID`, because the last event had no `id`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`Last-Event-ID: 44`, là id tiếp theo trình duyệt chờ",
+            "en": "`Last-Event-ID: 44`, the next id the browser expects"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Trình duyệt giữ \"last event ID\" cho tới khi gặp một trường `id:` mới; event không có `id` (như `price=11`, `price=12`) không xoá giá trị cũ, và event có tên tuỳ chỉnh (`trade`) cũng cập nhật nó. Trường `retry: 3000` đổi thời gian chờ reconnect thành khoảng 3 giây. Khi reconnect, trình duyệt gửi header `Last-Event-ID: 43`, nên server phải lưu lịch sử theo id để gửi lại phần bị lỡ; trình duyệt không tự tăng id.",
+        "en": "The browser keeps the \"last event ID\" until it sees a new `id:` field; events without `id` (like `price=11` and `price=12`) do not clear it, and a custom-named event (`trade`) updates it too. The `retry: 3000` field sets the reconnection delay to about 3 seconds. On reconnect the browser sends `Last-Event-ID: 43`, so the server must keep history by id to replay what was missed; the browser never increments the id itself."
+      }
+    },
+    {
+      "id": "realtime.alternatives.009",
+      "contentVersion": 1,
+      "trackId": "realtime",
+      "topicId": "alternatives",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Endpoint long polling giữ mỗi request tới 60 giây để chờ dữ liệu. Qua proxy production, nhiều request kết thúc bằng `504 Gateway Timeout` và client log lỗi. Cách sửa tốt nhất?",
+        "en": "A long-polling endpoint holds each request for up to 60 s waiting for data. Through the production proxy many requests end with `504 Gateway Timeout` and clients log errors. What is the best fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Cho client poll mỗi giây để request nào cũng kết thúc rất sớm trước mọi timeout của proxy",
+            "en": "Make the client poll every second, so each request ends well before any proxy timeout"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Giữ request ngắn hơn mọi timeout trên đường đi (ví dụ 25 giây) rồi trả response rỗng",
+            "en": "Hold each request for less than every proxy timeout (e.g. 25 s), then return empty"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thêm header `Connection: keep-alive` để proxy giữ request mở lâu hơn",
+            "en": "Add a `Connection: keep-alive` header so the proxy keeps the request open much longer"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Nén response bằng gzip để proxy coi kết nối là đang hoạt động trong lúc chờ",
+            "en": "Gzip the response so the proxy treats the connection as active while it waits"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Mỗi lớp trung gian có read timeout riêng (nginx `proxy_read_timeout` mặc định 60 giây, nhiều LB/CDN còn ngắn hơn), nên giữ request sát hoặc quá giới hạn sẽ bị cắt thành 504. Server nên trả về sớm hơn timeout nhỏ nhất, với `204` hoặc danh sách rỗng kèm cursor, và client lập tức gửi request mới. Poll mỗi giây làm mất lợi ích của long polling và tăng tải; `keep-alive` chỉ giữ TCP giữa các request, không kéo dài thời gian chờ một response.",
+        "en": "Every intermediary has its own read timeout (nginx `proxy_read_timeout` defaults to 60 s, and many LBs/CDNs use less), so holding a request close to or beyond it gets cut into a 504. The server should return before the smallest timeout, with `204` or an empty list plus a cursor, and the client immediately sends the next request. Polling every second throws away the benefit of long polling and adds load; `keep-alive` only reuses TCP between requests and does not extend how long one response may take."
+      }
+    },
+    {
+      "id": "realtime.alternatives.010",
+      "contentVersion": 1,
+      "trackId": "realtime",
+      "topicId": "alternatives",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Tính năng tỉ số trực tiếp có 500.000 người xem đồng thời; dữ liệu một chiều và giống nhau cho mọi người. So sánh polling qua CDN, SSE và WebSocket rồi chọn giải pháp.",
+        "en": "A live-score feature has 500,000 concurrent viewers; data is one-way and identical for everyone. Compare polling through a CDN, SSE and WebSocket, and choose."
+      },
+      "keyPoints": [
+        {
+          "vi": "Dữ liệu giống nhau cho mọi người nên cache được: short polling một URL qua CDN với TTL 1–2 giây gần như không chạm origin",
+          "en": "Identical data is cacheable: short polling one URL through a CDN with a 1–2 s TTL barely touches the origin"
+        },
+        {
+          "vi": "SSE/WebSocket cho độ trễ thấp hơn nhưng phải giữ 500k kết nối và tự fan-out, tốn server và chi phí",
+          "en": "SSE/WebSocket give lower latency but mean holding 500k connections and doing your own fan-out, costing servers and money"
+        },
+        {
+          "vi": "Chốt yêu cầu độ trễ với sản phẩm: chậm 1–3 giây có chấp nhận được không quyết định phần lớn lựa chọn",
+          "en": "Agree on the latency requirement with product: whether 1–3 s is acceptable decides most of the choice"
+        },
+        {
+          "vi": "Không cần kênh client→server nên WebSocket thừa; nếu cần push, SSE đơn giản hơn và chạy trên HTTP sẵn có",
+          "en": "No client→server channel is needed, so WebSocket is overkill; if push is needed, SSE is simpler and runs over plain HTTP"
+        },
+        {
+          "vi": "Mobile: cân nhắc pin và mạng chập chờn; kết hợp push notification cho bàn thắng khi app ở nền",
+          "en": "Mobile: consider battery and flaky networks; use push notifications for goals while the app is in the background"
+        }
+      ],
+      "explanation": {
+        "vi": "Khi mọi người xem cùng một dữ liệu, CDN là cỗ máy fan-out rẻ nhất: 500k client poll một URL có TTL ngắn sinh ra rất ít request về origin, không cần giữ kết nối nào. Đổi lại là độ trễ bằng khoảng TTL cộng chu kỳ poll. Nếu sản phẩm cần cập nhật dưới một giây, SSE qua dịch vụ fan-out (hoặc CDN hỗ trợ streaming) phù hợp hơn WebSocket vì luồng dữ liệu chỉ một chiều. Hãy quyết định dựa trên yêu cầu độ trễ thực tế và chi phí giữ kết nối.",
+        "en": "When everyone sees the same data, a CDN is the cheapest fan-out machine: 500k clients polling one short-TTL URL produce very few origin requests and hold no connections. The trade-off is latency of roughly the TTL plus the poll interval. If product needs sub-second updates, SSE via a fan-out service (or a streaming-capable CDN) fits better than WebSocket because the data flows one way. Decide based on the real latency requirement and the cost of holding connections."
+      }
+    },
+    {
+      "id": "realtime.alternatives.011",
+      "contentVersion": 1,
+      "trackId": "realtime",
+      "topicId": "alternatives",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Gateway WebSocket bị tấn công: hàng trăm nghìn kết nối rác được mở và giữ im lặng, người dùng thật không kết nối được. Bạn ứng phó và thiết kế phòng thủ thế nào?",
+        "en": "Your WebSocket gateway is under attack: hundreds of thousands of junk connections are opened and kept silent, and real users cannot connect. How do you respond and design the defences?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Chặn sớm ở edge: CDN/WAF hỗ trợ WebSocket, giới hạn tốc độ handshake và số kết nối mỗi IP/ASN",
+          "en": "Block early at the edge: a WebSocket-capable CDN/WAF, rate limits on handshakes and connections per IP/ASN"
+        },
+        {
+          "vi": "Xác thực trước hoặc ngay khi upgrade (ticket ngắn hạn); kết nối chưa xác thực bị đóng sau vài giây",
+          "en": "Authenticate before or at upgrade (short-lived ticket); close unauthenticated connections after a few seconds"
+        },
+        {
+          "vi": "Timeout cho kết nối im lặng/chậm (kiểu slowloris), giới hạn `maxPayload` và số message mỗi giây",
+          "en": "Time out silent or slow (slowloris-style) connections, and cap `maxPayload` and messages per second"
+        },
+        {
+          "vi": "Từ chối thật rẻ: kiểm tra Origin, token trước khi cấp phát state; tránh gọi DB cho từng handshake",
+          "en": "Make rejection cheap: check Origin and the token before allocating state; avoid a DB call per handshake"
+        },
+        {
+          "vi": "Có giới hạn chi phí cho autoscale, dashboard theo dõi kết nối/handshake, và runbook chặn theo IP/quốc gia",
+          "en": "Cap autoscaling cost, dashboard connections/handshakes, and keep a runbook for blocking by IP/country"
+        }
+      ],
+      "explanation": {
+        "vi": "Kết nối WebSocket rẻ với kẻ tấn công nhưng đắt với server (file descriptor, RAM, TLS), nên phòng thủ phải nằm càng xa origin càng tốt. Mỗi kết nối phải chứng minh danh tính nhanh, nếu không thì bị đóng; kết nối im lặng hoặc gửi quá chậm cũng bị cắt. Logic từ chối phải rẻ hơn logic tấn công, tức không truy vấn DB hay cấp phát nhiều trước khi xác thực. Autoscale không giới hạn chỉ biến tấn công thành hoá đơn khổng lồ, nên cần trần chi phí và runbook rõ ràng.",
+        "en": "WebSocket connections are cheap for an attacker but expensive for the server (file descriptors, RAM, TLS), so defences should sit as far from the origin as possible. Each connection must prove its identity quickly or be closed, and silent or overly slow connections are cut too. Rejection must be cheaper than the attack, meaning no DB queries or large allocations before authentication. Unbounded autoscaling just turns an attack into a huge bill, so you need cost caps and a clear runbook."
+      }
+    },
+    {
+      "id": "realtime.alternatives.012",
+      "contentVersion": 1,
+      "trackId": "realtime",
+      "topicId": "alternatives",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn chuyển một dashboard dùng SSE từ HTTP/1.1 sang HTTP/2. Phát biểu nào đúng?",
+        "en": "You move an SSE-based dashboard from HTTP/1.1 to HTTP/2. Which statement is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "SSE không chạy được trên HTTP/2, nên dashboard phải chuyển sang WebSocket trước",
+            "en": "SSE is not supported over HTTP/2, so the dashboard must be rewritten on WebSocket first"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Frame PING của HTTP/2 giữ mọi proxy trên đường đi luôn sống, nên có thể bỏ comment heartbeat",
+            "en": "HTTP/2 PING frames keep every proxy on the path alive, so heartbeat comments can be removed"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Các stream dùng chung một kết nối, nên giới hạn ~6 kết nối mỗi domain giữa các tab biến mất",
+            "en": "Streams share one connection, so the ~6-per-domain connection limit across tabs is gone"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "HTTP/2 server push thay thế `EventSource`, nên trình duyệt không cần API đó nữa",
+            "en": "HTTP/2 server push replaces `EventSource`, so browsers no longer need that API"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Trên HTTP/2, mỗi `EventSource` là một stream trên cùng kết nối TCP, nên vấn đề hết kết nối của HTTP/1.1 khi mở nhiều tab không còn; giới hạn mới là số stream đồng thời (thường ~100) do server cấu hình. PING của HTTP/2 chỉ đi giữa hai đầu của một chặng, các proxy/LB phía sau vẫn có idle timeout riêng, nên vẫn cần heartbeat ở tầng ứng dụng. Server push là cơ chế khác, đã bị các trình duyệt lớn bỏ, và chưa bao giờ thay thế được SSE.",
+        "en": "On HTTP/2 each `EventSource` is a stream on the same TCP connection, so HTTP/1.1's connection exhaustion with many tabs goes away; the new limit is the number of concurrent streams (often ~100) configured by the server. HTTP/2 PING only travels across one hop, and proxies/LBs further along have their own idle timeouts, so application-level heartbeats are still needed. Server push is a different mechanism, has been dropped by major browsers, and never replaced SSE."
+      }
     }
   ]
 }
