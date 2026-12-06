@@ -3269,6 +3269,885 @@
         "vi": "Chiến lược khuyến nghị là \"từ dưới lên\": viết mọi tính năng mới bằng Compose, tách các component dùng chung (button, card) sang Compose trước, rồi chuyển từng màn hình khi có dịp. `ComposeView` nhúng Compose vào XML hoặc Fragment; trong Fragment cần `ViewCompositionStrategy` phù hợp để composition được hủy theo lifecycle của view chứ không phải khi detach. Ngược lại, `AndroidView` hay `AndroidViewBinding` nhúng View vào Compose cho thành phần chưa có bản Compose. Theme cần được đồng bộ (map màu, typography từ XML sang `MaterialTheme`), còn ViewModel và tầng data được giữ nguyên vì Compose chỉ thay tầng UI. Navigation có thể tạm giữ Fragment-based rồi chuyển sang Navigation Compose khi phần lớn màn hình đã là Compose.",
         "en": "The recommended strategy is bottom-up: build every new feature in Compose, move shared components (buttons, cards) to Compose first, then migrate screens as opportunities arise. `ComposeView` embeds Compose in XML or a Fragment; in Fragments you need a suitable `ViewCompositionStrategy` so the composition is disposed with the view lifecycle rather than on detach. Conversely, `AndroidView` or `AndroidViewBinding` embed Views in Compose for components without a Compose version. Theming must be kept in sync (mapping colours and typography from XML to `MaterialTheme`), while ViewModels and the data layer stay as they are because Compose only replaces the UI layer. Navigation can stay Fragment-based for a while and move to Navigation Compose once most screens are Compose."
       }
+    },
+    {
+      "id": "jetpack_compose.recomposition.010",
+      "contentVersion": 1,
+      "trackId": "jetpack_compose",
+      "topicId": "recomposition",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Layout Inspector cho thấy `ProductList` recompose sau mỗi lần gõ phím trong ô tìm kiếm dù danh sách sản phẩm không đổi (strong skipping đang bật). Lỗi ở đâu?",
+        "en": "Layout Inspector shows `ProductList` recomposing on every keystroke in the search field even though the products have not changed (strong skipping is on). Where is the bug?"
+      },
+      "code": {
+        "language": "kotlin",
+        "source": "@Composable\nfun CatalogScreen(viewModel: CatalogViewModel) {\n    val state by viewModel.uiState.collectAsStateWithLifecycle()\n    var query by remember { mutableStateOf(\"\") }\n    SearchField(query, onQueryChange = { query = it })\n    ProductList(\n        products = state.products.filter { it.inStock }\n    )\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`collectAsStateWithLifecycle` collect lại flow sau mỗi phím gõ nên phát ra state mới",
+            "en": "`collectAsStateWithLifecycle` re-collects the flow on every keystroke, emitting new state"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`filter` tạo list mới mỗi lần recompose nên phép so sánh `===` không bao giờ cho skip",
+            "en": "`filter` creates a new list on each recomposition, so the `===` check never lets it skip"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`query` phải lưu bằng `rememberSaveable`, nếu không mỗi phím gõ sẽ reset cả màn hình",
+            "en": "`query` must use `rememberSaveable`, otherwise every keystroke resets the whole screen"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`ProductList` phải gắn `@NonRestartableComposable` thì mới được skip khi tham số bằng nhau",
+            "en": "`ProductList` needs `@NonRestartableComposable` to be skipped when its params are equal"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Gõ phím làm `query` đổi nên `CatalogScreen` recompose và gọi lại `state.products.filter { ... }`, tạo ra một `List` mới. `List` là kiểu không stable; với strong skipping, tham số không stable được so sánh bằng `===` nên instance mới luôn khác instance cũ và `ProductList` không bao giờ được skip. Cách sửa: `remember(state.products) { state.products.filter { it.inStock } }`, hoặc tốt hơn là tính sẵn trong ViewModel và đưa vào `UiState`. Dùng `ImmutableList` giúp kiểu stable (so sánh bằng `equals`) nhưng với list lớn vẫn tốn chi phí so sánh, nên tránh tạo lại list trong composition vẫn là gốc của vấn đề.",
+        "en": "Typing changes `query`, so `CatalogScreen` recomposes and calls `state.products.filter { ... }` again, creating a new `List`. `List` is unstable; with strong skipping, unstable parameters are compared with `===`, so the new instance always differs from the old one and `ProductList` never skips. Fix: `remember(state.products) { state.products.filter { it.inStock } }`, or better, compute it in the ViewModel and expose it in `UiState`. Using `ImmutableList` makes the type stable (compared with `equals`), but comparing large lists still costs time, so not rebuilding the list during composition is the real fix."
+      }
+    },
+    {
+      "id": "jetpack_compose.recomposition.011",
+      "contentVersion": 1,
+      "trackId": "jetpack_compose",
+      "topicId": "recomposition",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một header thu nhỏ theo vị trí cuộn và một thanh tiến trình animation đang làm cả màn hình recompose mỗi frame. Giải thích kỹ thuật \"trì hoãn việc đọc state\" (defer state reads) để khắc phục.",
+        "en": "A header that shrinks with scroll position and an animated progress bar make the whole screen recompose every frame. Explain the \"defer state reads\" technique to fix this."
+      },
+      "keyPoints": [
+        {
+          "vi": "State được đọc ở phase nào thì phase đó bị invalidate: đọc trong composition gây recompose, đọc trong layout/draw chỉ chạy lại layout/draw",
+          "en": "The phase in which state is read is the phase that gets invalidated: reading in composition recomposes, reading in layout/draw only re-runs layout/draw"
+        },
+        {
+          "vi": "Dùng modifier dạng lambda: `Modifier.offset { IntOffset(...) }`, `graphicsLayer { alpha = ... }`, `drawBehind { }` thay vì `offset(x.dp)`, `alpha(value)`",
+          "en": "Use lambda-based modifiers: `Modifier.offset { IntOffset(...) }`, `graphicsLayer { alpha = ... }`, `drawBehind { }` instead of `offset(x.dp)`, `alpha(value)`"
+        },
+        {
+          "vi": "Truyền provider `() -> Float` xuống composable con thay vì giá trị `Float`, để việc đọc diễn ra càng muộn và càng thấp trong cây càng tốt",
+          "en": "Pass a `() -> Float` provider down instead of a `Float` value so the read happens as late and as low in the tree as possible"
+        },
+        {
+          "vi": "Kết hợp `derivedStateOf` khi chỉ cần một ngưỡng (vd đã cuộn quá item đầu) thay vì từng pixel",
+          "en": "Combine with `derivedStateOf` when you only need a threshold (e.g. scrolled past the first item) rather than every pixel"
+        },
+        {
+          "vi": "Kiểm chứng bằng số lần recompose trong Layout Inspector hoặc composition tracing, trước và sau khi sửa",
+          "en": "Verify with recomposition counts in Layout Inspector or composition tracing, before and after the change"
+        }
+      ],
+      "explanation": {
+        "vi": "Compose có ba phase: composition, layout, draw. Khi `scrollState.value` hay giá trị animation được đọc trong thân composable, mỗi frame thay đổi sẽ kéo theo recomposition của scope đó và mọi thứ bên trong không skip được. Nếu chuyển việc đọc vào lambda của `Modifier.offset { }`, `graphicsLayer { }` hay `drawBehind { }`, Compose chỉ cần chạy lại layout hoặc draw, bỏ qua hẳn composition. Tương tự, truyền `scrollProvider: () -> Int` thay vì `scroll: Int` để composable cha không đọc state. Với logic dạng ngưỡng, `derivedStateOf` giảm số lần thay đổi. Đây là tối ưu có chủ đích: chỉ áp dụng cho state đổi liên tục như scroll, animation, gesture.",
+        "en": "Compose has three phases: composition, layout and draw. When `scrollState.value` or an animated value is read in a composable body, every frame change recomposes that scope and everything inside that cannot skip. Moving the read into the lambda of `Modifier.offset { }`, `graphicsLayer { }` or `drawBehind { }` means Compose only re-runs layout or draw and skips composition entirely. Likewise, pass `scrollProvider: () -> Int` instead of `scroll: Int` so the parent never reads the state. For threshold logic, `derivedStateOf` reduces how often things change. This is a targeted optimization: apply it to state that changes continuously, such as scroll, animation and gestures."
+      }
+    },
+    {
+      "id": "jetpack_compose.state.010",
+      "contentVersion": 1,
+      "trackId": "jetpack_compose",
+      "topicId": "state",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Thiết kế state cho màn hình tìm kiếm (query, kết quả, loading, lỗi) theo UDF với ViewModel. Bạn mô hình hoá `UiState` và các sự kiện một lần (điều hướng, Snackbar) như thế nào?",
+        "en": "Design the state for a search screen (query, results, loading, error) following UDF with a ViewModel. How do you model `UiState` and one-off events (navigation, Snackbar)?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Một `data class SearchUiState` bất biến, expose qua `StateFlow`; UI chỉ đọc, gửi sự kiện lên qua callback như `onQueryChange`",
+          "en": "One immutable `data class SearchUiState` exposed as a `StateFlow`; the UI only reads it and sends events up via callbacks like `onQueryChange`"
+        },
+        {
+          "vi": "Trạng thái loại trừ nhau (Loading/Success/Error) dùng `sealed interface` để tránh tổ hợp vô nghĩa như vừa loading vừa lỗi",
+          "en": "Mutually exclusive states (Loading/Success/Error) use a `sealed interface` to avoid nonsense combinations like loading and error at once"
+        },
+        {
+          "vi": "Text field: giữ query ở state đồng bộ (`mutableStateOf` hoặc `TextFieldState`) để tránh mất ký tự/nhảy con trỏ do cập nhật bất đồng bộ",
+          "en": "Text fields: keep the query in synchronous state (`mutableStateOf` or `TextFieldState`) to avoid lost characters or cursor jumps from async updates"
+        },
+        {
+          "vi": "Sự kiện một lần: ưu tiên mô hình hoá thành state (vd `userMessage`) và để UI báo đã xử lý; nếu dùng `Channel` thì collect theo lifecycle",
+          "en": "One-off events: prefer modelling them as state (e.g. `userMessage`) with the UI reporting it was handled; if you use a `Channel`, collect it lifecycle-aware"
+        },
+        {
+          "vi": "Tách màn hình stateful (lấy ViewModel) và stateless (`SearchContent(state, onEvent)`) để preview và test dễ",
+          "en": "Split a stateful screen (gets the ViewModel) from a stateless one (`SearchContent(state, onEvent)`) for easy previews and tests"
+        }
+      ],
+      "explanation": {
+        "vi": "UDF nghĩa là state đi xuống, sự kiện đi lên. ViewModel giữ một nguồn sự thật duy nhất và phát ra `StateFlow<SearchUiState>`; UI dùng `collectAsStateWithLifecycle` và gọi các hàm như `onQueryChange`, `onRetry`. Dùng `sealed interface` cho phần kết quả giúp không thể biểu diễn trạng thái sai. Riêng text field nên cập nhật đồng bộ: nếu query đi vòng qua flow bất đồng bộ rồi mới quay lại UI, người dùng có thể bị mất ký tự. Với sự kiện một lần, hướng dẫn của Android khuyến nghị biến chúng thành state và UI gọi lại ViewModel sau khi xử lý; `Channel` vẫn dùng được nhưng phải collect đúng lifecycle để không mất sự kiện. Cuối cùng, composable stateless nhận `state` và lambda giúp viết preview và UI test không cần ViewModel.",
+        "en": "UDF means state flows down and events flow up. The ViewModel holds a single source of truth and exposes a `StateFlow<SearchUiState>`; the UI uses `collectAsStateWithLifecycle` and calls functions like `onQueryChange` and `onRetry`. A `sealed interface` for the result part makes invalid states unrepresentable. Text fields are special: they should update synchronously, because routing the query through an async flow before it reaches the UI can drop characters. For one-off events, Android guidance recommends turning them into state and having the UI notify the ViewModel once handled; a `Channel` still works but must be collected with the lifecycle so events are not lost. Finally, a stateless composable taking `state` and lambdas makes previews and UI tests possible without a ViewModel."
+      }
+    },
+    {
+      "id": "jetpack_compose.state.011",
+      "contentVersion": 1,
+      "trackId": "jetpack_compose",
+      "topicId": "state",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Khác biệt chính giữa `collectAsState()` và `collectAsStateWithLifecycle()` khi collect `StateFlow` từ ViewModel là gì?",
+        "en": "What is the main difference between `collectAsState()` and `collectAsStateWithLifecycle()` when collecting a ViewModel `StateFlow`?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`collectAsState` chỉ nhận `StateFlow`, còn hàm kia nhận được cả `Flow` lạnh",
+            "en": "`collectAsState` only accepts a `StateFlow`; the other also takes a cold `Flow`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`collectAsStateWithLifecycle` tự giữ giá trị mới nhất qua cả process death",
+            "en": "`collectAsStateWithLifecycle` keeps the latest value across process death"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`collectAsState` collect trên background thread nên không dùng cho UI state",
+            "en": "`collectAsState` collects on a background thread, so it is unsafe for UI state"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`collectAsStateWithLifecycle` ngừng collect khi lifecycle dưới `STARTED`",
+            "en": "`collectAsStateWithLifecycle` stops collecting below the `STARTED` state"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`collectAsState` collect suốt thời gian composable còn trong composition, kể cả khi app ở nền (composition vẫn sống), nên upstream như vị trí GPS hay `stateIn(WhileSubscribed(5_000))` không bao giờ dừng. `collectAsStateWithLifecycle` dùng `repeatOnLifecycle` bên dưới: dừng collect khi lifecycle xuống dưới `minActiveState` (mặc định `STARTED`) và collect lại khi quay về, nhờ đó `WhileSubscribed` có thể tắt upstream. Cả hai đều nhận `Flow` (cần `initialValue`) hoặc `StateFlow`, đều collect trên main dispatcher mặc định, và không hàm nào lưu state qua process death.",
+        "en": "`collectAsState` collects for as long as the composable is in composition, even when the app is in the background (the composition is still alive), so upstreams like GPS or `stateIn(WhileSubscribed(5_000))` never stop. `collectAsStateWithLifecycle` uses `repeatOnLifecycle` underneath: it stops collecting when the lifecycle drops below `minActiveState` (default `STARTED`) and resumes when it comes back, which lets `WhileSubscribed` shut the upstream down. Both accept a `Flow` (with an `initialValue`) or a `StateFlow`, both collect on the main dispatcher by default, and neither saves state across process death."
+      }
+    },
+    {
+      "id": "jetpack_compose.side_effects.010",
+      "contentVersion": 1,
+      "trackId": "jetpack_compose",
+      "topicId": "side_effects",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Trên tablet, màn hình dạng list-detail truyền `orderId` mới mỗi khi chọn đơn khác, nhưng phần chi tiết vẫn hiển thị đơn đầu tiên. Lỗi ở đâu?",
+        "en": "On a tablet list-detail layout, a new `orderId` is passed each time another order is selected, but the detail pane keeps showing the first order. Where is the bug?"
+      },
+      "code": {
+        "language": "kotlin",
+        "source": "@Composable\nfun OrderDetailPane(orderId: String, viewModel: OrderViewModel) {\n    LaunchedEffect(Unit) {\n        viewModel.loadOrder(orderId)\n    }\n    val state by viewModel.uiState.collectAsStateWithLifecycle()\n    OrderContent(state)\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Effect dùng key `Unit` nên không chạy lại khi `orderId` đổi; hãy dùng key `orderId`",
+            "en": "The effect is keyed on `Unit`, so it never reruns when `orderId` changes; key it on `orderId`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Phải gọi `collectAsStateWithLifecycle` trước `LaunchedEffect`, nếu không state đầu bị bỏ",
+            "en": "`collectAsStateWithLifecycle` must come before `LaunchedEffect`, or the first state is dropped"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Phải gọi `loadOrder` trực tiếp trong thân composable để nó chạy ở mỗi lần recompose",
+            "en": "`loadOrder` must be called in the composable body so that it runs on every recomposition"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`LaunchedEffect` huỷ coroutine khi frame đầu kết thúc nên `loadOrder` không chạy xong",
+            "en": "`LaunchedEffect` cancels its coroutine after the first frame, so `loadOrder` never finishes"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Key của `LaunchedEffect` quyết định khi nào effect bị huỷ và chạy lại. Với `Unit`, effect chỉ chạy một lần khi vào composition, nên `orderId` mới không bao giờ được tải. Dùng `LaunchedEffect(orderId)` để mỗi lần id đổi, coroutine cũ bị huỷ và coroutine mới tải đơn mới. Gọi `loadOrder` trong thân composable sẽ chạy lại ở mỗi lần recompose, gây tải thừa. Cách bền vững hơn là ViewModel nhận `orderId` như một input (vd `MutableStateFlow` kết hợp `flatMapLatest`) để logic tải không phụ thuộc vào effect trong UI.",
+        "en": "The `LaunchedEffect` key decides when the effect is cancelled and restarted. With `Unit`, it runs only once when entering composition, so a new `orderId` is never loaded. Use `LaunchedEffect(orderId)` so that each time the id changes, the old coroutine is cancelled and a new one loads the new order. Calling `loadOrder` in the composable body would rerun on every recomposition and cause redundant loads. A more robust design is for the ViewModel to take `orderId` as an input (e.g. a `MutableStateFlow` combined with `flatMapLatest`), so loading logic does not depend on a UI effect."
+      }
+    },
+    {
+      "id": "jetpack_compose.side_effects.011",
+      "contentVersion": 1,
+      "trackId": "jetpack_compose",
+      "topicId": "side_effects",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "ViewModel phát sự kiện điều hướng một lần qua `Channel<NavEvent>().receiveAsFlow()`. Cách collect nào trong Compose là đúng?",
+        "en": "The ViewModel emits one-off navigation events via `Channel<NavEvent>().receiveAsFlow()`. Which way of collecting them in Compose is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`collectAsState(null)` rồi điều hướng ngay trong thân composable khi giá trị khác null",
+            "en": "`collectAsState(null)`, then navigate in the composable body when the value is non-null"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Gọi `rememberCoroutineScope().launch { collect }` trực tiếp trong thân composable",
+            "en": "Call `rememberCoroutineScope().launch { collect }` directly in the composable body"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Trong `LaunchedEffect`, collect bên trong `repeatOnLifecycle(STARTED)` trên `Main.immediate`",
+            "en": "In a `LaunchedEffect`, collect inside `repeatOnLifecycle(STARTED)` on `Main.immediate`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đổi sang `SharedFlow(replay = 1)` và collect trong `SideEffect` để không mất sự kiện nào",
+            "en": "Switch to `SharedFlow(replay = 1)` and collect it in `SideEffect` so no event is lost"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Sự kiện điều hướng là hành động, không phải state để hiển thị. Collect trong `LaunchedEffect(lifecycleOwner)` với `lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED)` đảm bảo chỉ xử lý khi UI đang hiển thị, còn `Channel` giữ sự kiện trong lúc chờ. Chạy collector trên `Dispatchers.Main.immediate` giảm nguy cơ mất sự kiện ở khoảnh khắc lifecycle đổi trạng thái. Điều hướng trong thân composable sẽ lặp lại mỗi lần recompose; `launch` trong thân composable tạo collector mới mỗi lần recompose; `SideEffect` không phải chỗ chạy suspend và `replay = 1` làm sự kiện cũ bị phát lại sau khi xoay màn hình. Một lựa chọn khác được Android khuyến nghị là biến sự kiện thành state rồi báo lại ViewModel khi đã xử lý.",
+        "en": "Navigation events are actions, not state to render. Collecting in `LaunchedEffect(lifecycleOwner)` with `lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED)` ensures they are handled only while the UI is visible, while the `Channel` buffers them meanwhile. Running the collector on `Dispatchers.Main.immediate` reduces the chance of dropping an event at the moment the lifecycle changes. Navigating in the composable body repeats on every recomposition; `launch` in the body starts a new collector on every recomposition; `SideEffect` cannot run suspend code, and `replay = 1` replays the old event after rotation. An alternative Android recommends is turning events into state and notifying the ViewModel once handled."
+      }
+    },
+    {
+      "id": "jetpack_compose.layout.010",
+      "contentVersion": 1,
+      "trackId": "jetpack_compose",
+      "topicId": "layout",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Người dùng mở rộng dòng thứ 3 rồi xoá dòng thứ 1. Lúc này một dòng khác (vốn là dòng thứ 4) lại hiện ở trạng thái mở rộng. Lỗi ở đâu?",
+        "en": "The user expands the 3rd row, then deletes the 1st row. Now a different row (formerly the 4th) shows as expanded. Where is the bug?"
+      },
+      "code": {
+        "language": "kotlin",
+        "source": "@Composable\nfun TodoList(todos: List<Todo>, onDelete: (Todo) -> Unit) {\n    LazyColumn {\n        items(todos) { todo ->\n            var expanded by remember { mutableStateOf(false) }\n            TodoRow(\n                todo = todo,\n                expanded = expanded,\n                onToggle = { expanded = !expanded },\n                onDelete = { onDelete(todo) }\n            )\n        }\n    }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Không được dùng `remember` trong `items`; state bắt buộc phải nằm trong ViewModel",
+            "en": "`remember` is not allowed inside `items`; this state must live in the ViewModel"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`onDelete = { onDelete(todo) }` giữ `todo` cũ nên lệnh xoá rơi vào sai phần tử",
+            "en": "`onDelete = { onDelete(todo) }` captures a stale `todo`, so the wrong item is deleted"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`LazyColumn` cần `contentType` thì các dòng cùng loại mới giữ đúng state của nhau",
+            "en": "`LazyColumn` needs `contentType` so that rows of the same type keep the correct state"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Không có `key` nên state gắn theo vị trí; dùng `items(todos, key = { it.id })`",
+            "en": "Without a `key`, state is tied to position; use `items(todos, key = { it.id })`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Mặc định, item trong lazy list được định danh theo vị trí. `remember` trong item vì thế gắn với slot thứ 3, không gắn với todo; khi xoá dòng đầu, mọi dòng dịch lên một và slot thứ 3 giờ hiển thị todo vốn ở vị trí 4, kèm `expanded = true`. Truyền `key = { it.id }` cho Compose biết danh tính ổn định của từng item, nên state (kể cả `rememberSaveable`) và animation như `Modifier.animateItem()` đi theo đúng item. Key phải duy nhất và lưu được vào `Bundle`. `remember` trong item là hợp lệ cho UI state thuần như mở rộng/thu gọn; `contentType` chỉ giúp tái sử dụng composition, không định danh item.",
+        "en": "By default, lazy list items are identified by position. The `remember` inside the item is therefore tied to slot 3, not to the todo; deleting the first row shifts everything up by one and slot 3 now shows the former 4th todo, with `expanded = true`. Passing `key = { it.id }` gives Compose a stable identity for each item, so state (including `rememberSaveable`) and animations like `Modifier.animateItem()` follow the right item. Keys must be unique and storable in a `Bundle`. `remember` inside an item is fine for pure UI state like expand/collapse; `contentType` only helps reuse compositions and does not identify items."
+      }
+    },
+    {
+      "id": "jetpack_compose.layout.011",
+      "contentVersion": 1,
+      "trackId": "jetpack_compose",
+      "topicId": "layout",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "QA báo feed dùng `LazyColumn` bị giật khi cuộn nhanh. Bạn điều tra và tối ưu như thế nào?",
+        "en": "QA reports that a `LazyColumn` feed janks when scrolling fast. How do you investigate and optimize it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Đo trên bản release (R8, không debuggable) có Baseline Profile; bản debug của Compose chậm hơn nhiều và không phản ánh thực tế",
+          "en": "Measure on a release build (R8, non-debuggable) with a Baseline Profile; Compose debug builds are much slower and not representative"
+        },
+        {
+          "vi": "Dùng `key` và `contentType` cho item để giữ state đúng và tái sử dụng composition giữa các item cùng loại",
+          "en": "Use `key` and `contentType` on items to keep state correct and reuse compositions across items of the same type"
+        },
+        {
+          "vi": "Giữ item nhẹ: không sort/filter/format nặng trong item, model item stable, ảnh được resize đúng kích thước hiển thị",
+          "en": "Keep items light: no heavy sort/filter/formatting inside items, stable item models, images decoded at display size"
+        },
+        {
+          "vi": "Tìm recomposition thừa bằng Layout Inspector và tìm frame chậm bằng system trace/Perfetto có composition tracing",
+          "en": "Find extra recompositions with Layout Inspector and slow frames with a system trace/Perfetto with composition tracing"
+        },
+        {
+          "vi": "Định lượng bằng Macrobenchmark (`FrameTimingMetric`) hoặc JankStats trước và sau khi tối ưu",
+          "en": "Quantify with Macrobenchmark (`FrameTimingMetric`) or JankStats before and after optimizing"
+        }
+      ],
+      "explanation": {
+        "vi": "Bước đầu là tái hiện trong điều kiện giống người dùng: bản release, R8 bật, có Baseline Profile, vì debug build của Compose chạy chế độ interpreted và chậm hơn đáng kể. Sau đó tìm nguyên nhân thay vì đoán: Layout Inspector cho biết item nào recompose quá nhiều, system trace cho biết frame chậm vì composition, layout hay decode ảnh. Các sửa thường gặp: thêm `key`/`contentType`, đưa phép tính nặng ra ViewModel, làm model item stable, tránh lồng list cuộn cùng chiều, dùng thư viện ảnh với kích thước đích. Cuối cùng đo lại bằng Macrobenchmark `FrameTimingMetric` để chứng minh cải thiện và chống regression trên CI.",
+        "en": "The first step is to reproduce under user-like conditions: release build, R8 on, Baseline Profile installed, because Compose debug builds run interpreted and are much slower. Then find the cause instead of guessing: Layout Inspector shows which items recompose too often, and a system trace shows whether slow frames come from composition, layout or image decoding. Common fixes: add `key`/`contentType`, move heavy computation to the ViewModel, make item models stable, avoid nesting scrollables in the same direction, and use an image library with target sizing. Finally, measure again with Macrobenchmark `FrameTimingMetric` to prove the improvement and guard against regressions in CI."
+      }
+    },
+    {
+      "id": "jetpack_compose.navigation.010",
+      "contentVersion": 1,
+      "trackId": "jetpack_compose",
+      "topicId": "navigation",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Màn hình `PickAddress` cần trả id địa chỉ đã chọn về màn hình trước là `Checkout`. Với Navigation Compose, cách nào chuẩn?",
+        "en": "The `PickAddress` screen must return the chosen address id to the previous `Checkout` screen. With Navigation Compose, which approach is idiomatic?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Ghi vào `previousBackStackEntry?.savedStateHandle` rồi pop; Checkout đọc handle của chính nó",
+            "en": "Write to `previousBackStackEntry?.savedStateHandle`, then pop; Checkout reads its own handle"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Điều hướng lại tới `Checkout(addressId)` để một Checkout mới có tham số được đẩy lên trên",
+            "en": "Navigate to `Checkout(addressId)` again so a fresh Checkout with the argument is pushed on top"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Lưu vào một `object` toàn cục có biến mutable và để Checkout poll trong vòng lặp `LaunchedEffect`",
+            "en": "Store it in a global mutable `object` and have Checkout poll it in a `LaunchedEffect` loop"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Gọi `navController.setResult(addressId)`, Navigation sẽ chuyển kết quả về destination trước đó",
+            "en": "Call `navController.setResult(addressId)`, which Navigation delivers to the previous destination"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Mỗi `NavBackStackEntry` có `savedStateHandle` riêng, và đó cũng chính là `SavedStateHandle` mà ViewModel của destination nhận được. `PickAddress` ghi `navController.previousBackStackEntry?.savedStateHandle?.set(\"addressId\", id)` rồi `popBackStack()`; phía Checkout, ViewModel đọc `savedStateHandle.getStateFlow<String?>(\"addressId\", null)` để phản ứng. Giá trị sống qua configuration change và process death. Điều hướng lại tới Checkout tạo bản sao trên back stack; `object` toàn cục không sống qua process death và dễ rò state; Navigation không có API `setResult`. Nếu nhiều màn hình cùng chia sẻ dữ liệu phức tạp, ViewModel scope theo nested graph là lựa chọn khác.",
+        "en": "Each `NavBackStackEntry` has its own `savedStateHandle`, which is also the `SavedStateHandle` that the destination's ViewModel receives. `PickAddress` writes `navController.previousBackStackEntry?.savedStateHandle?.set(\"addressId\", id)` and calls `popBackStack()`; on the Checkout side, the ViewModel reads `savedStateHandle.getStateFlow<String?>(\"addressId\", null)` to react. The value survives configuration changes and process death. Navigating to Checkout again creates a duplicate on the back stack; a global `object` does not survive process death and leaks state easily; Navigation has no `setResult` API. If several screens share complex data, a ViewModel scoped to a nested graph is an alternative."
+      }
+    },
+    {
+      "id": "jetpack_compose.navigation.011",
+      "contentVersion": 1,
+      "trackId": "jetpack_compose",
+      "topicId": "navigation",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Marketing cần link `https://shop.example.com/product/{id}` mở thẳng màn hình chi tiết sản phẩm trong app. Mô tả cách triển khai deep link với Navigation Compose và những điểm cần lưu ý.",
+        "en": "Marketing needs `https://shop.example.com/product/{id}` to open the product detail screen directly in the app. Describe how to implement deep links with Navigation Compose and what to watch out for."
+      },
+      "keyPoints": [
+        {
+          "vi": "Khai báo `deepLinks = listOf(navDeepLink<ProductDetail>(basePath = \"https://shop.example.com/product\"))` cho destination type-safe",
+          "en": "Declare `deepLinks = listOf(navDeepLink<ProductDetail>(basePath = \"https://shop.example.com/product\"))` on the type-safe destination"
+        },
+        {
+          "vi": "Thêm `intent-filter` (VIEW, BROWSABLE) trong manifest; dùng App Links với `assetlinks.json` đã xác minh để không hiện hộp chọn app",
+          "en": "Add an `intent-filter` (VIEW, BROWSABLE) in the manifest; use verified App Links with `assetlinks.json` to skip the app chooser"
+        },
+        {
+          "vi": "Navigation tự dựng back stack hợp lý (start destination bên dưới) để Back không thoát app đột ngột",
+          "en": "Navigation synthesizes a sensible back stack (start destination underneath) so Back does not exit the app abruptly"
+        },
+        {
+          "vi": "Xử lý trường hợp cần đăng nhập, id không hợp lệ và activity đang chạy (`launchMode` singleTop, `onNewIntent`)",
+          "en": "Handle login-required cases, invalid ids and an already running activity (`singleTop` launch mode, `onNewIntent`)"
+        },
+        {
+          "vi": "Kiểm thử bằng `adb shell am start -a android.intent.action.VIEW -d \"<url>\"` và test tự động cho từng link",
+          "en": "Test with `adb shell am start -a android.intent.action.VIEW -d \"<url>\"` and automated tests for each link"
+        }
+      ],
+      "explanation": {
+        "vi": "Với type-safe navigation, `navDeepLink<ProductDetail>(basePath = ...)` ánh xạ các thuộc tính của route vào path/query, và argument được đọc như khi điều hướng thường qua `toRoute()`. Manifest cần `intent-filter` khớp scheme/host; để link mở thẳng app thay vì trình duyệt, cấu hình App Links với `autoVerify` và file `assetlinks.json` trên domain. Khi mở từ deep link, Navigation tạo back stack gồm start destination để Back hoạt động tự nhiên. Các trường hợp thực tế cần xử lý: chưa đăng nhập (chuyển qua login rồi quay lại), id không tồn tại, và activity đã chạy sẵn nhận intent mới. Cuối cùng, mỗi link marketing nên được kiểm thử bằng adb và test tự động để tránh link chết sau khi refactor route.",
+        "en": "With type-safe navigation, `navDeepLink<ProductDetail>(basePath = ...)` maps the route's properties into the path/query, and arguments are read the same way as in normal navigation via `toRoute()`. The manifest needs an `intent-filter` matching the scheme/host; to open the app directly instead of the browser, configure App Links with `autoVerify` and an `assetlinks.json` file on the domain. When opened from a deep link, Navigation builds a back stack that includes the start destination so Back behaves naturally. Real cases to handle: the user is not logged in (go through login and come back), the id does not exist, and an already running activity receiving a new intent. Finally, every marketing link should be tested with adb and automated tests so a route refactor does not break links."
+      }
+    },
+    {
+      "id": "jetpack_compose.interop_testing.009",
+      "contentVersion": 1,
+      "trackId": "jetpack_compose",
+      "topicId": "interop_testing",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Màn hình đơn hàng lấy dữ liệu từ ViewModel với `StateFlow`. Trình bày chiến lược test cho màn hình này: test gì ở đâu, và làm sao để test ổn định, không flaky.",
+        "en": "An orders screen gets data from a ViewModel exposing a `StateFlow`. Present a testing strategy for it: what to test where, and how to keep the tests stable rather than flaky."
+      },
+      "keyPoints": [
+        {
+          "vi": "Test ViewModel trên JVM với `runTest`, `MainDispatcherRule` (`Dispatchers.setMain`) và repository giả; kiểm tra chuỗi state bằng Turbine hoặc `value`",
+          "en": "Test the ViewModel on the JVM with `runTest`, a `MainDispatcherRule` (`Dispatchers.setMain`) and a fake repository; assert state sequences with Turbine or `value`"
+        },
+        {
+          "vi": "Test UI trên composable stateless `OrdersContent(state, onEvent)` với `createComposeRule`, đưa vào từng state (loading, lỗi, rỗng, có dữ liệu)",
+          "en": "Test the UI through the stateless `OrdersContent(state, onEvent)` with `createComposeRule`, feeding each state (loading, error, empty, data)"
+        },
+        {
+          "vi": "Tìm node theo semantics (text, `contentDescription`, `testTag`) và kiểm tra callback được gọi khi click",
+          "en": "Find nodes by semantics (text, `contentDescription`, `testTag`) and verify callbacks fire on click"
+        },
+        {
+          "vi": "Không dùng `Thread.sleep`; dựa vào đồng bộ tự động của compose rule, `waitUntil` hoặc `mainClock` khi cần điều khiển thời gian",
+          "en": "No `Thread.sleep`; rely on the compose rule's automatic synchronization, `waitUntil` or `mainClock` when you need to control time"
+        },
+        {
+          "vi": "Giữ vài test end-to-end (Hilt test, fake network) cho luồng chính, phần lớn test ở tầng rẻ hơn",
+          "en": "Keep a few end-to-end tests (Hilt testing, fake network) for the main flows, with most tests at cheaper levels"
+        }
+      ],
+      "explanation": {
+        "vi": "Chia nhỏ giúp test nhanh và rõ: logic nằm trong ViewModel nên test trên JVM, thay main dispatcher bằng test dispatcher và dùng repository giả để điều khiển dữ liệu. UI tách thành composable stateless nên có thể dựng từng state cụ thể mà không cần ViewModel hay mạng, rồi kiểm tra hiển thị và callback. Tìm node qua semantics vừa ổn định vừa đảm bảo khả năng tiếp cận. Compose test tự chờ UI idle, nên `Thread.sleep` vừa chậm vừa flaky; khi cần chờ dữ liệu bất đồng bộ dùng `waitUntil`, khi cần điều khiển animation/delay dùng `mainClock`. Một số ít test tích hợp phủ luồng chính để bắt lỗi kết nối giữa các tầng.",
+        "en": "Splitting things up keeps tests fast and clear: the logic lives in the ViewModel, so test it on the JVM, replace the main dispatcher with a test dispatcher and use a fake repository to control data. The UI is split into a stateless composable, so you can render each concrete state without a ViewModel or network and check what is shown and which callbacks fire. Finding nodes via semantics is stable and also checks accessibility. Compose tests wait for the UI to be idle, so `Thread.sleep` is both slow and flaky; use `waitUntil` for async data and `mainClock` to control animations/delays. A small number of integration tests cover the main flows to catch wiring bugs between layers."
+      }
+    },
+    {
+      "id": "jetpack_compose.interop_testing.010",
+      "contentVersion": 1,
+      "trackId": "jetpack_compose",
+      "topicId": "interop_testing",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Team muốn bắt lỗi giao diện (sai màu dark mode, chữ bị cắt khi font lớn) trước khi merge. Mô tả cách thiết lập screenshot test cho Compose.",
+        "en": "The team wants to catch visual bugs (wrong dark-mode colours, text clipped at large font sizes) before merging. Describe how to set up screenshot testing for Compose."
+      },
+      "keyPoints": [
+        {
+          "vi": "Chạy screenshot test trên JVM không cần emulator: Roborazzi (Robolectric), Paparazzi, hoặc Compose Preview Screenshot Testing",
+          "en": "Run screenshot tests on the JVM without an emulator: Roborazzi (Robolectric), Paparazzi, or Compose Preview Screenshot Testing"
+        },
+        {
+          "vi": "Tái sử dụng `@Preview` với multipreview (`@PreviewLightDark`, `@PreviewFontScale`, kích thước màn hình) để phủ nhiều biến thể",
+          "en": "Reuse `@Preview` with multipreview annotations (`@PreviewLightDark`, `@PreviewFontScale`, screen sizes) to cover many variants"
+        },
+        {
+          "vi": "Composable cần stateless và dữ liệu giả cố định; tránh thời gian thực, ảnh mạng, animation chưa dừng",
+          "en": "Composables must be stateless with fixed fake data; avoid real time, network images and running animations"
+        },
+        {
+          "vi": "Lưu ảnh chuẩn trong repo; CI chạy bước verify và đính kèm ảnh diff khi khác, cập nhật ảnh chuẩn có chủ đích qua bước record",
+          "en": "Store golden images in the repo; CI runs a verify step and attaches diffs on mismatch, with golden updates done deliberately via a record step"
+        },
+        {
+          "vi": "Cố định môi trường render (SDK, font, locale) để tránh khác biệt giữa máy dev và CI",
+          "en": "Pin the rendering environment (SDK, fonts, locale) to avoid differences between dev machines and CI"
+        }
+      ],
+      "explanation": {
+        "vi": "Screenshot test so sánh ảnh render với ảnh chuẩn đã được duyệt, nên bắt được lỗi mà test semantics bỏ qua như màu, khoảng cách, chữ bị cắt. Chạy trên JVM nhanh và ổn định hơn emulator nên phù hợp cho mọi PR. Tận dụng các `@Preview` sẵn có, đặc biệt là multipreview cho light/dark và font scale, giúp tăng độ phủ với ít công sức. Điều kiện tiên quyết là UI stateless và dữ liệu xác định; mọi thứ ngẫu nhiên hay phụ thuộc thời gian đều gây diff giả. Quy trình record/verify rõ ràng trên CI giúp mỗi thay đổi giao diện đều được review có chủ đích.",
+        "en": "Screenshot tests compare a rendered image with an approved golden image, so they catch bugs semantic tests miss, such as colours, spacing and clipped text. Running on the JVM is faster and more stable than an emulator, so it fits every PR. Reusing existing `@Preview`s, especially multipreview for light/dark and font scale, adds a lot of coverage for little effort. The prerequisite is stateless UI and deterministic data; anything random or time-dependent creates false diffs. A clear record/verify workflow in CI ensures every visual change is reviewed deliberately."
+      }
+    },
+    {
+      "id": "jetpack_compose.theming.009",
+      "contentVersion": 1,
+      "trackId": "jetpack_compose",
+      "topicId": "theming",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "App có cài đặt giao diện riêng (Theo hệ thống / Sáng / Tối), độc lập với cài đặt của máy. Trong app thuần Compose, triển khai thế nào cho đúng?",
+        "en": "The app has its own theme setting (System / Light / Dark), independent of the device setting. In a pure Compose app, how do you implement it correctly?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Cứ dùng `isSystemInDarkTheme()` ở mọi nơi, sau khi `recreate()` nó sẽ phản ánh lựa chọn trong app",
+            "en": "Use `isSystemInDarkTheme()` everywhere; after `recreate()` it reflects the in-app choice"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Lưu lựa chọn (vd DataStore), ở gốc map thành `darkTheme` rồi truyền vào `AppTheme`",
+            "en": "Persist the choice (e.g. DataStore), map it to `darkTheme` at the root and pass it to `AppTheme`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Tạo hai `Activity` riêng cho mỗi theme và khởi động lại đúng activity khi cài đặt thay đổi",
+            "en": "Create two `Activity` classes, one per theme, and restart the right one when the setting changes"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Bọc từng màn hình trong `MaterialTheme` riêng và truyền cài đặt qua ViewModel của mỗi màn hình",
+            "en": "Wrap each screen in its own `MaterialTheme` and pass the setting through every screen's ViewModel"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Theme trong Compose chỉ là tham số: `AppTheme(darkTheme: Boolean)` chọn `ColorScheme` tương ứng. Lưu lựa chọn bằng DataStore, collect ở activity hoặc composable gốc, rồi tính `darkTheme = when (pref) { System -> isSystemInDarkTheme(); Light -> false; Dark -> true }`. Khi người dùng đổi cài đặt, state đổi và cả cây recompose với theme mới, không cần recreate activity. `isSystemInDarkTheme()` chỉ đọc cấu hình của hệ thống nên không biết lựa chọn trong app. Nhớ đồng bộ màu icon thanh hệ thống (vd `enableEdgeToEdge` với `SystemBarStyle` phù hợp) và đọc cài đặt sớm để tránh nháy theme khi khởi động.",
+        "en": "A theme in Compose is just a parameter: `AppTheme(darkTheme: Boolean)` picks the matching `ColorScheme`. Persist the choice in DataStore, collect it in the activity or root composable, then compute `darkTheme = when (pref) { System -> isSystemInDarkTheme(); Light -> false; Dark -> true }`. When the user changes the setting, the state changes and the whole tree recomposes with the new theme, without recreating the activity. `isSystemInDarkTheme()` only reads the system configuration, so it does not know the in-app choice. Remember to sync the system bar icon colours (e.g. `enableEdgeToEdge` with a matching `SystemBarStyle`) and read the setting early to avoid a theme flash at startup."
+      }
+    },
+    {
+      "id": "jetpack_compose.composables.010",
+      "contentVersion": 1,
+      "trackId": "jetpack_compose",
+      "topicId": "composables",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn xây dựng thư viện component dùng chung cho nhiều team (vd `AppButton`, `AppTextField`). Những nguyên tắc thiết kế API composable nào bạn áp dụng để component vừa linh hoạt vừa khó dùng sai?",
+        "en": "You are building a shared component library for several teams (e.g. `AppButton`, `AppTextField`). Which composable API design principles do you apply so components are flexible yet hard to misuse?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Tham số `modifier: Modifier = Modifier` là tham số tuỳ chọn đầu tiên, chỉ áp lên phần tử gốc",
+          "en": "`modifier: Modifier = Modifier` is the first optional parameter and applies only to the root element"
+        },
+        {
+          "vi": "Dùng slot API (`content`, `leadingIcon: (@Composable () -> Unit)?`) thay vì hàng loạt tham số `String`/`Int`",
+          "en": "Use slot APIs (`content`, `leadingIcon: (@Composable () -> Unit)?`) instead of many `String`/`Int` parameters"
+        },
+        {
+          "vi": "Gom giá trị mặc định vào object kiểu `AppButtonDefaults` (colors, contentPadding) để override có chủ đích",
+          "en": "Group defaults into an object like `AppButtonDefaults` (colors, contentPadding) for deliberate overrides"
+        },
+        {
+          "vi": "Ưu tiên component stateless có state được hoist (`value`/`onValueChange`); nếu cần, cung cấp thêm state holder `rememberXState()`",
+          "en": "Prefer stateless components with hoisted state (`value`/`onValueChange`); add a `rememberXState()` state holder when needed"
+        },
+        {
+          "vi": "Tham số stable, có semantics/khả năng tiếp cận sẵn, đọc token từ theme, và giữ tương thích API khi phát hành (đánh dấu `@Deprecated`, không đổi thứ tự tham số)",
+          "en": "Stable parameters, built-in semantics/accessibility, tokens read from the theme, and API compatibility across releases (`@Deprecated`, no parameter reordering)"
+        }
+      ],
+      "explanation": {
+        "vi": "Component dùng chung sống lâu và có nhiều người dùng, nên API quan trọng hơn cài đặt bên trong. Theo Compose API guidelines, `modifier` là tham số tuỳ chọn đầu tiên để người gọi điều chỉnh kích thước, padding, test tag; slot API cho phép đặt bất kỳ nội dung nào mà không phải thêm tham số mỗi lần có yêu cầu mới. Object `Defaults` công khai giá trị mặc định để team khác tuỳ chỉnh một phần mà không copy code. Hoist state giúp component dễ test, dễ preview và phù hợp UDF; state holder chỉ dùng khi state phức tạp như cuộn hay text. Cuối cùng là chất lượng thư viện: tham số stable để skip được, semantics đúng cho TalkBack, token từ theme, và tiến hoá API có kỷ luật vì thay đổi phá vỡ ảnh hưởng nhiều team.",
+        "en": "Shared components live long and have many users, so the API matters more than the implementation. Per the Compose API guidelines, `modifier` is the first optional parameter so callers can adjust size, padding and test tags; slot APIs let callers place any content without adding a parameter for every new request. A public `Defaults` object exposes the default values so other teams can partially customize without copying code. Hoisting state keeps components testable, previewable and UDF-friendly; state holders are only for complex state such as scrolling or text. Finally, library quality: stable parameters so callers can skip, correct semantics for TalkBack, tokens from the theme, and disciplined API evolution because breaking changes hit many teams."
+      }
+    },
+    {
+      "id": "jetpack_compose.recomposition.012",
+      "contentVersion": 1,
+      "trackId": "jetpack_compose",
+      "topicId": "recomposition",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Với strong skipping mode (mặc định từ Kotlin 2.0.20), Compose compiler xử lý lambda `onClick = { viewModel.select(item.id) }` truyền xuống composable con như thế nào?",
+        "en": "With strong skipping mode (the default since Kotlin 2.0.20), how does the Compose compiler handle the lambda `onClick = { viewModel.select(item.id) }` passed to a child?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Không làm gì đặc biệt; mỗi lần recompose tạo lambda mới nên con luôn bị recompose",
+            "en": "Nothing special; each recomposition creates a new lambda, so the child always recomposes"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Biến lambda thành singleton tĩnh nên giá trị capture bị đóng băng từ lần composition đầu",
+            "en": "It turns the lambda into a static singleton, freezing captured values from the first composition"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Bọc lambda trong `remember` với key là các giá trị capture (`viewModel`, `item`)",
+            "en": "It wraps the lambda in `remember`, keyed on its captured values (`viewModel`, `item`)"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Yêu cầu gắn `@Stable` lên lambda, nếu không sẽ báo lỗi biên dịch về stability",
+            "en": "It requires a `@Stable` annotation on the lambda, otherwise compilation fails on stability"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Với strong skipping, mọi lambda capture giá trị trong composable đều được tự động memoize: compiler sinh `remember` với key là các giá trị bị capture, so sánh capture stable bằng `equals` và capture không stable bằng `===`. Nhờ đó khi `viewModel` và `item` không đổi, con nhận lại đúng instance lambda cũ và có thể skip. Trước strong skipping, lambda capture giá trị không stable (như ViewModel) không được remember, nên team phải dùng method reference hoặc `remember` thủ công. Lambda không capture gì vốn đã là singleton. Có thể tắt memoize cho một lambda bằng `@DontMemoize`. Lưu ý nếu `item` là instance mới mỗi lần (vd map lại list), lambda vẫn bị tạo lại.",
+        "en": "With strong skipping, every lambda that captures values inside a composable is memoized automatically: the compiler generates a `remember` keyed on the captured values, comparing stable captures with `equals` and unstable ones with `===`. So when `viewModel` and `item` have not changed, the child gets the same lambda instance and can skip. Before strong skipping, lambdas capturing unstable values (like a ViewModel) were not remembered, so teams used method references or manual `remember`. Lambdas with no captures were already singletons. You can opt a lambda out with `@DontMemoize`. Note that if `item` is a new instance every time (e.g. a re-mapped list), the lambda is still recreated."
+      }
+    },
+    {
+      "id": "jetpack_compose.interop_testing.011",
+      "contentVersion": 1,
+      "trackId": "jetpack_compose",
+      "topicId": "interop_testing",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Thời gian khởi động lạnh và độ mượt của màn hình chính chưa đạt mục tiêu. Mô tả cách bạn dùng Baseline Profile và Macrobenchmark để cải thiện và giữ chất lượng lâu dài.",
+        "en": "Cold start time and home-screen smoothness miss their targets. Describe how you use Baseline Profiles and Macrobenchmark to improve them and keep them healthy over time."
+      },
+      "keyPoints": [
+        {
+          "vi": "Tạo module `:baselineprofile` với plugin `androidx.baselineprofile`; dùng `BaselineProfileRule` chạy các hành trình quan trọng (khởi động, cuộn feed, mở chi tiết)",
+          "en": "Create a `:baselineprofile` module with the `androidx.baselineprofile` plugin; use `BaselineProfileRule` to run critical journeys (startup, feed scroll, opening details)"
+        },
+        {
+          "vi": "Profile được đóng gói vào APK/AAB và cài qua ProfileInstaller hoặc Play để ART biên dịch AOT trước các đường code nóng, tránh chạy interpreted/JIT ở lần đầu",
+          "en": "The profile ships in the APK/AAB and is installed via ProfileInstaller or Play so ART AOT-compiles hot code paths, avoiding interpreted/JIT execution early on"
+        },
+        {
+          "vi": "Đo bằng Macrobenchmark: `StartupTimingMetric`, `FrameTimingMetric`, so sánh `CompilationMode.None()` với `CompilationMode.Partial()` để thấy hiệu quả",
+          "en": "Measure with Macrobenchmark: `StartupTimingMetric`, `FrameTimingMetric`, comparing `CompilationMode.None()` with `CompilationMode.Partial()` to see the gain"
+        },
+        {
+          "vi": "Startup profile/DEX layout optimization và trì hoãn khởi tạo nặng (SDK, DI) khỏi `Application.onCreate`",
+          "en": "Startup profiles/DEX layout optimization and deferring heavy initialization (SDKs, DI) out of `Application.onCreate`"
+        },
+        {
+          "vi": "Tái tạo profile định kỳ hoặc trên CI và theo dõi chỉ số thật (Android vitals, metric khởi động) để phát hiện regression",
+          "en": "Regenerate profiles regularly or in CI and track real metrics (Android vitals, startup metrics) to catch regressions"
+        }
+      ],
+      "explanation": {
+        "vi": "Compose là thư viện chứ không nằm trong hệ điều hành, nên lần đầu chạy code của nó phải qua interpreter/JIT, làm chậm khởi động và gây giật frame đầu. Baseline Profile liệt kê các class và method nóng để ART biên dịch trước khi cài; thư viện Compose đã kèm profile riêng, nhưng profile của app phủ chính code của bạn và hành trình người dùng. Quy trình chuẩn: viết hành trình bằng `BaselineProfileRule`, sinh profile qua Gradle plugin, rồi chứng minh hiệu quả bằng Macrobenchmark trên thiết bị thật với các `CompilationMode` khác nhau. Kết hợp với giảm công việc lúc khởi động và startup profile để tối ưu DEX layout. Vì code thay đổi liên tục, profile phải được tái tạo và chỉ số phải được giám sát để tránh hiệu năng trôi dần.",
+        "en": "Compose is a library, not part of the OS, so its code initially runs through the interpreter/JIT, slowing startup and causing first-frame jank. A Baseline Profile lists hot classes and methods so ART compiles them ahead of time on install; Compose libraries ship their own profiles, but your app profile covers your own code and user journeys. The standard flow: write journeys with `BaselineProfileRule`, generate the profile via the Gradle plugin, then prove the gain with Macrobenchmark on a real device under different `CompilationMode`s. Combine this with less startup work and startup profiles for DEX layout optimization. Because code keeps changing, profiles must be regenerated and metrics monitored so performance does not drift."
+      }
+    },
+    {
+      "id": "jetpack_compose.state.012",
+      "contentVersion": 1,
+      "trackId": "jetpack_compose",
+      "topicId": "state",
+      "level": "senior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Sau khi phát hành, log của Room cho thấy truy vấn user chạy lại mỗi lần người dùng bấm mở rộng header, và ở máy yếu bắt đầu giật. Lỗi ở đâu?",
+        "en": "After release, Room logs show the user query re-running every time the user taps to expand the header, and low-end devices start to jank. Where is the bug?"
+      },
+      "code": {
+        "language": "kotlin",
+        "source": "@Composable\nfun ProfileHeader(userId: String, repo: UserRepository) {\n    val user by repo.observeUser(userId)\n        .collectAsStateWithLifecycle(initialValue = null)\n    var expanded by remember { mutableStateOf(false) }\n    Header(user, expanded, onToggle = { expanded = !expanded })\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Mỗi lần recompose tạo Flow mới nên collection khởi động lại; `remember(userId)` nó hoặc dùng ViewModel",
+            "en": "Each recomposition creates a new Flow, restarting collection; `remember(userId)` it or use a ViewModel"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`collectAsStateWithLifecycle` cần `minActiveState = RESUMED` để tránh các truy vấn bị trùng lặp",
+            "en": "`collectAsStateWithLifecycle` needs `minActiveState = RESUMED` to avoid running duplicate queries"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`expanded` nên nằm trong repository để việc mở rộng không gây ra recomposition cho header",
+            "en": "`expanded` should live in the repository so that toggling it does not recompose the header"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`initialValue = null` khiến Room chạy truy vấn hai lần; hãy truyền một `User` giữ chỗ",
+            "en": "`initialValue = null` makes Room run the query twice; pass a placeholder `User` instead"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Bấm mở rộng làm `expanded` đổi, `ProfileHeader` recompose và gọi lại `repo.observeUser(userId)`, trả về một instance `Flow` mới. `collectAsStateWithLifecycle` dùng chính flow làm key cho effect bên trong, nên flow mới làm huỷ collection cũ và subscribe lại, khiến Room chạy lại truy vấn. Sửa nhanh: `val userFlow = remember(userId) { repo.observeUser(userId) }`. Sửa đúng kiến trúc: đưa vào ViewModel, expose `StateFlow` qua `stateIn(viewModelScope, WhileSubscribed(5_000), null)`, để composable không gọi repository trực tiếp. Bài học khi điều tra sự cố: mọi object tạo trong thân composable đều được tạo lại mỗi lần recompose.",
+        "en": "Tapping expand changes `expanded`, so `ProfileHeader` recomposes and calls `repo.observeUser(userId)` again, returning a new `Flow` instance. `collectAsStateWithLifecycle` uses the flow itself as a key for its internal effect, so a new flow cancels the old collection and subscribes again, making Room re-run the query. Quick fix: `val userFlow = remember(userId) { repo.observeUser(userId) }`. Architectural fix: move it into a ViewModel exposing a `StateFlow` via `stateIn(viewModelScope, WhileSubscribed(5_000), null)`, so composables never call the repository directly. The incident lesson: any object created in a composable body is recreated on every recomposition."
+      }
+    },
+    {
+      "id": "jetpack_compose.navigation.012",
+      "contentVersion": 1,
+      "trackId": "jetpack_compose",
+      "topicId": "navigation",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "App có hơn 20 feature module. Thiết kế điều hướng với Navigation Compose sao cho các feature không phụ thuộc lẫn nhau mà vẫn điều hướng chéo được.",
+        "en": "The app has more than 20 feature modules. Design navigation with Navigation Compose so features do not depend on each other yet can still navigate across."
+      },
+      "keyPoints": [
+        {
+          "vi": "Tách `:feature:x:api` (chứa route `@Serializable`) và `:feature:x:impl` (màn hình); feature khác chỉ phụ thuộc module api",
+          "en": "Split `:feature:x:api` (holding `@Serializable` routes) from `:feature:x:impl` (screens); other features depend only on the api module"
+        },
+        {
+          "vi": "Mỗi impl cung cấp extension `NavGraphBuilder.xGraph(...)`; module `:app` lắp ráp tất cả trong `NavHost`",
+          "en": "Each impl exposes a `NavGraphBuilder.xGraph(...)` extension; the `:app` module assembles them all in the `NavHost`"
+        },
+        {
+          "vi": "Màn hình nhận lambda điều hướng (`onOpenProduct: (String) -> Unit`), `:app` nối các lambda vào `navController`, feature không cầm `NavController`",
+          "en": "Screens take navigation lambdas (`onOpenProduct: (String) -> Unit`), `:app` wires them to the `navController`, features never hold the `NavController`"
+        },
+        {
+          "vi": "Dùng nested graph cho từng luồng để scope ViewModel và đóng gói back stack của luồng",
+          "en": "Use nested graphs per flow to scope ViewModels and encapsulate the flow's back stack"
+        },
+        {
+          "vi": "Kiểm soát bằng quy tắc dependency (convention plugin, kiểm tra module graph) và test điều hướng với `TestNavHostController`",
+          "en": "Enforce it with dependency rules (convention plugins, module graph checks) and test navigation with `TestNavHostController`"
+        }
+      ],
+      "explanation": {
+        "vi": "Mục tiêu là feature biên dịch độc lập để build nhanh và team làm việc song song. Route là hợp đồng công khai nên nằm trong module api nhẹ; màn hình và ViewModel nằm trong impl và chỉ `:app` mới thấy mọi impl. Mỗi feature tự đăng ký destination qua extension của `NavGraphBuilder`, còn việc \"đi đâu sau khi bấm\" được truyền vào bằng lambda, nên feature không biết feature khác tồn tại. Nested graph giúp gom luồng nhiều bước và scope ViewModel đúng vòng đời. Không có quy tắc tự động thì kiến trúc sẽ mục dần, nên cần convention plugin hoặc kiểm tra dependency trên CI, cùng test điều hướng cho các luồng chính.",
+        "en": "The goal is for features to compile independently so builds stay fast and teams work in parallel. Routes are the public contract, so they live in a lightweight api module; screens and ViewModels live in impl, and only `:app` sees every impl. Each feature registers its destinations through a `NavGraphBuilder` extension, while \"where to go after a tap\" is passed in as a lambda, so a feature does not know other features exist. Nested graphs group multi-step flows and scope ViewModels to the right lifetime. Without automated rules the architecture erodes, so add convention plugins or dependency checks in CI, plus navigation tests for the main flows."
+      }
+    },
+    {
+      "id": "jetpack_compose.side_effects.012",
+      "contentVersion": 1,
+      "trackId": "jetpack_compose",
+      "topicId": "side_effects",
+      "level": "senior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Android vitals báo app hao pin bất thường: GPS vẫn chạy sau khi người dùng bấm Home để rời app. Lỗi ở đâu?",
+        "en": "Android vitals flag excessive battery usage: GPS keeps running after the user presses Home to leave the app. Where is the bug?"
+      },
+      "code": {
+        "language": "kotlin",
+        "source": "@Composable\nfun TrackingScreen(client: LocationClient) {\n    var location by remember { mutableStateOf<Location?>(null) }\n    DisposableEffect(client) {\n        val callback: (Location) -> Unit = { location = it }\n        client.requestUpdates(callback)\n        onDispose { client.removeUpdates(callback) }\n    }\n    TrackingMap(location)\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Effect phải dùng key `Unit`, vì key `client` làm callback bị đăng ký hai lần",
+            "en": "The effect must be keyed on `Unit`, because keying on `client` registers the callback twice"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`location` phải lưu bằng `rememberSaveable`, nếu không các update bị rò sau khi xoay",
+            "en": "`location` must use `rememberSaveable`, otherwise updates leak after a rotation"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`onDispose` chạy trước khi callback được đăng ký nên `removeUpdates` không gỡ được gì",
+            "en": "`onDispose` runs before the callback is registered, so `removeUpdates` removes nothing"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Vào nền không rời composition; gắn với lifecycle bằng `LifecycleStartEffect`",
+            "en": "Going to the background does not leave composition; use `LifecycleStartEffect`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Khi app vào nền, activity chỉ dừng (`ON_STOP`), composable vẫn còn trong composition nên `onDispose` không chạy và GPS tiếp tục cập nhật. Tài nguyên tốn kém phải gắn với lifecycle chứ không chỉ composition. Dùng `LifecycleStartEffect(client) { client.requestUpdates(callback); onStopOrDispose { client.removeUpdates(callback) } }` (lifecycle-runtime-compose 2.7+), hoặc `DisposableEffect(lifecycleOwner)` với `LifecycleEventObserver`. Key `client` là đúng để đăng ký lại khi client đổi; `onDispose` luôn chạy sau phần thân effect. Với sự cố production, nên bổ sung kiểm tra bằng Battery Historian/Energy Profiler và test hành vi khi app vào nền.",
+        "en": "When the app goes to the background, the activity is only stopped (`ON_STOP`); the composable stays in composition, so `onDispose` does not run and GPS keeps updating. Expensive resources must be tied to the lifecycle, not just composition. Use `LifecycleStartEffect(client) { client.requestUpdates(callback); onStopOrDispose { client.removeUpdates(callback) } }` (lifecycle-runtime-compose 2.7+), or `DisposableEffect(lifecycleOwner)` with a `LifecycleEventObserver`. Keying on `client` is right so it re-registers when the client changes; `onDispose` always runs after the effect body. For a production incident, also verify with Battery Historian/Energy Profiler and test the backgrounding behaviour."
+      }
+    },
+    {
+      "id": "jetpack_compose.interop_testing.012",
+      "contentVersion": 1,
+      "trackId": "jetpack_compose",
+      "topicId": "interop_testing",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một màn hình XML cũ có `CoordinatorLayout` + `AppBarLayout` với toolbar thu gọn. Phần nội dung giờ là `ComposeView` chứa `LazyColumn`, nhưng cuộn list không còn làm toolbar thu gọn. Cách sửa nào đúng?",
+        "en": "A legacy XML screen has `CoordinatorLayout` + `AppBarLayout` with a collapsing toolbar. The content is now a `ComposeView` holding a `LazyColumn`, but scrolling the list no longer collapses the toolbar. What fixes it?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thay `LazyColumn` bằng `Column` + `verticalScroll`, vốn tự báo cuộn cho View cha",
+            "en": "Replace the `LazyColumn` with `Column` + `verticalScroll`, which reports to View parents"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Thêm `Modifier.nestedScroll(rememberNestedScrollInteropConnection())` cho list",
+            "en": "Add `Modifier.nestedScroll(rememberNestedScrollInteropConnection())` to the list"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Bọc `LazyColumn` trong `AndroidView { NestedScrollView(it) }` để View thấy cuộn",
+            "en": "Wrap the `LazyColumn` in `AndroidView { NestedScrollView(it) }` so Views see scrolling"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đặt `app:layout_behavior` cho `LazyColumn` thông qua khối `Modifier.semantics`",
+            "en": "Set `app:layout_behavior` on the `LazyColumn` through a `Modifier.semantics` block"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Hệ thống nested scroll của View và của Compose là hai cơ chế riêng. `rememberNestedScrollInteropConnection()` tạo một `NestedScrollConnection` chuyển tiếp các sự kiện cuộn của Compose sang API `NestedScrollingChild` của View, nên `CoordinatorLayout` nhận được và thu gọn `AppBarLayout`. `ComposeView` vẫn cần `app:layout_behavior=\"@string/appbar_scrolling_view_behavior\"` trong XML như một view cuộn bình thường. `Column` + `verticalScroll` cũng không tự báo cho View cha và còn mất lazy loading; bọc Compose trong `NestedScrollView` qua `AndroidView` là sai chiều interop; `semantics` chỉ dành cho accessibility/test. Đây là chi tiết hay gặp khi migrate từng phần một màn hình phức tạp.",
+        "en": "The View and Compose nested scroll systems are separate. `rememberNestedScrollInteropConnection()` creates a `NestedScrollConnection` that forwards Compose scroll events to the View `NestedScrollingChild` API, so `CoordinatorLayout` receives them and collapses the `AppBarLayout`. The `ComposeView` still needs `app:layout_behavior=\"@string/appbar_scrolling_view_behavior\"` in XML like any scrolling view. `Column` + `verticalScroll` does not report to View parents either and loses lazy loading; wrapping Compose in a `NestedScrollView` via `AndroidView` is the wrong interop direction; `semantics` is only for accessibility and tests. This detail comes up often when migrating a complex screen piece by piece."
+      }
     }
   ]
 }

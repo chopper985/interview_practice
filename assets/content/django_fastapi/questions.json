@@ -3289,6 +3289,893 @@
         "vi": "Celery chỉ đảm bảo at-least-once, nên mọi task phải idempotent, ví dụ kiểm tra trạng thái hoặc idempotency key trong DB trước khi trừ tiền. Retry dùng `autoretry_for`, `retry_backoff` và `max_retries` cho lỗi tạm thời, còn lỗi nghiệp vụ thì không retry. Bật `acks_late` cùng `task_reject_on_worker_lost` để worker chết giữa chừng không làm mất job, và hiểu `visibility_timeout` của Redis/SQS để tránh chạy trùng task dài. Job chỉ nên enqueue sau commit (`on_commit` hoặc outbox), tách queue theo loại việc, đặt `time_limit` và giám sát bằng Flower/metrics.",
         "en": "Celery only guarantees at-least-once delivery, so every task must be idempotent, e.g. checking a status or an idempotency key in the DB before charging. Retries use `autoretry_for`, `retry_backoff` and `max_retries` for transient errors, never for business errors. Enable `acks_late` with `task_reject_on_worker_lost` so a worker dying mid-task loses nothing, and understand the Redis/SQS `visibility_timeout` to avoid duplicate runs of long tasks. Enqueue only after commit (`on_commit` or an outbox), split queues by workload, set `time_limit` and monitor with Flower/metrics."
       }
+    },
+    {
+      "id": "django_fastapi.django_orm.010",
+      "contentVersion": 1,
+      "trackId": "django_fastapi",
+      "topicId": "django_orm",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Hai request chạy đồng thời đoạn code dưới đây, nhưng `views` của bài viết đôi khi chỉ tăng 1 thay vì 2. Cách sửa nào đúng và chỉ tốn một query?",
+        "en": "Two concurrent requests run the code below, yet the article's `views` sometimes goes up by 1 instead of 2. Which fix is correct and needs a single query?"
+      },
+      "code": {
+        "language": "python",
+        "source": "article = Article.objects.get(pk=pk)\narticle.views += 1\narticle.save()"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Bọc ba dòng trong `transaction.atomic()` để Django tự khoá dòng",
+            "en": "Wrap the three lines in `transaction.atomic()` so Django locks the row"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Gọi `article.save(update_fields=[\"views\"])` thay cho `save()`",
+            "en": "Call `article.save(update_fields=[\"views\"])` instead of `save()`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`Article.objects.filter(pk=pk).update(views=F(\"views\") + 1)`",
+            "en": "`Article.objects.filter(pk=pk).update(views=F(\"views\") + 1)`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Gọi `article.refresh_from_db()` ngay trước `save()` để lấy giá trị mới",
+            "en": "Call `article.refresh_from_db()` right before `save()` to get the latest value"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Đây là lỗi lost update: cả hai request cùng đọc `views = 10` rồi cùng ghi `11`. `F(\"views\") + 1` để database tự tính `UPDATE ... SET views = views + 1` trong một câu lệnh nguyên tử, nên không mất lượt tăng nào. `atomic()` một mình không khoá dòng đã đọc ở mức READ COMMITTED; muốn khoá phải dùng `select_for_update()`, tốn thêm query và giữ lock. `update_fields` chỉ giới hạn cột được ghi, còn `refresh_from_db()` vẫn để hở khoảng giữa đọc và ghi.",
+        "en": "This is a lost update: both requests read `views = 10` and both write `11`. `F(\"views\") + 1` lets the database compute `UPDATE ... SET views = views + 1` in one atomic statement, so no increment is lost. `atomic()` alone does not lock rows you read under READ COMMITTED; locking needs `select_for_update()`, which costs another query and holds a lock. `update_fields` only limits which columns are written, and `refresh_from_db()` still leaves a gap between read and write."
+      }
+    },
+    {
+      "id": "django_fastapi.django_orm.011",
+      "contentVersion": 1,
+      "trackId": "django_fastapi",
+      "topicId": "django_orm",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Trang danh sách 50 đơn hàng hiển thị tên khách và số sản phẩm của mỗi đơn nhưng mất 2 giây. Bạn tìm và xử lý vấn đề hiệu năng ORM thế nào?",
+        "en": "A page listing 50 orders shows each customer's name and item count, but it takes 2 seconds. How do you find and fix the ORM performance problems?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Đo trước: django-debug-toolbar/silk, `CaptureQueriesContext`, xem số query và query lặp lại",
+          "en": "Measure first: django-debug-toolbar/silk, `CaptureQueriesContext`, look at query counts and repeats"
+        },
+        {
+          "vi": "`select_related` cho FK/OneToOne (JOIN), `prefetch_related`/`Prefetch` cho quan hệ ngược và M2M",
+          "en": "`select_related` for FK/OneToOne (JOIN), `prefetch_related`/`Prefetch` for reverse and M2M relations"
+        },
+        {
+          "vi": "Đếm trong DB bằng `annotate(Count(\"items\"))` thay vì `len(order.items.all())` từng dòng",
+          "en": "Count in the DB with `annotate(Count(\"items\"))` instead of `len(order.items.all())` per row"
+        },
+        {
+          "vi": "Chỉ lấy cột cần thiết với `only()`/`values()`; cẩn thận field bị defer sinh thêm query",
+          "en": "Fetch only needed columns with `only()`/`values()`; beware deferred fields triggering extra queries"
+        },
+        {
+          "vi": "Xem `QuerySet.explain()`, thêm index cho cột filter/order_by, khoá số query bằng `assertNumQueries`",
+          "en": "Check `QuerySet.explain()`, index filter/order_by columns, pin query counts with `assertNumQueries`"
+        }
+      ],
+      "explanation": {
+        "vi": "Đừng đoán: đo số query và thời gian trước, thường sẽ thấy N+1 với một query cho mỗi khách hàng và mỗi lần đếm sản phẩm. `select_related(\"customer\")` gộp FK vào một JOIN, còn số sản phẩm nên tính bằng `annotate(item_count=Count(\"items\"))` để database đếm một lần. Nếu cần nhiều aggregate qua các JOIN khác nhau thì dùng `distinct=True` hoặc subquery để tránh nhân dòng. Sau đó xem plan bằng `explain()` để thêm index, và viết test `assertNumQueries` để N+1 không quay lại.",
+        "en": "Don't guess: measure query counts and timings first, and you will usually find N+1, one query per customer and per item count. `select_related(\"customer\")` folds the FK into one JOIN, and the item count belongs in `annotate(item_count=Count(\"items\"))` so the database counts once. When several aggregates span different JOINs, use `distinct=True` or subqueries to avoid row multiplication. Then read the plan with `explain()` to add indexes, and write an `assertNumQueries` test so the N+1 does not come back."
+      }
+    },
+    {
+      "id": "django_fastapi.django_orm.012",
+      "contentVersion": 1,
+      "trackId": "django_fastapi",
+      "topicId": "django_orm",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Trong đợt flash sale, `POST /checkout` trừ tồn kho của vài sản phẩm hot. Dưới tải cao xuất hiện lock wait, deadlock và p99 tăng vọt. Bạn phân tích và thiết kế lại thế nào?",
+        "en": "During a flash sale, `POST /checkout` decrements stock for a few hot products. Under load you see lock waits, deadlocks and a p99 spike. How do you analyse and redesign it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Tìm nguyên nhân qua `pg_stat_activity`/`pg_locks`, log deadlock; dòng hot làm transaction xếp hàng",
+          "en": "Find the cause via `pg_stat_activity`/`pg_locks` and deadlock logs; hot rows serialise transactions"
+        },
+        {
+          "vi": "Giữ transaction ngắn: không gọi thanh toán/HTTP bên trong `atomic()` khi đang giữ lock",
+          "en": "Keep transactions short: no payment/HTTP calls inside `atomic()` while holding locks"
+        },
+        {
+          "vi": "Khoá theo thứ tự cố định (sắp xếp product id) để tránh deadlock; `nowait`/`skip_locked` khi phù hợp",
+          "en": "Lock in a fixed order (sorted product ids) to avoid deadlocks; `nowait`/`skip_locked` where it fits"
+        },
+        {
+          "vi": "Update có điều kiện `filter(stock__gte=qty).update(stock=F(\"stock\") - qty)` thay cho đọc-sửa-ghi",
+          "en": "Conditional `filter(stock__gte=qty).update(stock=F(\"stock\") - qty)` instead of read-modify-write"
+        },
+        {
+          "vi": "Giảm tranh chấp: giữ chỗ/hàng đợi, chia tồn kho thành bucket hoặc counter Redis; retry deadlock có backoff",
+          "en": "Cut contention: reservations/queues, stock buckets or a Redis counter; retry deadlocks with backoff"
+        }
+      ],
+      "explanation": {
+        "vi": "Vài dòng tồn kho hot buộc mọi transaction phải chờ nhau, nên thời gian giữ lock quyết định throughput. Trước hết xem `pg_locks`, `pg_stat_activity` và log deadlock để biết ai chờ ai. Sau đó rút ngắn transaction (gọi cổng thanh toán ngoài lock), khoá theo thứ tự product id cố định để hết deadlock, và thay đọc-sửa-ghi bằng một `UPDATE` có điều kiện rồi kiểm tra số dòng bị ảnh hưởng. Nếu vẫn nghẽn thì đổi mô hình: giữ chỗ có hạn, xếp hàng đơn, chia tồn kho thành nhiều bucket hoặc đếm trên Redis rồi đối soát, kèm retry có backoff cho lỗi deadlock.",
+        "en": "A few hot stock rows force every transaction to wait on the others, so lock hold time decides throughput. Start with `pg_locks`, `pg_stat_activity` and the deadlock log to see who waits on whom. Then shorten transactions (call the payment gateway outside the lock), lock in a fixed product-id order to remove deadlocks, and replace read-modify-write with one conditional `UPDATE`, checking the affected row count. If it still bottlenecks, change the model: time-limited reservations, an order queue, stock split into buckets or a Redis counter with reconciliation, plus retry with backoff on deadlocks."
+      }
+    },
+    {
+      "id": "django_fastapi.django_api.010",
+      "contentVersion": 1,
+      "trackId": "django_fastapi",
+      "topicId": "django_api",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "`GET /books/` trả về 100 cuốn sách và chạy 101 query. Vấn đề nằm ở đâu?",
+        "en": "`GET /books/` returns 100 books and runs 101 queries. Where is the problem?"
+      },
+      "code": {
+        "language": "python",
+        "source": "class BookSerializer(serializers.ModelSerializer):\n    author_name = serializers.CharField(source=\"author.name\")\n\n    class Meta:\n        model = Book\n        fields = [\"id\", \"title\", \"author_name\"]\n\nclass BookViewSet(viewsets.ReadOnlyModelViewSet):\n    queryset = Book.objects.all()\n    serializer_class = BookSerializer"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`source=\"author.name\"` không hợp lệ; phải dùng `SerializerMethodField`",
+            "en": "`source=\"author.name\"` is invalid here; it must be a `SerializerMethodField`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Mỗi `author.name` lazy-load author; thêm `select_related(\"author\")` vào queryset",
+            "en": "Each `author.name` lazy-loads the author; add `select_related(\"author\")`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`queryset` bị cache giữa các request; phải override `get_queryset()`",
+            "en": "`queryset` is cached across requests; override `get_queryset()`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Phải dùng `prefetch_related(\"author\")` vì DRF không hỗ trợ `select_related` trong viewset",
+            "en": "Use `prefetch_related(\"author\")`; DRF viewsets do not support `select_related`"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Serializer đọc `book.author.name` cho từng cuốn, mỗi lần truy cập FK chưa được nạp sẽ chạy một query: 1 query sách cộng 100 query author. `Book.objects.select_related(\"author\")` gộp vào một JOIN nên chỉ còn 1 query. `source` với dấu chấm là hợp lệ, `SerializerMethodField` cũng gây N+1 y hệt; DRF luôn gọi `.all()` trên `queryset` mỗi request nên không có chuyện cache; `prefetch_related` cũng chạy được (2 query) nhưng không phải vì DRF cấm `select_related`.",
+        "en": "The serializer reads `book.author.name` for each book, and every access to an unloaded FK runs a query: 1 query for books plus 100 for authors. `Book.objects.select_related(\"author\")` folds it into one JOIN, so only 1 query remains. A dotted `source` is valid and a `SerializerMethodField` causes the same N+1; DRF calls `.all()` on `queryset` per request, so nothing is cached; `prefetch_related` also works (2 queries), but not because DRF forbids `select_related`."
+      }
+    },
+    {
+      "id": "django_fastapi.django_api.011",
+      "contentVersion": 1,
+      "trackId": "django_fastapi",
+      "topicId": "django_api",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Feed có hàng triệu bài, bài mới liên tục chèn lên đầu. Bạn chọn kiểu phân trang nào trong DRF (PageNumber, LimitOffset, Cursor) và vì sao?",
+        "en": "A feed has millions of posts and new ones keep landing on top. Which DRF pagination (PageNumber, LimitOffset, Cursor) do you pick, and why?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Page/offset: dễ dùng, nhảy trang và có `count`, nhưng `OFFSET` lớn chậm và `COUNT(*)` tốn kém",
+          "en": "Page/offset: simple, page jumps and a `count`, but large `OFFSET`s are slow and `COUNT(*)` is costly"
+        },
+        {
+          "vi": "Bài mới chèn vào khi đang cuộn làm lệch trang: bị trùng hoặc sót bài giữa các trang",
+          "en": "Inserts while scrolling shift pages: items get duplicated or skipped between pages"
+        },
+        {
+          "vi": "`CursorPagination` là keyset theo thứ tự ổn định (`-created`), chi phí không đổi, không lệch khi chèn",
+          "en": "`CursorPagination` is keyset on a stable ordering (`-created`), constant cost, no shifting on inserts"
+        },
+        {
+          "vi": "Đánh đổi của cursor: không có tổng số và không nhảy trang; cột sắp xếp phải duy nhất, bất biến",
+          "en": "Cursor trade-off: no total and no page jumps; the ordering column must be unique and immutable"
+        },
+        {
+          "vi": "Index khớp thứ tự sắp xếp, giới hạn `max_page_size`; feed dùng cursor, bảng admin dùng page number",
+          "en": "An index matching the ordering, a capped `max_page_size`; cursor for feeds, page numbers for admin tables"
+        }
+      ],
+      "explanation": {
+        "vi": "`PageNumberPagination` và `LimitOffsetPagination` dùng `OFFSET`, nên trang càng sâu database càng phải quét bỏ nhiều dòng, và mỗi trang còn tốn một `COUNT(*)`. Khi bài mới chèn lên đầu, mọi thứ dịch xuống nên người dùng thấy bài trùng hoặc bị sót. `CursorPagination` dùng điều kiện kiểu `WHERE created < <cursor>` trên một index, chi phí ổn định và không lệch khi có dữ liệu mới, đổi lại không có tổng số và không nhảy tới trang N. Cột `ordering` nên duy nhất và không đổi (thêm `id` nếu `created` có thể trùng). Feed/infinite scroll hợp với cursor, còn bảng quản trị cần nhảy trang thì giữ page number.",
+        "en": "`PageNumberPagination` and `LimitOffsetPagination` use `OFFSET`, so deeper pages make the database scan and discard more rows, and each page also costs a `COUNT(*)`. When new posts land on top everything shifts down, so users see duplicates or miss items. `CursorPagination` uses a condition like `WHERE created < <cursor>` on an index: cost stays flat and nothing shifts with new data, at the price of no total and no jumping to page N. The `ordering` column should be unique and never change (add `id` if `created` can collide). Feeds and infinite scroll suit cursors; admin tables that need page jumps keep page numbers."
+      }
+    },
+    {
+      "id": "django_fastapi.django_api.012",
+      "contentVersion": 1,
+      "trackId": "django_fastapi",
+      "topicId": "django_api",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "API DRF phục vụ app mobile, bản cũ còn được dùng hàng tháng. Bạn cần đổi format của `/orders` (đổi tên field, tách `amount` thành số tiền + tiền tệ). Bạn thiết kế versioning và tiến hoá API thế nào để không làm hỏng client cũ?",
+        "en": "A DRF API serves mobile apps whose old versions stay in use for months. You need to change the `/orders` format (rename a field, split `amount` into value + currency). How do you design versioning and API evolution without breaking old clients?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Ưu tiên thay đổi cộng thêm: thêm field mới, giữ field cũ, không đổi ý nghĩa field đang có",
+          "en": "Prefer additive changes: add new fields, keep old ones, never change an existing field's meaning"
+        },
+        {
+          "vi": "Khi buộc phải phá vỡ: `URLPathVersioning`/`AcceptHeaderVersioning`, chọn serializer theo `request.version`",
+          "en": "For breaking changes: `URLPathVersioning`/`AcceptHeaderVersioning`, pick the serializer by `request.version`"
+        },
+        {
+          "vi": "Hợp đồng theo version: schema OpenAPI (drf-spectacular), kiểm tra breaking change trong CI",
+          "en": "A contract per version: OpenAPI schema (drf-spectacular), breaking-change checks in CI"
+        },
+        {
+          "vi": "Quy trình deprecate: đo traffic theo version/app version, header `Deprecation`/`Sunset`, ép cập nhật app",
+          "en": "Deprecation process: traffic per version/app version, `Deprecation`/`Sunset` headers, forced app updates"
+        },
+        {
+          "vi": "Logic nghiệp vụ ở service layer dùng chung; các version chỉ khác ở serializer/presentation",
+          "en": "Business logic in a shared service layer; versions differ only in serializers/presentation"
+        }
+      ],
+      "explanation": {
+        "vi": "Với mobile bạn không kiểm soát lúc người dùng cập nhật, nên mặc định là thay đổi tương thích ngược: thêm `amount_value`, `currency` nhưng vẫn trả `amount` cũ. Chỉ khi không tránh được mới tạo version mới, cấu hình `DEFAULT_VERSIONING_CLASS` và chọn serializer trong `get_serializer_class()` theo `request.version`, còn logic nghiệp vụ dùng chung để không phải sửa hai nơi. Mỗi version có schema OpenAPI riêng và CI so sánh schema để chặn breaking change vô tình. Việc gỡ version cũ dựa trên số liệu traffic thật, báo trước bằng header `Deprecation`/`Sunset` và cơ chế buộc cập nhật trong app.",
+        "en": "On mobile you don't control when users update, so the default is backward-compatible change: add `amount_value` and `currency` while still returning the old `amount`. Only when that is impossible do you add a version, set `DEFAULT_VERSIONING_CLASS` and pick the serializer in `get_serializer_class()` by `request.version`, keeping business logic shared so it is not fixed in two places. Each version has its own OpenAPI schema, and CI diffs schemas to block accidental breaking changes. Retiring an old version is driven by real traffic data, announced via `Deprecation`/`Sunset` headers and an in-app forced-update path."
+      }
+    },
+    {
+      "id": "django_fastapi.django_core.010",
+      "contentVersion": 1,
+      "trackId": "django_fastapi",
+      "topicId": "django_core",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Dự án Django 5.1 chuyển từ WSGI sang ASGI (Uvicorn), dùng PostgreSQL với psycopg 3 và `CONN_MAX_AGE = 600`. Dưới tải, PostgreSQL báo quá nhiều kết nối. Tài liệu Django khuyên cấu hình thế nào?",
+        "en": "A Django 5.1 project moves from WSGI to ASGI (Uvicorn), using PostgreSQL with psycopg 3 and `CONN_MAX_AGE = 600`. Under load PostgreSQL reports too many connections. What do the Django docs recommend?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Tăng `CONN_MAX_AGE` lên `None` để giữ kết nối mãi và tái sử dụng",
+            "en": "Raise `CONN_MAX_AGE` to `None` so connections live forever and are always reused"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Bật `ATOMIC_REQUESTS = True` để mỗi request chỉ dùng một kết nối",
+            "en": "Set `ATOMIC_REQUESTS = True` so each request uses only one connection"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Giữ nguyên `CONN_MAX_AGE` và bật `CONN_HEALTH_CHECKS = True` để tự đóng kết nối thừa",
+            "en": "Keep `CONN_MAX_AGE` and set `CONN_HEALTH_CHECKS = True` to close extras"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đặt `CONN_MAX_AGE = 0`, dùng pool: `\"pool\": True` trong `OPTIONS` hoặc PgBouncer",
+            "en": "Set `CONN_MAX_AGE = 0` and pool: `\"pool\": True` in `OPTIONS` or PgBouncer"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Dưới ASGI, code ORM đồng bộ chạy trong các thread/context khác nhau, nên kết nối persistent không được tái sử dụng như WSGI mà tích tụ dần; tài liệu Django khuyên tắt persistent connection (`CONN_MAX_AGE = 0`) khi chạy ASGI và dùng connection pool. Từ Django 5.1, backend PostgreSQL với psycopg 3 hỗ trợ pool sẵn qua `\"pool\": True` (cần gói `psycopg[pool]`), hoặc đặt PgBouncer ở chế độ transaction phía trước (khi đó nên bật `DISABLE_SERVER_SIDE_CURSORS`). `CONN_HEALTH_CHECKS` chỉ kiểm tra kết nối còn sống trước khi dùng lại, còn `ATOMIC_REQUESTS` không giới hạn số kết nối.",
+        "en": "Under ASGI, synchronous ORM code runs in varying threads/contexts, so persistent connections are not reused the way they are under WSGI and pile up; the Django docs advise disabling persistent connections (`CONN_MAX_AGE = 0`) under ASGI and using a connection pool. Since Django 5.1 the PostgreSQL backend with psycopg 3 has a built-in pool via `\"pool\": True` (needs `psycopg[pool]`), or you can put PgBouncer in transaction mode in front (then enable `DISABLE_SERVER_SIDE_CURSORS`). `CONN_HEALTH_CHECKS` only checks a connection is alive before reuse, and `ATOMIC_REQUESTS` does not cap the number of connections."
+      }
+    },
+    {
+      "id": "django_fastapi.django_core.011",
+      "contentVersion": 1,
+      "trackId": "django_fastapi",
+      "topicId": "django_core",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Sau một lần deploy, p95 latency của API Django tăng từ 200 ms lên 2 s, chỉ ở một số endpoint, còn CPU vẫn bình thường. Bạn điều tra thế nào, và hệ thống observability lẽ ra phải có sẵn những gì?",
+        "en": "After a deploy, the p95 latency of a Django API jumps from 200 ms to 2 s on only some endpoints, while CPU stays normal. How do you investigate, and what observability should already be in place?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Gắn với deploy: so sánh version, feature flag; ảnh hưởng lớn thì rollback trước, tìm nguyên nhân sau",
+          "en": "Tie it to the deploy: compare versions and feature flags; if impact is big, roll back first, debug after"
+        },
+        {
+          "vi": "Metric RED theo endpoint (rate, errors, duration) và latency DB/cache/dịch vụ ngoài; CPU thấp gợi ý chờ I/O",
+          "en": "Per-endpoint RED metrics (rate, errors, duration) plus DB/cache/external latency; low CPU hints at I/O waits"
+        },
+        {
+          "vi": "Distributed tracing (OpenTelemetry) để thấy span: số/thời gian query SQL, HTTP ra ngoài, chờ lock",
+          "en": "Distributed tracing (OpenTelemetry) to see spans: SQL count/time, outbound HTTP, lock waits"
+        },
+        {
+          "vi": "Log có cấu trúc kèm request id/trace id qua middleware; slow query log, `pg_stat_statements`",
+          "en": "Structured logs with a request id/trace id via middleware; slow query log, `pg_stat_statements`"
+        },
+        {
+          "vi": "Nguyên nhân hay gặp: N+1 mới, thiếu index, mất cache, cạn pool; sửa xong thêm test số query và alert theo SLO",
+          "en": "Usual suspects: new N+1, missing index, lost cache, pool exhaustion; then add query-count tests and SLO alerts"
+        }
+      ],
+      "explanation": {
+        "vi": "Việc đầu tiên là giảm thiệt hại: nếu latency trùng thời điểm deploy và ảnh hưởng lớn thì rollback hoặc tắt feature flag, rồi mới tìm nguyên nhân. CPU bình thường mà chậm nghĩa là request đang chờ I/O, nên cần metric RED theo endpoint và latency của từng phụ thuộc để khoanh vùng. Trace (OpenTelemetry) cho thấy endpoint chậm vì nhiều query, một query chậm, gọi HTTP ra ngoài hay chờ lock; log có cấu trúc gắn request id giúp nối log với trace, còn `pg_stat_statements` chỉ ra query mới tốn kém. Sau khi sửa, thêm test khoá số query và alert theo SLO để lần sau phát hiện sớm hơn.",
+        "en": "The first job is limiting damage: if the latency lines up with the deploy and impact is large, roll back or flip the feature flag, then look for the cause. Normal CPU with slow responses means requests are waiting on I/O, so you need per-endpoint RED metrics and per-dependency latency to narrow it down. Traces (OpenTelemetry) show whether the endpoint is slow from many queries, one slow query, outbound HTTP or lock waits; structured logs with a request id link logs to traces, and `pg_stat_statements` reveals the new expensive query. After the fix, add query-count tests and SLO alerts so it is caught earlier next time."
+      }
+    },
+    {
+      "id": "django_fastapi.fastapi_core.010",
+      "contentVersion": 1,
+      "trackId": "django_fastapi",
+      "topicId": "fastapi_core",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Khi review bảo mật, bạn thấy response của endpoint dưới đây lộ `hashed_password`. Cách sửa đúng là gì?",
+        "en": "In a security review you notice the endpoint below leaks `hashed_password` in its response. What is the right fix?"
+      },
+      "code": {
+        "language": "python",
+        "source": "class UserIn(BaseModel):\n    email: EmailStr\n    password: str\n\nclass UserInDB(BaseModel):\n    id: int\n    email: EmailStr\n    hashed_password: str\n\n@app.post(\"/users\", status_code=201)\nasync def create_user(data: UserIn) -> dict:\n    user = await repo.create(data)  # returns UserInDB\n    return user.model_dump()"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Khai báo `UserOut` (id, email) làm `response_model` hoặc kiểu trả về",
+            "en": "Declare `UserOut` (id, email) as the `response_model` or return type"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Trả thẳng `user` thay vì `model_dump()`; FastAPI tự ẩn field nhạy cảm",
+            "en": "Return `user` instead of `model_dump()`; FastAPI hides sensitive fields"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Dùng `model_dump(mode=\"json\")` để chỉ serialize field công khai",
+            "en": "Use `model_dump(mode=\"json\")` so only public fields get serialized"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Thêm `ConfigDict(from_attributes=True)` vào `UserInDB` để lọc field",
+            "en": "Add `ConfigDict(from_attributes=True)` to `UserInDB` to filter fields"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Kiểu trả về `dict` không lọc gì, nên mọi key trong `model_dump()` đều ra client. Khi khai báo model đầu ra riêng (`-> UserOut` hoặc `response_model=UserOut`), FastAPI validate và serialize dữ liệu theo model đó, field không có trong `UserOut` bị loại. FastAPI không có khái niệm field \"nhạy cảm\" tự ẩn; `mode=\"json\"` chỉ đổi kiểu dữ liệu sang dạng JSON được; `from_attributes` dùng để đọc từ object ORM chứ không lọc field. Tách model vào/ra/DB là cách chuẩn để không lộ dữ liệu.",
+        "en": "A `dict` return type filters nothing, so every key from `model_dump()` reaches the client. With a dedicated output model (`-> UserOut` or `response_model=UserOut`), FastAPI validates and serializes data through that model, dropping fields that `UserOut` lacks. FastAPI has no notion of auto-hidden \"sensitive\" fields; `mode=\"json\"` only converts values to JSON-compatible types; `from_attributes` is for reading ORM objects, not for filtering fields. Separate input/output/DB models are the standard way to avoid leaks."
+      }
+    },
+    {
+      "id": "django_fastapi.fastapi_core.011",
+      "contentVersion": 1,
+      "trackId": "django_fastapi",
+      "topicId": "fastapi_core",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Pydantic v2, chế độ mặc định (lax). Đoạn code in ra gì?",
+        "en": "Pydantic v2 in its default (lax) mode. What does the code print?"
+      },
+      "code": {
+        "language": "python",
+        "source": "from pydantic import BaseModel, ValidationError\n\nclass Item(BaseModel):\n    qty: int\n    price: float\n\nfor raw in [{\"qty\": \"3\", \"price\": \"1.5\"},\n            {\"qty\": 2.0, \"price\": 1},\n            {\"qty\": 2.5, \"price\": 1}]:\n    try:\n        print(Item.model_validate(raw).qty, end=\" \")\n    except ValidationError:\n        print(\"err\", end=\" \")"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`3 2 2`",
+            "en": "`3 2 2`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`3 2 err`",
+            "en": "`3 2 err`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`err 2 err`",
+            "en": "`err 2 err`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`3 err err`",
+            "en": "`3 err err`"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Ở chế độ lax, field `int` nhận chuỗi số `\"3\"` và chuyển thành `3`, nhận float không có phần thập phân như `2.0` và chuyển thành `2`. Nhưng `2.5` bị từ chối với lỗi `int_from_float` vì sẽ mất dữ liệu; Pydantic v1 thì lặng lẽ cắt thành `2`, một khác biệt hay gặp khi nâng cấp. Muốn chặn cả chuỗi lẫn float thì dùng `strict=True`, `StrictInt` hoặc `ConfigDict(strict=True)`.",
+        "en": "In lax mode an `int` field accepts the numeric string `\"3\"` and converts it to `3`, and accepts a float with no fractional part such as `2.0`, converting it to `2`. But `2.5` is rejected with an `int_from_float` error because data would be lost; Pydantic v1 silently truncated it to `2`, a common surprise when upgrading. To reject strings and floats as well, use `strict=True`, `StrictInt` or `ConfigDict(strict=True)`."
+      }
+    },
+    {
+      "id": "django_fastapi.fastapi_core.012",
+      "contentVersion": 1,
+      "trackId": "django_fastapi",
+      "topicId": "fastapi_core",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "API FastAPI cấp JWT access token sống 24 giờ, `get_current_user` chỉ verify chữ ký. Khi một tài khoản bị lộ, bạn cần đăng xuất nó ngay mà không ảnh hưởng người khác. Thiết kế nào phù hợp nhất?",
+        "en": "A FastAPI API issues 24-hour JWT access tokens and `get_current_user` only verifies the signature. When an account is compromised you must log it out at once without affecting others. Which design fits best?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Giữ token 24 giờ, đổi `SECRET_KEY` mỗi khi có tài khoản bị lộ",
+            "en": "Keep 24-hour tokens and rotate `SECRET_KEY` whenever an account leaks"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Lưu toàn bộ quyền của user trong payload để client tự kiểm tra tài khoản bị khoá",
+            "en": "Store the user's full permissions in the payload so clients can check for bans"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Access token ngắn hạn + refresh token lưu server; thu hồi kèm denylist `jti`",
+            "en": "Short access tokens + server-side refresh tokens; revoke plus a `jti` denylist"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đổi thuật toán từ HS256 sang RS256 để token bị đánh cắp không verify được",
+            "en": "Switch from HS256 to RS256 so stolen tokens can no longer be verified"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "JWT là stateless nên không thể \"thu hồi\" nếu chỉ verify chữ ký; giải pháp là thu hẹp thời gian sống của access token (5-15 phút) và giữ refresh token ở server (có rotation, phát hiện dùng lại). Khi tài khoản bị lộ, thu hồi mọi refresh token của user, và với trường hợp khẩn cấp thì `get_current_user` kiểm tra thêm `jti` hoặc `token_version` trong Redis. Đổi `SECRET_KEY` sẽ đăng xuất tất cả mọi người; để client tự kiểm tra là không an toàn; RS256 chỉ đổi cách ký, token cũ hợp lệ vẫn verify được nếu khoá không đổi.",
+        "en": "JWTs are stateless, so they cannot be \"revoked\" if you only verify the signature; the fix is a short access-token lifetime (5-15 minutes) with refresh tokens kept server-side (with rotation and reuse detection). When an account leaks, revoke all of the user's refresh tokens, and for urgent cases have `get_current_user` also check a `jti` or `token_version` in Redis. Rotating `SECRET_KEY` logs everyone out; client-side checks are not security; RS256 only changes how tokens are signed, and existing valid tokens still verify while the key stays the same."
+      }
+    },
+    {
+      "id": "django_fastapi.fastapi_async.010",
+      "contentVersion": 1,
+      "trackId": "django_fastapi",
+      "topicId": "fastapi_async",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Kho chỉ còn 1 sản phẩm, nhưng hai request đồng thời trên cùng một worker đều mua thành công và `stock` thành `-1`. Nguyên nhân là gì?",
+        "en": "Only 1 item is in stock, yet two concurrent requests on the same worker both succeed and `stock` ends at `-1`. What is the cause?"
+      },
+      "code": {
+        "language": "python",
+        "source": "stock = {\"sku-1\": 1}\n\n@app.post(\"/buy/{sku}\")\nasync def buy(sku: str):\n    if stock[sku] > 0:\n        await payments.charge(sku)\n        stock[sku] -= 1\n        return {\"ok\": True}\n    raise HTTPException(409, \"sold out\")"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`async def` chạy các request trên nhiều thread nên `dict` không thread-safe",
+            "en": "`async def` runs requests on several threads, and `dict` is not thread-safe"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`HTTPException` phải được `return` chứ không `raise`, nên bước kiểm tra bị bỏ qua",
+            "en": "`HTTPException` must be returned, not raised, or the stock check gets skipped"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Tại `await`, loop chuyển sang request kia; kiểm tra và trừ kho không nguyên tử",
+            "en": "At the `await` the loop switches requests; check and decrement aren't atomic"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "FastAPI copy `stock` cho mỗi request nên mỗi request thấy bản riêng của nó",
+            "en": "FastAPI copies `stock` per request, so each request sees its own copy"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Các `async def` endpoint chạy trên một thread duy nhất, nhưng mỗi `await` là điểm nhường lượt: request A qua bước kiểm tra rồi chờ `charge()`, request B chạy vào và cũng thấy `stock` là 1, cuối cùng cả hai cùng trừ (mô phỏng bằng asyncio cho kết quả `[True, True]` và `-1`). Trong một process có thể bọc đoạn kiểm tra-trừ bằng `asyncio.Lock`, nhưng production có nhiều worker/pod nên trạng thái phải nằm trong DB với update có điều kiện như `UPDATE ... SET stock = stock - 1 WHERE sku = :sku AND stock > 0`, rồi kiểm tra số dòng bị ảnh hưởng trước khi thu tiền.",
+        "en": "`async def` endpoints run on a single thread, but every `await` is a point where control yields: request A passes the check and waits on `charge()`, request B runs and also sees `stock` at 1, and both decrement (an asyncio simulation gives `[True, True]` and `-1`). Within one process an `asyncio.Lock` around check-and-decrement works, but production has many workers/pods, so the state must live in the DB with a conditional update like `UPDATE ... SET stock = stock - 1 WHERE sku = :sku AND stock > 0`, checking the affected row count before charging."
+      }
+    },
+    {
+      "id": "django_fastapi.fastapi_async.011",
+      "contentVersion": 1,
+      "trackId": "django_fastapi",
+      "topicId": "fastapi_async",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "`lifespan` trong FastAPI dùng để làm gì? Bạn quản lý tài nguyên dùng chung (DB engine, HTTP client, model ML) với nó ra sao, so với tạo mới mỗi request hoặc tạo lúc import module?",
+        "en": "What is FastAPI's `lifespan` for? How do you manage shared resources (DB engine, HTTP client, ML model) with it, compared to creating them per request or at import time?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Hàm `@asynccontextmanager` truyền vào `FastAPI(lifespan=...)`: trước `yield` là startup, sau là shutdown; thay `on_event`",
+          "en": "An `@asynccontextmanager` passed to `FastAPI(lifespan=...)`: before `yield` is startup, after is shutdown; replaces `on_event`"
+        },
+        {
+          "vi": "Tạo một lần các đối tượng đắt: `AsyncEngine`, `httpx.AsyncClient`, model đã load; đóng/dispose sau `yield`",
+          "en": "Create expensive objects once: `AsyncEngine`, `httpx.AsyncClient`, a loaded model; close/dispose after `yield`"
+        },
+        {
+          "vi": "Chia sẻ qua `yield {\"client\": ...}` (đọc bằng `request.state`) hoặc `app.state`, bọc trong dependency",
+          "en": "Share via `yield {\"client\": ...}` (read from `request.state`) or `app.state`, wrapped in a dependency"
+        },
+        {
+          "vi": "Tạo mỗi request tốn kết nối/TLS handshake; tạo lúc import chạy cả trong test/CLI và ngoài event loop",
+          "en": "Per-request creation wastes connections/TLS handshakes; import-time creation runs in tests/CLI and outside the loop"
+        },
+        {
+          "vi": "Lifespan chạy theo từng worker process; trong test phải dùng `with TestClient(app)` để nó chạy",
+          "en": "Lifespan runs per worker process; tests need `with TestClient(app)` for it to run"
+        }
+      ],
+      "explanation": {
+        "vi": "`lifespan` là một async context manager: phần trước `yield` chạy khi app khởi động, phần sau chạy khi tắt, và nó thay thế `@app.on_event(\"startup\")` đã deprecated. Đây là chỗ tạo engine, connection pool, `httpx.AsyncClient` hay load model một lần rồi đóng sạch khi shutdown. Giá trị `yield` ra dạng dict trở thành lifespan state, đọc qua `request.state`, nên endpoint lấy chúng qua dependency và test dễ override. Tạo client mỗi request làm mất connection pooling, còn tạo lúc import thì chạy cả khi chỉ import để test hay chạy CLI. Mỗi worker process có lifespan riêng, và `TestClient` chỉ chạy lifespan khi dùng làm context manager.",
+        "en": "`lifespan` is an async context manager: the part before `yield` runs at startup, the part after at shutdown, and it replaces the deprecated `@app.on_event(\"startup\")`. It is where you create the engine, connection pools, an `httpx.AsyncClient` or load a model once, and clean them up on shutdown. A dict you `yield` becomes lifespan state, readable via `request.state`, so endpoints get these through dependencies and tests can override them. Creating a client per request throws away connection pooling, while import-time creation runs even when you only import for tests or a CLI. Each worker process has its own lifespan, and `TestClient` runs it only when used as a context manager."
+      }
+    },
+    {
+      "id": "django_fastapi.database.010",
+      "contentVersion": 1,
+      "trackId": "django_fastapi",
+      "topicId": "database",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "`User.posts` là `relationship()` với `lazy=\"select\"` mặc định. Với `AsyncSession`, dòng `print` ném `MissingGreenlet`. Cách sửa nào đúng?",
+        "en": "`User.posts` is a `relationship()` with the default `lazy=\"select\"`. With `AsyncSession`, the `print` line raises `MissingGreenlet`. Which fix is correct?"
+      },
+      "code": {
+        "language": "python",
+        "source": "async with AsyncSession(engine) as session:\n    user = await session.get(User, 1)\n    print(len(user.posts))"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Nạp trước bằng `selectinload(User.posts)` hoặc dùng `awaitable_attrs`",
+            "en": "Eager-load with `selectinload(User.posts)` or use `awaitable_attrs`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Gọi `await session.commit()` trước để mọi relationship được nạp sẵn vào object",
+            "en": "Call `await session.commit()` first so relationships get loaded"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Bọc phần truy cập trong `asyncio.to_thread(lambda: user.posts)`",
+            "en": "Wrap the access in `asyncio.to_thread(lambda: user.posts)`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đổi driver từ `asyncpg` sang `psycopg2` để lazy load chạy được",
+            "en": "Switch the driver from `asyncpg` to `psycopg2` so lazy loading works"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Lazy load cần chạy SQL ngầm khi truy cập thuộc tính, mà với `AsyncSession` I/O phải được `await`, nên truy cập đồng bộ `user.posts` ném `MissingGreenlet`. Cách chuẩn là nạp trước: `await session.scalars(select(User).options(selectinload(User.posts)))`, hoặc thêm mixin `AsyncAttrs` rồi `await user.awaitable_attrs.posts`. Nhiều team đặt `lazy=\"raise\"` để mọi lazy load ngoài ý muốn lỗi ngay khi dev. `commit()` còn làm expire object nên càng phải load lại; `to_thread` vẫn không có greenlet context; `psycopg2` không phải driver async.",
+        "en": "A lazy load must run SQL implicitly on attribute access, but with `AsyncSession` I/O has to be awaited, so the synchronous access `user.posts` raises `MissingGreenlet`. The standard fix is eager loading: `await session.scalars(select(User).options(selectinload(User.posts)))`, or add the `AsyncAttrs` mixin and `await user.awaitable_attrs.posts`. Many teams set `lazy=\"raise\"` so any accidental lazy load fails right away in development. `commit()` also expires the object, forcing a reload; `to_thread` still has no greenlet context; `psycopg2` is not an async driver."
+      }
+    },
+    {
+      "id": "django_fastapi.database.011",
+      "contentVersion": 1,
+      "trackId": "django_fastapi",
+      "topicId": "database",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Sau khi scale service FastAPI từ 4 lên 20 pod, PostgreSQL bắt đầu từ chối với lỗi \"too many clients already\" và latency tăng vọt. Chuyện gì đã xảy ra và bạn xử lý lâu dài thế nào?",
+        "en": "After scaling a FastAPI service from 4 to 20 pods, PostgreSQL starts refusing with \"too many clients already\" and latency spikes. What happened, and how do you fix it for the long term?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Tổng kết nối = pod × worker × (`pool_size` + `max_overflow`), ví dụ 20 × 4 × 15 = 1200 > `max_connections`",
+          "en": "Total connections = pods × workers × (`pool_size` + `max_overflow`), e.g. 20 × 4 × 15 = 1200 > `max_connections`"
+        },
+        {
+          "vi": "Chỉnh pool mỗi process, đặt `pool_timeout`, `pool_pre_ping`, `pool_recycle`; fail nhanh thay vì chờ mãi",
+          "en": "Size the pool per process, set `pool_timeout`, `pool_pre_ping`, `pool_recycle`; fail fast instead of waiting forever"
+        },
+        {
+          "vi": "Đặt PgBouncer (transaction pooling) phía trước; lưu ý prepared statement (asyncpg `statement_cache_size=0`)",
+          "en": "Put PgBouncer (transaction pooling) in front; mind prepared statements (asyncpg `statement_cache_size=0`)"
+        },
+        {
+          "vi": "Giảm thời gian giữ kết nối: không gọi dịch vụ ngoài trong transaction, đóng session cuối mỗi request",
+          "en": "Shorten connection hold time: no external calls inside transactions, close the session after each request"
+        },
+        {
+          "vi": "Giám sát `pg_stat_activity` và metric pool; autoscaling phải tính đến giới hạn của DB",
+          "en": "Monitor `pg_stat_activity` and pool metrics; autoscaling must respect the DB's limits"
+        }
+      ],
+      "explanation": {
+        "vi": "Mỗi worker process có engine và pool riêng, nên số kết nối tối đa nhân theo số pod và worker; scale app lên 5 lần là vượt `max_connections` của PostgreSQL, và mỗi kết nối Postgres là một process tốn RAM. Ngắn hạn thì giảm `pool_size`/`max_overflow` và đặt `pool_timeout` để request lỗi nhanh thay vì treo. Dài hạn đặt PgBouncer ở chế độ transaction để hàng nghìn kết nối client chia sẻ vài chục kết nối thật, lưu ý tắt prepared statement cache của asyncpg. Song song, giữ kết nối ngắn nhất có thể và theo dõi `pg_stat_activity`, số kết nối checked-out, để autoscaler không vượt sức chịu của DB.",
+        "en": "Each worker process has its own engine and pool, so the maximum connection count multiplies by pods and workers; scaling the app 5x blows past PostgreSQL's `max_connections`, and every Postgres connection is a process that costs RAM. Short term, lower `pool_size`/`max_overflow` and set `pool_timeout` so requests fail fast instead of hanging. Long term, run PgBouncer in transaction mode so thousands of client connections share a few dozen real ones, remembering to disable asyncpg's prepared statement cache. Meanwhile keep connections held as briefly as possible and watch `pg_stat_activity` and checked-out connections so the autoscaler never outgrows the DB."
+      }
+    },
+    {
+      "id": "django_fastapi.database.012",
+      "contentVersion": 1,
+      "trackId": "django_fastapi",
+      "topicId": "database",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Service FastAPI + SQLAlchemy chuyển các query đọc sang engine trỏ tới read replica PostgreSQL. Từ đó, người dùng vừa tạo đơn rồi được chuyển sang trang chi tiết đôi khi nhận 404. Cách xử lý nào hợp lý nhất?",
+        "en": "A FastAPI + SQLAlchemy service moves read queries to an engine pointing at a PostgreSQL read replica. Since then, users who just created an order and are redirected to its page sometimes get a 404. What is the most sensible fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Sau khi user ghi, đọc từ primary trong một khoảng ngắn (sticky primary)",
+            "en": "After a user writes, read from the primary for a short window (sticky)"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tăng `max_connections` của replica để nó đồng bộ kịp với primary",
+            "en": "Raise the replica's `max_connections` so it keeps up with the primary"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chạy query đọc trong `session.begin()` trên engine replica cho nhất quán",
+            "en": "Run the read inside `session.begin()` on the replica engine for consistency"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Gọi `cache.clear()` sau mỗi lần ghi để xoá dữ liệu cũ ở replica",
+            "en": "Call `cache.clear()` after every write to evict stale replica data"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Replication bất đồng bộ luôn có độ trễ, nên đọc ngay sau khi ghi có thể chưa thấy dữ liệu (vi phạm read-your-writes). Cách phổ biến là đánh dấu user/session vừa ghi (cookie, Redis với TTL vài giây) và định tuyến đọc của họ về primary, hoặc chỉ đọc từ replica khi đã đạt LSN của lần ghi. Ngoài ra nên đo `replay_lag` và tự chuyển đọc về primary khi lag vượt ngưỡng. `max_connections` không làm replica bắt kịp, transaction trên replica vẫn đọc dữ liệu cũ, còn xoá cache ứng dụng không ảnh hưởng gì đến replica.",
+        "en": "Asynchronous replication always lags, so a read right after a write may not see the data (breaking read-your-writes). The common fix is to mark a user/session that just wrote (a cookie or Redis key with a few seconds' TTL) and route their reads to the primary, or read from the replica only once it has reached the write's LSN. Also measure `replay_lag` and fall back to the primary when it exceeds a threshold. `max_connections` does not make the replica catch up, a transaction on the replica still reads stale data, and clearing an application cache does nothing to the replica."
+      }
+    },
+    {
+      "id": "django_fastapi.testing.009",
+      "contentVersion": 1,
+      "trackId": "django_fastapi",
+      "topicId": "testing",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Test dưới đây fail với \"Expected 'send_email' to be called once. Called 0 times.\" và email thật vẫn được gửi. Lỗi nằm ở đâu?",
+        "en": "The test below fails with \"Expected 'send_email' to be called once. Called 0 times.\" and a real email still goes out. Where is the bug?"
+      },
+      "code": {
+        "language": "python",
+        "source": "# app/api/users.py\nfrom app.services.email import send_email\n\ndef register(email):\n    send_email(email)\n\n# tests/test_users.py\nfrom unittest.mock import patch\nfrom app.api.users import register\n\n@patch(\"app.services.email.send_email\")\ndef test_register(mock_send):\n    register(\"a@b.com\")\n    mock_send.assert_called_once_with(\"a@b.com\")"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`@patch` chỉ dùng được cho class hoặc method, không dùng cho hàm cấp module",
+            "en": "`@patch` only works on classes or methods, not on module-level functions"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Mock phải được nhận bằng keyword argument tên `send_email`",
+            "en": "The mock must be received as a keyword argument named `send_email`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`assert_called_once_with` phải được gọi trước `register`",
+            "en": "`assert_called_once_with` has to be called before `register`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`users.py` giữ tham chiếu riêng; phải patch `app.api.users.send_email`",
+            "en": "`users.py` holds its own reference; patch `app.api.users.send_email`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`from app.services.email import send_email` tạo một tên `send_email` trong namespace của `app.api.users`, trỏ tới hàm gốc ngay lúc import. `patch` thay thuộc tính trên module `app.services.email`, nhưng `register` tra tên trong module của chính nó nên vẫn gọi hàm thật (chạy thử: patch sai chỗ cho 0 lần gọi, patch `app.api.users.send_email` cho 1 lần). Quy tắc là patch ở nơi tên được dùng, không phải nơi định nghĩa; hoặc dùng `import app.services.email as email` rồi gọi `email.send_email(...)`. Với FastAPI, đưa dịch vụ gửi mail vào dependency và dùng `dependency_overrides` thường gọn hơn.",
+        "en": "`from app.services.email import send_email` creates a `send_email` name in the `app.api.users` namespace, bound to the original function at import time. `patch` replaces the attribute on the `app.services.email` module, but `register` looks the name up in its own module, so it still calls the real function (a real run: patching the wrong target gave 0 calls, patching `app.api.users.send_email` gave 1). The rule is to patch where the name is used, not where it is defined; or `import app.services.email as email` and call `email.send_email(...)`. In FastAPI, injecting the mail service as a dependency and using `dependency_overrides` is often cleaner."
+      }
+    },
+    {
+      "id": "django_fastapi.testing.010",
+      "contentVersion": 1,
+      "trackId": "django_fastapi",
+      "topicId": "testing",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Integration test của service FastAPI + SQLAlchemy + PostgreSQL chạy chậm và flaky vì các test phụ thuộc dữ liệu của nhau. Bạn thiết kế việc cô lập DB cho test thế nào?",
+        "en": "Integration tests for a FastAPI + SQLAlchemy + PostgreSQL service are slow and flaky because tests depend on each other's data. How do you design DB isolation for the tests?"
+      },
+      "keyPoints": [
+        {
+          "vi": "PostgreSQL thật (Docker/testcontainers), tạo schema một lần mỗi session test, nên chạy qua Alembic",
+          "en": "A real PostgreSQL (Docker/testcontainers), schema built once per test session, ideally via Alembic"
+        },
+        {
+          "vi": "Mỗi test: mở connection + transaction ngoài, `Session(bind=conn, join_transaction_mode=\"create_savepoint\")`, rollback cuối test",
+          "en": "Per test: open a connection + outer transaction, `Session(bind=conn, join_transaction_mode=\"create_savepoint\")`, roll back at the end"
+        },
+        {
+          "vi": "Override `get_db` bằng `app.dependency_overrides` để trả về session đó; xoá override sau test",
+          "en": "Override `get_db` via `app.dependency_overrides` to yield that session; clear overrides afterwards"
+        },
+        {
+          "vi": "Factory (factory_boy) tạo đúng dữ liệu mỗi test cần; không dùng chung fixture bị sửa giữa các test",
+          "en": "Factories (factory_boy) create exactly the data each test needs; no shared fixtures mutated across tests"
+        },
+        {
+          "vi": "Chạy song song với pytest-xdist: mỗi worker một DB/schema; code tự mở connection khác thì cần truncate",
+          "en": "Parallel runs with pytest-xdist: one DB/schema per worker; code opening its own connections needs truncation"
+        }
+      ],
+      "explanation": {
+        "vi": "Dùng PostgreSQL thật để bắt được khác biệt của SQLite, và tạo schema một lần bằng Alembic để kiểm tra luôn migration. Mỗi test mở một connection, bắt đầu transaction ngoài và gắn `Session` với `join_transaction_mode=\"create_savepoint\"`, nên kể cả khi code gọi `commit()` thì cuối test rollback vẫn xoá sạch mọi thứ. Endpoint nhận session này qua `app.dependency_overrides[get_db]`. Dữ liệu được tạo bằng factory trong từng test thay vì dựa vào thứ tự chạy, và khi chạy song song thì mỗi worker xdist có DB riêng. Code tự mở connection riêng (ví dụ task nền) không thấy dữ liệu chưa commit, nên những test đó cần chiến lược truncate.",
+        "en": "Use a real PostgreSQL to catch differences SQLite would hide, and build the schema once via Alembic so migrations get tested too. Each test opens a connection, begins an outer transaction and binds a `Session` with `join_transaction_mode=\"create_savepoint\"`, so even when the code calls `commit()`, the rollback at the end wipes everything. Endpoints receive this session through `app.dependency_overrides[get_db]`. Data comes from factories inside each test instead of relying on run order, and in parallel runs each xdist worker gets its own DB. Code that opens its own connection (a background task, say) cannot see uncommitted data, so those tests need a truncation strategy."
+      }
+    },
+    {
+      "id": "django_fastapi.deploy.009",
+      "contentVersion": 1,
+      "trackId": "django_fastapi",
+      "topicId": "deploy",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Django chạy trên Gunicorn, RSS mỗi worker tăng từ 200 MB lên 1,5 GB trong một ngày rồi bị OOM kill. Trong lúc tìm nguyên nhân rò rỉ, biện pháp tạm thời nào hợp lý?",
+        "en": "Django runs on Gunicorn, and each worker's RSS grows from 200 MB to 1.5 GB over a day until it is OOM-killed. While you hunt the leak, which stopgap is sensible?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Bật `--preload` để các worker dùng chung bộ nhớ và ngừng tăng",
+            "en": "Enable `--preload` so workers share memory and stop growing over time"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`--max-requests 1000 --max-requests-jitter 100` để tái tạo worker",
+            "en": "`--max-requests 1000 --max-requests-jitter 100` to recycle workers"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Tăng `--timeout` để worker có thời gian tự giải phóng bộ nhớ",
+            "en": "Raise `--timeout` so workers have time to free their memory"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Tăng gấp đôi `--workers` để mỗi worker phải xử lý ít request hơn",
+            "en": "Double `--workers` so each worker handles fewer requests"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`--max-requests` cho Gunicorn khởi động lại worker sau N request, giải phóng bộ nhớ bị rò; `--max-requests-jitter` thêm độ lệch ngẫu nhiên để các worker không restart cùng lúc. Đây chỉ là biện pháp tạm: vẫn cần tìm nguyên nhân bằng `tracemalloc`/memray, các thủ phạm hay gặp là `DEBUG=True` lưu mọi query, cache module-level không giới hạn, hoặc duyệt QuerySet lớn không dùng `iterator()`. `--preload` chỉ chia sẻ bộ nhớ lúc fork, `--timeout` không liên quan đến bộ nhớ, còn thêm worker thì tổng bộ nhớ càng lớn.",
+        "en": "`--max-requests` makes Gunicorn restart a worker after N requests, releasing leaked memory; `--max-requests-jitter` adds random spread so workers don't all restart at once. It is only a stopgap: you still need to find the cause with `tracemalloc`/memray, and common culprits are `DEBUG=True` storing every query, unbounded module-level caches, or iterating large QuerySets without `iterator()`. `--preload` only shares memory at fork time, `--timeout` has nothing to do with memory, and more workers just raise total memory."
+      }
+    },
+    {
+      "id": "django_fastapi.deploy.010",
+      "contentVersion": 1,
+      "trackId": "django_fastapi",
+      "topicId": "deploy",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Thiết kế quy trình deploy không downtime cho service Django/FastAPI chạy trên Kubernetes, có migration DB và Celery worker.",
+        "en": "Design a zero-downtime deployment process for a Django/FastAPI service on Kubernetes that has DB migrations and Celery workers."
+      },
+      "keyPoints": [
+        {
+          "vi": "Migration chạy một lần bằng job/bước riêng trước rollout, không chạy ở mỗi container; luôn tương thích ngược",
+          "en": "Migrations run once as a separate job/step before rollout, not on every container start; always backward-compatible"
+        },
+        {
+          "vi": "Readiness probe khác liveness: readiness quyết định nhận traffic, liveness không kiểm tra DB",
+          "en": "Readiness differs from liveness: readiness gates traffic, liveness must not check the DB"
+        },
+        {
+          "vi": "Graceful shutdown: SIGTERM thì ngừng nhận, xử lý xong request đang chạy; `preStop` chờ LB gỡ pod",
+          "en": "Graceful shutdown: on SIGTERM stop accepting, finish in-flight requests; a `preStop` delay for LB deregistration"
+        },
+        {
+          "vi": "Celery: warm shutdown, `acks_late`, task đọc được message của cả code cũ và mới",
+          "en": "Celery: warm shutdown, `acks_late`, tasks that accept messages from both old and new code"
+        },
+        {
+          "vi": "Rolling/canary có rollback tự động theo metric; static asset có hash, upload trước khi chuyển traffic",
+          "en": "Rolling/canary with metric-based automatic rollback; hashed static assets uploaded before switching traffic"
+        }
+      ],
+      "explanation": {
+        "vi": "Trong lúc rolling update, pod cũ và mới cùng phục vụ, nên mọi thay đổi (schema, message Celery, API) phải tương thích với cả hai phiên bản. Migration chạy một lần trong job riêng trước rollout, theo kiểu expand/contract, thay vì để mỗi container tự migrate lúc khởi động. Readiness probe quyết định pod có nhận traffic không, còn liveness chỉ kiểm tra process còn sống, để sự cố DB không khiến Kubernetes restart hàng loạt. Khi nhận SIGTERM, server ngừng nhận request mới và xử lý nốt request đang chạy, kèm `preStop` ngắn để load balancer kịp gỡ pod; Celery worker cũng warm shutdown với `acks_late`. Cuối cùng dùng canary hoặc rolling có rollback tự động dựa trên error rate và latency.",
+        "en": "During a rolling update old and new pods serve together, so every change (schema, Celery messages, API) must work with both versions. Migrations run once in a dedicated job before rollout, expand/contract style, rather than every container migrating on startup. The readiness probe decides whether a pod gets traffic, while liveness only checks the process is alive, so a DB incident does not make Kubernetes restart everything. On SIGTERM the server stops accepting new requests and finishes in-flight ones, with a short `preStop` so the load balancer can deregister the pod; Celery workers also shut down warmly with `acks_late`. Finally, use canary or rolling releases with automatic rollback driven by error rate and latency."
+      }
     }
   ]
 }

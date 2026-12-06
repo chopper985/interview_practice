@@ -198,15 +198,15 @@ void main() {
       expect(hub.mistakes.single.questionIds, ['dart.q3']);
     });
 
-    test('quick practice picks at most 5 random questions', () {
+    test('quick practice picks at most 12 random questions', () {
       final quick = QuickPractice(
         track: catalogTrack(),
-        set: catalogSet(List.generate(8, (i) => 'q$i')),
+        set: catalogSet(List.generate(20, (i) => 'q$i')),
       );
       final picked = quick.pickQuestions(math.Random(1))!;
-      expect(picked, hasLength(5));
-      expect(picked.toSet(), hasLength(5));
-      expect(quick.questionCount, 5);
+      expect(picked, hasLength(12));
+      expect(picked.toSet(), hasLength(12));
+      expect(quick.questionCount, 12);
       expect(
         QuickPractice(track: catalogTrack(), set: catalogSet(['q1']))
             .pickQuestions(),

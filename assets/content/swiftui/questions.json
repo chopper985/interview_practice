@@ -3245,6 +3245,885 @@
         "vi": "Bắt đầu từ màn hình mới hoặc ít rủi ro, nhúng bằng `UIHostingController` (push/present hoặc child VC, chú ý `sizingOptions` để tự co giãn) và `UIHostingConfiguration` cho cell trong `UICollectionView`. Giữ điều hướng ở UIKit (coordinator) giai đoạn đầu để không phải viết lại luồng; dữ liệu chia sẻ qua model `@Observable` dùng chung cho cả hai phía. Xây design system SwiftUI tương đương UIKit, bọc component UIKit cần thiết bằng `UIViewRepresentable`. Kiểm soát rủi ro bằng feature flag, snapshot/UI test, đo hiệu năng bằng Instruments và đặt deployment target phù hợp với API dùng.",
         "en": "Start with new or low-risk screens, embedded via `UIHostingController` (push/present or child VC, using `sizingOptions` for self-sizing) and `UIHostingConfiguration` for cells in `UICollectionView`. Keep navigation in UIKit (coordinators) at first to avoid rewriting flows; share data through `@Observable` models used by both sides. Build a SwiftUI design system matching UIKit, wrapping needed UIKit components with `UIViewRepresentable`. Control risk with feature flags, snapshot/UI tests, performance measurement in Instruments, and a deployment target that fits the APIs you use."
       }
+    },
+    {
+      "id": "swiftui.views.010",
+      "contentVersion": 1,
+      "trackId": "swiftui",
+      "topicId": "views",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Mỗi lần gõ vào ô tìm kiếm, mọi row đang mở rộng đều bị thu lại và list cuộn bị giật. Nguyên nhân là gì?",
+        "en": "Every keystroke in the search field collapses all expanded rows, and scrolling the list hitches. What is the cause?"
+      },
+      "code": {
+        "language": "swift",
+        "source": "import SwiftUI\n\nstruct InboxView: View {\n    let messages: [Message] // Message: Identifiable\n    @State private var query = \"\"\n\n    var body: some View {\n        List(filtered) { message in\n            MessageRow(message: message) // has @State isExpanded\n                .id(UUID())\n        }\n        .searchable(text: $query)\n    }\n\n    private var filtered: [Message] {\n        query.isEmpty ? messages : messages.filter { $0.subject.contains(query) }\n    }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`.id(UUID())` cho mỗi row identity mới ở mỗi lần chạy `body`, nên state bị reset",
+            "en": "`.id(UUID())` gives each row a new identity on every `body` run, so state resets"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`List(filtered)` cần thêm `id: \\.id` vì mảng từ computed property không được theo dõi",
+            "en": "`List(filtered)` needs `id: \\.id` because arrays from computed properties are untracked"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`.searchable` reset toàn bộ `@State` của view con mỗi khi nội dung tìm kiếm thay đổi",
+            "en": "`.searchable` resets all descendant `@State` whenever the search text changes"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`filtered` là computed property nên SwiftUI không diff được và dựng lại cả `List`",
+            "en": "`filtered` is a computed property, so SwiftUI cannot diff it and rebuilds the `List`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`UUID()` được tạo mới mỗi lần `body` chạy, nên với SwiftUI mỗi row là một view hoàn toàn mới: view cũ bị hủy kèm `@State` (`isExpanded`), view mới được tạo, `onAppear`/`task` chạy lại và `List` không thể tái sử dụng row. Vì `query` đổi ở mỗi lần gõ nên mọi row bị reset. `List(filtered)` đã dùng `Message.id` ổn định; chỉ cần bỏ `.id(UUID())`. Chỉ dùng `.id(_:)` với giá trị ổn định, khi bạn thực sự muốn reset view.",
+        "en": "A fresh `UUID()` is created on every `body` run, so to SwiftUI each row is a brand-new view: the old one is destroyed along with its `@State` (`isExpanded`), a new one is created, `onAppear`/`task` run again and `List` cannot reuse rows. Since `query` changes on every keystroke, every row resets. `List(filtered)` already uses the stable `Message.id`; just remove `.id(UUID())`. Use `.id(_:)` only with a stable value, when you actually want to reset a view."
+      }
+    },
+    {
+      "id": "swiftui.views.011",
+      "contentVersion": 1,
+      "trackId": "swiftui",
+      "topicId": "views",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Giải thích sự khác nhau giữa giá trị của view, identity và lifetime trong SwiftUI. `@State` được tạo và hủy khi nào?",
+        "en": "Explain the difference between a view's value, its identity and its lifetime in SwiftUI. When is `@State` created and destroyed?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Struct view chỉ là mô tả rẻ, bị tạo lại liên tục",
+          "en": "A view struct is a cheap description that is recreated constantly"
+        },
+        {
+          "vi": "Identity cấu trúc (vị trí, kiểu trong cây) hoặc tường minh (`.id`, id của `ForEach`)",
+          "en": "Identity is structural (position and type in the tree) or explicit (`.id`, `ForEach` ids)"
+        },
+        {
+          "vi": "Lifetime gắn với identity; `@State` sống cùng identity, không theo struct",
+          "en": "Lifetime follows identity; `@State` lives with the identity, not the struct"
+        },
+        {
+          "vi": "Đổi nhánh `if`/`else` hoặc đổi `.id` thì state reset, `onAppear`/`task` chạy lại, có transition",
+          "en": "Switching `if`/`else` branches or changing `.id` resets state, reruns `onAppear`/`task`, runs transitions"
+        },
+        {
+          "vi": "Giữ id ổn định; chỉ đổi `.id` khi cố ý muốn reset",
+          "en": "Keep ids stable; change `.id` only to reset on purpose"
+        }
+      ],
+      "explanation": {
+        "vi": "Giá trị của view (struct) chỉ là bản mô tả ngắn hạn: SwiftUI tạo lại nó mỗi khi view cha tính lại `body`. Identity cho biết hai bản mô tả ở hai thời điểm có phải là \"cùng một view\" hay không: identity cấu trúc dựa trên vị trí và kiểu trong cây, identity tường minh đến từ `.id(_:)` hoặc id của `ForEach`. Lifetime là khoảng thời gian identity đó tồn tại; storage của `@State`, `@StateObject` được tạo khi view xuất hiện với identity mới và bị hủy khi identity biến mất. Vì vậy đổi nhánh `if`/`else` hay đổi `.id` sẽ reset state, chạy lại `onAppear`/`task` và kích hoạt transition, còn tạo lại struct thì không.",
+        "en": "A view's value (the struct) is a short-lived description: SwiftUI recreates it whenever the parent re-evaluates `body`. Identity tells SwiftUI whether two descriptions at different times are \"the same view\": structural identity comes from position and type in the tree, explicit identity from `.id(_:)` or `ForEach` ids. Lifetime is how long that identity exists; `@State` and `@StateObject` storage is created when a view appears with a new identity and destroyed when that identity goes away. So switching `if`/`else` branches or changing `.id` resets state, reruns `onAppear`/`task` and triggers transitions, while recreating the struct does not."
+      }
+    },
+    {
+      "id": "swiftui.state.010",
+      "contentVersion": 1,
+      "trackId": "swiftui",
+      "topicId": "state",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Với Xcode 16+, cách ngắn gọn và đúng nhất để khai báo một environment value tùy chỉnh `accentTheme` với giá trị mặc định `.ocean` là gì?",
+        "en": "With Xcode 16+, what is the most concise correct way to declare a custom environment value `accentTheme` with a default of `.ocean`?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`@Environment var accentTheme: Theme = .ocean` khai báo ở view gốc",
+            "en": "`@Environment var accentTheme: Theme = .ocean` declared on the root view"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`extension EnvironmentValues { static var accentTheme = Theme.ocean }`",
+            "en": "`extension EnvironmentValues { static var accentTheme = Theme.ocean }`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`extension EnvironmentValues { @Entry var accentTheme: Theme = .ocean }`",
+            "en": "`extension EnvironmentValues { @Entry var accentTheme: Theme = .ocean }`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`@EnvironmentObject var accentTheme: Theme` và `.environmentObject(.ocean)`",
+            "en": "`@EnvironmentObject var accentTheme: Theme` and `.environmentObject(.ocean)`"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Macro `@Entry` (Xcode 16, dùng được cả với OS cũ) sinh sẵn `EnvironmentKey` và computed property trên `EnvironmentValues`, thay cho boilerplate tự viết key. Đọc bằng `@Environment(\\.accentTheme) private var theme` và ghi đè cho một nhánh cây bằng `.environment(\\.accentTheme, .forest)`. Thuộc tính `static` không phải environment value, còn `@EnvironmentObject` chỉ dành cho `ObservableObject` chứ không phải giá trị như `Theme`.",
+        "en": "The `@Entry` macro (Xcode 16, also usable on older OS versions) generates the `EnvironmentKey` and the computed property on `EnvironmentValues`, replacing hand-written key boilerplate. Read it with `@Environment(\\.accentTheme) private var theme` and override it for a subtree with `.environment(\\.accentTheme, .forest)`. A `static` property is not an environment value, and `@EnvironmentObject` is only for `ObservableObject` types, not values like `Theme`."
+      }
+    },
+    {
+      "id": "swiftui.state.011",
+      "contentVersion": 1,
+      "trackId": "swiftui",
+      "topicId": "state",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Sheet sửa hồ sơ có nút Cancel và Save. Source of truth nên đặt ở đâu, và bạn nối `@State`, `@Binding` với model dùng chung thế nào để Cancel bỏ được thay đổi?",
+        "en": "A profile edit sheet has Cancel and Save buttons. Where should the source of truth live, and how do you wire `@State`, `@Binding` and the shared model so Cancel discards edits?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Model `@Observable` dùng chung giữ profile đã lưu",
+          "en": "A shared `@Observable` model holds the committed profile"
+        },
+        {
+          "vi": "Sheet giữ bản nháp (value type) trong `@State`, copy khi mở",
+          "en": "The sheet keeps a draft copy (value type) in `@State`, copied on open"
+        },
+        {
+          "vi": "Field con nhận `@Binding` vào bản nháp, ví dụ `$draft.name`",
+          "en": "Child fields take `@Binding`s into the draft, e.g. `$draft.name`"
+        },
+        {
+          "vi": "Save ghi bản nháp về model; Cancel chỉ `dismiss`",
+          "en": "Save writes the draft back; Cancel just calls `dismiss`"
+        },
+        {
+          "vi": "Không bind field thẳng vào model dùng chung vì thay đổi lộ ra ngay",
+          "en": "Do not bind fields straight to the shared model, edits would leak live"
+        }
+      ],
+      "explanation": {
+        "vi": "Profile đã lưu nằm trong một model `@Observable` dùng chung (ví dụ inject qua `@Environment`) và đó là source of truth. Khi mở sheet, copy profile (struct) vào `@State private var draft`; các field con nhận `@Binding` như `$draft.name`, nên mọi chỉnh sửa chỉ nằm trong bản nháp. Save gọi model để lưu `draft` (có thể async, xử lý lỗi), Cancel chỉ `dismiss()` và bản nháp bị bỏ. Validation tính từ `draft` để disable Save, và có thể dùng `interactiveDismissDisabled` khi có thay đổi chưa lưu. Nếu bind field thẳng vào model dùng chung, các màn khác thấy thay đổi ngay và Cancel không hoàn tác được.",
+        "en": "The committed profile lives in a shared `@Observable` model (e.g. injected via `@Environment`), which is the source of truth. When the sheet opens, copy the profile (a struct) into `@State private var draft`; child fields take `@Binding`s like `$draft.name`, so every edit stays in the draft. Save asks the model to persist `draft` (possibly async, with error handling), Cancel just calls `dismiss()` and the draft is dropped. Validation is computed from `draft` to disable Save, and `interactiveDismissDisabled` can guard unsaved changes. Binding fields straight to the shared model would leak edits to other screens immediately and make Cancel unable to undo them."
+      }
+    },
+    {
+      "id": "swiftui.observation.010",
+      "contentVersion": 1,
+      "trackId": "swiftui",
+      "topicId": "observation",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "`Item` là class `@Observable` có `name` và `price`. `CartView` hiển thị `ForEach(cart.items) { ItemRow(item: $0) }`, còn `ItemRow` chỉ hiển thị `item.name`. Khi `cart.items[0].price` thay đổi, `body` nào được tính lại?",
+        "en": "`Item` is an `@Observable` class with `name` and `price`. `CartView` renders `ForEach(cart.items) { ItemRow(item: $0) }` and `ItemRow` only shows `item.name`. When `cart.items[0].price` changes, which `body` re-evaluates?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`CartView` và mọi `ItemRow`, vì phần tử của mảng đã bị thay đổi",
+            "en": "`CartView` and every `ItemRow`, because an array element was mutated"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Không view nào, vì không `body` nào đọc `price` của item đó",
+            "en": "None of them, because no `body` read `price` on that item"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chỉ `ItemRow` đầu tiên, vì nó giữ reference tới chính item đó",
+            "en": "Only the first `ItemRow`, because it holds a reference to that item"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chỉ `CartView`, vì nó sở hữu và đã đọc mảng `items`",
+            "en": "Only `CartView`, because it owns and reads the `items` array"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Observation theo dõi theo từng thuộc tính của từng instance mà `body` đã đọc. `Item` là class nên đổi `price` không làm thay đổi mảng `items` (mảng chỉ chứa reference), vì vậy `CartView` không bị ảnh hưởng. `ItemRow` chỉ đọc `name`, nên đổi `price` không kích hoạt nó. Đây là ưu điểm lớn so với `ObservableObject`, nơi mọi `@Published` đều kích hoạt mọi view đang quan sát object.",
+        "en": "Observation tracks individual properties on individual instances that `body` actually read. `Item` is a class, so changing `price` does not mutate the `items` array (it only holds references), and `CartView` is unaffected. `ItemRow` only read `name`, so changing `price` does not trigger it. This is a big advantage over `ObservableObject`, where any `@Published` change triggers every view observing the object."
+      }
+    },
+    {
+      "id": "swiftui.observation.011",
+      "contentVersion": 1,
+      "trackId": "swiftui",
+      "topicId": "observation",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong một class `@Observable`, `messages` được khai báo `@ObservationIgnored private var messages: [String] = []` và có `var unreadCount: Int { messages.count }`. Badge hiển thị `inbox.unreadCount` nhưng luôn là 0 dù `receive(_:)` đã append. Vì sao?",
+        "en": "In an `@Observable` class, `messages` is declared `@ObservationIgnored private var messages: [String] = []` with `var unreadCount: Int { messages.count }`. A badge shows `inbox.unreadCount` but stays at 0 even after `receive(_:)` appends. Why?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Observation không bao giờ theo dõi computed property, nên phải lưu `unreadCount`",
+            "en": "Observation never tracks computed properties, so `unreadCount` must be stored"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Stored property `private` bị loại khỏi tracking; cần đổi `messages` thành internal",
+            "en": "`private` stored properties are excluded from tracking; make `messages` internal"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Badge phải nhận `inbox` qua `@Bindable` thì mới nhận được thay đổi",
+            "en": "The badge must receive `inbox` through `@Bindable` to get any changes"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`unreadCount` phụ thuộc vào thuộc tính bị ignore nên không có thay đổi nào được phát",
+            "en": "`unreadCount` depends on an ignored property, so no change is ever reported"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Computed property được theo dõi gián tiếp qua các stored property mà nó đọc. Ở đây `unreadCount` chỉ đọc `messages`, mà `messages` có `@ObservationIgnored`, nên `body` không đăng ký dependency nào và việc append không kích hoạt cập nhật. `private` không ảnh hưởng tới tracking, còn `@Bindable` chỉ dùng để tạo binding. Bỏ `@ObservationIgnored` là đủ; chỉ dùng nó cho dữ liệu không ảnh hưởng UI như cache hay task handle.",
+        "en": "Computed properties are tracked indirectly through the stored properties they read. Here `unreadCount` only reads `messages`, which is `@ObservationIgnored`, so `body` registers no dependency and appending triggers no update. `private` does not affect tracking, and `@Bindable` is only for creating bindings. Removing `@ObservationIgnored` is enough; reserve it for data that does not affect the UI, such as caches or task handles."
+      }
+    },
+    {
+      "id": "swiftui.lists_navigation.010",
+      "contentVersion": 1,
+      "trackId": "swiftui",
+      "topicId": "lists_navigation",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một `List` 5.000 tin nhắn mở rất nhanh, nhưng sau khi đổi thành `ForEach(messages) { m in if !m.isMuted { MessageRow(m) } }` thì màn hình mở chậm hẳn. Nguyên nhân khả dĩ nhất?",
+        "en": "A `List` of 5,000 messages opened quickly, but after changing it to `ForEach(messages) { m in if !m.isMuted { MessageRow(m) } }` the screen opens noticeably slower. What is the most likely reason?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`if` trong `ForEach` tắt cơ chế tái sử dụng cell, nên row không bao giờ được recycle",
+            "en": "An `if` inside `ForEach` disables cell reuse, so rows are never recycled"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`isMuted` phải là `@Published` thì `List` mới tính chiều cao row một cách lazy",
+            "en": "`isMuted` must be `@Published` for `List` to compute row heights lazily"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Mỗi phần tử giờ cho 0 hoặc 1 view, nên `List` phải dựng hết để đếm số row",
+            "en": "Each element now yields 0 or 1 views, so `List` must build all to count rows"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`ForEach` sắp xếp lại dữ liệu mỗi khi một row được tính trong khối `if`",
+            "en": "`ForEach` re-sorts its data every time a row is evaluated inside an `if`"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`List` cần biết tổng số row để tính layout và thanh cuộn. Khi mỗi phần tử của `ForEach` luôn tạo đúng một view, SwiftUI suy ra số row từ số phần tử mà không cần chạy view builder. Với `if` bên trong, số view mỗi phần tử có thể là 0 hoặc 1, nên SwiftUI phải chạy builder cho cả 5.000 phần tử ngay từ đầu. Cách sửa là lọc dữ liệu trước (ví dụ model giữ sẵn `visibleMessages`), để mỗi phần tử luôn tạo một số view cố định.",
+        "en": "`List` needs the total row count to compute layout and the scroll indicator. When every `ForEach` element always produces exactly one view, SwiftUI derives the row count from the element count without running the view builder. With an `if` inside, each element may produce 0 or 1 views, so SwiftUI must run the builder for all 5,000 elements up front. The fix is to filter the data beforehand (e.g. the model keeps `visibleMessages`), so each element produces a constant number of views."
+      }
+    },
+    {
+      "id": "swiftui.lists_navigation.011",
+      "contentVersion": 1,
+      "trackId": "swiftui",
+      "topicId": "lists_navigation",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Ở màn chi tiết đơn hàng, thanh điều hướng hiển thị lạ (title, nút back sai) và việc push sang item không ổn định. Lỗi nằm ở đâu?",
+        "en": "On the order detail screen the navigation bar looks wrong (title, back button) and pushing to an item is unreliable. Where is the bug?"
+      },
+      "code": {
+        "language": "swift",
+        "source": "struct OrdersView: View {\n    let orders: [Order] // Identifiable, Hashable\n\n    var body: some View {\n        NavigationStack {\n            List(orders) { NavigationLink($0.title, value: $0) }\n                .navigationDestination(for: Order.self) { OrderDetail(order: $0) }\n        }\n    }\n}\n\nstruct OrderDetail: View {\n    let order: Order\n\n    var body: some View {\n        NavigationStack {\n            List(order.items) { NavigationLink($0.name, value: $0) }\n                .navigationDestination(for: Item.self) { ItemDetail(item: $0) }\n                .navigationTitle(order.title)\n        }\n    }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`navigationDestination(for:)` chỉ được khai báo ở view gốc của stack",
+            "en": "`navigationDestination(for:)` may only be declared on the stack's root view"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`OrderDetail` bọc nội dung trong `NavigationStack` thứ hai; chỉ gốc mới cần",
+            "en": "`OrderDetail` wraps its content in a second `NavigationStack`; only the root needs one"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`Order` không được conform `Hashable` khi dùng làm giá trị điều hướng",
+            "en": "`Order` must not conform to `Hashable` when used as a navigation value"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`.navigationTitle` phải đặt ngoài `List`, nếu không title sẽ bị bỏ qua",
+            "en": "`.navigationTitle` must sit outside the `List`, or the title is ignored"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`OrderDetail` được push vào stack của `OrdersView`, nên nó đã nằm trong một `NavigationStack`. Bọc thêm `NavigationStack` tạo stack lồng nhau, cấu hình không được hỗ trợ: thanh điều hướng bị chồng, nút back và title sai, destination có thể không được tìm thấy. Chỉ view gốc (hoặc mỗi tab) sở hữu `NavigationStack`; màn con chỉ khai báo nội dung, `navigationTitle` và có thể đăng ký thêm `navigationDestination(for: Item.self)`.",
+        "en": "`OrderDetail` is pushed onto the stack of `OrdersView`, so it already lives inside a `NavigationStack`. Wrapping it in another `NavigationStack` creates nested stacks, which is unsupported: navigation bars stack up, the back button and title are wrong, and destinations may not be found. Only the root (or each tab) owns a `NavigationStack`; child screens just declare content, `navigationTitle` and may register extra destinations such as `navigationDestination(for: Item.self)`."
+      }
+    },
+    {
+      "id": "swiftui.concurrency.010",
+      "contentVersion": 1,
+      "trackId": "swiftui",
+      "topicId": "concurrency",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "`load()` là hàm async, nhưng UI vẫn đứng khoảng 1 giây ngay sau khi response về. Vì sao, và sửa thế nào?",
+        "en": "`load()` is async, yet the UI freezes for about a second right after the response arrives. Why, and how do you fix it?"
+      },
+      "code": {
+        "language": "swift",
+        "source": "import SwiftUI\n\nlet reportURL = URL(string: \"https://example.com/report.json\")!\n\n@MainActor\n@Observable\nfinal class ReportModel {\n    var rows: [Row] = [] // Row: Decodable, Sendable\n\n    func load() async throws {\n        let (data, _) = try await URLSession.shared.data(from: reportURL)\n        rows = try JSONDecoder().decode([Row].self, from: data) // ~30 MB\n    }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Decode chạy trên main actor; chuyển nó vào hàm `@concurrent` rồi gán kết quả",
+            "en": "Decoding runs on the main actor; move it into a `@concurrent` function, then assign"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`URLSession.data(from:)` chặn main thread; nên đổi sang API completion handler",
+            "en": "`URLSession.data(from:)` blocks the main thread; switch to the completion handler API"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`@Observable` báo cho mọi view khi gán; hãy gán `rows` trong `withAnimation`",
+            "en": "`@Observable` notifies every view on assignment; assign `rows` inside `withAnimation`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Hàm `async` luôn chạy ở background thread, nên lỗi phải nằm trong `View`",
+            "en": "`async` functions always run on a background thread, so the bug is in the `View`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Class được đánh dấu `@MainActor` nên toàn bộ thân `load()` chạy trên main actor. Lúc chờ mạng, `await` nhường main actor nên UI không bị chặn; nhưng `JSONDecoder().decode` với 30 MB là việc CPU đồng bộ, chạy ngay trên main thread và làm đứng UI. Đưa phần decode vào một hàm `@concurrent` (hoặc `nonisolated` khi chưa bật NonisolatedNonsendingByDefault) trả về `[Row]` (`Sendable`), rồi gán `rows` trên main actor. `async` không có nghĩa là chạy ở background.",
+        "en": "The class is `@MainActor`, so the whole body of `load()` runs on the main actor. While waiting on the network, `await` yields the main actor and the UI stays responsive; but decoding 30 MB with `JSONDecoder` is synchronous CPU work that runs right on the main thread and freezes the UI. Move the decoding into a `@concurrent` function (or `nonisolated` without NonisolatedNonsendingByDefault) that returns `[Row]` (`Sendable`), then assign `rows` on the main actor. `async` does not mean \"runs in the background\"."
+      }
+    },
+    {
+      "id": "swiftui.concurrency.011",
+      "contentVersion": 1,
+      "trackId": "swiftui",
+      "topicId": "concurrency",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Đoạn code sau mô phỏng việc view biến mất khi `.task` đang chạy (task cha bị hủy). Nó in ra gì?",
+        "en": "The following code simulates a view disappearing while its `.task` runs (the parent task is cancelled). What does it print?"
+      },
+      "code": {
+        "language": "swift",
+        "source": "let parent = Task {\n    let inner = Task {\n        try? await Task.sleep(for: .milliseconds(50))\n        print(\"inner Task:\", Task.isCancelled)\n    }\n    async let child: Void = {\n        try? await Task.sleep(for: .milliseconds(50))\n        print(\"async let:\", Task.isCancelled)\n    }()\n    await child\n    await inner.value\n    print(\"parent:\", Task.isCancelled)\n}\nparent.cancel()\nawait parent.value"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`async let: true`, `inner Task: true`, `parent: true`",
+            "en": "`async let: true`, `inner Task: true`, `parent: true`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`async let: false`, `inner Task: false`, `parent: true`",
+            "en": "`async let: false`, `inner Task: false`, `parent: true`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`inner Task: true`, `async let: true`, `parent: true`",
+            "en": "`inner Task: true`, `async let: true`, `parent: true`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`async let: true`, `inner Task: false`, `parent: true`",
+            "en": "`async let: true`, `inner Task: false`, `parent: true`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`async let` tạo child task có cấu trúc, nên nó kế thừa trạng thái hủy của task cha: `Task.sleep` ném lỗi ngay, `try?` nuốt lỗi và in `async let: true` trước. `Task { }` bên trong là task không có cấu trúc: nó kế thừa actor và priority nhưng không kế thừa cancellation, nên vẫn ngủ đủ 50 ms rồi in `inner Task: false`. Trong SwiftUI, `Task { }` tạo bên trong `.task` sẽ tiếp tục chạy sau khi view biến mất; hãy dùng `async let`/task group hoặc tự hủy nó.",
+        "en": "`async let` creates a structured child task, so it inherits the parent's cancellation: `Task.sleep` throws immediately, `try?` swallows it, and `async let: true` is printed first. The inner `Task { }` is unstructured: it inherits the actor and priority but not cancellation, so it sleeps the full 50 ms and prints `inner Task: false`. In SwiftUI, a `Task { }` started inside `.task` keeps running after the view disappears; use `async let`/task groups or cancel it yourself."
+      }
+    },
+    {
+      "id": "swiftui.animation.009",
+      "contentVersion": 1,
+      "trackId": "swiftui",
+      "topicId": "animation",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Khi `isSelected` đổi, card vừa đổi kích thước vừa đổi opacity. Bạn chỉ muốn opacity có animation, còn frame thì không (iOS 17+). Chọn cách nào?",
+        "en": "When `isSelected` toggles, a card changes both size and opacity. You want only the opacity to animate, not the frame (iOS 17+). Which approach?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`.frame(height: h).opacity(isSelected ? 1 : 0.4).animation(.easeIn, value: isSelected)`",
+            "en": "`.frame(height: h).opacity(isSelected ? 1 : 0.4).animation(.easeIn, value: isSelected)`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`.animation(.easeIn) { $0.opacity(isSelected ? 1 : 0.4) }`, đặt `.frame` ngoài closure",
+            "en": "`.animation(.easeIn) { $0.opacity(isSelected ? 1 : 0.4) }` with `.frame` outside it"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Gọi `withAnimation(.easeIn) { isSelected.toggle() }` trong action của nút",
+            "en": "Call `withAnimation(.easeIn) { isSelected.toggle() }` in the button action"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Gắn `.contentTransition(.opacity)` vì nó giới hạn animation chỉ cho opacity",
+            "en": "Add `.contentTransition(.opacity)`, since it limits animation to opacity"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Từ iOS 17, `animation(_:body:)` chỉ áp dụng animation cho các modifier nằm trong closure, nên opacity được animate còn `.frame` bên ngoài đổi ngay. `.animation(_:value:)` đặt sau cả hai modifier sẽ animate cả frame lẫn opacity, và `withAnimation` animate mọi thay đổi do state đó gây ra. `.contentTransition` chỉ dành cho thay đổi nội dung như text hay SF Symbol.",
+        "en": "Since iOS 17, `animation(_:body:)` applies the animation only to the modifiers inside its closure, so opacity animates while the `.frame` outside changes immediately. `.animation(_:value:)` placed after both modifiers animates the frame and the opacity, and `withAnimation` animates every change caused by that state. `.contentTransition` only applies to content changes such as text or SF Symbols."
+      }
+    },
+    {
+      "id": "swiftui.layout.010",
+      "contentVersion": 1,
+      "trackId": "swiftui",
+      "topicId": "layout",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn cần phản ứng theo kích thước của một view (ví dụ dùng header gọn khi chiều rộng < 360) mà không làm hỏng layout. So sánh `GeometryReader`, `onGeometryChange` và các lựa chọn khác.",
+        "en": "You need to react to a view's size (e.g. switch to a compact header when width < 360) without breaking layout. Compare `GeometryReader`, `onGeometryChange` and the alternatives."
+      },
+      "keyPoints": [
+        {
+          "vi": "`GeometryReader` chiếm hết không gian được đề xuất, đặt con ở góc trên trái",
+          "en": "`GeometryReader` takes all proposed space and puts content top-leading"
+        },
+        {
+          "vi": "Đặt nó trong `.background`/`.overlay` để đọc kích thước mà không đổi layout",
+          "en": "Put it in `.background`/`.overlay` to read size without changing layout"
+        },
+        {
+          "vi": "`onGeometryChange(for:of:action:)` chỉ gọi khi giá trị được chọn thay đổi",
+          "en": "`onGeometryChange(for:of:action:)` fires only when the chosen value changes"
+        },
+        {
+          "vi": "Ưu tiên `ViewThatFits`, `containerRelativeFrame`, size class nếu chỉ cần layout thích ứng",
+          "en": "Prefer `ViewThatFits`, `containerRelativeFrame`, size classes for adaptive layout"
+        },
+        {
+          "vi": "Tránh vòng lặp kích thước → state → layout",
+          "en": "Avoid size → state → layout feedback loops"
+        }
+      ],
+      "explanation": {
+        "vi": "`GeometryReader` nhận toàn bộ không gian được đề xuất và đặt nội dung ở góc trên trái, nên bọc view bằng nó thường làm vỡ layout; nếu dùng, hãy đặt trong `.background` hoặc `.overlay` để chỉ đọc kích thước. `onGeometryChange(for:of:action:)` (Xcode 16, back-deploy về iOS 16) cho phép trích một giá trị như `proxy.size.width < 360` và chỉ gọi action khi giá trị đó đổi, giảm số lần cập nhật state. Nếu mục tiêu chỉ là layout thích ứng, `ViewThatFits`, `containerRelativeFrame` hoặc `horizontalSizeClass` gọn hơn và không cần state. Cần tránh vòng lặp: kích thước đổi state, state đổi layout, layout lại đổi kích thước.",
+        "en": "`GeometryReader` takes all the proposed space and places its content top-leading, so wrapping a view in it often breaks layout; if you use it, put it in `.background` or `.overlay` just to read the size. `onGeometryChange(for:of:action:)` (Xcode 16, back-deployed to iOS 16) lets you extract one value such as `proxy.size.width < 360` and only calls the action when that value changes, reducing state updates. If the goal is just an adaptive layout, `ViewThatFits`, `containerRelativeFrame` or `horizontalSizeClass` are simpler and need no state. Avoid loops where size changes state, state changes layout, and layout changes size again."
+      }
+    },
+    {
+      "id": "swiftui.interop_testing.009",
+      "contentVersion": 1,
+      "trackId": "swiftui",
+      "topicId": "interop_testing",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Làm sao để các màn hình SwiftUI dễ preview, và giữ preview nhanh, ổn định trong một dự án thật?",
+        "en": "How do you make SwiftUI screens easy to preview, and keep previews fast and reliable in a real project?"
+      },
+      "keyPoints": [
+        {
+          "vi": "View nhận dữ liệu qua init hoặc environment, không gọi singleton hay mạng thật",
+          "en": "Views get data via init or environment, never singletons or the real network"
+        },
+        {
+          "vi": "Inject dependency giả (mock client, dữ liệu mẫu) qua protocol hoặc environment",
+          "en": "Inject fake dependencies (mock clients, sample data) via protocols or environment"
+        },
+        {
+          "vi": "Nhiều preview cho các trạng thái: loading, rỗng, lỗi, text dài, Dynamic Type, dark mode",
+          "en": "Several previews for states: loading, empty, error, long text, Dynamic Type, dark mode"
+        },
+        {
+          "vi": "`@Previewable @State` cho binding tương tác; `PreviewModifier` cho setup dùng chung",
+          "en": "`@Previewable @State` for interactive bindings; `PreviewModifier` for shared setup"
+        },
+        {
+          "vi": "Module nhỏ để preview build nhanh; preview không thay thế test",
+          "en": "Small modules so previews build fast; previews do not replace tests"
+        }
+      ],
+      "explanation": {
+        "vi": "Preview chạy code thật của view, nên view phải nhận dữ liệu qua init hoặc environment thay vì tự gọi singleton, network hay database. Tách dependency sau protocol hoặc client struct để preview inject bản giả với dữ liệu mẫu cố định. Viết nhiều `#Preview` cho các trạng thái quan trọng: loading, rỗng, lỗi, text dài, Dynamic Type lớn, dark mode. Xcode 16 có `@Previewable @State` để tạo binding tương tác ngay trong preview, và `PreviewModifier` để chia sẻ setup tốn kém (ví dụ container SwiftData in-memory). Chia app thành module nhỏ giúp preview chỉ build phần cần thiết; preview giúp kiểm tra giao diện nhưng logic vẫn cần unit test.",
+        "en": "Previews run the view's real code, so views must get data via init or the environment instead of calling singletons, the network or a database themselves. Put dependencies behind protocols or client structs so previews can inject fakes with fixed sample data. Write several `#Preview`s for important states: loading, empty, error, long text, large Dynamic Type, dark mode. Xcode 16 adds `@Previewable @State` for interactive bindings right inside a preview, and `PreviewModifier` for sharing expensive setup (e.g. an in-memory SwiftData container). Splitting the app into small modules lets previews build only what they need; previews check visuals, but logic still needs unit tests."
+      }
+    },
+    {
+      "id": "swiftui.observation.012",
+      "contentVersion": 1,
+      "trackId": "swiftui",
+      "topicId": "observation",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Team 30 kỹ sư đang tranh luận giữa MVVM với `@Observable` và TCA (The Composable Architecture). Phân tích trade-off và cách bạn ra quyết định.",
+        "en": "A 30-engineer team is debating MVVM with `@Observable` versus TCA (The Composable Architecture). Analyze the trade-offs and how you would decide."
+      },
+      "keyPoints": [
+        {
+          "vi": "MVVM + `@Observable`: native, ít boilerplate, dễ onboard; dễ thiếu nhất quán",
+          "en": "MVVM + `@Observable`: native, little boilerplate, easy onboarding; consistency can drift"
+        },
+        {
+          "vi": "TCA: luồng một chiều, effect tường minh, `TestStore` test chặt, dễ compose",
+          "en": "TCA: unidirectional flow, explicit effects, exhaustive `TestStore`, composable"
+        },
+        {
+          "vi": "Chi phí TCA: learning curve, phụ thuộc thư viện bên thứ ba, compile time",
+          "en": "TCA costs: learning curve, third-party dependency, compile time"
+        },
+        {
+          "vi": "Quyết định theo độ phức tạp state chung, nhu cầu test, kinh nghiệm team",
+          "en": "Decide by shared-state complexity, testing needs and team experience"
+        },
+        {
+          "vi": "Dù chọn gì: convention rõ cho DI, side effect, điều hướng; pilot một feature trước",
+          "en": "Either way: clear conventions for DI, side effects, navigation; pilot one feature first"
+        }
+      ],
+      "explanation": {
+        "vi": "MVVM với `@Observable` dùng công cụ có sẵn của Apple, ít boilerplate, dễ tuyển và onboard, nhưng với team lớn dễ mỗi người một kiểu: side effect rải rác, state trùng lặp, test phụ thuộc kỷ luật. TCA ép luồng dữ liệu một chiều (state, action, reducer), side effect tường minh qua effect và hệ thống dependency, `TestStore` kiểm tra chặt từng thay đổi state và feature compose tốt; đổi lại là learning curve, thêm boilerplate, phụ thuộc một thư viện bên thứ ba có breaking change và tăng compile time. Quyết định dựa trên độ phức tạp của state dùng chung và điều hướng, yêu cầu test, kinh nghiệm team và chi phí duy trì dài hạn. Dù chọn gì cũng cần convention rõ ràng về DI, side effect và điều hướng; nên pilot trên một feature, đo năng suất và chất lượng rồi mới áp dụng rộng.",
+        "en": "MVVM with `@Observable` uses Apple's built-in tools, has little boilerplate and is easy to hire and onboard for, but on a large team styles drift: scattered side effects, duplicated state, and testing that depends on discipline. TCA enforces unidirectional data flow (state, actions, reducers), explicit side effects through effects and its dependency system, an exhaustive `TestStore` and good feature composition; the cost is a learning curve, more boilerplate, reliance on a third-party library with breaking changes, and longer compile times. Decide based on the complexity of shared state and navigation, testing requirements, team experience and long-term maintenance cost. Whatever you choose, set clear conventions for DI, side effects and navigation, and pilot it on one feature, measuring productivity and quality before rolling it out."
+      }
+    },
+    {
+      "id": "swiftui.views.012",
+      "contentVersion": 1,
+      "trackId": "swiftui",
+      "topicId": "views",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Sau một bản release, màn hình feed bị giật khi cuộn trên các iPhone đời cũ. Trình bày cách bạn tìm và sửa nguyên nhân.",
+        "en": "After a release, the feed screen hitches while scrolling on older iPhones. Walk through how you would find and fix the cause."
+      },
+      "keyPoints": [
+        {
+          "vi": "Tái hiện trên máy thật, bản Release; xem hitch/hang trong Xcode Organizer, MetricKit",
+          "en": "Reproduce on a real device in Release; check hitches/hangs in Xcode Organizer, MetricKit"
+        },
+        {
+          "vi": "Instruments SwiftUI: số lần và thời gian cập nhật `body`, nguyên nhân gây cập nhật",
+          "en": "SwiftUI Instruments: count and cost of `body` updates and what triggered them"
+        },
+        {
+          "vi": "Time Profiler/Hitches tìm việc nặng trên main thread: format, decode, decode ảnh",
+          "en": "Time Profiler/Hitches to find main-thread work: formatting, decoding, image decode"
+        },
+        {
+          "vi": "Sửa: thu hẹp dependency, `body` rẻ, id ổn định, downsample ảnh, đẩy việc khỏi main",
+          "en": "Fix: narrow dependencies, cheap `body`, stable ids, downsample images, move work off main"
+        },
+        {
+          "vi": "So sánh số liệu trước/sau, thêm signpost hoặc performance test chống tái phát",
+          "en": "Compare before/after metrics, add signposts or performance tests against regressions"
+        }
+      ],
+      "explanation": {
+        "vi": "Đầu tiên tái hiện trên máy thật đời cũ với bản Release, đối chiếu số liệu hitch/hang từ Xcode Organizer hoặc MetricKit và diff của release để khoanh vùng. Dùng Instruments: template SwiftUI cho biết view nào cập nhật `body` nhiều, mỗi lần tốn bao lâu và thay đổi nào gây ra; Time Profiler và Animation Hitches cho thấy việc nặng trên main thread như tạo formatter, decode JSON hay decode ảnh full-size. Cách sửa thường gặp: tách view và truyền giá trị để thu hẹp dependency, đưa xử lý ra khỏi `body`, dùng id ổn định, downsample ảnh, đưa việc nặng sang hàm `@concurrent`. Cuối cùng đo lại trước/sau trên cùng thiết bị và thêm signpost hoặc performance test để phát hiện regression.",
+        "en": "First reproduce on an older real device with a Release build, and cross-check hitch/hang metrics from Xcode Organizer or MetricKit with the release diff to narrow it down. Use Instruments: the SwiftUI template shows which views update `body` most, how long each update takes and which change caused it; Time Profiler and Animation Hitches reveal heavy main-thread work such as creating formatters, decoding JSON or decoding full-size images. Typical fixes: split views and pass values to narrow dependencies, move processing out of `body`, use stable ids, downsample images, and move heavy work into `@concurrent` functions. Finally, measure before/after on the same device and add signposts or performance tests to catch regressions."
+      }
+    },
+    {
+      "id": "swiftui.interop_testing.010",
+      "contentVersion": 1,
+      "trackId": "swiftui",
+      "topicId": "interop_testing",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn sẽ chia một app SwiftUI lớn thành các module Swift Package thế nào để cải thiện build time, preview và khả năng test?",
+        "en": "How would you modularize a large SwiftUI app with Swift packages to improve build times, previews and testability?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Module theo feature và module core (DesignSystem, Networking, Models)",
+          "en": "Feature modules plus core modules (DesignSystem, Networking, Models)"
+        },
+        {
+          "vi": "Feature không import lẫn nhau; phụ thuộc vào interface/client",
+          "en": "Features do not import each other; they depend on interfaces/clients"
+        },
+        {
+          "vi": "App target ghép dependency và điều hướng giữa các feature",
+          "en": "The app target wires dependencies and cross-feature navigation"
+        },
+        {
+          "vi": "Mỗi feature có preview/demo app và test riêng, build nhanh",
+          "en": "Each feature has its own previews/demo app and tests that build fast"
+        },
+        {
+          "vi": "Kiểm soát access level (`public`/`package`), tránh module \"Common\" phình to",
+          "en": "Control access levels (`public`/`package`), avoid a bloated \"Common\" module"
+        }
+      ],
+      "explanation": {
+        "vi": "Tách thành các module core (DesignSystem, Networking, Models, Persistence) và module theo feature; feature không import lẫn nhau mà phụ thuộc vào interface hoặc client struct, phần implementation thật được ghép ở app target (composition root) qua init hoặc environment. Điều hướng giữa các feature đi qua route hoặc closure do app cung cấp, tránh phụ thuộc vòng. Mỗi feature có preview, demo app nhỏ và test riêng, nên chỉ cần build module đó, giúp preview và CI nhanh hơn. Dùng `public`/`package` để giữ API nhỏ, tránh module \"Common\" gom mọi thứ, theo dõi dependency graph và build time; đồng thời có thể bật Swift 6 language mode dần theo từng module.",
+        "en": "Split into core modules (DesignSystem, Networking, Models, Persistence) and feature modules; features do not import each other but depend on interfaces or client structs, with real implementations wired in the app target (the composition root) via init or the environment. Cross-feature navigation goes through routes or closures provided by the app, avoiding cycles. Each feature has its own previews, a small demo app and tests, so only that module needs to build, which speeds up previews and CI. Use `public`/`package` to keep APIs small, avoid a catch-all \"Common\" module, watch the dependency graph and build times; you can also adopt the Swift 6 language mode module by module."
+      }
+    },
+    {
+      "id": "swiftui.lists_navigation.012",
+      "contentVersion": 1,
+      "trackId": "swiftui",
+      "topicId": "lists_navigation",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Sự cố production: sau một bản release, bộ nhớ tăng liên tục khi cuộn feed ảnh dài và iOS kill app (jetsam). Bạn điều tra và xử lý thế nào?",
+        "en": "Production incident: after a release, memory keeps growing while scrolling a long image feed and iOS kills the app (jetsam). How do you investigate and fix it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Xác nhận qua Organizer/MetricKit, tái hiện với Allocations, Leaks, Memory Graph",
+          "en": "Confirm via Organizer/MetricKit, reproduce with Allocations, Leaks, Memory Graph"
+        },
+        {
+          "vi": "Nguyên nhân hay gặp: decode ảnh full-size, cache không giới hạn, retain cycle",
+          "en": "Common causes: full-size image decode, unbounded caches, retain cycles"
+        },
+        {
+          "vi": "Downsample bằng ImageIO theo kích thước hiển thị; `NSCache` có giới hạn",
+          "en": "Downsample with ImageIO to display size; a bounded `NSCache`"
+        },
+        {
+          "vi": "Container lazy, id ổn định, hủy tải ảnh khi row biến mất",
+          "en": "Lazy containers, stable ids, cancel image loads when rows disappear"
+        },
+        {
+          "vi": "Giảm thiểu ngay bằng feature flag; thêm test/alert về bộ nhớ",
+          "en": "Mitigate quickly with a feature flag; add memory tests/alerts"
+        }
+      ],
+      "explanation": {
+        "vi": "Xác nhận quy mô qua Xcode Organizer hoặc MetricKit (memory, terminations) và đối chiếu diff của release. Tái hiện trên máy thật với Instruments Allocations/Leaks và Memory Graph để xem loại object nào tăng mãi. Nguyên nhân hay gặp: ảnh được decode ở kích thước gốc (ảnh 4000×3000 tốn ~48 MB), cache tự viết không giới hạn, retain cycle giữa model và closure, container không lazy hoặc task tải ảnh không bị hủy. Sửa bằng cách downsample bằng ImageIO theo kích thước hiển thị, dùng `NSCache` có `totalCostLimit`, dùng `List`/`LazyVStack` với id ổn định và hủy việc tải qua `.task`. Trong lúc chờ bản sửa, tắt tính năng bằng feature flag; sau đó thêm test bộ nhớ (`XCTMemoryMetric`) và alert để phát hiện sớm.",
+        "en": "Confirm the scope via Xcode Organizer or MetricKit (memory, terminations) and check the release diff. Reproduce on a real device with Instruments Allocations/Leaks and the Memory Graph to see which objects keep growing. Common causes: images decoded at full size (a 4000×3000 image takes ~48 MB), an unbounded hand-written cache, retain cycles between models and closures, non-lazy containers, or image-loading tasks that are never cancelled. Fix by downsampling with ImageIO to the display size, using an `NSCache` with `totalCostLimit`, using `List`/`LazyVStack` with stable ids and cancelling loads via `.task`. Until the fix ships, disable the feature with a feature flag; then add memory tests (`XCTMemoryMetric`) and alerts to catch it early."
+      }
+    },
+    {
+      "id": "swiftui.interop_testing.011",
+      "contentVersion": 1,
+      "trackId": "swiftui",
+      "topicId": "interop_testing",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một `MKMapView` bọc bằng `UIViewRepresentable` trên production nhảy về vùng cũ khi người dùng đang kéo bản đồ và CPU tăng vọt. Giải thích vòng đời `UIViewRepresentable` và cách sửa.",
+        "en": "A `MKMapView` wrapped in `UIViewRepresentable` in production jumps back to the old region while the user pans, and CPU spikes. Explain the `UIViewRepresentable` lifecycle and how you would fix it."
+      },
+      "keyPoints": [
+        {
+          "vi": "`makeUIView` chạy một lần; `updateUIView` chạy mỗi lần SwiftUI cập nhật; `dismantleUIView` để dọn dẹp",
+          "en": "`makeUIView` runs once; `updateUIView` on every SwiftUI update; `dismantleUIView` cleans up"
+        },
+        {
+          "vi": "Lỗi: `updateUIView` luôn set region, ghi đè thao tác của người dùng",
+          "en": "Bug: `updateUIView` always sets the region, overriding the user's pan"
+        },
+        {
+          "vi": "Delegate ghi ngược binding gây vòng lặp cập nhật",
+          "en": "The delegate writes back to the binding, causing an update loop"
+        },
+        {
+          "vi": "So sánh với giá trị hiện tại/giá trị đã áp dụng trong Coordinator trước khi set",
+          "en": "Compare with the current/last-applied value in the Coordinator before setting"
+        },
+        {
+          "vi": "Cân nhắc `Map` của SwiftUI (iOS 17) nếu đủ tính năng",
+          "en": "Consider SwiftUI's `Map` (iOS 17) if it covers the features"
+        }
+      ],
+      "explanation": {
+        "vi": "`makeUIView` tạo view một lần, `updateUIView` được gọi mỗi khi bất kỳ input nào của representable đổi (kể cả environment), còn `dismantleUIView` dùng để gỡ delegate, observer. Lỗi điển hình là `updateUIView` luôn gọi `setRegion` từ binding: mỗi lần SwiftUI cập nhật, bản đồ bị kéo về vùng cũ; đồng thời delegate `regionDidChange` ghi ngược vào binding, khiến SwiftUI gọi lại `updateUIView` và tạo vòng lặp làm tốn CPU. Cách sửa: Coordinator làm delegate, lưu giá trị đã áp dụng gần nhất, chỉ set khi giá trị từ SwiftUI thực sự khác và không phải do chính bản đồ vừa báo lên; bỏ qua cập nhật lúc người dùng đang tương tác. Nếu đủ tính năng, `Map` của SwiftUI (iOS 17, `MapCameraPosition`) tránh được cả lớp lỗi này.",
+        "en": "`makeUIView` creates the view once, `updateUIView` is called whenever any input of the representable changes (including the environment), and `dismantleUIView` is where you remove delegates and observers. The typical bug is `updateUIView` always calling `setRegion` from the binding: every SwiftUI update snaps the map back to the old region; meanwhile the `regionDidChange` delegate writes back to the binding, making SwiftUI call `updateUIView` again in a CPU-hungry loop. Fix it by making the Coordinator the delegate, storing the last applied value, and only setting the region when the SwiftUI value really differs and did not just come from the map itself; skip updates while the user is interacting. If it covers your features, SwiftUI's `Map` (iOS 17, `MapCameraPosition`) avoids this whole class of bugs."
+      }
+    },
+    {
+      "id": "swiftui.concurrency.012",
+      "contentVersion": 1,
+      "trackId": "swiftui",
+      "topicId": "concurrency",
+      "level": "senior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Ở Swift 6 language mode, code sau báo lỗi `non-Sendable type 'ThumbnailCache' of property 'cache' cannot exit main actor-isolated context`. Cách sửa đúng là gì?",
+        "en": "In the Swift 6 language mode, this code fails with `non-Sendable type 'ThumbnailCache' of property 'cache' cannot exit main actor-isolated context`. What is the right fix?"
+      },
+      "code": {
+        "language": "swift",
+        "source": "import Foundation\n\nfinal class ThumbnailCache {\n    private var storage: [URL: Data] = [:]\n    func insert(_ data: Data, for url: URL) { storage[url] = data }\n}\n\n@MainActor\nfinal class GalleryModel {\n    let cache = ThumbnailCache()\n\n    func prefetch(_ urls: [URL]) {\n        for url in urls {\n            Task.detached {\n                guard let data = try? Data(contentsOf: url) else { return }\n                self.cache.insert(data, for: url)\n            }\n        }\n    }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đánh dấu `ThumbnailCache` là `@unchecked Sendable` vì state của nó đều `private`",
+            "en": "Mark `ThumbnailCache` as `@unchecked Sendable`, since all its state is `private`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Thay `Task.detached` bằng `DispatchQueue.global().async` để tránh bị kiểm tra",
+            "en": "Replace `Task.detached` with `DispatchQueue.global().async` to avoid the check"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đổi `ThumbnailCache` thành `actor` và `await cache.insert(...)` trong task",
+            "en": "Make `ThumbnailCache` an `actor` and `await cache.insert(...)` in the task"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Gắn `nonisolated(unsafe)` cho `cache` để task detached được dùng nó",
+            "en": "Annotate `cache` with `nonisolated(unsafe)` so detached tasks can use it"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Lỗi này chỉ ra một data race thật: nhiều task detached chạy song song cùng ghi vào dictionary `storage` không được bảo vệ. Đổi `ThumbnailCache` thành `actor` khiến mọi truy cập được tuần tự hóa; actor là `Sendable` nên task được phép giữ nó, chỉ cần `await cache.insert(data, for: url)`. `@unchecked Sendable` và `nonisolated(unsafe)` chỉ tắt cảnh báo mà vẫn giữ race, còn closure của `DispatchQueue.global().async` cũng là `@Sendable` nên vẫn bị kiểm tra. Ngoài ra, nên tải bằng `URLSession` async thay vì `Data(contentsOf:)` đồng bộ.",
+        "en": "The error points to a real data race: many detached tasks run in parallel and write to the unprotected `storage` dictionary. Making `ThumbnailCache` an `actor` serializes all access; actors are `Sendable`, so tasks may hold one, and you just `await cache.insert(data, for: url)`. `@unchecked Sendable` and `nonisolated(unsafe)` only silence the diagnostic and keep the race, and the closure of `DispatchQueue.global().async` is `@Sendable` too, so it is still checked. Also, prefer async `URLSession` over synchronous `Data(contentsOf:)` for downloads."
+      }
+    },
+    {
+      "id": "swiftui.concurrency.013",
+      "contentVersion": 1,
+      "trackId": "swiftui",
+      "topicId": "concurrency",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Target app dùng Swift 6.2 với Approachable Concurrency (bật NonisolatedNonsendingByDefault). View model `@MainActor` gọi `await parser.parse(data)`, trong đó `nonisolated func parse(_ data: Data) async -> [Item]` tốn nhiều CPU. `parse` chạy ở đâu và làm sao đưa nó khỏi main actor?",
+        "en": "The app target uses Swift 6.2 with Approachable Concurrency (NonisolatedNonsendingByDefault on). A `@MainActor` view model calls `await parser.parse(data)`, where `nonisolated func parse(_ data: Data) async -> [Item]` is CPU-heavy. Where does `parse` run, and how do you move it off the main actor?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Trên actor của nơi gọi (main); thêm `@concurrent` để chạy trên global executor",
+            "en": "On the caller's actor (main); add `@concurrent` to run it on the global executor"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Trên global executor, vì hàm `nonisolated async` luôn rời khỏi actor của nơi gọi",
+            "en": "On the global executor, since `nonisolated async` functions always leave the caller"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Trên một thread mới cho mỗi lần gọi, vì `async` tự tạo thread; không cần sửa gì",
+            "en": "On a new thread per call, because `async` spawns a thread; no change is needed"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Trên main actor; cách duy nhất là bọc lời gọi trong `Task.detached { }`",
+            "en": "On the main actor; the only fix is wrapping the call in `Task.detached { }`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Với SE-0461 (NonisolatedNonsendingByDefault, được bật trong Approachable Concurrency), hàm `nonisolated async` mặc định là `nonisolated(nonsending)`: nó chạy trên actor của nơi gọi, ở đây là main actor, nên việc parse nặng chặn UI. Đánh dấu hàm là `@concurrent` để nó luôn chạy trên global concurrent executor; tham số và kết quả qua ranh giới cần `Sendable`. Trước Swift 6.2 hoặc khi chưa bật cờ này, `nonisolated async` mới tự rời actor. `Task.detached` cũng chạy được nhưng mất cấu trúc, priority và cancellation, nên không phải cách duy nhất hay tốt nhất.",
+        "en": "With SE-0461 (NonisolatedNonsendingByDefault, enabled by Approachable Concurrency), a `nonisolated async` function defaults to `nonisolated(nonsending)`: it runs on the caller's actor, here the main actor, so heavy parsing blocks the UI. Mark the function `@concurrent` so it always runs on the global concurrent executor; arguments and results crossing the boundary must be `Sendable`. Only before Swift 6.2, or without that flag, does `nonisolated async` hop off the actor automatically. `Task.detached` also works but loses structure, priority and cancellation, so it is neither the only nor the best fix."
+      }
     }
   ]
 }

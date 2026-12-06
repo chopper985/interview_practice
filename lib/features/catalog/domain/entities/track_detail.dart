@@ -8,6 +8,7 @@ import 'package:equatable/equatable.dart';
 import 'package:interview_practice/features/catalog/domain/entities/quiz_set_summary.dart';
 import 'package:interview_practice/features/catalog/domain/entities/track_learning.dart';
 import 'package:interview_practice/features/catalog/domain/entities/track_progress.dart';
+import 'package:interview_practice/features/content/domain/entities/content_catalog.dart';
 import 'package:interview_practice/features/content/domain/entities/question.dart';
 import 'package:interview_practice/features/content/domain/entities/track.dart';
 
@@ -74,7 +75,10 @@ class TrackDetail extends Equatable {
   }
 
   /// Up to [maxQuestions] random questions of the first free set.
-  PracticeTarget? quickPractice({int maxQuestions = 5, math.Random? random}) {
+  PracticeTarget? quickPractice({
+    int maxQuestions = ContentCatalog.shortPracticeQuestions,
+    math.Random? random,
+  }) {
     final summary = firstFreeSet;
     if (summary == null) return null;
     final ids = summary.set.questionIds;

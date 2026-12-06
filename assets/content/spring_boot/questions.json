@@ -3245,6 +3245,885 @@
         "vi": "Bắt đầu bằng đo đạc: metric `http.server.requests` (p95/p99) từ Actuator/Micrometer và distributed tracing để biết thời gian nằm ở DB, lời gọi ngoài hay chính ứng dụng. Kiểm tra pool qua `hikaricp.connections.pending` và thời gian chờ connection; pool cạn thường là thủ phạm của độ trễ ngắt quãng. Soi SQL: số query mỗi request, `EXPLAIN` truy vấn chậm, thiếu index với dữ liệu production. Xem thêm GC, thread dump/JFR và các lời gọi ra ngoài thiếu timeout; sau khi sửa phải đo lại bằng cùng metric.",
         "en": "Start by measuring: the `http.server.requests` metric (p95/p99) from Actuator/Micrometer and distributed tracing show whether time goes to the DB, outbound calls or the app itself. Check the pool via `hikaricp.connections.pending` and connection acquire time; pool exhaustion is a common cause of intermittent latency. Inspect SQL: queries per request, `EXPLAIN` on slow queries, indexes missing for production data volumes. Also look at GC, thread dumps/JFR and outbound calls without timeouts; after fixing, re-measure with the same metrics."
       }
+    },
+    {
+      "id": "spring_boot.data.010",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "data",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Endpoint `GET /orders` trả 50 đơn nhưng log Hibernate cho thấy 51 câu SQL. Vấn đề nằm ở đâu và sửa thế nào?",
+        "en": "`GET /orders` returns 50 orders, but the Hibernate log shows 51 SQL queries. Where is the problem and how do you fix it?"
+      },
+      "code": {
+        "language": "java",
+        "source": "@Entity\nclass Order {\n  @Id Long id;\n  @ManyToOne(fetch = FetchType.LAZY)\n  Customer customer;\n}\n\n@Transactional(readOnly = true)\npublic List<OrderDto> list() {\n  return orderRepo.findAll().stream()\n      .map(o -> new OrderDto(o.getId(), o.getCustomer().getName()))\n      .toList();\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`readOnly = true` khiến Hibernate bỏ qua cache cấp 1 và query lại từng entity",
+            "en": "`readOnly = true` makes Hibernate skip the first-level cache and re-query each entity"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "N+1 do `customer` lazy; fetch kèm bằng `@EntityGraph` hoặc `JOIN FETCH`",
+            "en": "N+1 from the lazy `customer`; fetch it with `@EntityGraph` or `JOIN FETCH`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đổi sang `FetchType.EAGER` thì Hibernate sẽ tự gộp thành một câu JOIN duy nhất",
+            "en": "Switch to `FetchType.EAGER` and Hibernate will merge everything into one JOIN"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`stream().map()` chạy song song nên mỗi phần tử được mở một session riêng",
+            "en": "`stream().map()` runs in parallel, so each element gets its own session"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`findAll()` chỉ chạy 1 query lấy order; `customer` là `LAZY` nên mỗi order giữ một proxy, và lần đầu gọi `getName()` trên proxy sẽ bắn thêm một query (tối đa 50 nếu có 50 customer khác nhau) — đó là N+1. Sửa bằng `@EntityGraph(attributePaths = \"customer\")` trên method repository, JPQL `join fetch o.customer`, hoặc query projection thẳng ra DTO. Đổi sang `EAGER` không giải quyết được: với query JPQL như `findAll`, Hibernate vẫn nạp association bằng các câu select riêng, lại làm mọi query khác nặng thêm. `hibernate.default_batch_fetch_size` cũng giúp gộp còn vài query.",
+        "en": "`findAll()` runs 1 query for the orders; `customer` is `LAZY`, so each order holds a proxy, and the first `getName()` call on it fires another query (up to 50 for 50 distinct customers) — that is N+1. Fix it with `@EntityGraph(attributePaths = \"customer\")` on the repository method, a JPQL `join fetch o.customer`, or a projection query straight into the DTO. Switching to `EAGER` does not help: for a JPQL query like `findAll`, Hibernate still loads the association with separate selects, and every other query gets heavier. `hibernate.default_batch_fetch_size` can also collapse it into a few queries."
+      }
+    },
+    {
+      "id": "spring_boot.data.011",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "data",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "`importAll` muốn mỗi dòng chạy trong transaction riêng để một dòng lỗi không làm hỏng cả lô. Thực tế chỉ một dòng lỗi là toàn bộ bị rollback. Vì sao?",
+        "en": "`importAll` is meant to run each row in its own transaction so one bad row does not spoil the batch. In practice a single failing row rolls back everything. Why?"
+      },
+      "code": {
+        "language": "java",
+        "source": "@Service\npublic class ImportService {\n  @Transactional\n  public void importAll(List<Row> rows) {\n    for (Row r : rows) {\n      try {\n        importOne(r);\n      } catch (Exception e) {\n        log.warn(\"skip row {}\", r.id(), e);\n      }\n    }\n  }\n\n  @Transactional(propagation = Propagation.REQUIRES_NEW)\n  public void importOne(Row r) { /* save entities */ }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Lời gọi nội bộ `this.importOne()` không đi qua proxy nên `REQUIRES_NEW` bị bỏ qua",
+            "en": "The internal `this.importOne()` call bypasses the proxy, so `REQUIRES_NEW` is ignored"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`REQUIRES_NEW` chỉ có tác dụng khi method được khai báo `private` hoặc `final`",
+            "en": "`REQUIRES_NEW` only takes effect on methods declared `private` or `final`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Bắt `Exception` chung khiến Spring không biết cần rollback riêng dòng nào đang bị lỗi",
+            "en": "Catching a generic `Exception` stops Spring from knowing which single row to roll back"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Transaction lồng nhau chỉ chạy sau khi bật `@EnableNestedTransactions`",
+            "en": "Nested transactions only work after enabling `@EnableNestedTransactions`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`@Transactional` hoạt động qua proxy, còn `this.importOne(r)` gọi thẳng vào object gốc nên thuộc tính `REQUIRES_NEW` không bao giờ được áp dụng: mọi dòng chạy chung transaction của `importAll`. Khi một lệnh repository ném `RuntimeException`, transaction chung bị đánh dấu rollback-only; `catch` không cứu được và lúc commit sẽ có `UnexpectedRollbackException`. Sửa bằng cách tách `importOne` sang một bean khác (ví dụ `RowImporter`) hoặc dùng `TransactionTemplate` với `PROPAGATION_REQUIRES_NEW` cho từng dòng; cũng nên cân nhắc bỏ `@Transactional` ở `importAll` nếu không cần.",
+        "en": "`@Transactional` works through a proxy, while `this.importOne(r)` calls the target object directly, so `REQUIRES_NEW` is never applied: every row runs inside `importAll`'s transaction. When a repository call throws a `RuntimeException`, that shared transaction is marked rollback-only; the `catch` cannot save it and the commit ends in `UnexpectedRollbackException`. Fix it by moving `importOne` to a separate bean (e.g. `RowImporter`) or by using a `TransactionTemplate` with `PROPAGATION_REQUIRES_NEW` per row; also consider dropping `@Transactional` from `importAll` if it is not needed."
+      }
+    },
+    {
+      "id": "spring_boot.data.012",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "data",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Query `select o from Order o join fetch o.items` dùng kèm `Pageable` (size 20). Hibernate 6 log cảnh báo `HHH90003004: firstResult/maxResults specified with collection fetch; applying in memory`. Điều đó nghĩa là gì và nên sửa thế nào?",
+        "en": "A query `select o from Order o join fetch o.items` is used with a `Pageable` (size 20). Hibernate 6 logs `HHH90003004: firstResult/maxResults specified with collection fetch; applying in memory`. What does it mean and how should you fix it?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chỉ là cảnh báo cho lần chạy đầu; Hibernate cache kế hoạch truy vấn nên có thể yên tâm bỏ qua",
+            "en": "Only a first-run warning; Hibernate caches the query plan, so it is perfectly safe to ignore"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Database không cho dùng `LIMIT` với `JOIN`; phải viết native query và tự phân trang",
+            "en": "The database disallows `LIMIT` with `JOIN`; write a native query and page by hand"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Hibernate tải mọi dòng rồi cắt trang trong RAM; hãy phân trang id trước rồi fetch `items`",
+            "en": "Hibernate loads every row and pages in memory; page the ids first, then fetch `items`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đổi `items` sang `FetchType.EAGER` để Hibernate đưa `LIMIT` vào câu SQL sinh ra",
+            "en": "Make `items` `FetchType.EAGER` so Hibernate puts `LIMIT` into the generated SQL"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Fetch join một collection sinh ra một dòng SQL cho mỗi cặp order–item, nên `LIMIT 20` trên SQL sẽ cắt ngang item của một order. Vì vậy Hibernate bỏ `LIMIT`, tải toàn bộ kết quả khớp điều kiện rồi mới phân trang trong bộ nhớ — trên bảng lớn sẽ chậm và dễ OOM. Cách sửa: query thứ nhất phân trang lấy `o.id` (có `order by`), query thứ hai `select distinct o from Order o join fetch o.items where o.id in :ids`; hoặc bỏ fetch join và dùng `@BatchSize`/`default_batch_fetch_size`. Có thể bật `hibernate.query.fail_on_pagination_over_collection_fetch=true` để lỗi sớm thay vì chỉ cảnh báo.",
+        "en": "Fetch-joining a collection produces one SQL row per order–item pair, so a SQL `LIMIT 20` would cut an order's items in half. Hibernate therefore drops the `LIMIT`, loads every matching row and pages in memory — slow and OOM-prone on a big table. The fix: a first query pages the `o.id` values (with an `order by`), and a second runs `select distinct o from Order o join fetch o.items where o.id in :ids`; or drop the fetch join and use `@BatchSize`/`default_batch_fetch_size`. Setting `hibernate.query.fail_on_pagination_over_collection_fetch=true` turns the warning into a fail-fast error."
+      }
+    },
+    {
+      "id": "spring_boot.data.013",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "data",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn cần đổi tên cột `users.fullname` thành `display_name` trên bảng 50 triệu dòng. Ứng dụng chạy nhiều instance với rolling deploy và không được phép downtime. Trình bày chiến lược migration với Flyway.",
+        "en": "You need to rename `users.fullname` to `display_name` on a 50-million-row table. The app runs several instances with rolling deploys and must have zero downtime. Describe your Flyway migration strategy."
+      },
+      "keyPoints": [
+        {
+          "vi": "Không rename trực tiếp: bản cũ và bản mới chạy song song trong lúc rolling deploy",
+          "en": "No direct rename: old and new versions run side by side during a rolling deploy"
+        },
+        {
+          "vi": "Expand/contract: thêm cột mới (nullable), code ghi vào cả hai cột",
+          "en": "Expand/contract: add the new nullable column and have code write to both"
+        },
+        {
+          "vi": "Backfill theo lô nhỏ, tách khỏi migration chính để tránh khoá bảng lâu",
+          "en": "Backfill in small batches, separate from the main migration, to avoid long locks"
+        },
+        {
+          "vi": "Chuyển đọc sang cột mới, rồi mới xoá cột cũ ở một release sau",
+          "en": "Switch reads to the new column, and drop the old one only in a later release"
+        },
+        {
+          "vi": "Mỗi bước tương thích ngược, rollback được; theo dõi lock và replication lag",
+          "en": "Every step is backward-compatible and reversible; watch locks and replication lag"
+        }
+      ],
+      "explanation": {
+        "vi": "Trong lúc rolling deploy, pod bản cũ vẫn đọc/ghi `fullname`, nên `ALTER TABLE ... RENAME COLUMN` sẽ làm chúng lỗi ngay. Dùng mô hình expand/contract qua nhiều release: (1) migration thêm `display_name` nullable — thao tác nhanh, không rewrite bảng; (2) release code ghi cả hai cột, đọc vẫn từ cột cũ; (3) backfill 50 triệu dòng theo lô nhỏ (job riêng hoặc Java migration có giới hạn), tránh một transaction khổng lồ giữ lock và làm replica trễ; (4) release đọc từ cột mới, sau đó ngừng ghi cột cũ; (5) release sau mới drop `fullname`. Mỗi bước phải tương thích với bản liền trước để rollback được; với PostgreSQL nên đặt `lock_timeout` cho DDL và theo dõi replication lag.",
+        "en": "During a rolling deploy, old pods still read and write `fullname`, so `ALTER TABLE ... RENAME COLUMN` would break them immediately. Use expand/contract over several releases: (1) a migration adds a nullable `display_name` — fast, no table rewrite; (2) a release writes both columns while still reading the old one; (3) backfill the 50 million rows in small batches (a separate job or a throttled Java migration), avoiding one giant transaction that holds locks and lags replicas; (4) a release reads from the new column, then stops writing the old one; (5) a later release drops `fullname`. Each step must stay compatible with the previous version so you can roll back; on PostgreSQL, set a `lock_timeout` for DDL and watch replication lag."
+      }
+    },
+    {
+      "id": "spring_boot.core.010",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "core",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "`ReportBuilder` được khai báo `@Scope(\"prototype\")` và inject qua constructor vào `ReportService` (singleton). Hai request đồng thời thấy dữ liệu của nhau trong builder. Vì sao và cách sửa đúng là gì?",
+        "en": "`ReportBuilder` is declared `@Scope(\"prototype\")` and constructor-injected into the singleton `ReportService`. Two concurrent requests see each other's data in the builder. Why, and what is the right fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Spring cache prototype bean theo từng thread; cần thêm `@RequestScope` cho `ReportService`",
+            "en": "Spring caches prototype beans per thread; add `@RequestScope` to `ReportService` itself"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Prototype chỉ hoạt động với field injection; đổi sang field có `@Autowired`",
+            "en": "Prototype only works with field injection; switch to an `@Autowired` field"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đánh dấu các method của `ReportBuilder` là `synchronized` để tránh tranh chấp",
+            "en": "Mark the `ReportBuilder` methods `synchronized` to stop the race condition"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Prototype chỉ được tạo một lần lúc inject; dùng `ObjectProvider` để lấy instance mới",
+            "en": "The prototype is created once at injection; use `ObjectProvider` for fresh instances"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Scope prototype nghĩa là mỗi lần container được yêu cầu bean thì tạo instance mới — nhưng singleton chỉ được inject đúng một lần lúc khởi tạo, nên `ReportService` giữ mãi một `ReportBuilder` dùng chung cho mọi request. Sửa bằng cách inject `ObjectProvider<ReportBuilder>` và gọi `getObject()` mỗi lần dùng (hoặc lookup method `@Lookup`, scoped proxy); tốt hơn nữa là thiết kế builder không giữ state, tạo bằng `new` trong method. `synchronized` chỉ tuần tự hoá truy cập, state vẫn bị dùng chung; field injection không thay đổi gì, còn đổi service sang request scope là thay sai đối tượng.",
+        "en": "Prototype scope means a new instance each time the container is asked for the bean — but a singleton is injected only once, at creation, so `ReportService` keeps a single `ReportBuilder` shared by every request. Fix it by injecting `ObjectProvider<ReportBuilder>` and calling `getObject()` on each use (or a `@Lookup` method or scoped proxy); better still, make the builder stateless or create it with `new` inside the method. `synchronized` only serialises access while state stays shared; field injection changes nothing, and making the service request-scoped targets the wrong bean."
+      }
+    },
+    {
+      "id": "spring_boot.core.011",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "core",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn phụ trách nâng cấp 15 service từ Spring Boot 2.7 (Java 11) lên Spring Boot 3.x. Những thay đổi phá vỡ chính là gì và bạn triển khai việc nâng cấp thế nào để giảm rủi ro?",
+        "en": "You own the upgrade of 15 services from Spring Boot 2.7 (Java 11) to Spring Boot 3.x. What are the main breaking changes, and how do you roll out the upgrade with minimal risk?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Baseline Java 17 và Jakarta EE: `javax.*` thành `jakarta.*`, kiểm tra thư viện bên thứ ba",
+          "en": "Java 17 baseline and Jakarta EE: `javax.*` becomes `jakarta.*`; check third-party libraries"
+        },
+        {
+          "vi": "Spring Security 6: bỏ `WebSecurityConfigurerAdapter`, dùng bean `SecurityFilterChain`",
+          "en": "Spring Security 6: `WebSecurityConfigurerAdapter` is gone; use a `SecurityFilterChain` bean"
+        },
+        {
+          "vi": "Hibernate 6, đổi property và observability (Sleuth → Micrometer Tracing); dùng `spring-boot-properties-migrator`",
+          "en": "Hibernate 6, renamed properties and observability (Sleuth → Micrometer Tracing); use `spring-boot-properties-migrator`"
+        },
+        {
+          "vi": "Dọn hết deprecation trên 2.7 trước, tự động hoá bằng OpenRewrite",
+          "en": "Clear all deprecations on 2.7 first and automate with OpenRewrite"
+        },
+        {
+          "vi": "Nâng cấp từng service, ít rủi ro trước; canary và so sánh metric/error rate",
+          "en": "Upgrade service by service, low-risk first; canary and compare metrics/error rates"
+        }
+      ],
+      "explanation": {
+        "vi": "Boot 3 yêu cầu Java 17 và chuyển sang Jakarta EE 9+, nên mọi import `javax.persistence`, `javax.servlet`, `javax.validation` phải đổi sang `jakarta.*` — thư viện bên thứ ba chưa hỗ trợ Jakarta thường là điểm nghẽn lớn nhất. Spring Security 6 bỏ `WebSecurityConfigurerAdapter`; Hibernate 6 đổi cách sinh SQL/ID; Spring Cloud Sleuth được thay bằng Micrometer Tracing; Spring MVC 6 bỏ khớp trailing slash mặc định; nhiều property đổi tên (`spring-boot-properties-migrator` sẽ báo khi chạy). Chiến lược an toàn: lên Java 17 và bản 2.7 mới nhất, xử lý hết deprecation; dùng OpenRewrite recipe để tự động hoá phần lặp lại; nâng cấp thư viện dùng chung trước, rồi từng service, bắt đầu với service ít rủi ro; chạy integration/contract test, deploy canary và so sánh latency, error rate, kết quả query trước khi mở rộng.",
+        "en": "Boot 3 requires Java 17 and moves to Jakarta EE 9+, so every `javax.persistence`, `javax.servlet` and `javax.validation` import becomes `jakarta.*` — third-party libraries that lack Jakarta support are usually the biggest blocker. Spring Security 6 removes `WebSecurityConfigurerAdapter`; Hibernate 6 changes SQL/ID generation; Spring Cloud Sleuth is replaced by Micrometer Tracing; Spring MVC 6 no longer matches trailing slashes by default; and many properties are renamed (`spring-boot-properties-migrator` reports them at runtime). A safe plan: move to Java 17 and the latest 2.7 first and fix every deprecation; use OpenRewrite recipes for the mechanical changes; upgrade shared libraries first, then service by service, starting with low-risk ones; run integration/contract tests, deploy canaries and compare latency, error rates and query behaviour before widening the rollout."
+      }
+    },
+    {
+      "id": "spring_boot.web.010",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "web",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Request có `qty = -5` vẫn lọt qua validation và được lưu vào DB, dù controller đã dùng `@Valid`. Lỗi nằm ở đâu?",
+        "en": "A request with `qty = -5` passes validation and gets saved, even though the controller uses `@Valid`. Where is the bug?"
+      },
+      "code": {
+        "language": "java",
+        "source": "record OrderItem(@NotBlank String sku, @Positive int qty) {}\n\nrecord CreateOrderRequest(\n    @NotBlank String customerId,\n    @NotEmpty List<OrderItem> items) {}\n\n@PostMapping(\"/orders\")\nResponseEntity<Void> create(@Valid @RequestBody CreateOrderRequest req) {\n  orderService.create(req);\n  return ResponseEntity.accepted().build();\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`@Positive` không áp dụng được cho kiểu nguyên thuỷ `int`, phải đổi sang `Integer`",
+            "en": "`@Positive` does not apply to the primitive `int`; it must become an `Integer`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Phải dùng `@Validated` thay cho `@Valid` thì Spring mới kiểm tra constraint",
+            "en": "You must use `@Validated` instead of `@Valid` for Spring to check constraints"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Validation không đi vào phần tử của list; cần khai báo `List<@Valid OrderItem>`",
+            "en": "Validation does not cascade into list elements; declare `List<@Valid OrderItem>`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Constraint trên component của `record` bị bỏ qua, phải viết class có getter",
+            "en": "Constraints on `record` components are ignored; write a class with getters"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Bean Validation chỉ đi sâu (cascade) vào object lồng nhau khi được đánh dấu `@Valid`. `@Valid` ở tham số controller kiểm tra `customerId` và `@NotEmpty` của `items`, nhưng constraint bên trong từng `OrderItem` không bao giờ được chạy. Sửa bằng `@NotEmpty List<@Valid OrderItem> items` (hoặc `@Valid` trên field). Record được hỗ trợ đầy đủ, `@Positive` dùng được với `int`, và ở tham số `@RequestBody` thì `@Valid` hay `@Validated` cho kết quả như nhau.",
+        "en": "Bean Validation only cascades into nested objects marked `@Valid`. The `@Valid` on the controller parameter checks `customerId` and the `@NotEmpty` on `items`, but the constraints inside each `OrderItem` never run. Fix it with `@NotEmpty List<@Valid OrderItem> items` (or `@Valid` on the field). Records are fully supported, `@Positive` works on `int`, and on a `@RequestBody` parameter `@Valid` and `@Validated` behave the same."
+      }
+    },
+    {
+      "id": "spring_boot.web.011",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "web",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Team mobile phàn nàn mỗi endpoint trả lỗi một kiểu: lúc chuỗi text, lúc JSON tự chế, lúc lộ cả stack trace. Bạn chuẩn hoá error response trong Spring Boot 3 thế nào?",
+        "en": "The mobile team complains that every endpoint returns errors differently: sometimes plain text, sometimes ad-hoc JSON, sometimes a full stack trace. How do you standardise error responses in Spring Boot 3?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Dùng `ProblemDetail` (RFC 9457) làm format chung, content type `application/problem+json`",
+          "en": "Use `ProblemDetail` (RFC 9457) as the single format, with `application/problem+json`"
+        },
+        {
+          "vi": "Một `@RestControllerAdvice` (kế thừa `ResponseEntityExceptionHandler`) map exception sang status",
+          "en": "One `@RestControllerAdvice` (extending `ResponseEntityExceptionHandler`) maps exceptions to statuses"
+        },
+        {
+          "vi": "Bật `spring.mvc.problemdetails.enabled` cho lỗi do chính Spring MVC sinh ra",
+          "en": "Enable `spring.mvc.problemdetails.enabled` for errors raised by Spring MVC itself"
+        },
+        {
+          "vi": "Thêm mã lỗi ổn định cho client và danh sách lỗi theo field khi validation",
+          "en": "Add a stable error code for clients and per-field errors for validation"
+        },
+        {
+          "vi": "Không lộ stack trace/message nội bộ; log kèm traceId để tra cứu",
+          "en": "Never leak stack traces or internal messages; log with a traceId for lookup"
+        }
+      ],
+      "explanation": {
+        "vi": "Spring 6 có sẵn `ProblemDetail` theo RFC 9457 (`type`, `title`, `status`, `detail`, `instance`) và cho phép thêm property riêng. Gom xử lý về một `@RestControllerAdvice` kế thừa `ResponseEntityExceptionHandler` để cả lỗi của framework (body sai, thiếu tham số, 405…) lẫn exception nghiệp vụ đều trả cùng format; `spring.mvc.problemdetails.enabled=true` bật format này cho lỗi mặc định của MVC. Client mobile cần một `code` ổn định (ví dụ `ORDER_NOT_FOUND`) để xử lý theo logic, không parse message, và danh sách lỗi theo field cho form. Lỗi 500 chỉ trả message chung kèm `traceId`; chi tiết và stack trace nằm trong log, đồng thời đảm bảo `server.error.include-stacktrace=never`.",
+        "en": "Spring 6 ships `ProblemDetail` following RFC 9457 (`type`, `title`, `status`, `detail`, `instance`) and lets you add custom properties. Centralise handling in one `@RestControllerAdvice` extending `ResponseEntityExceptionHandler`, so framework errors (bad body, missing parameter, 405…) and business exceptions share one format; `spring.mvc.problemdetails.enabled=true` applies it to MVC's default errors. Mobile clients need a stable `code` (e.g. `ORDER_NOT_FOUND`) to branch on instead of parsing messages, plus per-field errors for forms. A 500 returns only a generic message and a `traceId`; details and stack traces stay in the logs, with `server.error.include-stacktrace=never`."
+      }
+    },
+    {
+      "id": "spring_boot.web.012",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "web",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Mobile app gọi `POST /payments` qua mạng chập chờn và tự retry khi timeout, khiến khách bị trừ tiền hai lần. Bạn thiết kế idempotency cho endpoint này trong service Spring Boot chạy nhiều instance thế nào?",
+        "en": "The mobile app calls `POST /payments` over flaky networks and retries on timeout, so customers get charged twice. How do you design idempotency for this endpoint in a multi-instance Spring Boot service?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Client gửi header `Idempotency-Key` (UUID) giữ nguyên cho mọi lần retry",
+          "en": "The client sends an `Idempotency-Key` header (UUID) that stays the same on every retry"
+        },
+        {
+          "vi": "Lưu key ở store dùng chung (unique constraint trong DB/Redis), không dùng bộ nhớ instance",
+          "en": "Store keys in a shared store (DB unique constraint/Redis), never in instance memory"
+        },
+        {
+          "vi": "Claim key một cách nguyên tử trước khi xử lý; request trùng đang chạy nhận `409`",
+          "en": "Claim the key atomically before processing; a concurrent duplicate gets `409`"
+        },
+        {
+          "vi": "Lưu và trả lại response gốc cho lần gọi lặp; so hash body để chặn dùng lại key sai",
+          "en": "Store and replay the original response; compare a body hash to reject key misuse"
+        },
+        {
+          "vi": "Đặt TTL cho key và truyền idempotency key xuống payment provider",
+          "en": "Give keys a TTL and pass the idempotency key down to the payment provider"
+        }
+      ],
+      "explanation": {
+        "vi": "Client sinh `Idempotency-Key` một lần cho mỗi ý định thanh toán và gửi lại y nguyên khi retry. Server, trước khi làm gì, insert key vào bảng có unique constraint (hoặc `SET NX` trên Redis) với trạng thái `IN_PROGRESS` — vì có nhiều instance nên lock trong bộ nhớ là vô dụng. Nếu insert thất bại: key đã `COMPLETED` thì trả lại đúng status/body đã lưu; key còn `IN_PROGRESS` thì trả `409` để client thử lại sau; body khác hash ban đầu thì trả `422`. Sau khi xử lý xong, lưu response cùng key trong cùng transaction với bản ghi payment. Key có TTL (ví dụ 24 giờ), và chính key này (hoặc key dẫn xuất) được gửi tới payment provider để phía họ cũng không trừ tiền hai lần. Có thể đóng gói logic thành filter/interceptor dùng chung.",
+        "en": "The client generates an `Idempotency-Key` once per payment intent and resends it unchanged on retries. Before doing anything, the server inserts the key into a table with a unique constraint (or `SET NX` in Redis) as `IN_PROGRESS` — with several instances, in-memory locks are useless. If the insert fails: a `COMPLETED` key replays the stored status and body; an `IN_PROGRESS` key gets `409` so the client retries later; a body whose hash differs gets `422`. After processing, store the response with the key in the same transaction as the payment record. Keys get a TTL (e.g. 24 hours), and the same key (or a derived one) goes to the payment provider so it does not double-charge either. The logic can live in a shared filter/interceptor."
+      }
+    },
+    {
+      "id": "spring_boot.security.010",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "security",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Pentest phát hiện user A gọi `GET /api/orders/1052` xem được đơn của user B chỉ bằng cách đổi id. API đã yêu cầu JWT hợp lệ. Cách khắc phục đúng là gì?",
+        "en": "A pentest finds that user A can view user B's order via `GET /api/orders/1052` just by changing the id. The API already requires a valid JWT. What is the right fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Kiểm tra quyền sở hữu ở server, ví dụ `findByIdAndOwnerId(id, userId)`",
+            "en": "Check ownership on the server, e.g. `findByIdAndOwnerId(id, userId)`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Đổi id sang UUID ngẫu nhiên để người khác không thể đoán ra mã đơn hàng",
+            "en": "Switch ids to random UUIDs so that nobody can guess other users' order ids"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thêm `hasRole('USER')` cho `/api/orders/**` trong `SecurityFilterChain`",
+            "en": "Add `hasRole('USER')` for `/api/orders/**` in the `SecurityFilterChain`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Ẩn đơn của người khác trên frontend và mã hoá id trong mọi URL",
+            "en": "Hide other users' orders in the frontend and encrypt ids in every URL"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Đây là lỗi IDOR/Broken Object Level Authorization: xác thực đúng người, nhưng không kiểm tra người đó có quyền với object cụ thể. Server phải kiểm tra ownership mỗi lần truy cập, ví dụ query `findByIdAndOwnerId(id, currentUserId)` rồi trả `404`, hoặc `@PreAuthorize`/`@PostAuthorize` với một bean kiểm tra quyền. UUID chỉ làm khó đoán hơn chứ không phải phân quyền; role `USER` thì mọi user đều có; còn ẩn trên frontend hay mã hoá URL không ngăn được ai gọi API trực tiếp.",
+        "en": "This is IDOR/Broken Object Level Authorization: the caller is authenticated, but nobody checks their right to that specific object. The server must check ownership on every access, e.g. query `findByIdAndOwnerId(id, currentUserId)` and return `404`, or use `@PreAuthorize`/`@PostAuthorize` with a permission-checking bean. UUIDs only make ids harder to guess, they are not authorisation; every user has the `USER` role; and hiding things in the frontend or encrypting URLs does not stop anyone calling the API directly."
+      }
+    },
+    {
+      "id": "spring_boot.security.011",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "security",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Private key dùng để ký JWT của Authorization Server bị lộ. Access token sống 24 giờ và các resource server Spring Boot cấu hình public key cứng trong file. Bạn xử lý sự cố thế nào và thiết kế lại ra sao để lần sau đỡ đau hơn?",
+        "en": "The private key that signs your Authorization Server's JWTs has leaked. Access tokens live 24 hours, and the Spring Boot resource servers have the public key hardcoded in a file. How do you handle the incident, and how do you redesign so the next one hurts less?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Ngay lập tức: tạo key mới, ngừng tin key cũ trên mọi resource server, chấp nhận buộc đăng nhập lại",
+          "en": "Immediately: create a new key, stop trusting the old one everywhere, accept forcing re-login"
+        },
+        {
+          "vi": "Resource server dùng `jwk-set-uri` (JWKS) chọn key theo `kid` thay vì key cứng",
+          "en": "Resource servers use `jwk-set-uri` (JWKS) to pick keys by `kid` instead of a hardcoded key"
+        },
+        {
+          "vi": "Rotation định kỳ: publish key mới trước, chuyển sang ký bằng nó, gỡ key cũ khi token cũ hết hạn",
+          "en": "Scheduled rotation: publish the new key first, sign with it, retire the old one once old tokens expire"
+        },
+        {
+          "vi": "Access token ngắn (5–15 phút) kèm refresh token thu hồi được",
+          "en": "Short-lived access tokens (5–15 min) with revocable refresh tokens"
+        },
+        {
+          "vi": "Giữ key trong KMS/HSM, audit truy cập và diễn tập runbook",
+          "en": "Keep keys in a KMS/HSM, audit access and rehearse the runbook"
+        }
+      ],
+      "explanation": {
+        "vi": "Kẻ có private key có thể tự ký token hợp lệ cho bất kỳ user nào, nên phải loại key cũ càng nhanh càng tốt: tạo cặp key mới, cập nhật mọi resource server chỉ tin key mới, thu hồi refresh token và chấp nhận mọi user phải đăng nhập lại; sau đó rà soát log truy cập trong khoảng thời gian bị lộ. Việc key bị cấu hình cứng khiến bước này phải redeploy hàng loạt service. Thiết kế lại: resource server dùng `spring.security.oauth2.resourceserver.jwt.jwk-set-uri`, `NimbusJwtDecoder` sẽ chọn key theo `kid` trong header và tự tải lại JWKS, nhờ vậy rotation không cần deploy. Rotation định kỳ theo thứ tự publish → ký bằng key mới → gỡ key cũ sau thời gian sống tối đa của token. Access token ngắn giới hạn cửa sổ thiệt hại; private key nằm trong KMS/HSM, có audit và runbook đã diễn tập.",
+        "en": "Whoever holds the private key can mint valid tokens for any user, so the old key must go as fast as possible: create a new key pair, make every resource server trust only the new key, revoke refresh tokens and accept that every user must log in again; then review access logs for the exposure window. The hardcoded key forces a mass redeploy for this step. Redesign: resource servers use `spring.security.oauth2.resourceserver.jwt.jwk-set-uri`, so `NimbusJwtDecoder` picks the key by the `kid` header and refreshes the JWKS itself, making rotation deploy-free. Rotate on a schedule: publish → sign with the new key → retire the old one after the maximum token lifetime. Short access tokens limit the damage window; the private key lives in a KMS/HSM, with auditing and a rehearsed runbook."
+      }
+    },
+    {
+      "id": "spring_boot.testing.010",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "testing",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Test lưu một product rồi gọi API qua HTTP thật, nhưng luôn nhận `404`. Vì sao?",
+        "en": "The test saves a product and then calls the API over real HTTP, but always gets `404`. Why?"
+      },
+      "code": {
+        "language": "java",
+        "source": "@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)\n@Transactional\nclass ProductApiIT {\n  @Autowired TestRestTemplate rest;\n  @Autowired ProductRepository repo;\n\n  @Test\n  void returnsProduct() {\n    var p = repo.save(new Product(\"Laptop\"));\n    var res = rest.getForEntity(\"/products/\" + p.getId(), String.class);\n    assertThat(res.getStatusCode()).isEqualTo(HttpStatus.OK);\n  }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`TestRestTemplate` không biết cổng ngẫu nhiên nên request đi tới server khác",
+            "en": "`TestRestTemplate` does not know the random port, so it hits another server"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Transaction của test chưa commit, còn server đọc bằng connection khác",
+            "en": "The test transaction never commits, and the server reads on another connection"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`repo.save()` chỉ đưa entity vào cache; phải gọi `saveAndFlush()` mới có id",
+            "en": "`repo.save()` only caches the entity; you need `saveAndFlush()` to get an id"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`RANDOM_PORT` cấp cho server một database riêng, tách khỏi database của test",
+            "en": "`RANDOM_PORT` gives the server its own database, separate from the test one"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Với `RANDOM_PORT`, request HTTP được xử lý trên thread của servlet container, với transaction và connection riêng. `@Transactional` trên test bọc dữ liệu setup trong một transaction không bao giờ commit (cuối test còn bị rollback), nên server không thấy product và trả `404`. Sửa bằng cách bỏ `@Transactional` ở các test HTTP thật và tự dọn dữ liệu (`@Sql`, `deleteAll()` trong `@AfterEach`), hoặc commit dữ liệu setup qua `TransactionTemplate`. `saveAndFlush()` không giúp vì flush không phải commit; `TestRestTemplate` được Boot tự cấu hình đúng cổng.",
+        "en": "With `RANDOM_PORT`, the HTTP request is handled on a servlet-container thread with its own transaction and connection. `@Transactional` on the test wraps the setup data in a transaction that never commits (and is rolled back at the end), so the server cannot see the product and returns `404`. Fix it by removing `@Transactional` from real-HTTP tests and cleaning up explicitly (`@Sql`, `deleteAll()` in `@AfterEach`), or commit the setup through a `TransactionTemplate`. `saveAndFlush()` does not help because a flush is not a commit; Boot configures `TestRestTemplate` with the right port."
+      }
+    },
+    {
+      "id": "spring_boot.testing.011",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "testing",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "`ShippingClient` gọi API của đối tác vận chuyển bằng `RestClient`. Bạn viết test cho nó thế nào để bao phủ cả các trường hợp lỗi mà không gọi API thật?",
+        "en": "`ShippingClient` calls a shipping partner's API with `RestClient`. How do you test it, covering failure cases too, without calling the real API?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Dùng `@RestClientTest` + `MockRestServiceServer` hoặc WireMock để giả lập server HTTP",
+          "en": "Use `@RestClientTest` + `MockRestServiceServer` or WireMock to fake the HTTP server"
+        },
+        {
+          "vi": "Kiểm tra request gửi đi: path, header xác thực, body JSON",
+          "en": "Verify the outgoing request: path, auth header, JSON body"
+        },
+        {
+          "vi": "Giả lập lỗi: 4xx, 5xx, body sai format, phản hồi chậm để test timeout",
+          "en": "Simulate failures: 4xx, 5xx, malformed bodies, slow responses for timeouts"
+        },
+        {
+          "vi": "Kiểm tra retry/circuit breaker hoạt động đúng và không retry lỗi 4xx",
+          "en": "Check that retries/circuit breakers behave and 4xx errors are not retried"
+        },
+        {
+          "vi": "Bổ sung contract test (Pact/Spring Cloud Contract) để bắt thay đổi phía đối tác",
+          "en": "Add contract tests (Pact/Spring Cloud Contract) to catch partner-side changes"
+        }
+      ],
+      "explanation": {
+        "vi": "`@RestClientTest(ShippingClient.class)` chỉ nạp Jackson và `RestClient.Builder` đã gắn `MockRestServiceServer`, nên test chạy nhanh và kiểm tra được cả request (method, path, header `Authorization`, body) lẫn cách client parse response. Khi cần test ở mức HTTP thật — timeout, kết nối bị ngắt, phản hồi chậm — WireMock (hoặc MockWebServer) phù hợp hơn vì đi qua socket thật. Quan trọng nhất là các nhánh lỗi: 404 map sang exception nghiệp vụ nào, 5xx có retry không, 4xx thì không retry, body sai format xử lý ra sao, circuit breaker mở đúng ngưỡng. Mock chỉ phản ánh hiểu biết của bạn về API, nên contract test với đối tác giúp phát hiện khi họ đổi schema.",
+        "en": "`@RestClientTest(ShippingClient.class)` loads only Jackson and a `RestClient.Builder` bound to a `MockRestServiceServer`, so the test is fast and verifies both the request (method, path, `Authorization` header, body) and how the client parses responses. For real HTTP-level behaviour — timeouts, dropped connections, slow responses — WireMock (or MockWebServer) fits better because it goes through a real socket. The failure paths matter most: which business exception a 404 maps to, whether 5xx is retried, that 4xx is not, how malformed bodies are handled, and that the circuit breaker opens at the right threshold. Mocks only reflect your understanding of the API, so contract tests with the partner catch schema changes on their side."
+      }
+    },
+    {
+      "id": "spring_boot.config_ops.010",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "config_ops",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một dev thêm metric `Counter.builder(\"orders.created\").tag(\"userId\", userId).register(registry)`. Vài ngày sau Prometheus tốn RAM gấp nhiều lần và dashboard chậm hẳn. Nguyên nhân là gì?",
+        "en": "A developer adds the metric `Counter.builder(\"orders.created\").tag(\"userId\", userId).register(registry)`. A few days later Prometheus uses many times more memory and dashboards crawl. What is the cause?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Counter phải khai báo bằng `@Timed`; dùng builder khiến Prometheus scrape liên tục",
+            "en": "Counters must be declared with `@Timed`; the builder makes Prometheus scrape constantly"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Prometheus không lưu được counter, nên metric này phải đổi sang dạng gauge",
+            "en": "Prometheus cannot store counters, so this metric has to become a gauge"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Tên metric có dấu chấm nên Prometheus lưu mỗi mẫu thành một series riêng",
+            "en": "The dotted name makes Prometheus store every sample as its own series"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Tag `userId` có cardinality rất cao, mỗi user sinh ra một time series mới",
+            "en": "The `userId` tag has huge cardinality; every user creates a new time series"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Mỗi tổ hợp giá trị tag là một time series riêng. Với `userId`, số series tăng theo số user — hàng trăm nghìn tới hàng triệu — làm Prometheus phình bộ nhớ và query chậm, đồng thời app cũng giữ một meter cho mỗi user. Tag chỉ nên có tập giá trị nhỏ và hữu hạn (`status`, `channel`, `region`); phân tích theo từng user thuộc về log, trace hoặc hệ thống analytics. Có thể chặn từ phía app bằng `MeterFilter.maximumAllowableTags`. Dấu chấm trong tên chỉ được Micrometer đổi thành `_`, và counter là kiểu cơ bản của Prometheus.",
+        "en": "Every combination of tag values is its own time series. With `userId`, the series count grows with the number of users — hundreds of thousands to millions — bloating Prometheus memory and slowing queries, while the app also keeps one meter per user. Tags should have a small, bounded set of values (`status`, `channel`, `region`); per-user analysis belongs in logs, traces or an analytics system. You can guard the app side with `MeterFilter.maximumAllowableTags`. Micrometer just turns the dots into `_`, and counters are a core Prometheus type."
+      }
+    },
+    {
+      "id": "spring_boot.config_ops.011",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "config_ops",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một request checkout đi qua gateway, 4 service Spring Boot và Kafka; mỗi khi lỗi, team mất hàng giờ ghép log từ nhiều nơi. Bạn xây dựng observability cho hệ thống này thế nào?",
+        "en": "A checkout request flows through a gateway, 4 Spring Boot services and Kafka; whenever it fails, the team spends hours stitching logs together. How do you build observability for this system?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Micrometer Tracing với bridge OpenTelemetry, export OTLP tới Tempo/Jaeger",
+          "en": "Micrometer Tracing with the OpenTelemetry bridge, exporting OTLP to Tempo/Jaeger"
+        },
+        {
+          "vi": "Truyền context (W3C `traceparent`) qua HTTP, header Kafka và `@Async`",
+          "en": "Propagate context (W3C `traceparent`) across HTTP, Kafka headers and `@Async`"
+        },
+        {
+          "vi": "Log có cấu trúc kèm `traceId`/`spanId` để nhảy từ log sang trace",
+          "en": "Structured logs carrying `traceId`/`spanId` to jump from logs to traces"
+        },
+        {
+          "vi": "Metric RED và SLO cho từng service; alert theo triệu chứng phía người dùng",
+          "en": "RED metrics and SLOs per service; alert on user-facing symptoms"
+        },
+        {
+          "vi": "Sampling hợp lý (ví dụ tail-based giữ trace lỗi/chậm) để kiểm soát chi phí",
+          "en": "Sensible sampling (e.g. tail-based, keeping error/slow traces) to control cost"
+        }
+      ],
+      "explanation": {
+        "vi": "Boot 3 dùng Micrometer Observation: thêm `micrometer-tracing-bridge-otel` và exporter OTLP là `RestClient`, `WebClient`, controller tự sinh span và truyền header W3C `traceparent`. Với Kafka cần bật `spring.kafka.template.observation-enabled` và observation cho listener container; với `@Async`/executor tự tạo cần `ContextPropagatingTaskDecorator`, nếu không trace sẽ đứt. Log JSON có `traceId`/`spanId` trong MDC cho phép tìm toàn bộ log của một request và nhảy sang trace trong Grafana. Metric RED (rate, errors, duration) và SLO cho từng service giúp alert theo trải nghiệm người dùng thay vì CPU. Trace tốn dung lượng, nên dùng sampling theo tỉ lệ hoặc tail-based (qua OpenTelemetry Collector) để giữ lại trace lỗi và chậm.",
+        "en": "Boot 3 uses Micrometer Observation: add `micrometer-tracing-bridge-otel` and an OTLP exporter, and `RestClient`, `WebClient` and controllers create spans and propagate the W3C `traceparent` header automatically. Kafka needs `spring.kafka.template.observation-enabled` plus listener-container observation; `@Async` or hand-made executors need a `ContextPropagatingTaskDecorator`, otherwise traces break. JSON logs with `traceId`/`spanId` in the MDC let you find every log line of a request and jump to its trace in Grafana. RED metrics (rate, errors, duration) and per-service SLOs let you alert on user experience instead of CPU. Traces are expensive, so use ratio-based or tail-based sampling (via the OpenTelemetry Collector) to keep error and slow traces."
+      }
+    },
+    {
+      "id": "spring_boot.async.009",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "async",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "`exportReport` chạy `@Async` và luôn ném `NullPointerException` ở dòng lấy user, dù request gốc đã đăng nhập. Vì sao?",
+        "en": "`exportReport` runs `@Async` and always throws a `NullPointerException` on the line that reads the user, even though the original request is authenticated. Why?"
+      },
+      "code": {
+        "language": "java",
+        "source": "@Async\npublic CompletableFuture<Void> exportReport(Long reportId) {\n  String user = SecurityContextHolder.getContext()\n      .getAuthentication().getName();\n  auditLog.record(user, \"EXPORT\", reportId);\n  storage.upload(buildCsv(reportId));\n  return CompletableFuture.completedFuture(null);\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Method `@Async` bắt buộc trả về `void`; kiểu `CompletableFuture` làm proxy bỏ mất context",
+            "en": "`@Async` methods must return `void`; a `CompletableFuture` makes the proxy drop context"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Spring Security xoá `Authentication` ngay khi controller trả response cho client",
+            "en": "Spring Security wipes the `Authentication` as soon as the controller responds"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`SecurityContext` nằm trong `ThreadLocal`, không được truyền sang thread executor",
+            "en": "`SecurityContext` lives in a `ThreadLocal` that is not copied to the executor thread"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Phải thêm `@PreAuthorize` cho method thì `SecurityContextHolder` mới được khởi tạo",
+            "en": "The method needs `@PreAuthorize` before `SecurityContextHolder` is initialised"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Mặc định `SecurityContextHolder` dùng chiến lược `MODE_THREADLOCAL`: context chỉ gắn với thread đang xử lý request. Method `@Async` chạy trên thread của executor, nơi context rỗng, nên `getAuthentication()` trả `null` và `.getName()` ném NPE. Cách rõ ràng nhất là truyền username/userId làm tham số; nếu cần context đầy đủ thì bọc executor bằng `DelegatingSecurityContextAsyncTaskExecutor` hoặc `TaskDecorator` sao chép context (MDC, traceId cũng gặp vấn đề tương tự). `@Async` hỗ trợ `CompletableFuture`, còn `@PreAuthorize` không tạo ra context.",
+        "en": "By default `SecurityContextHolder` uses `MODE_THREADLOCAL`: the context is bound to the thread handling the request. An `@Async` method runs on an executor thread whose context is empty, so `getAuthentication()` returns `null` and `.getName()` throws an NPE. The clearest fix is to pass the username/userId as a parameter; if you need the full context, wrap the executor with `DelegatingSecurityContextAsyncTaskExecutor` or a `TaskDecorator` that copies it (MDC and traceIds have the same problem). `@Async` supports `CompletableFuture`, and `@PreAuthorize` does not create a context."
+      }
+    },
+    {
+      "id": "spring_boot.async.010",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "async",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Job `@Scheduled(cron = \"0 0 2 * * *\")` gửi email tổng kết hằng ngày. Sau khi scale service lên 3 pod, khách nhận 3 email mỗi đêm. Cách xử lý phù hợp nhất là gì?",
+        "en": "A `@Scheduled(cron = \"0 0 2 * * *\")` job sends a daily summary email. After scaling the service to 3 pods, customers get 3 emails every night. What is the most suitable fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thêm `@Async` cho job để chỉ thread rảnh đầu tiên trong cụm nhận việc",
+            "en": "Add `@Async` to the job so only the first free thread in the cluster takes it"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Dùng lock phân tán như ShedLock (bảng DB) để mỗi lần chỉ một pod chạy job",
+            "en": "Use a distributed lock such as ShedLock (DB table) so only one pod runs it"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đặt `spring.task.scheduling.pool.size=1` để cả cụm chỉ còn một scheduler",
+            "en": "Set `spring.task.scheduling.pool.size=1` so the cluster keeps one scheduler"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đổi sang `fixedRate` vì chỉ cron mới chạy riêng trên từng instance của cụm",
+            "en": "Switch to `fixedRate`, since only cron runs separately on every instance"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`@Scheduled` là scheduler trong từng JVM, không biết gì về các pod khác, nên mỗi pod đều chạy job — dù là cron, `fixedRate` hay `fixedDelay`. Pool size chỉ giới hạn thread trong một instance, còn `@Async` cũng chỉ chạy cục bộ. ShedLock (`@SchedulerLock` với lock trong DB/Redis) đảm bảo tại một thời điểm chỉ một pod chạy job. Ngoài ra nên làm job idempotent (đánh dấu email đã gửi theo ngày) để retry không gây trùng; các lựa chọn khác là Kubernetes CronJob, Quartz chế độ cluster hoặc leader election.",
+        "en": "`@Scheduled` is a per-JVM scheduler that knows nothing about other pods, so every pod runs the job — whether it is cron, `fixedRate` or `fixedDelay`. Pool size only limits threads within one instance, and `@Async` also runs locally. ShedLock (`@SchedulerLock` with a lock in a DB/Redis) ensures only one pod runs the job at a time. Also make the job idempotent (mark emails as sent per day) so retries do not duplicate; alternatives are a Kubernetes CronJob, clustered Quartz or leader election."
+      }
+    },
+    {
+      "id": "spring_boot.async.011",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "async",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Service của bạn (Spring Boot 3.3, Java 21, Spring MVC) chủ yếu chờ I/O: gọi DB và 3 API khác. Team muốn bật virtual threads. Bạn đánh giá và triển khai thay đổi này thế nào?",
+        "en": "Your service (Spring Boot 3.3, Java 21, Spring MVC) mostly waits on I/O: the DB and three other APIs. The team wants to enable virtual threads. How do you assess and roll out this change?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`spring.threads.virtual.enabled=true` đưa Tomcat, `@Async`, scheduler lên virtual thread",
+          "en": "`spring.threads.virtual.enabled=true` moves Tomcat, `@Async` and scheduling onto virtual threads"
+        },
+        {
+          "vi": "Nút cổ chai chuyển sang tài nguyên khan hiếm (connection pool, limit downstream); cần semaphore/bulkhead",
+          "en": "The bottleneck moves to scarce resources (connection pool, downstream limits); add semaphores/bulkheads"
+        },
+        {
+          "vi": "Pinning trên Java 21: `synchronized` quanh I/O giữ chặt carrier thread; phát hiện bằng JFR",
+          "en": "Pinning on Java 21: `synchronized` around I/O holds the carrier thread; detect it with JFR"
+        },
+        {
+          "vi": "Xem lại cache/pool object trong `ThreadLocal` vì số thread có thể rất lớn",
+          "en": "Revisit `ThreadLocal` caches/pooled objects, as the thread count can be huge"
+        },
+        {
+          "vi": "Load test trước/sau, canary và giữ cờ để tắt nhanh",
+          "en": "Load-test before/after, roll out via canary and keep the flag for quick rollback"
+        }
+      ],
+      "explanation": {
+        "vi": "Virtual threads giúp khi thread chủ yếu chờ I/O: bật `spring.threads.virtual.enabled=true` thì Tomcat, `@Async`, `@Scheduled` và một số listener dùng virtual thread, không còn giới hạn ~200 thread của Tomcat. Nhưng tài nguyên thật vẫn hữu hạn: HikariCP vẫn chỉ có N connection và API bên ngoài vẫn có rate limit, nên cần giới hạn đồng thời rõ ràng (semaphore, bulkhead) thay vì dựa vào thread pool như trước. Trên Java 21, block I/O bên trong `synchronized` (trong code của bạn hoặc thư viện cũ) sẽ pin carrier thread — dùng JFR event `jdk.VirtualThreadPinned` để tìm và đổi sang `ReentrantLock`/nâng cấp thư viện (JDK 24 đã khắc phục phần lớn). `ThreadLocal` dùng làm cache sẽ tạo rất nhiều bản sao. Triển khai: load test so sánh throughput, p99, số connection; canary một phần traffic; giữ cờ cấu hình để tắt nhanh.",
+        "en": "Virtual threads help when threads mostly wait on I/O: with `spring.threads.virtual.enabled=true`, Tomcat, `@Async`, `@Scheduled` and some listeners use virtual threads, removing Tomcat's ~200-thread cap. But real resources stay finite: HikariCP still has N connections and external APIs still rate-limit, so you need explicit concurrency limits (semaphores, bulkheads) instead of relying on the old thread pool. On Java 21, blocking I/O inside `synchronized` (in your code or older libraries) pins the carrier thread — find it with the JFR `jdk.VirtualThreadPinned` event and switch to `ReentrantLock` or upgrade libraries (JDK 24 fixes most cases). `ThreadLocal` used as a cache will create a huge number of copies. Roll out with load tests comparing throughput, p99 and connection usage, a canary for part of the traffic, and a config flag for quick rollback."
+      }
+    },
+    {
+      "id": "spring_boot.performance.009",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "performance",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "API chi tiết sản phẩm chịu 5.000 RPS, phần lớn là đọc. Bạn thêm Redis cache qua Spring Cache. Cần cân nhắc những gì để cache đúng và không tự gây ra sự cố?",
+        "en": "The product-detail API serves 5,000 RPS, mostly reads. You add a Redis cache through Spring Cache. What must you consider so the cache is correct and does not cause incidents of its own?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Đặt TTL cho từng cache qua `RedisCacheManager`, không để vô hạn",
+          "en": "Set a TTL per cache via `RedisCacheManager`; never leave it unbounded"
+        },
+        {
+          "vi": "Invalidate khi ghi bằng `@CacheEvict`/`@CachePut`, sau khi transaction commit",
+          "en": "Invalidate on writes with `@CacheEvict`/`@CachePut`, after the transaction commits"
+        },
+        {
+          "vi": "Chống cache stampede: `sync = true`, TTL có jitter",
+          "en": "Prevent cache stampedes: `sync = true`, TTL with jitter"
+        },
+        {
+          "vi": "Dùng serializer JSON thay cho JDK serialization; cache DTO chứ không cache entity",
+          "en": "Use a JSON serializer instead of JDK serialization; cache DTOs, not entities"
+        },
+        {
+          "vi": "Redis lỗi thì fallback về DB (`CacheErrorHandler`) và theo dõi hit ratio",
+          "en": "Fall back to the DB when Redis fails (`CacheErrorHandler`) and monitor hit ratio"
+        }
+      ],
+      "explanation": {
+        "vi": "TTL đặt qua `RedisCacheConfiguration.entryTtl` cho từng cache, giới hạn thời gian dữ liệu cũ tồn tại. Khi ghi dùng `@CacheEvict`/`@CachePut`; nếu evict trong transaction, bật `transactionAware()` để evict sau khi commit, tránh request khác nạp lại dữ liệu cũ. Một key nóng hết hạn có thể khiến hàng nghìn request cùng đập vào DB: `@Cacheable(sync = true)` chỉ khoá trong một instance, nên kết hợp TTL có jitter hoặc refresh sớm. JDK serialization giòn khi đổi class; JSON với DTO ổn định hơn và tránh lazy proxy của entity. Redis là phụ thuộc mới: cần timeout ngắn, `CacheErrorHandler` để lỗi cache chỉ log rồi đọc DB, và theo dõi hit ratio, latency, memory/eviction.",
+        "en": "Set TTLs with `RedisCacheConfiguration.entryTtl` per cache to bound how long stale data lives. On writes use `@CacheEvict`/`@CachePut`; if you evict inside a transaction, enable `transactionAware()` so eviction happens after commit and other requests do not reload stale data. A hot key expiring can send thousands of requests to the DB at once: `@Cacheable(sync = true)` only locks within one instance, so combine it with jittered TTLs or early refresh. JDK serialization is brittle across class changes; JSON with DTOs is more stable and avoids entity lazy proxies. Redis is a new dependency: give it short timeouts, a `CacheErrorHandler` that logs cache failures and reads from the DB, and monitor hit ratio, latency and memory/evictions."
+      }
+    },
+    {
+      "id": "spring_boot.performance.010",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "performance",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Giờ cao điểm, p99 của `POST /checkout` tăng lên 8 giây. Metric cho thấy HikariCP `active` luôn bằng `max` và `pending` cao, trong khi CPU PostgreSQL chỉ 20%. Method `@Transactional` có gọi API thanh toán bên ngoài (~2 giây). Hướng xử lý đúng là gì?",
+        "en": "At peak, p99 of `POST /checkout` climbs to 8 seconds. Metrics show HikariCP `active` pinned at `max` with many `pending`, while PostgreSQL CPU sits at 20%. The `@Transactional` method calls an external payment API (~2 s). What is the right direction?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đưa lời gọi API ra khỏi transaction để không giữ connection khi chờ mạng",
+            "en": "Move the API call out of the transaction so no connection is held while waiting"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tăng `maximum-pool-size` lên 200 vì database vẫn còn dư rất nhiều CPU để xử lý",
+            "en": "Raise `maximum-pool-size` to 200, since the database still has plenty of spare CPU"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thêm read replica cho PostgreSQL và chuyển toàn bộ truy vấn đọc sang replica",
+            "en": "Add a PostgreSQL read replica and route every single read query to that replica"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đổi isolation sang `SERIALIZABLE` để các transaction không phải chờ lock nhau",
+            "en": "Switch isolation to `SERIALIZABLE` so transactions stop waiting on each other's locks"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Connection bị giữ suốt thời gian transaction mở, kể cả 2 giây chờ API thanh toán, nên pool cạn dù DB gần như rảnh — request khác xếp hàng chờ connection (`pending`) làm p99 tăng vọt. Cách đúng là thu hẹp transaction: ghi order trạng thái `PENDING` trong một transaction ngắn, gọi API bên ngoài khi không giữ connection, rồi cập nhật kết quả trong transaction thứ hai (kèm idempotency và xử lý trạng thái treo). Tăng pool lên 200 chỉ dời vấn đề và có thể làm PostgreSQL quá tải connection; read replica không giải quyết việc giữ connection; `SERIALIZABLE` còn làm tăng xung đột và retry.",
+        "en": "A connection is held for as long as the transaction is open, including the 2-second wait on the payment API, so the pool runs dry while the DB is nearly idle — other requests queue for connections (`pending`) and p99 explodes. The right fix is to narrow the transaction: save the order as `PENDING` in a short transaction, call the external API without holding a connection, then record the result in a second transaction (with idempotency and handling for stuck states). Raising the pool to 200 only moves the problem and can overload PostgreSQL with connections; a read replica does not stop connections being held; `SERIALIZABLE` adds conflicts and retries."
+      }
     }
   ]
 }

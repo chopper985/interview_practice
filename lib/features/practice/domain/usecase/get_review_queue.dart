@@ -3,6 +3,7 @@ import 'package:injectable/injectable.dart';
 
 // Project imports:
 import 'package:interview_practice/core/helpers/app_clock.dart';
+import 'package:interview_practice/features/content/domain/entities/content_catalog.dart';
 import 'package:interview_practice/features/content/domain/repositories/content_repository.dart';
 import 'package:interview_practice/features/practice/domain/entities/review_queue.dart';
 import 'package:interview_practice/features/practice/domain/entities/session_result.dart';
@@ -19,7 +20,7 @@ class GetReviewQueue {
   static const List<int> intervalsInDays = [1, 3, 7, 14, 30];
 
   /// Questions per review session.
-  static const int sessionSize = 10;
+  static const int sessionSize = ContentCatalog.shortPracticeQuestions;
 
   final ContentRepository _contentRepository;
   final PracticeRepository _practiceRepository;

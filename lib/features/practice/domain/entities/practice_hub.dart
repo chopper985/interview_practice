@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:equatable/equatable.dart';
 
 // Project imports:
+import 'package:interview_practice/features/content/domain/entities/content_catalog.dart';
 import 'package:interview_practice/features/content/domain/entities/quiz_set.dart';
 import 'package:interview_practice/features/content/domain/entities/track.dart';
 import 'package:interview_practice/features/practice/domain/entities/session_result.dart';
@@ -29,7 +30,7 @@ class MistakeGroup extends Equatable {
 
 /// A short random practice from one set of a track.
 class QuickPractice extends Equatable {
-  static const int maxQuestions = 5;
+  static const int maxQuestions = ContentCatalog.shortPracticeQuestions;
 
   final Track track;
   final QuizSet set;

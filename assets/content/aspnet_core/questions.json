@@ -3241,6 +3241,885 @@
         "vi": "Liveness trả lời câu hỏi \"process còn sống không\"; nếu nó phụ thuộc database, sự cố database khiến Kubernetes restart mọi pod dù restart không sửa được gì, lại gây thêm tải khi khởi động. Readiness mới nên kiểm tra dependency để tạm rút pod khỏi load balancer. Tách endpoint: `MapHealthChecks(\"/live\", new() { Predicate = _ => false })` và `MapHealthChecks(\"/ready\", new() { Predicate = c => c.Tags.Contains(\"ready\") })`, gắn tag `ready` cho check database và Redis.",
         "en": "Liveness answers \"is the process alive\"; if it depends on the database, a database incident makes Kubernetes restart every pod even though restarting fixes nothing and adds startup load. Readiness is what should check dependencies, temporarily removing the pod from the load balancer. Split the endpoints: `MapHealthChecks(\"/live\", new() { Predicate = _ => false })` and `MapHealthChecks(\"/ready\", new() { Predicate = c => c.Tags.Contains(\"ready\") })`, tagging the database and Redis checks with `ready`."
       }
+    },
+    {
+      "id": "aspnet_core.pipeline.010",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "pipeline",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Middleware đo thời gian xử lý dưới đây chạy ổn khi test endpoint rỗng, nhưng với endpoint trả JSON thì ném `InvalidOperationException: Headers are read-only, response has already started`. Lỗi ở đâu?",
+        "en": "The timing middleware below works when testing an empty endpoint, but for endpoints returning JSON it throws `InvalidOperationException: Headers are read-only, response has already started`. Where is the bug?"
+      },
+      "code": {
+        "language": "csharp",
+        "source": "app.Use(async (context, next) =>\n{\n  var sw = Stopwatch.StartNew();\n  await next(context);\n  context.Response.Headers[\"X-Elapsed-Ms\"] =\n    sw.ElapsedMilliseconds.ToString();\n});"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Header được set sau khi body đã bắt đầu ghi; hãy set trong `context.Response.OnStarting(...)`",
+            "en": "The header is set after the body has started; set it in `context.Response.OnStarting(...)`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`Stopwatch` không dùng được trong middleware async, phải đổi sang `DateTime.UtcNow`",
+            "en": "`Stopwatch` cannot be used in async middleware; switch to `DateTime.UtcNow`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Tên header tuỳ chỉnh bắt buộc phải khai báo trước trong `AddCors`",
+            "en": "Custom header names must be declared up front in `AddCors`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Phải gọi `next()` mà không truyền `context`, nếu không pipeline sẽ đánh dấu header của response là bị khoá",
+            "en": "You must call `next()` without passing `context`, otherwise the pipeline marks the response headers as locked"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Sau `await next(context)`, endpoint đã ghi body nên header đã được flush xuống client và trở thành read-only. Endpoint rỗng không ghi gì nên lỗi không lộ ra. Cách sửa là đăng ký callback `context.Response.OnStarting(() => { ...; return Task.CompletedTask; })` trước khi gọi `next`, callback chạy ngay trước khi header được gửi. Nếu cần số đo đầy đủ thì ghi vào log hoặc metric thay vì header.",
+        "en": "After `await next(context)` the endpoint has already written the body, so headers were flushed to the client and are read-only. An empty endpoint writes nothing, which hides the bug. The fix is to register `context.Response.OnStarting(() => { ...; return Task.CompletedTask; })` before calling `next`; the callback runs right before headers are sent. If you need the full duration, write it to logs or metrics instead of a header."
+      }
+    },
+    {
+      "id": "aspnet_core.pipeline.011",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "pipeline",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Mỗi lần rolling deploy trên Kubernetes, client nhận vài trăm lỗi 502/503 và một số job đang chạy dở bị mất. Giải thích nguyên nhân và cách làm graceful shutdown cho app ASP.NET Core.",
+        "en": "Every rolling deploy on Kubernetes causes a few hundred 502/503 errors for clients, and some in-flight jobs are lost. Explain the cause and how to implement graceful shutdown for an ASP.NET Core app."
+      },
+      "keyPoints": [
+        {
+          "vi": "Pod nhận SIGTERM trong khi load balancer/endpoint vẫn còn route traffic tới; cần `preStop` delay ngắn hoặc chuyển readiness sang fail trước khi dừng",
+          "en": "The pod gets SIGTERM while the load balancer/endpoints still route traffic to it; add a short `preStop` delay or fail readiness before stopping"
+        },
+        {
+          "vi": "Host xử lý SIGTERM: `IHostApplicationLifetime.ApplicationStopping` được kích hoạt, Kestrel ngừng nhận kết nối mới và chờ request đang chạy",
+          "en": "The host handles SIGTERM: `IHostApplicationLifetime.ApplicationStopping` fires, Kestrel stops accepting new connections and drains in-flight requests"
+        },
+        {
+          "vi": "`HostOptions.ShutdownTimeout` (mặc định 30 giây từ .NET 6) phải nhỏ hơn `terminationGracePeriodSeconds`, nếu không pod bị SIGKILL giữa chừng",
+          "en": "`HostOptions.ShutdownTimeout` (30 seconds by default since .NET 6) must be shorter than `terminationGracePeriodSeconds`, otherwise the pod is SIGKILLed mid-drain"
+        },
+        {
+          "vi": "`BackgroundService` phải tôn trọng `stoppingToken`, dừng nhận việc mới và checkpoint/requeue việc dở thay vì bỏ ngang",
+          "en": "`BackgroundService` must honour `stoppingToken`, stop taking new work and checkpoint/requeue unfinished work instead of dropping it"
+        },
+        {
+          "vi": "Việc quan trọng nên đi qua queue bền vững (at-least-once) và handler idempotent để chịu được cả khi process bị kill cứng",
+          "en": "Critical work should go through a durable queue (at-least-once) with idempotent handlers so it survives even a hard kill"
+        }
+      ],
+      "explanation": {
+        "vi": "Lỗi 502/503 thường do race giữa việc Kubernetes gửi SIGTERM và việc gỡ pod khỏi endpoint: app đã đóng cổng nhưng proxy vẫn gửi request tới. Một `preStop` sleep vài giây cho phép endpoint cập nhật xong. Sau đó Generic Host tự xử lý SIGTERM, Kestrel drain request trong `ShutdownTimeout`. Job nền chỉ dừng sạch nếu code kiểm tra `stoppingToken`; với việc không được phép mất, hãy dựa vào queue bền vững và xử lý idempotent thay vì hy vọng process luôn tắt êm.",
+        "en": "The 502/503s usually come from a race between Kubernetes sending SIGTERM and removing the pod from endpoints: the app has closed its port while the proxy still sends traffic. A `preStop` sleep of a few seconds lets endpoints converge. Then the Generic Host handles SIGTERM and Kestrel drains requests within `ShutdownTimeout`. Background jobs only stop cleanly if the code checks `stoppingToken`; for work that must not be lost, rely on a durable queue and idempotent processing rather than hoping the process always exits gracefully."
+      }
+    },
+    {
+      "id": "aspnet_core.controllers.010",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "controllers",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Controller có `[ApiController]`. Action viết `if (!ModelState.IsValid) return BadRequest(new { code = \"INVALID\" });` nhưng client gửi body sai vẫn nhận `400` dạng `ValidationProblemDetails`, đoạn `if` không bao giờ chạy. Vì sao?",
+        "en": "A controller has `[ApiController]`. The action contains `if (!ModelState.IsValid) return BadRequest(new { code = \"INVALID\" });`, yet clients sending an invalid body still get a `400` `ValidationProblemDetails` and the `if` never runs. Why?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`ModelState` chỉ được tính khi action được đánh dấu `[ValidateModel]`",
+            "en": "`ModelState` is only computed when the action is marked `[ValidateModel]`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Một filter tự động trả 400 trước khi action chạy; tuỳ biến qua `InvalidModelStateResponseFactory`",
+            "en": "An automatic filter returns 400 before the action runs; customize it via `InvalidModelStateResponseFactory`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`System.Text.Json` ném exception khi gặp body sai và exception handler middleware chuyển nó thành response 400",
+            "en": "`System.Text.Json` throws on the bad body and the exception handler middleware converts it into a 400 response"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`BadRequest(object)` luôn bị thay bằng `ProblemDetails` khi có `AddProblemDetails()`",
+            "en": "`BadRequest(object)` is always replaced by `ProblemDetails` when `AddProblemDetails()` is used"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`[ApiController]` bật `ModelStateInvalidFilter`: nếu model binding hoặc validation lỗi, filter trả `ValidationProblemDetails` 400 ngay, action không được gọi. Muốn giữ format lỗi riêng thì cấu hình `ApiBehaviorOptions.InvalidModelStateResponseFactory` cho toàn app, hoặc đặt `SuppressModelStateInvalidFilter = true` rồi tự kiểm tra `ModelState`. Cách đầu tốt hơn vì format lỗi nhất quán ở mọi endpoint.",
+        "en": "`[ApiController]` enables `ModelStateInvalidFilter`: if model binding or validation fails, it returns a 400 `ValidationProblemDetails` immediately and the action is never invoked. To keep a custom error shape, configure `ApiBehaviorOptions.InvalidModelStateResponseFactory` app-wide, or set `SuppressModelStateInvalidFilter = true` and check `ModelState` yourself. The first option is better because the error format stays consistent across endpoints."
+      }
+    },
+    {
+      "id": "aspnet_core.controllers.011",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "controllers",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Mobile app gọi `POST /payments`; khi mạng chập chờn, client timeout rồi retry và khách bị trừ tiền hai lần. Thiết kế cơ chế idempotency cho API này.",
+        "en": "A mobile app calls `POST /payments`; on flaky networks the client times out, retries, and the customer is charged twice. Design an idempotency mechanism for this API."
+      },
+      "keyPoints": [
+        {
+          "vi": "Client sinh `Idempotency-Key` (UUID) cho mỗi thao tác nghiệp vụ và gửi lại đúng key đó khi retry",
+          "en": "The client generates an `Idempotency-Key` (UUID) per business operation and resends the same key on retries"
+        },
+        {
+          "vi": "Server lưu key + hash request + trạng thái + response vào storage bền vững với unique constraint, không chỉ cache trong memory",
+          "en": "The server stores key + request hash + status + response in durable storage with a unique constraint, not just an in-memory cache"
+        },
+        {
+          "vi": "Request trùng key đã xong thì trả lại response cũ; trùng key nhưng body khác thì trả 422/409",
+          "en": "A repeated key that already completed returns the stored response; same key with a different body returns 422/409"
+        },
+        {
+          "vi": "Request trùng key đang xử lý dở thì trả 409 hoặc chờ, tránh hai luồng cùng gọi payment provider",
+          "en": "A repeated key still in progress returns 409 or waits, so two flows never call the payment provider concurrently"
+        },
+        {
+          "vi": "Ghi bản ghi idempotency và thay đổi nghiệp vụ trong cùng transaction; truyền key xuống provider nếu họ hỗ trợ; đặt TTL để dọn dẹp",
+          "en": "Write the idempotency record and the business change in the same transaction; pass the key to the provider if supported; set a TTL for cleanup"
+        }
+      ],
+      "explanation": {
+        "vi": "Retry là không tránh khỏi nên server phải nhận diện được \"cùng một thao tác\". Idempotency key do client tạo cho phép server trả lại kết quả cũ thay vì xử lý lại. Phần khó là race: hai request cùng key đến gần như đồng thời, nên cần unique constraint ở database và trạng thái \"in progress\". Hash body ngăn việc dùng lại key cho request khác, còn truyền key sang payment provider bảo vệ cả trường hợp app crash sau khi gọi provider.",
+        "en": "Retries are unavoidable, so the server must recognise \"the same operation\". A client-generated idempotency key lets the server replay the earlier result instead of processing again. The hard part is the race: two requests with the same key arriving almost together, which needs a database unique constraint and an \"in progress\" state. Hashing the body prevents reusing a key for a different request, and passing the key to the payment provider covers a crash after the provider call."
+      }
+    },
+    {
+      "id": "aspnet_core.di_config.010",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "di_config",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Trên Production, bộ nhớ process tăng dần và giá sản phẩm trả về bị cũ hàng giờ dù database đã cập nhật. Lỗi ở đâu?",
+        "en": "In Production, process memory keeps growing and product prices stay stale for hours even though the database has been updated. Where is the bug?"
+      },
+      "code": {
+        "language": "csharp",
+        "source": "builder.Services.AddDbContext<AppDbContext>(...);\nbuilder.Services.AddSingleton<PriceService>();\n\npublic class PriceService(AppDbContext db)\n{\n  public Task<Product?> GetAsync(int id) =>\n    db.Products.FirstOrDefaultAsync(p => p.Id == id);\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Primary constructor không nhận được `DbContext`; EF yêu cầu constructor thường để context được inject đúng",
+            "en": "Primary constructors cannot receive a `DbContext`; EF requires a regular constructor so the context is injected correctly"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`FirstOrDefaultAsync` luôn đọc từ query cache của EF nên cần gọi `ToListAsync`",
+            "en": "`FirstOrDefaultAsync` always reads from the EF query cache, so call `ToListAsync`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Singleton giữ chặt `DbContext` scoped: change tracker phình ra và trả về entity đã track cũ",
+            "en": "The singleton captures a scoped `DbContext`: its change tracker grows and serves stale tracked entities"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`AddDbContext` phải đăng ký sau `AddSingleton`, nếu không DI dùng nhầm instance",
+            "en": "`AddDbContext` must be registered after `AddSingleton`, otherwise DI picks the wrong instance"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Đây là captive dependency: singleton nhận `DbContext` scoped nên context sống mãi. Mỗi entity đọc ra được track, bộ nhớ tăng dần, và các lần đọc sau trả về instance đã track thay vì giá trị mới (EF giữ dữ liệu trong tracker). Context còn không thread-safe nên request đồng thời sẽ lỗi. Ở Development, `ValidateScopes` bắt lỗi này lúc khởi động, nhưng Production mặc định tắt. Sửa bằng cách đổi `PriceService` sang scoped, hoặc inject `IDbContextFactory<AppDbContext>`/`IServiceScopeFactory` và tạo context ngắn hạn cho mỗi lần dùng.",
+        "en": "This is a captive dependency: the singleton receives a scoped `DbContext`, so the context lives forever. Every entity read is tracked, memory grows, and later reads return the already-tracked instance instead of fresh values (EF keeps the tracker data). The context is also not thread-safe, so concurrent requests will fail. In Development `ValidateScopes` catches this at startup, but it is off by default in Production. Fix it by making `PriceService` scoped, or inject `IDbContextFactory<AppDbContext>`/`IServiceScopeFactory` and create a short-lived context per use."
+      }
+    },
+    {
+      "id": "aspnet_core.di_config.011",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "di_config",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Singleton `FeatureGate` inject `IOptions<FeatureOptions>`. `appsettings.json` được load với `reloadOnChange: true`, nhưng khi sửa file trên server, giá trị trong `FeatureGate` không đổi. Cách sửa đúng là gì?",
+        "en": "A singleton `FeatureGate` injects `IOptions<FeatureOptions>`. `appsettings.json` is loaded with `reloadOnChange: true`, but after editing the file on the server the values in `FeatureGate` never change. What is the correct fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đổi sang `IOptionsSnapshot<FeatureOptions>` và giữ `FeatureGate` là singleton",
+            "en": "Switch to `IOptionsSnapshot<FeatureOptions>` and keep `FeatureGate` a singleton"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Gọi `builder.Configuration.Reload()` trong constructor của `FeatureGate`",
+            "en": "Call `builder.Configuration.Reload()` in the `FeatureGate` constructor"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đăng ký lại `FeatureOptions` bằng `AddSingleton` mỗi khi file thay đổi",
+            "en": "Re-register `FeatureOptions` with `AddSingleton` whenever the file changes"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Inject `IOptionsMonitor<FeatureOptions>` và đọc `CurrentValue` mỗi lần cần",
+            "en": "Inject `IOptionsMonitor<FeatureOptions>` and read `CurrentValue` on each use"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`IOptions<T>` tính giá trị một lần rồi cache suốt đời app nên không thấy thay đổi. `IOptionsSnapshot<T>` tính lại theo từng scope nhưng là scoped, inject vào singleton sẽ bị lỗi scope validation. `IOptionsMonitor<T>` là singleton, `CurrentValue` luôn phản ánh cấu hình mới nhất và có `OnChange` để phản ứng. Lưu ý không lưu `CurrentValue` vào field ở constructor, nếu không lại quay về giá trị cũ.",
+        "en": "`IOptions<T>` computes the value once and caches it for the app lifetime, so it never sees changes. `IOptionsSnapshot<T>` recomputes per scope but is scoped, so injecting it into a singleton fails scope validation. `IOptionsMonitor<T>` is a singleton whose `CurrentValue` always reflects the latest configuration, with `OnChange` for reacting to updates. Do not copy `CurrentValue` into a field in the constructor, or you are back to stale values."
+      }
+    },
+    {
+      "id": "aspnet_core.di_config.012",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "di_config",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Connection string và API key của hệ thống đang nằm trong biến môi trường của pipeline CI và trong `appsettings.Production.json`. Security yêu cầu xoay vòng secret định kỳ mà không downtime. Mô tả cách bạn quản lý secret và cấu hình cho ASP.NET Core.",
+        "en": "Connection strings and API keys currently live in CI pipeline variables and in `appsettings.Production.json`. Security requires periodic secret rotation without downtime. Describe how you would manage secrets and configuration for ASP.NET Core."
+      },
+      "keyPoints": [
+        {
+          "vi": "Đưa secret vào secret store (Azure Key Vault, AWS Secrets Manager, Vault), không commit vào repo hay bake vào image",
+          "en": "Move secrets into a secret store (Azure Key Vault, AWS Secrets Manager, Vault), never committed to the repo or baked into images"
+        },
+        {
+          "vi": "App xác thực tới store bằng managed identity/workload identity thay vì một secret khác",
+          "en": "The app authenticates to the store with managed/workload identity instead of yet another secret"
+        },
+        {
+          "vi": "Dùng configuration provider có reload định kỳ kết hợp `IOptionsMonitor` để nhận giá trị mới không cần restart",
+          "en": "Use a configuration provider with periodic reload combined with `IOptionsMonitor` to pick up new values without restarts"
+        },
+        {
+          "vi": "Xoay vòng theo kiểu hai secret song song: tạo secret mới, chờ mọi instance dùng nó, rồi mới thu hồi secret cũ",
+          "en": "Rotate with two overlapping secrets: create the new one, wait until every instance uses it, then revoke the old one"
+        },
+        {
+          "vi": "Ưu tiên bỏ hẳn secret khi có thể (managed identity tới database), audit truy cập và không log giá trị cấu hình nhạy cảm",
+          "en": "Prefer eliminating secrets where possible (managed identity to the database), audit access and never log sensitive configuration values"
+        }
+      ],
+      "explanation": {
+        "vi": "Secret trong biến CI hoặc file cấu hình khó xoay vòng và dễ lộ qua log, image hay repo. Secret store tập trung cho phép phân quyền, audit và rotate. Phía app, provider cấu hình có reload interval cùng `IOptionsMonitor` giúp nhận giá trị mới mà không restart; với connection string, các connection mới trong pool sẽ dùng giá trị mới. Rotate an toàn cần giai đoạn chồng lấn khi cả secret cũ và mới đều hợp lệ. Tốt nhất là loại bỏ secret bằng identity-based auth.",
+        "en": "Secrets in CI variables or config files are hard to rotate and leak easily through logs, images or the repo. A central secret store provides access control, auditing and rotation. On the app side, a configuration provider with a reload interval plus `IOptionsMonitor` picks up new values without a restart; for connection strings, new pooled connections use the new value. Safe rotation needs an overlap period where both old and new secrets are valid. Best of all is removing secrets entirely with identity-based auth."
+      }
+    },
+    {
+      "id": "aspnet_core.ef_core.011",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "ef_core",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Để giảm latency, một bạn sửa endpoint chạy hai query song song. Endpoint lúc chạy lúc ném `InvalidOperationException: A second operation was started on this context instance...`. Lỗi ở đâu?",
+        "en": "To reduce latency, a teammate changed the endpoint to run two queries in parallel. It now intermittently throws `InvalidOperationException: A second operation was started on this context instance...`. Where is the bug?"
+      },
+      "code": {
+        "language": "csharp",
+        "source": "public async Task<CustomerSummary> GetAsync(int id, CancellationToken ct)\n{\n  var ordersTask = db.Orders\n    .Where(o => o.CustomerId == id).ToListAsync(ct);\n  var invoicesTask = db.Invoices\n    .Where(i => i.CustomerId == id).ToListAsync(ct);\n\n  await Task.WhenAll(ordersTask, invoicesTask);\n  return new(ordersTask.Result, invoicesTask.Result);\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`ordersTask.Result` gây deadlock vì ASP.NET Core cài một `SynchronizationContext` chặn các continuation",
+            "en": "`ordersTask.Result` deadlocks because ASP.NET Core installs a `SynchronizationContext` that blocks continuations"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`DbContext` chỉ cho một thao tác tại một thời điểm; await tuần tự hoặc dùng hai context từ factory",
+            "en": "`DbContext` allows only one operation at a time; await sequentially or use two contexts from a factory"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`CancellationToken` không được dùng chung cho hai query trong cùng một request",
+            "en": "A `CancellationToken` cannot be shared by two queries in the same request"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`Task.WhenAll` chỉ hoạt động với `Task` không có kiểu trả về",
+            "en": "`Task.WhenAll` only works with non-generic `Task` instances"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`DbContext` không thread-safe và chỉ cho một thao tác async tại một thời điểm, vì nó dùng chung một connection và change tracker. Khi hai `ToListAsync` chạy chồng lên nhau, EF phát hiện và ném lỗi. Cách đơn giản là await lần lượt; nếu thật sự cần song song thì tạo hai context riêng qua `IDbContextFactory<AppDbContext>` (mỗi context một connection, tốn pool hơn). Gọi `.Result` sau `WhenAll` là an toàn vì task đã hoàn thành, và ASP.NET Core không có `SynchronizationContext`.",
+        "en": "`DbContext` is not thread-safe and allows only one async operation at a time because it shares one connection and change tracker. When two `ToListAsync` calls overlap, EF detects it and throws. The simple fix is to await them one after another; if you truly need parallelism, create two contexts via `IDbContextFactory<AppDbContext>` (one connection each, using more of the pool). Calling `.Result` after `WhenAll` is safe because the tasks are complete, and ASP.NET Core has no `SynchronizationContext`."
+      }
+    },
+    {
+      "id": "aspnet_core.ef_core.012",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "ef_core",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Hai admin cùng mở form sửa một sản phẩm; người lưu sau ghi đè thay đổi của người lưu trước mà không ai biết (lost update). Giải thích cách xử lý bằng optimistic concurrency trong EF Core và cách API nên phản hồi.",
+        "en": "Two admins open the edit form for the same product; whoever saves last silently overwrites the other's changes (a lost update). Explain how to handle this with optimistic concurrency in EF Core and how the API should respond."
+      },
+      "keyPoints": [
+        {
+          "vi": "Thêm concurrency token: `[Timestamp] byte[] RowVersion` trên SQL Server hoặc `IsConcurrencyToken()` cho cột version tự tăng",
+          "en": "Add a concurrency token: `[Timestamp] byte[] RowVersion` on SQL Server, or `IsConcurrencyToken()` on a self-incremented version column"
+        },
+        {
+          "vi": "EF thêm token vào `WHERE` của `UPDATE`; không có dòng nào bị ảnh hưởng thì ném `DbUpdateConcurrencyException`",
+          "en": "EF adds the token to the `UPDATE`'s `WHERE`; when no row is affected it throws `DbUpdateConcurrencyException`"
+        },
+        {
+          "vi": "Client phải gửi lại version đã đọc (body hoặc header `If-Match`/ETag) và server gán nó làm `OriginalValue` trước khi lưu",
+          "en": "The client must send back the version it read (body or `If-Match`/ETag header), and the server sets it as the `OriginalValue` before saving"
+        },
+        {
+          "vi": "Bắt exception và trả `409 Conflict` (hoặc `412` với ETag) kèm dữ liệu hiện tại để người dùng merge",
+          "en": "Catch the exception and return `409 Conflict` (or `412` with ETags) with the current data so the user can merge"
+        },
+        {
+          "vi": "Chỉ tự retry/merge khi nghiệp vụ cho phép; pessimistic lock chỉ dùng cho vùng tranh chấp cao và giữ ngắn",
+          "en": "Only auto-retry/merge when the business allows it; use pessimistic locks only for highly contended spots and keep them short"
+        }
+      ],
+      "explanation": {
+        "vi": "Optimistic concurrency không khoá dòng mà kiểm tra lúc ghi: `UPDATE ... WHERE Id = @id AND RowVersion = @original`. Nếu người khác đã sửa, số dòng bị ảnh hưởng bằng 0 và EF ném `DbUpdateConcurrencyException`. Lỗi hay gặp là load entity mới trong request lưu nên version gốc luôn là bản mới nhất; phải lấy version từ client và gán vào `Entry(p).Property(x => x.RowVersion).OriginalValue`. API trả 409/412 để client quyết định merge thay vì âm thầm ghi đè.",
+        "en": "Optimistic concurrency does not lock rows; it checks at write time: `UPDATE ... WHERE Id = @id AND RowVersion = @original`. If someone else changed the row, zero rows are affected and EF throws `DbUpdateConcurrencyException`. A common mistake is reloading the entity in the save request, so the original version is always the latest; take the version from the client and assign it to `Entry(p).Property(x => x.RowVersion).OriginalValue`. The API returns 409/412 so the client decides how to merge instead of silently overwriting."
+      }
+    },
+    {
+      "id": "aspnet_core.ef_core.013",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "ef_core",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Code gọi `await db.Products.Where(p => p.CategoryId == 5).ExecuteUpdateAsync(s => s.SetProperty(p => p.Price, p => p.Price * 1.1m));` trong khi context đang track vài `Product` thuộc category 5. Phát biểu nào đúng?",
+        "en": "Code calls `await db.Products.Where(p => p.CategoryId == 5).ExecuteUpdateAsync(s => s.SetProperty(p => p.Price, p => p.Price * 1.1m));` while the context is tracking a few `Product`s from category 5. Which statement is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Lệnh chỉ được gửi xuống database khi gọi `SaveChangesAsync()` tiếp theo",
+            "en": "The command is only sent to the database on the next `SaveChangesAsync()` call"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "EF load các dòng vào change tracker rồi cập nhật từng entity một",
+            "en": "EF loads the rows into the change tracker and then updates each entity"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chạy ngay một câu `UPDATE`; entity đang track vẫn giữ giá trị `Price` cũ trong bộ nhớ",
+            "en": "It runs one `UPDATE` immediately; tracked entities keep their old `Price` in memory"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Global query filter và mệnh đề `Where` bị bỏ qua, mọi dòng trong bảng đều bị cập nhật",
+            "en": "Global query filters and the `Where` clause are ignored, so every row in the table is updated"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`ExecuteUpdateAsync`/`ExecuteDeleteAsync` (EF Core 7+) dịch thành một lệnh SQL set-based và thực thi ngay, không qua change tracker hay `SaveChanges`. Vì vậy entity đã track không được đồng bộ, interceptor/logic audit gắn vào `SaveChanges` không chạy, và lệnh không tự nằm chung transaction với `SaveChanges` sau đó trừ khi bạn mở transaction rõ ràng. `Where` và global query filter vẫn được áp dụng. Rất hiệu quả cho cập nhật hàng loạt, nhưng cần nhớ các tác dụng phụ trên.",
+        "en": "`ExecuteUpdateAsync`/`ExecuteDeleteAsync` (EF Core 7+) translate to a single set-based SQL command executed immediately, bypassing the change tracker and `SaveChanges`. So tracked entities are not synchronised, interceptors/audit logic hooked into `SaveChanges` do not run, and the command is not in the same transaction as a later `SaveChanges` unless you open one explicitly. The `Where` clause and global query filters still apply. It is very efficient for bulk updates, but keep those side effects in mind."
+      }
+    },
+    {
+      "id": "aspnet_core.ef_core.014",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "ef_core",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Sự cố production: khi traffic tăng đột biến, API trả hàng loạt lỗi `Timeout expired. The timeout period elapsed prior to obtaining a connection from the pool`, trong khi CPU database chỉ 30%. Bạn điều tra và khắc phục thế nào?",
+        "en": "Production incident: during a traffic spike the API returns a flood of `Timeout expired. The timeout period elapsed prior to obtaining a connection from the pool` errors, while database CPU is only at 30%. How do you investigate and fix it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Lỗi nghĩa là connection pool phía app cạn (mặc định Max Pool Size 100), không phải database quá tải; xem metric số connection đang dùng và thời gian chờ",
+          "en": "The error means the app-side connection pool is exhausted (Max Pool Size defaults to 100), not that the database is overloaded; check active-connection and wait-time metrics"
+        },
+        {
+          "vi": "Tìm nơi giữ connection lâu: transaction dài, gọi HTTP bên ngoài khi transaction đang mở, stream kết quả lớn, context không được dispose",
+          "en": "Find what holds connections too long: long transactions, external HTTP calls inside an open transaction, streaming large results, contexts never disposed"
+        },
+        {
+          "vi": "Kiểm tra sync-over-async và thread pool starvation, vì thread bị block vẫn giữ connection",
+          "en": "Check for sync-over-async and thread pool starvation, since blocked threads keep holding connections"
+        },
+        {
+          "vi": "Giảm thiệt hại ngay: rate limiting/load shedding, timeout ngắn hơn; chỉ tăng pool size khi database còn dư năng lực",
+          "en": "Mitigate immediately: rate limiting/load shedding, shorter timeouts; raise the pool size only if the database has headroom"
+        },
+        {
+          "vi": "Sau sự cố: thêm alert theo metric pool, load test, postmortem và sửa gốc rễ thay vì chỉ tăng con số",
+          "en": "Afterwards: alert on pool metrics, load test, run a postmortem and fix the root cause instead of just bumping the number"
+        }
+      ],
+      "explanation": {
+        "vi": "CPU database thấp mà vẫn timeout lấy connection cho thấy nút thắt nằm ở pool phía client: connection bị mượn quá lâu hoặc bị rò. Nguyên nhân thường gặp là transaction ôm cả lời gọi HTTP chậm, đọc dữ liệu lớn, hoặc thread bị block bởi `.Result` khiến request kéo dài. Tăng `Max Pool Size` chỉ dời vấn đề sang database. Cách bền vững là rút ngắn thời gian giữ connection, áp back-pressure khi quá tải và theo dõi metric pool để phát hiện sớm.",
+        "en": "Low database CPU combined with pool timeouts shows the bottleneck is the client-side pool: connections are borrowed too long or leaked. Typical causes are transactions wrapping slow HTTP calls, reading large result sets, or threads blocked by `.Result` stretching requests out. Raising `Max Pool Size` only moves the problem to the database. The durable fix is shortening how long connections are held, applying back-pressure under overload and monitoring pool metrics for early detection."
+      }
+    },
+    {
+      "id": "aspnet_core.auth.010",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "auth",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Access token có claim `\"role\": \"admin\"`, nhưng mọi endpoint `[Authorize(Roles = \"admin\")]` đều trả `403` và `User.Identity.Name` luôn `null`. Lỗi ở đâu?",
+        "en": "The access token contains the claim `\"role\": \"admin\"`, yet every `[Authorize(Roles = \"admin\")]` endpoint returns `403` and `User.Identity.Name` is always `null`. Where is the bug?"
+      },
+      "code": {
+        "language": "csharp",
+        "source": "builder.Services\n  .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)\n  .AddJwtBearer(o =>\n  {\n    o.Authority = \"https://id.example.com\";\n    o.Audience = \"orders-api\";\n    o.MapInboundClaims = false;\n  });"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`Authority` phải kết thúc bằng dấu `/`, nếu không key ký không tải được",
+            "en": "`Authority` must end with a trailing `/`, otherwise signing keys are not loaded"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Role chỉ được đọc từ claim `scope`, nên identity provider phải phát role dưới dạng scope",
+            "en": "Roles are only read from the `scope` claim, so the identity provider must emit roles as scopes instead"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`Audience` phải trùng với tên controller thì role mới được áp dụng",
+            "en": "`Audience` must match the controller name for roles to apply"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Tắt mapping nên claim vẫn là `role`/`name`; cần đặt `RoleClaimType`/`NameClaimType` tương ứng",
+            "en": "With mapping off, claims stay `role`/`name`; set `RoleClaimType`/`NameClaimType` accordingly"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Mặc định JwtBearer map claim ngắn sang URI dài của `ClaimTypes` (ví dụ `role` thành `ClaimTypes.Role`), và `ClaimsIdentity` dùng chính các URI đó làm `RoleClaimType`/`NameClaimType`. Khi đặt `MapInboundClaims = false`, claim giữ tên gốc `role`, `name`, `sub`, nhưng identity vẫn tìm role theo URI dài nên `IsInRole(\"admin\")` trả false và `Name` là null. Sửa bằng `o.TokenValidationParameters.RoleClaimType = \"role\"` và `NameClaimType = \"name\"` (hoặc `sub`).",
+        "en": "By default JwtBearer maps short claim names to the long `ClaimTypes` URIs (e.g. `role` becomes `ClaimTypes.Role`), and `ClaimsIdentity` uses those URIs as its `RoleClaimType`/`NameClaimType`. With `MapInboundClaims = false` the claims keep their original names `role`, `name`, `sub`, but the identity still looks for roles under the long URI, so `IsInRole(\"admin\")` is false and `Name` is null. Fix it with `o.TokenValidationParameters.RoleClaimType = \"role\"` and `NameClaimType = \"name\"` (or `sub`)."
+      }
+    },
+    {
+      "id": "aspnet_core.auth.011",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "auth",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Identity server của công ty ký JWT cho 15 microservice ASP.NET Core. Security yêu cầu xoay vòng signing key mỗi 90 ngày và xử lý được trường hợp key bị lộ. Thiết kế quy trình rotate key không gây downtime.",
+        "en": "The company identity server signs JWTs for 15 ASP.NET Core microservices. Security requires rotating the signing key every 90 days and handling a compromised key. Design a zero-downtime key rotation process."
+      },
+      "keyPoints": [
+        {
+          "vi": "Dùng khoá bất đối xứng (RS256/ES256): service chỉ cần public key, private key chỉ nằm ở identity server (tốt nhất trong HSM/Key Vault)",
+          "en": "Use asymmetric keys (RS256/ES256): services only need the public key, and the private key stays on the identity server (ideally in an HSM/Key Vault)"
+        },
+        {
+          "vi": "Công bố public key qua JWKS (`/.well-known/jwks.json`) với `kid`; service cấu hình `Authority` để tự tải metadata thay vì hard-code key",
+          "en": "Publish public keys via JWKS (`/.well-known/jwks.json`) with a `kid`; services set `Authority` to fetch metadata automatically instead of hard-coding keys"
+        },
+        {
+          "vi": "Rotate theo pha: công bố key mới trước, chờ hết chu kỳ cache metadata, rồi mới ký bằng key mới; giữ key cũ trong JWKS ít nhất bằng thời hạn token",
+          "en": "Rotate in phases: publish the new key first, wait for metadata caches to refresh, then start signing with it; keep the old key in JWKS for at least the token lifetime"
+        },
+        {
+          "vi": "Handler refresh metadata định kỳ và khi gặp `kid` lạ (có giới hạn tần suất), nên key mới được nhận mà không restart service",
+          "en": "The handler refreshes metadata periodically and on an unknown `kid` (rate-limited), so new keys are picked up without restarting services"
+        },
+        {
+          "vi": "Key bị lộ: gỡ ngay khỏi JWKS chấp nhận việc user phải đăng nhập lại, token ngắn hạn giúp giới hạn thiệt hại; có runbook và diễn tập",
+          "en": "Compromised key: remove it from JWKS immediately, accepting forced re-login; short-lived tokens limit the damage; keep a runbook and rehearse it"
+        }
+      ],
+      "explanation": {
+        "vi": "Rotate key an toàn dựa vào việc tách thời điểm \"công bố\" và \"bắt đầu ký\": nếu ký bằng key mới trước khi service biết nó, mọi request sẽ bị 401. JWKS với `kid` cho phép nhiều key cùng hợp lệ, còn `ConfigurationManager` của JwtBearer tự refresh metadata nên không cần deploy lại 15 service. Khi key bị lộ, ưu tiên an toàn hơn trải nghiệm: gỡ key và buộc cấp lại token. Access token ngắn hạn là lớp bảo vệ quan trọng nhất.",
+        "en": "Safe rotation hinges on separating \"publish\" from \"start signing\": signing with a key before services know it makes every request a 401. JWKS with `kid` lets several keys be valid at once, and JwtBearer's `ConfigurationManager` refreshes metadata automatically, so the 15 services need no redeploy. When a key is compromised, prefer safety over convenience: remove it and force token reissue. Short-lived access tokens are the most important safeguard."
+      }
+    },
+    {
+      "id": "aspnet_core.performance.011",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "performance",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Khi tải tăng, p99 latency của API nhảy từ 80 ms lên vài giây, CPU chỉ 20% và `dotnet-counters` cho thấy `ThreadPool Queue Length` tăng liên tục. Code có nhiều chỗ `_client.GetStringAsync(url).Result`. Giải thích nào đúng nhất?",
+        "en": "Under load, the API's p99 latency jumps from 80 ms to several seconds, CPU is at 20%, and `dotnet-counters` shows `ThreadPool Queue Length` climbing. The code has many `_client.GetStringAsync(url).Result` calls. Which explanation fits best?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Sync-over-async block thread trong lúc chờ I/O; pool tăng thread chậm nên request phải xếp hàng",
+            "en": "Sync-over-async blocks pool threads while waiting on I/O; the pool grows slowly, so requests queue"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`SynchronizationContext` của ASP.NET Core gây deadlock; thêm `ConfigureAwait(false)` vào mọi chỗ là đủ",
+            "en": "ASP.NET Core's `SynchronizationContext` causes a deadlock; adding `ConfigureAwait(false)` everywhere is enough"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "GC chạy quá thường xuyên vì `.Result` cấp phát nhiều; nên bật `gcServer` là hết",
+            "en": "The GC runs too often because `.Result` allocates heavily; enabling `gcServer` fixes it"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Kestrel giới hạn 20% CPU theo mặc định; tăng `MaxConcurrentConnections` sẽ giải quyết",
+            "en": "Kestrel caps itself at 20% CPU by default; raising `MaxConcurrentConnections` solves it"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Đây là thread pool starvation: mỗi `.Result` chiếm một thread chỉ để chờ I/O, khi số request đồng thời vượt số thread, việc mới (kể cả continuation cần để giải phóng thread đang chờ) phải xếp hàng. Thread pool chỉ bơm thêm thread từ từ nên latency tăng vọt trong khi CPU nhàn. ASP.NET Core không có `SynchronizationContext`, nên `ConfigureAwait(false)` không giải quyết. Cách sửa là async xuyên suốt (`await`), dùng `dotnet-counters`/`dotnet-stack` để tìm chỗ block.",
+        "en": "This is thread pool starvation: each `.Result` occupies a thread just to wait on I/O, and once concurrent requests exceed available threads, new work (including the continuations needed to release blocked threads) queues up. The pool only injects threads gradually, so latency explodes while the CPU is idle. ASP.NET Core has no `SynchronizationContext`, so `ConfigureAwait(false)` does not help. The fix is async all the way (`await`), using `dotnet-counters`/`dotnet-stack` to find blocking calls."
+      }
+    },
+    {
+      "id": "aspnet_core.performance.012",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "performance",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Service gọi API đối tác bằng `using var client = new HttpClient();` trong mỗi request. Khi tải cao bắt đầu có lỗi `SocketException` và nhiều socket ở trạng thái `TIME_WAIT`. Giải thích nguyên nhân và cách dùng HttpClient đúng trong ASP.NET Core.",
+        "en": "A service calls a partner API with `using var client = new HttpClient();` in every request. Under high load it starts throwing `SocketException`, with many sockets in `TIME_WAIT`. Explain the cause and how to use HttpClient correctly in ASP.NET Core."
+      },
+      "keyPoints": [
+        {
+          "vi": "Mỗi `HttpClient` mới tạo handler và connection riêng; dispose xong socket vẫn nằm ở `TIME_WAIT` nên cạn port (socket exhaustion)",
+          "en": "Each new `HttpClient` creates its own handler and connections; after disposal sockets linger in `TIME_WAIT`, exhausting ports (socket exhaustion)"
+        },
+        {
+          "vi": "Một `HttpClient` static dùng mãi lại không nhận thay đổi DNS, trừ khi đặt `SocketsHttpHandler.PooledConnectionLifetime`",
+          "en": "A single static `HttpClient` forever ignores DNS changes unless you set `SocketsHttpHandler.PooledConnectionLifetime`"
+        },
+        {
+          "vi": "Dùng `IHttpClientFactory` (named/typed client) để tái sử dụng handler có vòng đời quản lý và cấu hình tập trung",
+          "en": "Use `IHttpClientFactory` (named/typed clients) to reuse handlers with managed lifetimes and centralised configuration"
+        },
+        {
+          "vi": "Không inject typed client vào singleton, vì sẽ giữ handler mãi và mất lợi ích xoay vòng",
+          "en": "Do not inject typed clients into singletons, as that pins the handler forever and loses rotation"
+        },
+        {
+          "vi": "Đặt timeout hợp lý và thêm resilience (retry có jitter, circuit breaker) qua `AddStandardResilienceHandler()`",
+          "en": "Set sensible timeouts and add resilience (retries with jitter, circuit breaker) via `AddStandardResilienceHandler()`"
+        }
+      ],
+      "explanation": {
+        "vi": "`HttpClient` được thiết kế để tái sử dụng: connection pool nằm trong handler, tạo mới mỗi request khiến mỗi lần gọi mở kết nối TCP/TLS mới và để lại socket `TIME_WAIT`. Ngược lại, một instance sống mãi giữ connection cũ và không thấy DNS đổi. `IHttpClientFactory` cân bằng hai điều này bằng cách pool và xoay vòng handler, đồng thời là chỗ cấu hình base address, header, timeout và policy resilience. Với client sống lâu ngoài DI, dùng `SocketsHttpHandler` với `PooledConnectionLifetime` là đủ.",
+        "en": "`HttpClient` is meant to be reused: the connection pool lives in the handler, so creating one per request opens a new TCP/TLS connection each time and leaves `TIME_WAIT` sockets behind. Conversely, one instance living forever keeps old connections and misses DNS changes. `IHttpClientFactory` balances both by pooling and rotating handlers, and it is the place to configure base addresses, headers, timeouts and resilience policies. For a long-lived client outside DI, `SocketsHttpHandler` with `PooledConnectionLifetime` is enough."
+      }
+    },
+    {
+      "id": "aspnet_core.performance.013",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "performance",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "API .NET 8 chạy trong container giới hạn 1 GiB. Bộ nhớ tăng dần trong vài giờ rồi pod bị `OOMKilled`, restart xong lại lặp lại. Mô tả cách bạn chẩn đoán và các nguyên nhân/giải pháp bạn sẽ xem xét.",
+        "en": "A .NET 8 API runs in a container limited to 1 GiB. Memory grows over a few hours until the pod is `OOMKilled`, then the cycle repeats after restart. Describe how you would diagnose it and which causes/solutions you would consider."
+      },
+      "keyPoints": [
+        {
+          "vi": "Phân biệt managed heap và bộ nhớ native/unmanaged bằng `dotnet-counters` (GC heap size, gen 2, LOH) so với working set của container",
+          "en": "Distinguish managed heap from native/unmanaged memory using `dotnet-counters` (GC heap size, gen 2, LOH) versus the container working set"
+        },
+        {
+          "vi": "Nếu managed heap tăng: lấy `dotnet-gcdump`/`dotnet-dump` ở hai thời điểm và so sánh object nào tăng, xem GC root giữ chúng",
+          "en": "If the managed heap grows: take `dotnet-gcdump`/`dotnet-dump` at two points in time, compare which objects grow and inspect their GC roots"
+        },
+        {
+          "vi": "Nguyên nhân hay gặp: cache không giới hạn (static dictionary, `IMemoryCache` không `SizeLimit`), event handler không gỡ, captive dependency giữ `DbContext`",
+          "en": "Common causes: unbounded caches (static dictionaries, `IMemoryCache` without `SizeLimit`), un-removed event handlers, captive dependencies holding a `DbContext`"
+        },
+        {
+          "vi": "Cấu hình GC theo container: Server GC tạo heap theo số core và có thể dùng nhiều bộ nhớ; cân nhắc `GCHeapHardLimitPercent`, DATAS (.NET 9 mặc định) hoặc Workstation GC cho pod nhỏ",
+          "en": "Tune the GC for containers: Server GC creates heaps per core and can use a lot of memory; consider `GCHeapHardLimitPercent`, DATAS (default in .NET 9) or Workstation GC for small pods"
+        },
+        {
+          "vi": "Giảm thiểu trước, sửa gốc sau: alert theo memory trend, giới hạn kích thước cache, kiểm chứng bằng load test dài hạn",
+          "en": "Mitigate first, fix the root cause after: alert on memory trends, bound cache sizes, verify with a long-running load test"
+        }
+      ],
+      "explanation": {
+        "vi": "Bước đầu là biết bộ nhớ tăng ở đâu: nếu GC heap tăng đều sau mỗi gen 2 thì có object bị giữ lại (leak managed); nếu heap ổn mà working set tăng thì nghĩ tới native memory, buffer pinned hay thư viện native. So sánh hai dump cho biết kiểu object tăng và ai giữ nó. Bên cạnh leak thật, cấu hình GC cũng quan trọng: .NET tôn trọng giới hạn cgroup (heap hard limit mặc định 75%), nhưng Server GC trên máy nhiều core vẫn có thể ăn nhiều bộ nhớ, DATAS ở .NET 9 giúp heap co giãn theo tải.",
+        "en": "The first step is finding where memory grows: if the GC heap keeps rising after each gen 2 collection, something retains objects (a managed leak); if the heap is stable but the working set grows, suspect native memory, pinned buffers or native libraries. Comparing two dumps shows which object types grow and who roots them. Besides real leaks, GC configuration matters: .NET honours cgroup limits (heap hard limit defaults to 75%), but Server GC on many-core nodes can still use a lot of memory, and DATAS in .NET 9 lets the heap scale with load."
+      }
+    },
+    {
+      "id": "aspnet_core.testing.008",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "testing",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Integration test dùng chung một `WebApplicationFactory` (qua `IClassFixture`) và một database SQL thật. Chạy riêng từng test thì pass, chạy cả bộ thì thỉnh thoảng fail ở các assert kiểu `Assert.Equal(3, orders.Count)`. Cách sửa phù hợp nhất?",
+        "en": "Integration tests share one `WebApplicationFactory` (via `IClassFixture`) and one real SQL database. Each test passes alone, but the full suite randomly fails on asserts like `Assert.Equal(3, orders.Count)`. What is the most appropriate fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thêm `await Task.Delay(500)` trước assert để dữ liệu kịp ghi xong",
+            "en": "Add `await Task.Delay(500)` before asserts so data has time to be written"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chuyển sang EF Core InMemory provider để mỗi test có database nhanh, tách biệt và không cần dọn dẹp",
+            "en": "Switch to the EF Core InMemory provider so every test gets a fast, isolated database with no cleanup"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Cô lập dữ liệu: reset DB giữa các test (ví dụ Respawn) hoặc chỉ assert trên dữ liệu test tự tạo",
+            "en": "Isolate data: reset the DB between tests (e.g. Respawn) or scope asserts to each test's own data"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Tạo `WebApplicationFactory` mới cho mỗi test method nhưng giữ nguyên database",
+            "en": "Create a new `WebApplicationFactory` per test method but keep the same database"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Test fail ngẫu nhiên vì chúng chia sẻ trạng thái: test này thấy dữ liệu do test khác tạo, nhất là khi xUnit chạy song song các test class. Cần cô lập dữ liệu, bằng cách reset database về trạng thái sạch giữa các test (Respawn, transaction rollback), hoặc thiết kế assert chỉ dựa trên dữ liệu test tự tạo (id/tenant riêng). Tạo factory mới mỗi test vừa chậm vừa không giải quyết vì DB vẫn chung; InMemory provider thì che đi khác biệt với database thật; `Delay` chỉ làm test chậm và vẫn flaky.",
+        "en": "The tests fail randomly because they share state: one test sees data created by another, especially when xUnit runs test classes in parallel. You need data isolation, either by resetting the database to a clean state between tests (Respawn, transaction rollback) or by asserting only on data the test created itself (its own ids/tenant). A new factory per test is slow and does not help because the DB is still shared; the InMemory provider hides real database differences; `Delay` only slows tests down and stays flaky."
+      }
+    },
+    {
+      "id": "aspnet_core.testing.009",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "testing",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Dự án dùng EF Core 8. Factory dưới đây muốn chuyển test sang PostgreSQL chạy bằng Testcontainers, nhưng log cho thấy test vẫn ghi vào SQL Server dev trong `appsettings.json`. Lỗi ở đâu?",
+        "en": "The project uses EF Core 8. The factory below is meant to point tests at a Testcontainers PostgreSQL instance, but logs show tests still writing to the dev SQL Server from `appsettings.json`. Where is the bug?"
+      },
+      "code": {
+        "language": "csharp",
+        "source": "protected override void ConfigureWebHost(IWebHostBuilder builder)\n{\n  builder.ConfigureTestServices(services =>\n  {\n    services.RemoveAll<AppDbContext>();\n    services.AddDbContext<AppDbContext>(o =>\n      o.UseNpgsql(_postgres.GetConnectionString()));\n  });\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`DbContextOptions<AppDbContext>` cũ vẫn còn và `AddDbContext` dùng `TryAdd`; phải gỡ cả nó",
+            "en": "The old `DbContextOptions<AppDbContext>` is left behind and `AddDbContext` uses `TryAdd`; remove it too"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`ConfigureTestServices` chạy trước `Program.cs`, nên các đăng ký của app sau đó ghi đè đăng ký của test",
+            "en": "`ConfigureTestServices` runs before `Program.cs`, so the app's own registrations later override the test ones"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`RemoveAll` chỉ gỡ được service singleton, còn `DbContext` là scoped",
+            "en": "`RemoveAll` can only remove singletons, while `DbContext` is scoped"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Testcontainers trả connection string chỉ hợp lệ sau khi gọi `UseSqlServer`",
+            "en": "Testcontainers returns a connection string that is only valid after `UseSqlServer` is called"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`ConfigureTestServices` chạy sau đăng ký của app, nên vấn đề không nằm ở thứ tự. `AddDbContext` đăng ký cả `AppDbContext` lẫn `DbContextOptions<AppDbContext>` bằng `TryAdd`: code chỉ gỡ context, nên lần gọi mới thêm lại context nhưng bỏ qua options vì options cũ (UseSqlServer) vẫn còn. Sửa bằng `services.RemoveAll<DbContextOptions<AppDbContext>>()` trước khi đăng ký lại. Từ EF Core 9, cấu hình còn được lưu trong `IDbContextOptionsConfiguration<AppDbContext>`, cũng cần gỡ để tránh lỗi đăng ký hai provider.",
+        "en": "`ConfigureTestServices` runs after the app's registrations, so ordering is not the issue. `AddDbContext` registers both `AppDbContext` and `DbContextOptions<AppDbContext>` with `TryAdd`: the code only removes the context, so the new call re-adds the context but skips the options because the old ones (UseSqlServer) are still there. Fix it with `services.RemoveAll<DbContextOptions<AppDbContext>>()` before re-registering. From EF Core 9, configuration is also stored in `IDbContextOptionsConfiguration<AppDbContext>`, which must be removed as well to avoid two providers being registered."
+      }
+    },
+    {
+      "id": "aspnet_core.operations.008",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "operations",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Code review thấy `logger.LogInformation($\"Order {order.Id} created for {userId}\");` ở endpoint gọi hàng nghìn lần mỗi giây, log được đẩy vào Seq/Elasticsearch. Vấn đề chính là gì?",
+        "en": "Code review finds `logger.LogInformation($\"Order {order.Id} created for {userId}\");` in an endpoint called thousands of times per second, with logs shipped to Seq/Elasticsearch. What is the main problem?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Interpolated string bị escape nên ký tự `{}` hiện nguyên trong log",
+            "en": "The interpolated string is escaped, so `{}` characters appear literally in the log"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Mất structured property (`OrderId`, `UserId`), và chuỗi vẫn được tạo kể cả khi level bị tắt",
+            "en": "Structured properties (`OrderId`, `UserId`) are lost, and the string is built even when the level is off"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`LogInformation` là đồng bộ nên request bị block cho tới khi bản ghi được gửi qua mạng tới Elasticsearch",
+            "en": "`LogInformation` is synchronous, so the request blocks until the entry is written to Elasticsearch over the network"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Log level `Information` không bao giờ được ghi ở môi trường Production",
+            "en": "The `Information` level is never written in the Production environment"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Với interpolation, logger chỉ nhận một chuỗi đã ghép sẵn: mỗi log là một template khác nhau, không có property `OrderId`/`UserId` để query, và chi phí format/cấp phát xảy ra ngay cả khi `Information` bị lọc. Nên dùng message template `logger.LogInformation(\"Order {OrderId} created for {UserId}\", order.Id, userId)`, hoặc tốt hơn với hot path là `[LoggerMessage]` source generator để tránh boxing và kiểm tra `IsEnabled` sẵn. Provider như console ghi qua hàng đợi nền nên không block tới tận Elasticsearch.",
+        "en": "With interpolation the logger only receives a pre-built string: every log has a different template, there are no `OrderId`/`UserId` properties to query, and formatting/allocation happens even when `Information` is filtered out. Use a message template, `logger.LogInformation(\"Order {OrderId} created for {UserId}\", order.Id, userId)`, or better on hot paths the `[LoggerMessage]` source generator, which avoids boxing and checks `IsEnabled` up front. Providers such as the console write through a background queue, so the call does not block all the way to Elasticsearch."
+      }
+    },
+    {
+      "id": "aspnet_core.operations.009",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "operations",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Hệ thống gồm 12 service ASP.NET Core; khi một request chậm, team mất hàng giờ để tìm service gây ra. Thiết kế giải pháp observability (logs, metrics, traces) dùng OpenTelemetry.",
+        "en": "The system has 12 ASP.NET Core services; when a request is slow, the team spends hours finding the culprit service. Design an observability solution (logs, metrics, traces) using OpenTelemetry."
+      },
+      "keyPoints": [
+        {
+          "vi": "Distributed tracing: instrumentation cho ASP.NET Core, HttpClient, EF Core/SQL; W3C `traceparent` được propagate tự động qua HTTP, tự thêm `ActivitySource` cho message queue và nghiệp vụ quan trọng",
+          "en": "Distributed tracing: instrumentation for ASP.NET Core, HttpClient, EF Core/SQL; W3C `traceparent` propagates over HTTP automatically, and you add `ActivitySource` spans for message queues and key business steps"
+        },
+        {
+          "vi": "Metrics: dùng metric có sẵn của .NET 8 (`http.server.request.duration`, runtime, Kestrel) và `Meter` tự định nghĩa; kiểm soát cardinality của tag",
+          "en": "Metrics: use built-in .NET 8 metrics (`http.server.request.duration`, runtime, Kestrel) plus custom `Meter`s; keep tag cardinality under control"
+        },
+        {
+          "vi": "Logs có cấu trúc gắn `TraceId`/`SpanId` để nhảy từ trace sang log và ngược lại",
+          "en": "Structured logs carrying `TraceId`/`SpanId` so you can jump from a trace to its logs and back"
+        },
+        {
+          "vi": "Xuất OTLP tới OpenTelemetry Collector để tách app khỏi backend; sampling (head hoặc tail-based) để kiểm soát chi phí nhưng giữ trace lỗi/chậm",
+          "en": "Export OTLP to an OpenTelemetry Collector to decouple apps from backends; sample (head or tail-based) to control cost while keeping error/slow traces"
+        },
+        {
+          "vi": "Alert theo SLO (latency/error rate) thay vì từng chỉ số máy, kèm dashboard và runbook cho on-call",
+          "en": "Alert on SLOs (latency/error rate) rather than individual machine metrics, with dashboards and runbooks for on-call"
+        }
+      ],
+      "explanation": {
+        "vi": "Ba tín hiệu bổ sung cho nhau: metrics cho biết có vấn đề và ở mức nào, trace chỉ ra request chậm ở service hay span nào, log cho chi tiết tại điểm đó. OpenTelemetry chuẩn hoá cả ba trong .NET vì `Activity`/`Meter`/`ILogger` đều là API có sẵn, chỉ cần cấu hình SDK và exporter. Collector giúp đổi backend, làm tail sampling và lọc dữ liệu nhạy cảm tập trung. Cardinality và sampling là hai quyết định ảnh hưởng chi phí lớn nhất.",
+        "en": "The three signals complement each other: metrics say something is wrong and how badly, traces pinpoint which service or span is slow, and logs give details at that point. OpenTelemetry standardises all three in .NET because `Activity`/`Meter`/`ILogger` are built-in APIs; you only configure the SDK and exporters. A Collector lets you switch backends, do tail sampling and scrub sensitive data centrally. Cardinality and sampling are the two decisions with the biggest cost impact."
+      }
     }
   ]
 }

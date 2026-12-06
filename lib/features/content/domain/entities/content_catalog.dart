@@ -47,6 +47,9 @@ class ContentCatalog extends Equatable {
   /// Questions drawn from a position set for one mock test.
   static const int positionMockQuestions = 20;
 
+  /// Questions of a short practice: quick practice, "Try" and daily review.
+  static const int shortPracticeQuestions = 12;
+
   late final Map<String, Track> _tracksById = {
     for (final track in tracks) track.id: track,
   };

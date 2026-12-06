@@ -3075,6 +3075,885 @@
         "vi": "Downtime thường đến từ trạng thái nửa vời: code mới chạy với schema cũ, worker vẫn chạy code cũ, hoặc cache cấu hình lệch giữa các server. Câu trả lời senior mô tả được cả pipeline từ build tới rollback và giải thích vì sao từng bước cần thiết. Nhắc tới công cụ như Envoyer, Deployer hoặc container với rolling update là điểm cộng.",
         "en": "Downtime usually comes from half-finished states: new code against an old schema, workers still running old code, or config caches that differ across servers. A senior answer walks through the whole pipeline from build to rollback and explains why each step matters. Mentioning tools such as Envoyer, Deployer or containers with rolling updates earns extra credit."
       }
+    },
+    {
+      "id": "laravel.routing.010",
+      "contentVersion": 1,
+      "trackId": "laravel",
+      "topicId": "routing",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Sau khi chuyển app ra sau AWS Application Load Balancer, các endpoint cho khách (đăng nhập, tìm kiếm công khai) trả về 429 cho gần như mọi người vào giờ cao điểm. Lỗi nằm ở đâu?",
+        "en": "After moving the app behind an AWS Application Load Balancer, guest endpoints (login, public search) return 429 for almost everyone at peak hours. Where is the bug?"
+      },
+      "code": {
+        "language": "php",
+        "source": "RateLimiter::for('api', function (Request $request) {\n    return Limit::perMinute(60)\n        ->by($request->user()?->id ?: $request->ip());\n});"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chưa khai báo trusted proxies nên `ip()` là IP của load balancer, mọi khách dùng chung một bucket",
+            "en": "Trusted proxies aren't configured, so `ip()` returns the balancer's IP and all guests share one bucket"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`perMinute` đếm riêng trên từng server nên mỗi node giữ bộ đếm riêng và cộng dồn sai",
+            "en": "`perMinute` counts per server, so every node keeps its own counter and the totals add up wrongly"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Với khách, `user()?->id` là `null` nên `by()` nhận chuỗi rỗng và gộp mọi request vào một key",
+            "en": "For guests `user()?->id` is `null`, so `by()` gets an empty string and merges every request into one key"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Rate limiter phải khai báo trong `routes/api.php`, nếu không Laravel dùng giới hạn mặc định rất thấp",
+            "en": "Rate limiters must be declared in `routes/api.php`, otherwise Laravel falls back to a very low default"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Sau load balancer, kết nối TCP đến từ IP của balancer; IP thật nằm trong header `X-Forwarded-For`. Laravel chỉ đọc header này khi proxy được tin cậy, cấu hình trong `bootstrap/app.php` bằng `->withMiddleware(fn ($m) => $m->trustProxies(at: [...]))`. Nếu không, `$request->ip()` của mọi khách là cùng một giá trị nên họ chia nhau 60 request/phút. Toán tử `?:` đã fallback đúng về IP, vấn đề là bản thân IP sai. Chỉ nên tin dải IP của balancer, không dùng `'*'` khi server có thể bị truy cập trực tiếp.",
+        "en": "Behind a load balancer the TCP connection comes from the balancer; the real client IP is in `X-Forwarded-For`. Laravel only reads that header for trusted proxies, configured in `bootstrap/app.php` via `->withMiddleware(fn ($m) => $m->trustProxies(at: [...]))`. Otherwise every guest's `$request->ip()` is the same value, so they share 60 requests a minute. The `?:` fallback to the IP is fine; the IP itself is wrong. Trust only the balancer's ranges, not `'*'`, if the servers can be reached directly."
+      }
+    },
+    {
+      "id": "laravel.eloquent.010",
+      "contentVersion": 1,
+      "trackId": "laravel",
+      "topicId": "eloquent",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Team liên tục gặp N+1 query và lỗi \"dữ liệu im lặng biến mất\" khi `fill()` với field không có trong `$fillable`. Bạn dùng những công cụ nào của Eloquent để phát hiện sớm các lỗi này?",
+        "en": "The team keeps shipping N+1 queries and \"silently lost data\" bugs when `fill()` receives fields missing from `$fillable`. Which Eloquent tools do you use to catch these early?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`Model::shouldBeStrict(! app()->isProduction())` trong `AppServiceProvider::boot()` bật cùng lúc ba chế độ strict ở local và CI",
+          "en": "`Model::shouldBeStrict(! app()->isProduction())` in `AppServiceProvider::boot()` turns on all three strict modes in local and CI"
+        },
+        {
+          "vi": "`preventLazyLoading()` ném exception khi truy cập quan hệ chưa eager load, biến N+1 thành lỗi test thay vì chậm âm thầm",
+          "en": "`preventLazyLoading()` throws when an unloaded relationship is accessed, turning N+1 into a failing test instead of silent slowness"
+        },
+        {
+          "vi": "`preventSilentlyDiscardingAttributes()` báo lỗi khi gán field không fillable; `preventAccessingMissingAttributes()` báo lỗi khi đọc cột không được select",
+          "en": "`preventSilentlyDiscardingAttributes()` errors on non-fillable assignments; `preventAccessingMissingAttributes()` errors when reading a column that wasn't selected"
+        },
+        {
+          "vi": "Ở production không ném lỗi mà log qua `Model::handleLazyLoadingViolationUsing()` để theo dõi",
+          "en": "In production, log instead of throwing via `Model::handleLazyLoadingViolationUsing()` so you can track it"
+        },
+        {
+          "vi": "Sửa bằng `with()`, `load()`/`loadMissing()`, `withCount()` thay vì đếm trong vòng lặp; kiểm tra số query trong test hoặc bằng Telescope/Debugbar",
+          "en": "Fix with `with()`, `load()`/`loadMissing()` and `withCount()` instead of counting in loops; check query counts in tests or with Telescope/Debugbar"
+        }
+      ],
+      "explanation": {
+        "vi": "Lazy loading tiện nhưng làm N+1 lọt vào production mà không ai để ý, còn việc Eloquent lặng lẽ bỏ field không fillable khiến bug dữ liệu rất khó lần. Strict mode biến cả hai thành exception ngay trong môi trường dev và CI. Câu trả lời middle nên biết cách bật có điều kiện theo môi trường, cách xử lý vi phạm ở production và các kỹ thuật eager loading để sửa tận gốc.",
+        "en": "Lazy loading is convenient but lets N+1 slip into production unnoticed, and Eloquent quietly dropping non-fillable fields makes data bugs hard to trace. Strict mode turns both into exceptions in dev and CI. A middle answer knows how to enable it conditionally per environment, how to handle violations in production, and which eager-loading techniques fix the root cause."
+      }
+    },
+    {
+      "id": "laravel.eloquent.011",
+      "contentVersion": 1,
+      "trackId": "laravel",
+      "topicId": "eloquent",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trang admin liệt kê 50 user, mỗi người kèm đơn hàng mới nhất (cần cả model `Order`). Cách nào dùng số query cố định và không load toàn bộ đơn hàng?",
+        "en": "An admin page lists 50 users, each with their latest order (the full `Order` model is needed). Which approach uses a fixed number of queries without loading every order?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`User::with('orders')->get()`, rồi lấy `$user->orders->sortByDesc('created_at')->first()` trong view",
+            "en": "`User::with('orders')->get()`, then `$user->orders->sortByDesc('created_at')->first()` in the view"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Gọi `$user->orders()->latest()->first()` trong vòng lặp, vì mỗi câu chỉ lấy đúng một dòng",
+            "en": "Call `$user->orders()->latest()->first()` inside the loop, since each query fetches only one row"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Khai báo quan hệ `hasOne(Order::class)->latestOfMany()` rồi eager load nó bằng `with()`",
+            "en": "Declare a `hasOne(Order::class)->latestOfMany()` relation and eager load it with `with()`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Dùng `User::withMax('orders', 'created_at')` để mỗi user có sẵn thông tin đơn hàng mới nhất",
+            "en": "Use `User::withMax('orders', 'created_at')` so each user comes with its latest order attached"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`latestOfMany()` tạo quan hệ \"one of many\": Eloquent sinh subquery lấy đơn mới nhất của mỗi user, nên `User::with('latestOrder')` chỉ tốn hai query. Cách A đúng số query nhưng load mọi đơn hàng vào bộ nhớ; cách B là N+1 kinh điển; `withMax` chỉ trả về một giá trị `orders_max_created_at` chứ không phải model.",
+        "en": "`latestOfMany()` creates a \"one of many\" relation: Eloquent builds a subquery that picks each user's newest order, so `User::with('latestOrder')` costs two queries. Option A has the right query count but loads every order into memory; B is the classic N+1; `withMax` only returns an `orders_max_created_at` value, not a model."
+      }
+    },
+    {
+      "id": "laravel.database.010",
+      "contentVersion": 1,
+      "trackId": "laravel",
+      "topicId": "database",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Khi traffic tăng đột biến, một số ví có số dư âm dù code đã kiểm tra số dư và chạy trong transaction. Lỗi nằm ở đâu?",
+        "en": "During traffic spikes some wallets end up with a negative balance, even though the code checks the balance inside a transaction. Where is the bug?"
+      },
+      "code": {
+        "language": "php",
+        "source": "DB::transaction(function () use ($id, $amount) {\n    $wallet = Wallet::find($id);\n    if ($wallet->balance < $amount) {\n        throw new InsufficientFunds();\n    }\n    $wallet->decrement('balance', $amount);\n});"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`decrement()` chạy câu SQL riêng nên nằm ngoài transaction của closure",
+            "en": "`decrement()` runs its own statement, so it executes outside the closure's transaction"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`find()` có thể trả về `null`; phải dùng `findOrFail()` thì transaction mới rollback",
+            "en": "`find()` may return `null`; only `findOrFail()` makes the transaction roll back"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Phải truyền `attempts: 5` cho `DB::transaction()` để xử lý các request chạy đồng thời",
+            "en": "`DB::transaction()` needs `attempts: 5` to cope with requests running concurrently"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đọc ví mà không `lockForUpdate()`, nên hai request cùng qua được bước kiểm tra số dư",
+            "en": "The wallet is read without `lockForUpdate()`, so two requests both pass the check"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Transaction không tự khóa dòng khi đọc: ở mức isolation mặc định, hai request có thể cùng đọc số dư 100, cùng thấy đủ tiền và cùng trừ. `Wallet::lockForUpdate()->find($id)` giữ khóa ghi tới khi commit nên request thứ hai phải chờ và đọc số dư mới. Một cách khác là cập nhật có điều kiện trong một câu: `where('balance', '>=', $amount)->decrement(...)` rồi kiểm tra số dòng bị ảnh hưởng. Tham số `attempts` chỉ retry khi gặp deadlock, không giải quyết race condition.",
+        "en": "A transaction doesn't lock rows on read: at the default isolation level two requests can both read a balance of 100, both see enough funds and both deduct. `Wallet::lockForUpdate()->find($id)` holds a write lock until commit, so the second request waits and reads the new balance. Alternatively, do a conditional update in one statement, `where('balance', '>=', $amount)->decrement(...)`, and check the affected row count. The `attempts` argument only retries on deadlocks; it doesn't fix the race."
+      }
+    },
+    {
+      "id": "laravel.database.011",
+      "contentVersion": 1,
+      "trackId": "laravel",
+      "topicId": "database",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một command cần chuyển 5 triệu đơn hàng có `status = 'closed'` sang `'archived'`. So sánh `chunk()`, `chunkById()`, `lazyById()`, `cursor()` và một câu `update()` duy nhất; bạn chọn cách nào?",
+        "en": "A command must move 5 million orders with `status = 'closed'` to `'archived'`. Compare `chunk()`, `chunkById()`, `lazyById()`, `cursor()` and a single `update()`; which do you choose?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`chunk()` phân trang bằng OFFSET; khi vừa duyệt vừa sửa cột đang lọc, tập kết quả co lại và bỏ sót một nửa số dòng",
+          "en": "`chunk()` paginates with OFFSET; when you modify the filtered column while iterating, the result set shrinks and half the rows are skipped"
+        },
+        {
+          "vi": "`chunkById()`/`lazyById()` phân trang theo khóa chính (`where id > ?`) nên an toàn khi cập nhật và nhanh hơn OFFSET ở bảng lớn",
+          "en": "`chunkById()`/`lazyById()` paginate by primary key (`where id > ?`), so they are safe while updating and faster than OFFSET on big tables"
+        },
+        {
+          "vi": "`cursor()` chỉ chạy một query và hydrate từng model, không eager load được, và với MySQL driver buffer kết quả nên vẫn có thể tốn bộ nhớ",
+          "en": "`cursor()` runs one query and hydrates models one at a time, cannot eager load, and the buffered MySQL driver can still use a lot of memory"
+        },
+        {
+          "vi": "Một câu `update()` lớn nhanh nhất nhưng giữ khóa lâu, làm phình undo log và replication lag, và không bắn model event",
+          "en": "A single big `update()` is fastest but holds locks for long, bloats the undo log and replication lag, and fires no model events"
+        },
+        {
+          "vi": "Thực tế: cập nhật theo lô theo id (ví dụ 1.000 dòng mỗi lô, có thể nghỉ giữa các lô hoặc tách thành job), log tiến độ để chạy lại được",
+          "en": "In practice: update in id-ranged batches (e.g. 1,000 rows each, optionally pausing or splitting into jobs) and log progress so it can resume"
+        }
+      ],
+      "explanation": {
+        "vi": "Câu hỏi kiểm tra ứng viên có hiểu cơ chế phân trang bên dưới các helper hay chỉ nhớ tên hàm. Lỗi kinh điển là dùng `chunk()` khi cập nhật chính cột điều kiện, khiến job báo thành công nhưng còn sót nhiều dòng. Câu trả lời tốt cũng cân nhắc tác động lên database production: thời gian giữ khóa, replication lag và khả năng tiếp tục khi bị ngắt giữa chừng.",
+        "en": "This checks whether the candidate understands the pagination behind the helpers or just remembers names. The classic bug is using `chunk()` while updating the very column being filtered, so the job reports success but leaves many rows behind. A good answer also weighs the impact on the production database: lock duration, replication lag and the ability to resume after an interruption."
+      }
+    },
+    {
+      "id": "laravel.validation.010",
+      "contentVersion": 1,
+      "trackId": "laravel",
+      "topicId": "validation",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Form Request cập nhật hồ sơ dùng `Rule::unique('users', 'email')->ignore($this->input('id'))`. Rủi ro của cách viết này là gì?",
+        "en": "A profile-update Form Request uses `Rule::unique('users', 'email')->ignore($this->input('id'))`. What is the risk of writing it this way?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Không có rủi ro, vì `ignore()` tự ép kiểu giá trị sang số nguyên trước khi đưa vào query",
+            "en": "None, because `ignore()` casts the value to an integer before it goes into the query"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Client tự chọn id được bỏ qua nên có thể dùng email đã thuộc tài khoản khác",
+            "en": "The client chooses the ignored id, so it can claim an email owned by another account"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`ignore()` chỉ nhận model, truyền id dạng chuỗi sẽ ném exception khi validate",
+            "en": "`ignore()` only accepts a model; passing a string id throws an exception during validation"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Khi `id` rỗng, rule bỏ qua mọi dòng nên kiểm tra unique không bao giờ thất bại",
+            "en": "When `id` is empty the rule ignores every row, so the unique check can never fail"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Giá trị truyền cho `ignore()` phải đến từ nguồn tin cậy, như `$this->user()->id` hoặc model từ route binding, không phải từ input. Nếu lấy từ request, kẻ tấn công gửi id của nạn nhân cùng email của nạn nhân và rule sẽ bỏ qua đúng dòng gây trùng. Tài liệu Laravel cũng cảnh báo không truyền input người dùng vào `ignore()`; ngoài ra vẫn nên có unique index ở database làm lớp bảo vệ cuối.",
+        "en": "The value passed to `ignore()` must come from a trusted source, such as `$this->user()->id` or the route-bound model, never from input. Taken from the request, an attacker sends the victim's id with the victim's email and the rule ignores exactly the conflicting row. The Laravel docs explicitly warn against passing user input to `ignore()`; a database unique index should still act as the last line of defence."
+      }
+    },
+    {
+      "id": "laravel.auth.010",
+      "contentVersion": 1,
+      "trackId": "laravel",
+      "topicId": "auth",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Route đăng nhập dùng `throttle:5,1`. Log cho thấy kẻ tấn công thử mật khẩu cho một tài khoản từ hàng trăm IP khác nhau. Thay đổi nào phù hợp nhất?",
+        "en": "The login route uses `throttle:5,1`. Logs show an attacker guessing one account's password from hundreds of different IPs. Which change fits best?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Giữ limit theo IP và thêm limiter theo email đã chuẩn hóa cho từng tài khoản",
+            "en": "Keep the per-IP limit and add a second limiter keyed by the normalised email"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Giảm xuống `throttle:1,1` để mỗi IP chỉ được thử một lần mỗi phút trên mọi route",
+            "en": "Lower it to `throttle:1,1` so each IP gets a single attempt per minute on every route"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chuyển cache store của throttle sang Redis để các server dùng chung bộ đếm theo IP",
+            "en": "Move the throttle cache store to Redis so all servers share the same per-IP counters"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đổi key của limiter sang session ID, vì kẻ tấn công khó tạo session mới cho mỗi lần thử",
+            "en": "Key the limiter by session ID, since attackers can't easily start a new session per attempt"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`throttle:5,1` mặc định giới hạn theo IP (hoặc user đã đăng nhập), nên tấn công phân tán qua nhiều IP không bị chặn. Cần thêm một limiter đặt tên với key là email viết thường (Fortify dùng `email|ip`), ví dụ trả về mảng nhiều `Limit` trong `RateLimiter::for()`. Đánh đổi: khóa theo email có thể bị lợi dụng để khóa tài khoản người khác, nên thường kết hợp backoff tăng dần, CAPTCHA và cảnh báo thay vì khóa cứng. Session ID thì client tạo mới tùy ý nên vô dụng.",
+        "en": "`throttle:5,1` limits by IP (or the signed-in user) by default, so an attack spread across many IPs isn't stopped. Add a named limiter keyed by the lowercased email (Fortify uses `email|ip`), for example by returning several `Limit`s from `RateLimiter::for()`. The trade-off: per-email limits can be abused to lock other people out, so combine them with growing backoff, CAPTCHA and alerts rather than a hard lock. Session IDs are useless because the client can mint new ones at will."
+      }
+    },
+    {
+      "id": "laravel.queues.010",
+      "contentVersion": 1,
+      "trackId": "laravel",
+      "topicId": "queues",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Job gửi email xác nhận đơn hàng thỉnh thoảng thất bại với `ModelNotFoundException`, dù đơn hàng vẫn có trong database khi kiểm tra lại. Lỗi nằm ở đâu?",
+        "en": "The order-confirmation job occasionally fails with `ModelNotFoundException`, yet the order is in the database when you check later. Where is the bug?"
+      },
+      "code": {
+        "language": "php",
+        "source": "DB::transaction(function () use ($data) {\n    $order = Order::create($data);\n    SendOrderConfirmation::dispatch($order);\n\n    $order->items()->createMany($data['items']);\n});"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`SerializesModels` không serialize được model vừa tạo trong cùng request",
+            "en": "`SerializesModels` cannot serialize a model created in the same request"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Trong transaction phải dùng `dispatchSync()`, vì queue driver không hỗ trợ transaction",
+            "en": "Inside a transaction you must use `dispatchSync()`; queues don't support transactions"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Worker nhận job trước khi transaction commit nên chưa thấy đơn; cần `afterCommit()`",
+            "en": "A worker can grab the job before the transaction commits; use `afterCommit()`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`Order::create()` trả về trước khi có id, nên job lưu khóa chính bằng `null` vào payload",
+            "en": "`Order::create()` returns before the id is assigned, so the job stores a `null` key"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Với queue Redis/SQS, job được đẩy đi ngay khi gọi `dispatch()`, trong lúc transaction vẫn chưa commit. Worker nhanh tay sẽ tìm đơn hàng theo id và không thấy vì dữ liệu chưa được commit. Sửa bằng `SendOrderConfirmation::dispatch($order)->afterCommit()` hoặc đặt `'after_commit' => true` cho connection trong `config/queue.php`; nếu transaction rollback, job cũng không được gửi.",
+        "en": "With Redis/SQS queues the job is pushed as soon as `dispatch()` is called, while the transaction is still open. A fast worker looks the order up by id and can't see it because it isn't committed yet. Fix it with `SendOrderConfirmation::dispatch($order)->afterCommit()` or set `'after_commit' => true` on the connection in `config/queue.php`; if the transaction rolls back, the job is never sent."
+      }
+    },
+    {
+      "id": "laravel.queues.011",
+      "contentVersion": 1,
+      "trackId": "laravel",
+      "topicId": "queues",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Job `RecalculateTenantReport` được dispatch mỗi khi có đơn hàng thay đổi; giờ cao điểm hàng trăm job giống nhau cho cùng tenant dồn trong queue. Bạn muốn mỗi tenant chỉ có tối đa một job đang chờ. Chọn cách nào?",
+        "en": "`RecalculateTenantReport` is dispatched on every order change; at peak, hundreds of identical jobs for the same tenant pile up. You want at most one pending job per tenant. Which fits?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thêm middleware `WithoutOverlapping($tenantId)` để các job trùng tenant không chạy song song",
+            "en": "Add `WithoutOverlapping($tenantId)` middleware so jobs for one tenant never run in parallel"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Đặt `public $tries = 1;` để job trùng bị loại sau lần chạy đầu tiên",
+            "en": "Set `public $tries = 1;` so duplicate jobs are discarded after their first run"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Dùng middleware `RateLimited` để mỗi tenant chỉ chạy một job mỗi phút",
+            "en": "Use `RateLimited` middleware so each tenant runs only one job per minute"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Implement `ShouldBeUniqueUntilProcessing` với `uniqueId()` trả về tenant id",
+            "en": "Implement `ShouldBeUniqueUntilProcessing` with `uniqueId()` returning the tenant id"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`ShouldBeUnique` chặn ngay lúc dispatch: nếu đã có job cùng `uniqueId()` đang giữ lock, job mới không được đưa vào queue. Biến thể `UntilProcessing` nhả lock khi job bắt đầu chạy, nên thay đổi xảy ra trong lúc đang tính vẫn tạo được một job mới và báo cáo không bị cũ. `WithoutOverlapping` và `RateLimited` chỉ release job về queue, nên backlog vẫn còn nguyên. Lock unique cần cache driver hỗ trợ atomic lock như Redis.",
+        "en": "`ShouldBeUnique` blocks at dispatch time: if a job with the same `uniqueId()` holds the lock, the new one is never queued. The `UntilProcessing` variant releases the lock when the job starts, so changes made during the calculation can still queue one fresh job and the report doesn't go stale. `WithoutOverlapping` and `RateLimited` only release jobs back to the queue, so the backlog stays. Unique locks need a cache driver with atomic locks, such as Redis."
+      }
+    },
+    {
+      "id": "laravel.testing.009",
+      "contentVersion": 1,
+      "trackId": "laravel",
+      "topicId": "testing",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Khi chạy `php artisan test --parallel`, các test dùng `RefreshDatabase` vẫn ổn, nhưng những test ghi file `storage/app/exports/report.csv` thỉnh thoảng thất bại. Nguyên nhân là gì?",
+        "en": "With `php artisan test --parallel`, tests using `RefreshDatabase` are fine, but tests that write `storage/app/exports/report.csv` fail now and then. What is the cause?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`--parallel` không hỗ trợ `RefreshDatabase`, nên dữ liệu rò sang test khác và làm sai nội dung file",
+            "en": "`--parallel` doesn't support `RefreshDatabase`, so data leaks between tests and corrupts the file"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Các process dùng chung filesystem nên ghi đè cùng một file; dùng `Storage::fake()` hoặc đường dẫn theo `ParallelTesting::token()`",
+            "en": "Processes share one filesystem and overwrite the same file; use `Storage::fake()` or a path based on `ParallelTesting::token()`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Paratest chạy test theo thứ tự ngẫu nhiên, nên file của test trước có thể chưa được tạo xong",
+            "en": "Paratest runs tests in random order, so the previous test's file may not have been created yet"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Mỗi process đọc một file `.env.testing` riêng nên giá trị `FILESYSTEM_DISK` khác nhau giữa các process",
+            "en": "Each process reads its own `.env.testing`, so `FILESYSTEM_DISK` differs from one process to another"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Laravel tự tạo database riêng cho từng process (hậu tố `_test_{token}`), nên test database không xung đột. Nhưng file, cache dùng file hay biến static ngoài database thì vẫn dùng chung, và hai process ghi cùng một đường dẫn sẽ đè nhau. Cách sửa là cô lập tài nguyên: fake disk, thêm `ParallelTesting::token()` vào đường dẫn, hoặc cấu hình qua `ParallelTesting::setUpProcess()`. Test cũng không nên phụ thuộc vào thứ tự chạy.",
+        "en": "Laravel creates a separate database per process (suffix `_test_{token}`), so database tests don't clash. Files, file-based caches and statics outside the database are still shared, and two processes writing the same path overwrite each other. Isolate resources instead: fake the disk, add `ParallelTesting::token()` to the path, or configure them via `ParallelTesting::setUpProcess()`. Tests also shouldn't depend on execution order."
+      }
+    },
+    {
+      "id": "laravel.performance.009",
+      "contentVersion": 1,
+      "trackId": "laravel",
+      "topicId": "performance",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Sau khi chuyển sang Laravel Octane, thỉnh thoảng người dùng thấy giỏ hàng của người khác. Code dưới đây nằm trong `AppServiceProvider::register()`. Lỗi nằm ở đâu?",
+        "en": "After switching to Laravel Octane, users occasionally see someone else's cart. The code below is in `AppServiceProvider::register()`. Where is the bug?"
+      },
+      "code": {
+        "language": "php",
+        "source": "$this->app->singleton(CartService::class, function ($app) {\n    return new CartService($app['request']);\n});"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Singleton giữ mãi request đầu tiên trong worker; cần dùng `scoped()` hoặc truyền request",
+            "en": "The singleton holds the first request for the worker's lifetime; use `scoped()` instead"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`register()` chạy trước khi có request nên `$app['request']` là `null` cho mọi người dùng",
+            "en": "`register()` runs before any request exists, so `$app['request']` is `null` for every user"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Octane chia sẻ singleton giữa mọi worker qua Swoole table nên các worker đè dữ liệu của nhau",
+            "en": "Octane shares singletons across all workers via a Swoole table, so workers overwrite each other"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Octane yêu cầu đăng ký binding trong `boot()`, nếu đặt trong `register()` thì binding bị cache",
+            "en": "Octane requires bindings in `boot()`; when placed in `register()` the binding gets cached"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Octane boot ứng dụng một lần và giữ nó trong bộ nhớ để phục vụ nhiều request. Closure chỉ chạy ở lần resolve đầu tiên, nên `CartService` giữ mãi request (và user, session) của người đầu tiên. `scoped()` được flush sau mỗi request; tốt hơn nữa là không inject request vào service sống lâu mà truyền dữ liệu cần thiết qua tham số. Đây là lỗi phổ biến nhất khi migrate sang Octane.",
+        "en": "Octane boots the application once and keeps it in memory across many requests. The closure only runs on the first resolution, so `CartService` keeps the first visitor's request (and user and session) forever. `scoped()` bindings are flushed after every request; better still, don't inject the request into long-lived services and pass the needed data as arguments. This is the most common bug when migrating to Octane."
+      }
+    },
+    {
+      "id": "laravel.performance.010",
+      "contentVersion": 1,
+      "trackId": "laravel",
+      "topicId": "performance",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Endpoint `GET /orders` có p95 khoảng 2 giây trên production. Bạn điều tra và tối ưu theo trình tự nào?",
+        "en": "The `GET /orders` endpoint has a p95 of about 2 seconds in production. In what order do you investigate and optimise it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Đo trước khi sửa: APM/Sentry/New Relic cho trace production, Telescope hoặc Debugbar ở local để thấy số query, thời gian và lời gọi HTTP",
+          "en": "Measure before fixing: APM/Sentry/New Relic traces in production, Telescope or Debugbar locally to see query counts, timings and HTTP calls"
+        },
+        {
+          "vi": "Xử lý N+1 bằng eager loading, `withCount`, chỉ select cột cần, phân trang thay vì trả toàn bộ",
+          "en": "Fix N+1 with eager loading and `withCount`, select only needed columns, and paginate instead of returning everything"
+        },
+        {
+          "vi": "Chạy `EXPLAIN` cho query chậm, thêm composite index đúng thứ tự cột lọc và sắp xếp",
+          "en": "Run `EXPLAIN` on slow queries and add composite indexes matching the filter and sort columns"
+        },
+        {
+          "vi": "Đưa việc không cần cho response vào queue hoặc `defer()`, đặt timeout cho HTTP gọi ra ngoài, cache kết quả đọc nhiều",
+          "en": "Move work the response doesn't need to queues or `defer()`, set timeouts on outbound HTTP, cache read-heavy results"
+        },
+        {
+          "vi": "Kiểm tra nền tảng: OPcache, `php artisan optimize`, số worker PHP-FPM; đo lại sau mỗi thay đổi",
+          "en": "Check the platform: OPcache, `php artisan optimize`, PHP-FPM worker count; re-measure after every change"
+        }
+      ],
+      "explanation": {
+        "vi": "Người phỏng vấn muốn thấy quy trình có dữ liệu chứ không phải đoán mò: đo, tìm điểm nghẽn lớn nhất, sửa, đo lại. Với Laravel, thủ phạm thường gặp nhất là N+1, thiếu index và gọi API ngoài đồng bộ. Nhìn p95 thay vì trung bình cho thấy ứng viên hiểu trải nghiệm của nhóm người dùng chậm nhất.",
+        "en": "The interviewer wants a data-driven process, not guesswork: measure, find the biggest bottleneck, fix it, measure again. In Laravel the usual culprits are N+1 queries, missing indexes and synchronous external calls. Looking at p95 rather than the average shows the candidate cares about the slowest users' experience."
+      }
+    },
+    {
+      "id": "laravel.routing.011",
+      "contentVersion": 1,
+      "trackId": "laravel",
+      "topicId": "routing",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "`PostResource` làm endpoint chậm và đôi khi trả về field không nên lộ ra. Bạn thiết kế API Resource thế nào cho nhanh và an toàn?",
+        "en": "`PostResource` slows the endpoint down and sometimes exposes fields it shouldn't. How do you design API Resources to be fast and safe?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Liệt kê field tường minh trong `toArray()`, không `return parent::toArray()` hay trả thẳng model",
+          "en": "List fields explicitly in `toArray()` instead of `return parent::toArray()` or returning the model directly"
+        },
+        {
+          "vi": "`whenLoaded('author')` chỉ trả quan hệ đã eager load, tránh resource tự kích hoạt N+1",
+          "en": "`whenLoaded('author')` only includes eager-loaded relations, so the resource never triggers N+1"
+        },
+        {
+          "vi": "`when()`/`mergeWhen()` cho field phụ thuộc quyền, ví dụ `$this->when($request->user()?->can('viewStats', $this->resource), ...)`",
+          "en": "`when()`/`mergeWhen()` for permission-dependent fields, e.g. `$this->when($request->user()?->can('viewStats', $this->resource), ...)`"
+        },
+        {
+          "vi": "`whenCounted()`/`whenAggregated()` dùng kết quả `withCount()`; không chạy query trong `toArray()`",
+          "en": "`whenCounted()`/`whenAggregated()` reuse `withCount()` results; never run queries inside `toArray()`"
+        },
+        {
+          "vi": "Dùng `PostResource::collection($posts->paginate())` để có `links`/`meta`, giữ format ổn định cho client",
+          "en": "Use `PostResource::collection($posts->paginate())` to get `links`/`meta` and keep a stable format for clients"
+        }
+      ],
+      "explanation": {
+        "vi": "API Resource là lớp hợp đồng giữa backend và client, nên phải tường minh và không gây side effect. Hai lỗi hay gặp là resource truy cập quan hệ chưa load (N+1 ẩn) và lộ thuộc tính nhạy cảm do trả cả model. Ứng viên middle cần biết các helper điều kiện và ghép chúng với eager loading ở controller.",
+        "en": "An API Resource is the contract between backend and client, so it must be explicit and side-effect free. The two common bugs are touching unloaded relations (hidden N+1) and leaking sensitive attributes by returning the whole model. A middle candidate should know the conditional helpers and pair them with eager loading in the controller."
+      }
+    },
+    {
+      "id": "laravel.routing.012",
+      "contentVersion": 1,
+      "trackId": "laravel",
+      "topicId": "routing",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "API của bạn phục vụ app mobile mà người dùng không cập nhật thường xuyên. Bạn xây dựng chiến lược versioning và đưa ra breaking change thế nào trong Laravel?",
+        "en": "Your API serves a mobile app that users rarely update. How do you design versioning and roll out breaking changes in Laravel?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Ưu tiên thay đổi cộng thêm (thêm field, endpoint) để không cần version mới; chỉ tạo `/api/v2` khi thật sự phá hợp đồng",
+          "en": "Prefer additive changes (new fields, endpoints) that need no new version; only add `/api/v2` when the contract truly breaks"
+        },
+        {
+          "vi": "Tách route group, controller hoặc API Resource theo version, dùng chung service/domain để không nhân đôi logic",
+          "en": "Split route groups, controllers or API Resources per version while sharing services/domain logic to avoid duplication"
+        },
+        {
+          "vi": "Client gửi version app trong header; theo dõi phân bố version để biết khi nào an toàn gỡ version cũ",
+          "en": "Clients send their app version in a header; track the version mix to know when an old version is safe to remove"
+        },
+        {
+          "vi": "Công bố lịch deprecation qua header `Deprecation`/`Sunset`, có endpoint cấu hình min supported version để ép cập nhật",
+          "en": "Announce deprecation via `Deprecation`/`Sunset` headers and expose a min-supported-version config to force updates"
+        },
+        {
+          "vi": "Contract test cho từng version còn hỗ trợ, chạy trong CI để không vô tình phá client cũ",
+          "en": "Contract tests for every supported version in CI so old clients aren't broken by accident"
+        }
+      ],
+      "explanation": {
+        "vi": "Khác với web, bạn không kiểm soát được thời điểm client mobile cập nhật, nên mỗi breaking change kéo theo chi phí duy trì nhiều phiên bản. Câu trả lời senior cân bằng giữa tránh tạo version mới, tổ chức code để nhiều version không nhân đôi logic, và có dữ liệu để quyết định khi nào gỡ version cũ. Cơ chế ép cập nhật là van an toàn cho sự cố bảo mật.",
+        "en": "Unlike the web, you don't control when mobile clients update, so every breaking change means maintaining several versions. A senior answer balances avoiding new versions, structuring code so versions don't duplicate logic, and using data to decide when to retire old ones. A forced-update mechanism is the safety valve for security incidents."
+      }
+    },
+    {
+      "id": "laravel.validation.011",
+      "contentVersion": 1,
+      "trackId": "laravel",
+      "topicId": "validation",
+      "level": "senior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Pentest báo có thể chạy code từ xa trên server qua tính năng upload avatar. Đoạn code dưới đây xử lý upload. Lỗ hổng nằm ở đâu?",
+        "en": "A pentest reports remote code execution through the avatar upload feature. The code below handles the upload. Where is the vulnerability?"
+      },
+      "code": {
+        "language": "php",
+        "source": "$request->validate(['avatar' => 'required|mimes:jpg,png|max:2048']);\n\n$file = $request->file('avatar');\n$file->move(public_path('avatars'), $file->getClientOriginalName());"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`max:2048` tính bằng megabyte, nên file rất lớn có thể làm đầy ổ đĩa và sập server",
+            "en": "`max:2048` is in megabytes, so huge files can fill the disk and bring the server down"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "File được lưu vào `public/` bằng tên client gửi lên; file polyglot tên `x.php` qua được `mimes` và chạy được",
+            "en": "The file lands in `public/` under the client's name; a polyglot named `x.php` passes `mimes` and becomes executable"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`mimes` chỉ kiểm tra phần mở rộng trong tên file, nên đổi tên `.exe` thành `.jpg` là qua được",
+            "en": "`mimes` only checks the extension in the file name, so renaming an `.exe` to `.jpg` gets through"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Phải dùng `mimetypes:image/jpeg,image/png` vì `mimes` tin vào header Content-Type của trình duyệt",
+            "en": "It must use `mimetypes:image/jpeg,image/png` because `mimes` trusts the browser's Content-Type header"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`mimes` đoán loại file từ nội dung, nên một file có header JPEG hợp lệ nhưng chứa mã PHP vẫn qua được. Vấn đề là code tin vào `getClientOriginalName()`, giữ nguyên đuôi `.php` và đặt file trong thư mục web server thực thi PHP. Cách đúng là `$request->file('avatar')->store('avatars', 's3')` hoặc disk `public` để Laravel sinh tên ngẫu nhiên với đuôi đoán từ nội dung, lưu ngoài webroot hoặc trên object storage, và tắt thực thi PHP ở thư mục upload. Với sự cố thật còn cần rà soát file đã upload và xoay vòng secret.",
+        "en": "`mimes` guesses the type from the content, so a file with a valid JPEG header that also contains PHP still passes. The problem is trusting `getClientOriginalName()`, keeping the `.php` extension and placing the file where the web server executes PHP. The right way is `$request->file('avatar')->store('avatars', 's3')` (or the `public` disk) so Laravel generates a random name with a content-derived extension, storing outside the webroot or on object storage, and disabling PHP execution in upload directories. In a real incident you would also audit existing uploads and rotate secrets."
+      }
+    },
+    {
+      "id": "laravel.eloquent.012",
+      "contentVersion": 1,
+      "trackId": "laravel",
+      "topicId": "eloquent",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn xây SaaS multi-tenant trên Laravel. So sánh cách dùng chung database với cột `tenant_id` và mỗi tenant một database; làm sao đảm bảo không rò dữ liệu giữa các tenant?",
+        "en": "You're building a multi-tenant SaaS on Laravel. Compare a shared database with a `tenant_id` column against a database per tenant; how do you guarantee no cross-tenant data leaks?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Chung database: rẻ, migrate một lần, dễ báo cáo tổng; đổi lại rủi ro rò dữ liệu nếu quên điều kiện và hiện tượng noisy neighbour",
+          "en": "Shared database: cheap, one migration run, easy cross-tenant reporting; the cost is leak risk when a filter is missed, plus noisy neighbours"
+        },
+        {
+          "vi": "Database riêng: cô lập mạnh, backup/khôi phục theo tenant, đáp ứng yêu cầu dữ liệu riêng; đổi lại chạy migration N lần và quản lý nhiều connection",
+          "en": "Database per tenant: strong isolation, per-tenant backup/restore, fits data-residency demands; the cost is running migrations N times and managing many connections"
+        },
+        {
+          "vi": "Global scope và trait `BelongsToTenant` tự thêm `where tenant_id` và gán `tenant_id` khi `creating`; index composite bắt đầu bằng `tenant_id`",
+          "en": "A global scope and `BelongsToTenant` trait add `where tenant_id` and set `tenant_id` on `creating`; composite indexes lead with `tenant_id`"
+        },
+        {
+          "vi": "Điểm rò thường gặp: job queue và command không có tenant context, `DB::table()`/raw query bỏ qua scope, `withoutGlobalScopes()`, cache key và file không có prefix tenant",
+          "en": "Typical leaks: queued jobs and commands without tenant context, `DB::table()`/raw queries bypassing scopes, `withoutGlobalScopes()`, cache keys and files without a tenant prefix"
+        },
+        {
+          "vi": "Phòng thủ nhiều lớp: policy kiểm tra tenant, test tự động thử truy cập chéo tenant, Postgres row-level security nếu cần, audit log",
+          "en": "Defence in depth: policies that check the tenant, automated cross-tenant access tests, Postgres row-level security where needed, audit logs"
+        }
+      ],
+      "explanation": {
+        "vi": "Không có đáp án đúng duy nhất: lựa chọn phụ thuộc số tenant, yêu cầu tuân thủ và năng lực vận hành. Ứng viên senior nêu được đánh đổi cụ thể, và quan trọng hơn là biết dữ liệu thường rò ở những chỗ global scope không bảo vệ được như queue, console và raw query. Nhắc tới package như stancl/tenancy hay spatie/laravel-multitenancy kèm hiểu biết cơ chế bên dưới là điểm cộng.",
+        "en": "There's no single right answer: the choice depends on tenant count, compliance requirements and operational capacity. A senior candidate states concrete trade-offs and, more importantly, knows data usually leaks where global scopes can't help: queues, console commands and raw queries. Mentioning packages like stancl/tenancy or spatie/laravel-multitenancy, while understanding the mechanics underneath, earns extra credit."
+      }
+    },
+    {
+      "id": "laravel.database.012",
+      "contentVersion": 1,
+      "trackId": "laravel",
+      "topicId": "database",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "MySQL primary thường xuyên ở mức 85% CPU, phần lớn là truy vấn đọc. Bạn đưa read replica vào ứng dụng Laravel thế nào và lường trước những vấn đề gì?",
+        "en": "The MySQL primary sits at 85% CPU, mostly from reads. How do you introduce read replicas into a Laravel app, and what problems do you anticipate?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Trước tiên tối ưu: query chậm, index, N+1, cache; replica không sửa được query tệ",
+          "en": "Optimise first: slow queries, indexes, N+1, caching; replicas don't fix bad queries"
+        },
+        {
+          "vi": "Cấu hình `read`/`write` host trong `config/database.php`; Laravel tự gửi SELECT sang replica và lệnh ghi sang primary",
+          "en": "Configure `read`/`write` hosts in `config/database.php`; Laravel routes SELECTs to replicas and writes to the primary"
+        },
+        {
+          "vi": "Replication lag gây lỗi read-after-write: bật `sticky` để request vừa ghi đọc lại từ primary, dùng `onWriteConnection()` hoặc `useWritePdo()` cho chỗ cần dữ liệu mới",
+          "en": "Replication lag breaks read-after-write: enable `sticky` so a request that wrote reads from the primary, and use `onWriteConnection()` or `useWritePdo()` where fresh data matters"
+        },
+        {
+          "vi": "Job queue chạy ngay sau commit cũng có thể đọc replica chưa kịp đồng bộ; cân nhắc delay hoặc đọc từ primary",
+          "en": "Queued jobs running right after a commit may also hit a lagging replica; add a delay or read from the primary"
+        },
+        {
+          "vi": "Giám sát lag và tải từng replica, có cơ chế loại replica lag cao; bước tiếp theo là connection pooling (ProxySQL), archiving hoặc tách dữ liệu",
+          "en": "Monitor lag and load per replica, drop replicas that fall behind; next steps are connection pooling (ProxySQL), archiving or splitting data"
+        }
+      ],
+      "explanation": {
+        "vi": "Read replica là cách scale đọc phổ biến nhưng đổi tính nhất quán mạnh lấy tính nhất quán cuối cùng. Câu trả lời senior không dừng ở việc thêm cấu hình `read`/`write`, mà phân tích các chỗ ứng dụng giả định đọc được ngay dữ liệu vừa ghi: sau khi submit form, trong job, trong luồng thanh toán. Bắt đầu bằng tối ưu và đo lường cho thấy ứng viên không vội thêm hạ tầng.",
+        "en": "Read replicas are a common way to scale reads, but they trade strong consistency for eventual consistency. A senior answer goes beyond adding `read`/`write` config and finds where the app assumes it can read what it just wrote: after a form submit, inside jobs, in payment flows. Starting with optimisation and measurement shows the candidate doesn't rush to add infrastructure."
+      }
+    },
+    {
+      "id": "laravel.auth.011",
+      "contentVersion": 1,
+      "trackId": "laravel",
+      "topicId": "auth",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Hệ thống đang dùng Passport cho SPA và app mobile của chính công ty, nhưng team muốn chuyển sang Sanctum cho đơn giản. Bạn lên kế hoạch migration thế nào để không ai bị đăng xuất hàng loạt?",
+        "en": "The system uses Passport for the company's own SPA and mobile apps, and the team wants to move to Sanctum for simplicity. How do you plan the migration so users aren't mass-logged-out?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Xác nhận lý do: nếu có client bên thứ ba cần OAuth2 (authorization code, client credentials) thì vẫn phải giữ Passport cho họ",
+          "en": "Validate the motive: if third-party clients need OAuth2 (authorization code, client credentials), Passport must stay for them"
+        },
+        {
+          "vi": "Chạy song song hai guard, ví dụ `auth:sanctum,api`, và giữ kiểm tra quyền qua `tokenCan()` vốn chạy được với cả hai",
+          "en": "Run both guards side by side, e.g. `auth:sanctum,api`, and keep authorization on `tokenCan()`, which works with both"
+        },
+        {
+          "vi": "SPA chuyển sang cookie session của Sanctum; mobile đổi token Passport lấy token Sanctum qua endpoint exchange hoặc ở lần refresh kế tiếp",
+          "en": "Move the SPA to Sanctum cookie sessions; mobile swaps its Passport token for a Sanctum token via an exchange endpoint or at the next refresh"
+        },
+        {
+          "vi": "Ánh xạ scope sang ability, theo dõi tỷ lệ request còn dùng Passport, đặt hạn chót và ép cập nhật app cũ",
+          "en": "Map scopes to abilities, track the share of requests still on Passport, set a deadline and force old app versions to update"
+        },
+        {
+          "vi": "Khi lưu lượng Passport về gần 0: thu hồi token, gỡ guard, xóa bảng `oauth_*`; có feature flag để quay lại nếu lỗi",
+          "en": "When Passport traffic nears zero: revoke tokens, remove the guard, drop the `oauth_*` tables; keep a feature flag to roll back"
+        }
+      ],
+      "explanation": {
+        "vi": "Migration xác thực khó vì chạm vào mọi request và mọi client đang chạy ngoài kia. Câu trả lời senior bắt đầu bằng việc hỏi có thực sự nên chuyển không, rồi đưa ra lộ trình chạy song song, đo lường và cắt bỏ dần thay vì big-bang. Biết rằng app mobile cũ sẽ còn gửi token Passport trong nhiều tháng là chi tiết phân biệt người đã làm thật.",
+        "en": "Auth migrations are hard because they touch every request and every client already in the wild. A senior answer starts by asking whether the move is worth it, then lays out a run-in-parallel, measure, then cut-over path instead of a big bang. Knowing that old mobile builds will keep sending Passport tokens for months is the detail that marks someone who has actually done it."
+      }
+    },
+    {
+      "id": "laravel.queues.012",
+      "contentVersion": 1,
+      "trackId": "laravel",
+      "topicId": "queues",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Sau khi tạo đơn hàng, service phải publish event `OrderPlaced` sang Kafka/RabbitMQ cho các service khác. Thỉnh thoảng đơn đã lưu nhưng event bị mất, hoặc event đi mà đơn bị rollback. Bạn thiết kế lại thế nào?",
+        "en": "After an order is created the service must publish an `OrderPlaced` event to Kafka/RabbitMQ for other services. Sometimes the order is saved but the event is lost, or the event goes out while the order rolls back. How do you redesign it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Gọi tên vấn đề dual write: ghi database và gửi message không nằm trong cùng một transaction",
+          "en": "Name the dual-write problem: the database write and the message publish aren't in one transaction"
+        },
+        {
+          "vi": "`afterCommit()` tránh gửi event cho đơn bị rollback, nhưng process chết ngay sau commit vẫn làm mất event",
+          "en": "`afterCommit()` avoids publishing for rolled-back orders, but a process crash right after commit still loses the event"
+        },
+        {
+          "vi": "Transactional outbox: ghi event vào bảng `outbox` trong cùng transaction với đơn hàng; một relay (worker hoặc scheduled command) đọc, publish và đánh dấu đã gửi",
+          "en": "Transactional outbox: write the event to an `outbox` table in the same transaction as the order; a relay (worker or scheduled command) reads, publishes and marks it sent"
+        },
+        {
+          "vi": "Relay đảm bảo at-least-once nên consumer phải idempotent theo event id; giữ thứ tự theo aggregate bằng partition key",
+          "en": "The relay is at-least-once, so consumers must be idempotent by event id; keep per-aggregate ordering with a partition key"
+        },
+        {
+          "vi": "Giám sát độ trễ của outbox, retry có backoff, dọn bảng định kỳ; có thể dùng CDC (Debezium) thay cho polling",
+          "en": "Monitor outbox lag, retry with backoff and prune the table periodically; CDC (Debezium) can replace polling"
+        }
+      ],
+      "explanation": {
+        "vi": "Đây là câu hỏi kinh điển về tính nhất quán trong hệ phân tán. Ứng viên senior nhận ra `afterCommit()` chỉ giải quyết một nửa vấn đề và đưa ra outbox pattern, kèm hệ quả tất yếu là at-least-once delivery và consumer idempotent. Một điểm tinh tế: queue driver `database` dùng cùng connection có thể ghi job trong cùng transaction, đó thực chất là một dạng outbox.",
+        "en": "This is the classic distributed-consistency question. A senior candidate sees that `afterCommit()` only solves half the problem and proposes the outbox pattern, with its inevitable consequences: at-least-once delivery and idempotent consumers. A subtle point: the `database` queue driver on the same connection can write the job inside the same transaction, which is effectively an outbox."
+      }
+    },
+    {
+      "id": "laravel.performance.011",
+      "contentVersion": 1,
+      "trackId": "laravel",
+      "topicId": "performance",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Sau khi Redis failover, cache trống rỗng; hàng nghìn request đồng thời vào trang chủ cùng chạy một query tổng hợp mất 3 giây và CPU database lên 100%. Thay đổi nào ngăn tình trạng này tốt nhất?",
+        "en": "After a Redis failover the cache is empty; thousands of concurrent home-page requests all run the same 3-second aggregation query and database CPU hits 100%. Which change best prevents this?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Tăng TTL của `Cache::remember` từ 10 lên 60 phút để key ít khi hết hạn cùng lúc",
+            "en": "Raise the `Cache::remember` TTL from 10 to 60 minutes so keys rarely expire together"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tăng số worker PHP-FPM để các request xử lý song song và hoàn thành nhanh hơn",
+            "en": "Add PHP-FPM workers so requests are processed in parallel and finish sooner"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chỉ một process được tính lại nhờ `Cache::lock()`, các request khác chờ hoặc nhận dữ liệu cũ",
+            "en": "Let one process recompute behind `Cache::lock()` while others wait or get stale data"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chuyển cache driver từ Redis sang `file` để mỗi server có bản cache riêng, không phụ thuộc Redis",
+            "en": "Switch the cache driver from Redis to `file` so each server has its own copy, independent of Redis"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Đây là cache stampede (thundering herd): khi key vắng mặt, mọi request đều cùng tính lại. Giải pháp là cho một process giữ atomic lock để tính, phần còn lại chờ lock hoặc trả dữ liệu cũ (`Cache::flexible` giúp với key sắp hết hạn), kết hợp thêm jitter cho TTL và warm cache sau failover. Tăng TTL không giúp khi cache đã trống, thêm worker chỉ dồn thêm tải lên database, còn cache `file` vẫn bị stampede trên từng server và gây lệch dữ liệu giữa các server.",
+        "en": "This is a cache stampede (thundering herd): when the key is missing, every request recomputes it. The fix is to let one process hold an atomic lock and compute while the rest wait on the lock or serve stale data (`Cache::flexible` helps for keys about to expire), plus TTL jitter and warming the cache after failover. A longer TTL doesn't help once the cache is empty, more workers just push more load onto the database, and a `file` cache still stampedes per server and lets servers drift apart."
+      }
     }
   ]
 }
