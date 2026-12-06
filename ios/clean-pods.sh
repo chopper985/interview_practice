@@ -1,6 +1,3 @@
-rm -rf Pods
-rm -rf Podfile.lock
+# Plugins are integrated with Swift Package Manager (no CocoaPods).
 flutter clean
 flutter pub get
-pod install --repo-update
-# pod install
