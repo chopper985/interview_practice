@@ -9,6 +9,7 @@ import 'package:interview_practice/core/app/languages/data/localization.dart';
 import 'package:interview_practice/core/app/themes/data/app_text.dart';
 import 'package:interview_practice/core/navigator/app_router.dart';
 import 'package:interview_practice/core/utils/sizer/design_size.dart';
+import 'package:interview_practice/features/ads/presentation/widgets/ad_banner.dart';
 import 'package:interview_practice/features/content/domain/entities/content_catalog.dart';
 import 'package:interview_practice/features/content/domain/entities/question.dart';
 import 'package:interview_practice/features/content/presentation/extensions/question_level_label.dart';
@@ -60,6 +61,7 @@ class ResultScreen extends StatelessWidget {
                   ResultLoaded() => _Body(state: state),
                 },
               ),
+              const AdBanner(),
             ],
           );
         },

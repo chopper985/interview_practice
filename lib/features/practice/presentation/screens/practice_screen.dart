@@ -1,3 +1,6 @@
+// Dart imports:
+import 'dart:async';
+
 // Package imports:
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -7,9 +10,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:interview_practice/core/app/colors/app_palette.dart';
 import 'package:interview_practice/core/app/languages/data/localization.dart';
 import 'package:interview_practice/core/app/themes/data/app_text.dart';
+import 'package:interview_practice/core/injection/injection_container.dart';
 import 'package:interview_practice/core/navigator/app_router.dart';
 import 'package:interview_practice/core/utils/sizer/design_size.dart';
 import 'package:interview_practice/core/utils/widgets/app_badge.dart';
+import 'package:interview_practice/features/ads/domain/usecase/ads_usecases.dart';
 import 'package:interview_practice/features/content/domain/entities/question.dart';
 import 'package:interview_practice/features/content/presentation/extensions/localized_text_extension.dart';
 import 'package:interview_practice/features/content/presentation/extensions/question_level_label.dart';
@@ -41,9 +46,17 @@ class _PracticeScreenState extends State<PracticeScreen> {
     super.dispose();
   }
 
+  /// A natural break for an occasional interstitial (free plan), then the
+  /// result.
+  Future<void> _showResult(BuildContext context, String sessionId) async {
+    await getIt<ShowInterstitialAfterSession>()();
+    if (!context.mounted) return;
+    ResultRoute(sessionId: sessionId).pushReplacement(context);
+  }
+
   void _onStateChanged(BuildContext context, PracticeState state) {
     if (state is PracticeSubmitted) {
-      ResultRoute(sessionId: state.sessionId).pushReplacement(context);
+      unawaited(_showResult(context, state.sessionId));
     } else if (state is PracticeInProgress && _scroll.hasClients) {
       _scroll.jumpTo(0);
     }

@@ -8,6 +8,7 @@ import 'package:interview_practice/core/app/languages/data/localization.dart';
 import 'package:interview_practice/core/app/themes/data/app_text.dart';
 import 'package:interview_practice/core/navigator/app_router.dart';
 import 'package:interview_practice/core/utils/sizer/design_size.dart';
+import 'package:interview_practice/features/ads/presentation/widgets/ad_banner.dart';
 import 'package:interview_practice/features/catalog/presentation/widgets/learner_tab_header.dart';
 import 'package:interview_practice/features/content/domain/entities/content_catalog.dart';
 import 'package:interview_practice/features/content/presentation/widgets/content_issue_view.dart';
@@ -145,6 +146,7 @@ class _Body extends StatelessWidget {
             ],
           ),
         ),
+        const AdBanner(),
       ],
     );
   }

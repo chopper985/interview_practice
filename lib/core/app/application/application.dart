@@ -10,6 +10,7 @@ import 'package:interview_practice/core/analytics/app_analytics.dart';
 import 'package:interview_practice/core/app/languages/service/service.dart';
 import 'package:interview_practice/core/injection/injection_container.dart';
 import 'package:interview_practice/core/utils/datasources/base_local_data.dart';
+import 'package:interview_practice/features/ads/domain/repositories/ads_repository.dart';
 import 'package:interview_practice/features/auth/domain/repositories/auth_repository.dart';
 import 'package:interview_practice/features/premium/domain/usecase/premium_usecases.dart';
 import 'package:interview_practice/features/profile/domain/repositories/profile_repository.dart';
@@ -28,6 +29,10 @@ class Application {
       _startAccount();
 
       FlutterNativeSplash.remove();
+      // After the first frame: the consent form (EU/UK) needs the app's UI.
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => unawaited(getIt<AdsRepository>().initialize()),
+      );
     } catch (error) {
       debugPrint(error.toString());
     }

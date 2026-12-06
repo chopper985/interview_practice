@@ -15,6 +15,8 @@ import 'package:get_it/get_it.dart' as _i174;
 import 'package:injectable/injectable.dart' as _i526;
 
 // Project imports:
+import '../../features/ads/domain/repositories/ads_repository.dart' as _i1055;
+import '../../features/ads/domain/usecase/ads_usecases.dart' as _i594;
 import '../../features/auth/domain/repositories/auth_repository.dart' as _i787;
 import '../../features/auth/domain/usecase/account_usecases.dart' as _i509;
 import '../../features/auth/presentation/cubit/auth_cubit.dart' as _i117;
@@ -45,6 +47,8 @@ import '../helpers/app_clock.dart' as _i472;
 import '../utils/datasources/base_repository.dart' as _i961;
 import '../utils/dio_api/dio_configuration.dart' as _i721;
 
+import '../../features/ads/data/repositories/admob_ads_repository.dart'
+    as _i483;
 import '../../features/auth/data/repositories/auth_repository_impl.dart'
     as _i153;
 import '../../features/catalog/data/datasources/mock_dashboard_datasource.dart'
@@ -185,6 +189,7 @@ _i174.GetIt $initGetIt(
       ));
   gh.lazySingleton<_i1071.UserRoadmapsLocalDataSource>(
       () => _i1071.HiveUserRoadmapsLocalDataSource());
+  gh.lazySingleton<_i1055.AdsRepository>(() => _i483.AdMobAdsRepository());
   gh.lazySingleton<_i158.PurchaseRepository>(
       () => _i563.RevenueCatPurchaseRepository());
   gh.lazySingleton<_i452.SavedTracksRepository>(() =>
@@ -247,10 +252,19 @@ _i174.GetIt $initGetIt(
         gh<_i544.AvatarLocalDataSource>(),
         gh<_i472.AppClock>(),
       ));
+  gh.factory<_i594.ShouldShowAds>(() => _i594.ShouldShowAds(
+        gh<_i1055.AdsRepository>(),
+        gh<_i486.PracticeAccess>(),
+      ));
   gh.factory<_i272.QuotaCubit>(
       () => _i272.QuotaCubit(gh<_i486.PracticeAccess>()));
   gh.lazySingleton<_i841.PracticeGate>(
       () => practiceGateModule.gate(gh<_i486.PracticeAccess>()));
+  gh.lazySingleton<_i594.ShowInterstitialAfterSession>(
+      () => _i594.ShowInterstitialAfterSession(
+            gh<_i1055.AdsRepository>(),
+            gh<_i594.ShouldShowAds>(),
+          ));
   gh.factory<_i750.LoadCatalog>(
       () => _i750.LoadCatalog(gh<_i1027.ContentRepository>()));
   gh.factory<_i231.PaywallCubit>(() => _i231.PaywallCubit(
