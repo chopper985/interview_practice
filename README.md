@@ -1,4 +1,4 @@
-# Interview Practice
+# Hirebound
 
 Ứng dụng Flutter giúp lập trình viên **luyện phỏng vấn kỹ thuật** theo ngôn ngữ, framework và vị trí (Mobile, Front-end, Back-end, Tester). Nội dung câu hỏi đóng gói sẵn trong app (chạy offline). Đăng nhập là tuỳ chọn và dùng để đồng bộ tiến độ lên Firebase. Kiếm tiền bằng gói Premium (RevenueCat) và quảng cáo AdMob cho gói miễn phí.
 

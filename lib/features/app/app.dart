@@ -35,7 +35,7 @@ class _AppState extends State<App> {
             // Toasts (AppToast) are shown above every route.
             child: ToastificationWrapper(
               child: MaterialApp.router(
-                title: "Interview Practice",
+                title: "Hirebound",
                 routerConfig: AppRouter.instance.router,
                 // Follows the in-app language so dates and pickers match it.
                 locale: context.locale,

@@ -1,4 +1,4 @@
-package com.interview.practice
+package com.hirebound.practice
 
 import io.flutter.embedding.android.FlutterActivity
 

@@ -4,7 +4,7 @@ Firebase needs the SHA-1 and SHA-256 of every key that signs the app, or
 **Google sign-in** and **phone (OTP) sign-in** fail on Android.
 
 Add them in Firebase Console → Project settings → Your apps → Android app
-`com.interview.practice` → **Add fingerprint**, then download the new
+`com.hirebound.practice` → **Add fingerprint**, then download the new
 `google-services.json` into `android/app/`.
 
 ## Debug key (this Mac: `~/.android/debug.keystore`)

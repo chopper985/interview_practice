@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:injectable/injectable.dart';
 
 // Project imports:
+import 'package:interview_practice/core/constants/dev_config.dart';
 import 'package:interview_practice/core/helpers/app_clock.dart';
 import 'package:interview_practice/features/content/domain/entities/quiz_set.dart';
 import 'package:interview_practice/features/content/domain/repositories/content_repository.dart';
@@ -29,7 +30,7 @@ class PracticeAccess implements PracticeGate {
   PracticeQuota get quota {
     final status = _purchases.status;
     return PracticeQuota(
-      isPremium: status.isPremium,
+      isPremium: status.isPremium || DevConfig.forcePremium,
       premiumExpiresAt: status.premiumExpiresAt,
       usedToday: _usage.usedOn(_clock.now()),
       extraSessions:
