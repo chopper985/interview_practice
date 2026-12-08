@@ -178,7 +178,7 @@ class ProfileCard extends StatelessWidget {
               Icon(Icons.event, size: 16.dsp, color: AppPalette.purple),
               SizedBox(width: 6.dsp),
               Text(
-                '${Strings.profileInterview.i18n}: ',
+                '${Strings.interviewDate.i18n}: ',
                 style: AppText.sans(
                   13,
                   height: 18,
@@ -209,7 +209,7 @@ class ProfileCard extends StatelessWidget {
               ),
               icon: Icon(Icons.edit, size: 16.dsp, color: AppPalette.primary),
               label: Text(
-                Strings.profileEdit.i18n,
+                Strings.editProfile.i18n,
                 style: AppText.sans(
                   14,
                   height: 20,
@@ -245,7 +245,7 @@ class ProfileStats extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      Strings.profileLevel.i18n,
+                      Strings.level.i18n,
                       style: AppText.mono(10, height: 14),
                     ),
                   ),
@@ -293,8 +293,8 @@ class ProfileStats extends StatelessWidget {
               SizedBox(width: 8.dsp),
               Expanded(
                 child: _StatTile(
-                  label: Strings.profilePracticed.i18n,
-                  value: Strings.profilePracticedValue.i18n
+                  label: Strings.practiced.i18n,
+                  value: Strings.questionCount.i18n
                       .fill([learner.practicedCount]),
                   color: AppPalette.primary,
                 ),

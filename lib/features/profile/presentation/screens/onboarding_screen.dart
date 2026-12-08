@@ -51,7 +51,7 @@ class OnboardingScreen extends StatelessWidget {
                   _PrimaryButton(
                     label: (state.isLastStep
                             ? Strings.onboardingFinish
-                            : Strings.onboardingNext)
+                            : Strings.continueAction)
                         .i18n,
                     loading: state.saving,
                     onTap: state.canContinue ? cubit.next : null,

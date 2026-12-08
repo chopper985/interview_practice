@@ -163,7 +163,7 @@ class TimedMockCard extends StatelessWidget {
                       ),
                     ),
                     AppBadge(
-                      label: Strings.trackTimedMinutes.i18n
+                      label: Strings.durationMinutes.i18n
                           .fill([durationMinutes]),
                       background: AppPalette.tealContainer,
                       foreground: AppPalette.teal,

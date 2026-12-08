@@ -24,10 +24,12 @@ import 'package:interview_practice/features/content/domain/entities/quiz_set.dar
 import 'package:interview_practice/features/content/domain/entities/track.dart';
 import 'package:interview_practice/features/content/domain/repositories/content_repository.dart';
 import 'package:interview_practice/features/practice/data/repositories/practice_repository_impl.dart';
+import 'package:interview_practice/features/practice/data/repositories/saved_questions_repository_impl.dart';
 import 'package:interview_practice/features/practice/domain/entities/practice_hub.dart';
 import 'package:interview_practice/features/practice/domain/usecase/get_practice_hub.dart';
 import 'package:interview_practice/features/practice/domain/usecase/get_review_queue.dart';
 import 'package:interview_practice/features/practice/domain/usecase/practice_usecases.dart';
+import 'package:interview_practice/features/practice/domain/usecase/saved_question_usecases.dart';
 import 'package:interview_practice/features/practice/presentation/cubit/practice_cubit.dart';
 import 'package:interview_practice/features/practice/presentation/cubit/practice_hub_cubit.dart';
 import 'package:interview_practice/features/practice/presentation/screens/practice_hub_screen.dart';
@@ -35,6 +37,7 @@ import 'package:interview_practice/features/profile/data/repositories/profile_re
 import '../../helpers/in_memory_avatar_datasource.dart';
 import '../../helpers/in_memory_practice_datasource.dart';
 import '../../helpers/in_memory_profile_datasource.dart';
+import '../../helpers/in_memory_saved_questions_datasource.dart';
 import '../../helpers/in_memory_saved_tracks_datasource.dart';
 import '../../helpers/in_memory_user_roadmaps_datasource.dart';
 import '../../helpers/open_practice_gate.dart';
@@ -77,6 +80,8 @@ void main() {
   late CatalogRepositoryImpl catalog;
   late GetPracticeHub getHub;
   late GetReviewQueue getReview;
+  late SavedQuestionsRepositoryImpl savedQuestions;
+  late GetSavedQuestions getSaved;
 
   Future<void> setUpRepositories() async {
     // Answer "a" is correct for every choice question; q2 is self-explain.
@@ -108,6 +113,9 @@ void main() {
       clock,
     );
     getReview = GetReviewQueue(content, practice, clock);
+    savedQuestions =
+        SavedQuestionsRepositoryImpl(InMemorySavedQuestionsLocalDataSource());
+    getSaved = GetSavedQuestions(content, savedQuestions);
     catalog = CatalogRepositoryImpl(
       content,
       practice,
@@ -224,7 +232,9 @@ void main() {
         getHub,
         GetExploreDashboard(catalog),
         getReview,
+        getSaved,
         WatchProgress(catalog),
+        WatchSavedQuestions(savedQuestions),
       );
       await cubit.load();
     });
@@ -253,7 +263,7 @@ void main() {
       findsOneWidget,
       reason: 'the mistake made today comes back tomorrow',
     );
-    expect(find.text(Strings.hubTitle.i18n), findsOneWidget);
+    expect(find.text(Strings.practice.i18n), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.runAsync(cubit.close);

@@ -29,12 +29,26 @@ class Strings {
   static const String levelSenior = "levelSenior";
   static const String levelNumber = "levelNumber";
 
+  // Shared labels
+  static const String cancel = "cancel";
+  static const String continueAction = "continueAction";
+  static const String phoneNumber = "phoneNumber";
+  static const String errorInvalidPhone = "errorInvalidPhone";
+  static const String errorNetwork = "errorNetwork";
+  static const String premium = "premium";
+  static const String overallProgress = "overallProgress";
+  static const String addRoadmap = "addRoadmap";
+  static const String yourRoadmaps = "yourRoadmaps";
+  static const String practice = "practice";
+  static const String editProfile = "editProfile";
+  static const String interviewDate = "interviewDate";
+  static const String profile = "profile";
+
   // Authentication & account
   static const String authSubtitle = "authSubtitle";
   static const String authGoogle = "authGoogle";
   static const String authPhone = "authPhone";
   static const String authHaveAccount = "authHaveAccount";
-  static const String authPhoneTitle = "authPhoneTitle";
   static const String authPhoneSubtitle = "authPhoneSubtitle";
   static const String authPhoneHint = "authPhoneHint";
   static const String authSendCode = "authSendCode";
@@ -45,11 +59,9 @@ class Strings {
   static const String authResendIn = "authResendIn";
   static const String authChangePhone = "authChangePhone";
   static const String authSuccess = "authSuccess";
-  static const String authErrorInvalidPhone = "authErrorInvalidPhone";
   static const String authErrorInvalidCode = "authErrorInvalidCode";
   static const String authErrorCodeExpired = "authErrorCodeExpired";
   static const String authErrorTooMany = "authErrorTooMany";
-  static const String authErrorNetwork = "authErrorNetwork";
   static const String authErrorNotConfigured = "authErrorNotConfigured";
   static const String authErrorRecentLogin = "authErrorRecentLogin";
   static const String authErrorUserMismatch = "authErrorUserMismatch";
@@ -84,7 +96,6 @@ class Strings {
   static const String premiumSessionsPack = "premiumSessionsPack";
   static const String premiumSessionsPackHint = "premiumSessionsPackHint";
   static const String premiumSubscriptionHint = "premiumSubscriptionHint";
-  static const String premiumContinue = "premiumContinue";
   static const String premiumRestore = "premiumRestore";
   static const String premiumRenewNote = "premiumRenewNote";
   static const String premiumNotReady = "premiumNotReady";
@@ -93,15 +104,12 @@ class Strings {
   static const String premiumSessionsAdded = "premiumSessionsAdded";
   static const String premiumRestored = "premiumRestored";
   static const String premiumNothingToRestore = "premiumNothingToRestore";
-  static const String premiumErrorNetwork = "premiumErrorNetwork";
   static const String premiumErrorNotAllowed = "premiumErrorNotAllowed";
   static const String premiumErrorPending = "premiumErrorPending";
   static const String premiumErrorUnknown = "premiumErrorUnknown";
   static const String premiumActive = "premiumActive";
   static const String premiumActiveUntil = "premiumActiveUntil";
   static const String planTitle = "planTitle";
-  static const String planFree = "planFree";
-  static const String planPremium = "planPremium";
   static const String planToday = "planToday";
   static const String planExtra = "planExtra";
   static const String planUpgrade = "planUpgrade";
@@ -124,7 +132,6 @@ class Strings {
   static const String accountDeleteTitle = "accountDeleteTitle";
   static const String accountDeleteMessage = "accountDeleteMessage";
   static const String accountDeleted = "accountDeleted";
-  static const String accountCancel = "accountCancel";
 
   // Explore & roadmaps tabs
   static const String pickerModeLanguage = "pickerModeLanguage";
@@ -133,8 +140,6 @@ class Strings {
   static const String pickerOption = "pickerOption";
   static const String pickerIncludes = "pickerIncludes";
   static const String positionMain = "positionMain";
-  static const String positionCore = "positionCore";
-  static const String positionProgress = "positionProgress";
   static const String positionAnswered = "positionAnswered";
   static const String positionMockTitle = "positionMockTitle";
   static const String positionMockSubtitle = "positionMockSubtitle";
@@ -142,21 +147,16 @@ class Strings {
   static const String trackBackToPosition = "trackBackToPosition";
   static const String pickerTitle = "pickerTitle";
   static const String pickerSubtitle = "pickerSubtitle";
-  static const String pickerAddTitle = "pickerAddTitle";
   static const String pickerLanguage = "pickerLanguage";
   static const String pickerLevel = "pickerLevel";
   static const String pickerLevelHint = "pickerLevelHint";
-  static const String pickerPremium = "pickerPremium";
   static const String pickerConfirm = "pickerConfirm";
   static const String pickerExisting = "pickerExisting";
   static const String switcherLabel = "switcherLabel";
-  static const String switcherTitle = "switcherTitle";
-  static const String switcherAdd = "switcherAdd";
   static const String switcherRemove = "switcherRemove";
   static const String switcherRemoveTitle = "switcherRemoveTitle";
   static const String switcherRemoveMessage = "switcherRemoveMessage";
   static const String switcherRemoveConfirm = "switcherRemoveConfirm";
-  static const String switcherRemoveCancel = "switcherRemoveCancel";
   static const String addonsTitle = "addonsTitle";
   static const String addonsHint = "addonsHint";
   static const String addonsEdit = "addonsEdit";
@@ -203,6 +203,7 @@ class Strings {
   static const String reminderTitle = "reminderTitle";
   static const String reminderHint = "reminderHint";
   static const String reminderTime = "reminderTime";
+  static const String reminderTimeSave = "reminderTimeSave";
   static const String reminderPermissionDenied = "reminderPermissionDenied";
   static const String reminderChannel = "reminderChannel";
   static const String reminderChannelDescription = "reminderChannelDescription";
@@ -212,6 +213,12 @@ class Strings {
   static const String reminderInterviewTodayBody = "reminderInterviewTodayBody";
   static const String reminderReviewTitle = "reminderReviewTitle";
   static const String reminderReviewBody = "reminderReviewBody";
+  static const String reminderInterviewSoonTitle = "reminderInterviewSoonTitle";
+  static const String reminderInterviewSoonBody = "reminderInterviewSoonBody";
+  static const String editProfileInterviewPick = "editProfileInterviewPick";
+  static const String editProfileInterviewSave = "editProfileInterviewSave";
+  static const String editProfileInterviewRemind = "editProfileInterviewRemind";
+  static const String editProfileInterviewRemindHint = "editProfileInterviewRemindHint";
   static const String reminderStreakTitle = "reminderStreakTitle";
   static const String reminderStreakBody = "reminderStreakBody";
   static const String reminderGeneric1Title = "reminderGeneric1Title";
@@ -220,7 +227,6 @@ class Strings {
   static const String reminderGeneric2Body = "reminderGeneric2Body";
   static const String reminderGeneric3Title = "reminderGeneric3Title";
   static const String reminderGeneric3Body = "reminderGeneric3Body";
-  static const String exploreMyTracks = "exploreMyTracks";
   static const String exploreRoleAdd = "exploreRoleAdd";
   static const String exploreRoleAdded = "exploreRoleAdded";
   static const String exploreRoleTry = "exploreRoleTry";
@@ -229,7 +235,6 @@ class Strings {
   static const String exploreRolesSubtitle = "exploreRolesSubtitle";
   static const String exploreRoleMain = "exploreRoleMain";
   static const String exploreRoleShared = "exploreRoleShared";
-  static const String exploreRoleQuestions = "exploreRoleQuestions";
   static const String exploreMyTracksSubtitle = "exploreMyTracksSubtitle";
   static const String roadmapsSearchHint = "roadmapsSearchHint";
   static const String roadmapsSaved = "roadmapsSaved";
@@ -242,10 +247,8 @@ class Strings {
   static const String retryMessageScore = "retryMessageScore";
   static const String retryConfirm = "retryConfirm";
   static const String retryViewResult = "retryViewResult";
-  static const String retryCancel = "retryCancel";
 
   // Practice tab
-  static const String hubTitle = "hubTitle";
   static const String hubSessionCount = "hubSessionCount";
   static const String hubStatSessions = "hubStatSessions";
   static const String hubStatAverage = "hubStatAverage";
@@ -261,7 +264,6 @@ class Strings {
   static const String hubHistoryTimedOut = "hubHistoryTimedOut";
 
   // Onboarding & profile
-  static const String editProfileTitle = "editProfileTitle";
   static const String editProfileAvatar = "editProfileAvatar";
   static const String editProfileFromGallery = "editProfileFromGallery";
   static const String editProfileFromCamera = "editProfileFromCamera";
@@ -273,41 +275,30 @@ class Strings {
   static const String editProfileBirthDate = "editProfileBirthDate";
   static const String editProfileEmail = "editProfileEmail";
   static const String editProfileEmailError = "editProfileEmailError";
-  static const String editProfilePhone = "editProfilePhone";
-  static const String editProfilePhoneError = "editProfilePhoneError";
   static const String editProfileCareer = "editProfileCareer";
   static const String editProfileRole = "editProfileRole";
   static const String editProfileExperience = "editProfileExperience";
   static const String editProfileStack = "editProfileStack";
-  static const String editProfileInterviewDate = "editProfileInterviewDate";
   static const String editProfileLocalNote = "editProfileLocalNote";
   static const String editProfileDiscardTitle = "editProfileDiscardTitle";
   static const String editProfileDiscardMessage = "editProfileDiscardMessage";
   static const String editProfileDiscardConfirm = "editProfileDiscardConfirm";
   static const String editProfileKeepEditing = "editProfileKeepEditing";
   static const String editProfileSaved = "editProfileSaved";
-  static const String profileTitle = "profileTitle";
-  static const String profileEdit = "profileEdit";
   static const String profileSave = "profileSave";
   static const String profileStack = "profileStack";
-  static const String profileInterview = "profileInterview";
   static const String profileInterviewNone = "profileInterviewNone";
   static const String profileStatsTitle = "profileStatsTitle";
-  static const String profileLevel = "profileLevel";
   static const String profileXpToNext = "profileXpToNext";
   static const String profileStreak = "profileStreak";
   static const String profileStreakValue = "profileStreakValue";
-  static const String profilePracticed = "profilePracticed";
-  static const String profilePracticedValue = "profilePracticedValue";
   static const String profileAccuracy = "profileAccuracy";
   static const String profileSettingsTitle = "profileSettingsTitle";
-  static const String profileLanguage = "profileLanguage";
   static const String profileReset = "profileReset";
   static const String profileResetHint = "profileResetHint";
   static const String profileResetTitle = "profileResetTitle";
   static const String profileResetMessage = "profileResetMessage";
   static const String profileResetConfirm = "profileResetConfirm";
-  static const String profileResetCancel = "profileResetCancel";
   static const String profileResetDone = "profileResetDone";
   static const String onboardingStep = "onboardingStep";
   static const String onboardingNameTitle = "onboardingNameTitle";
@@ -322,7 +313,6 @@ class Strings {
   static const String onboardingInterviewDate = "onboardingInterviewDate";
   static const String onboardingPickDate = "onboardingPickDate";
   static const String onboardingClearDate = "onboardingClearDate";
-  static const String onboardingNext = "onboardingNext";
   static const String onboardingBack = "onboardingBack";
   static const String onboardingFinish = "onboardingFinish";
   static const String onboardingSoon = "onboardingSoon";
@@ -364,10 +354,7 @@ class Strings {
   static const String issueEmptySet = "issueEmptySet";
   static const String issueInvalidVersion = "issueInvalidVersion";
   static const String issuePremiumLevelInFreeSet = "issuePremiumLevelInFreeSet";
-  static const String navExplore = "navExplore";
   static const String navRoadmaps = "navRoadmaps";
-  static const String navPractice = "navPractice";
-  static const String navProfile = "navProfile";
   static const String comingSoon = "comingSoon";
   static const String comingSoonMessage = "comingSoonMessage";
   static const String streakDays = "streakDays";
@@ -403,7 +390,15 @@ class Strings {
   static const String practiceTypeSelfExplain = "practiceTypeSelfExplain";
   static const String practiceDifficulty = "practiceDifficulty";
   static const String practiceSelected = "practiceSelected";
-  static const String practiceFlag = "practiceFlag";
+  static const String practiceSaveQuestion = "practiceSaveQuestion";
+  static const String practiceUnsaveQuestion = "practiceUnsaveQuestion";
+  static const String practiceQuestionSaved = "practiceQuestionSaved";
+  static const String practiceQuestionUnsaved = "practiceQuestionUnsaved";
+  static const String savedQuestionsTitle = "savedQuestionsTitle";
+  static const String savedQuestionsEmpty = "savedQuestionsEmpty";
+  static const String savedQuestionsCount = "savedQuestionsCount";
+  static const String savedQuestionsPractice = "savedQuestionsPractice";
+  static const String savedQuestionsSeeAll = "savedQuestionsSeeAll";
   static const String practiceTipLabel = "practiceTipLabel";
   static const String practiceTipMultipleChoice = "practiceTipMultipleChoice";
   static const String practiceTipOutputPrediction =
@@ -434,7 +429,6 @@ class Strings {
   static const String resultRewardValue = "resultRewardValue";
   static const String resultReviewMistakes = "resultReviewMistakes";
   static const String resultMistakeBadge = "resultMistakeBadge";
-  static const String resultExplore = "resultExplore";
   static const String resultRetrySet = "resultRetrySet";
   static const String resultReviewTitle = "resultReviewTitle";
   static const String resultMistakeSummary = "resultMistakeSummary";
@@ -457,7 +451,6 @@ class Strings {
   static const String trackAudienceLevel = "trackAudienceLevel";
   static const String trackSave = "trackSave";
   static const String trackUnsave = "trackUnsave";
-  static const String trackOverallProgress = "trackOverallProgress";
   static const String trackAnsweredOfTotal = "trackAnsweredOfTotal";
   static const String trackLegendCorrect = "trackLegendCorrect";
   static const String trackLegendReview = "trackLegendReview";
@@ -465,13 +458,11 @@ class Strings {
   static const String trackQuickRandomTitle = "trackQuickRandomTitle";
   static const String trackQuickRandomSubtitle = "trackQuickRandomSubtitle";
   static const String trackTimedTitle = "trackTimedTitle";
-  static const String trackTimedMinutes = "trackTimedMinutes";
   static const String trackTimedSubtitle = "trackTimedSubtitle";
   static const String trackStart = "trackStart";
   static const String trackTopicsHeader = "trackTopicsHeader";
   static const String trackTopicsHint = "trackTopicsHint";
   static const String trackStatusAlmostDone = "trackStatusAlmostDone";
-  static const String trackStatusLearning = "trackStatusLearning";
   static const String trackStatusNeedsReview = "trackStatusNeedsReview";
   static const String trackStatusLowPractice = "trackStatusLowPractice";
   static const String trackTopicCorrectWrong = "trackTopicCorrectWrong";
@@ -482,7 +473,6 @@ class Strings {
   static const String trackTopicMistakes = "trackTopicMistakes";
   static const String trackTopicDeepDive = "trackTopicDeepDive";
   static const String trackTopicReview = "trackTopicReview";
-  static const String trackTopicContinue = "trackTopicContinue";
   static const String trackSnippetTitle = "trackSnippetTitle";
   static const String trackSnippetReward = "trackSnippetReward";
   static const String trackSnippetSolve = "trackSnippetSolve";

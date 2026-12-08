@@ -51,7 +51,7 @@ class _Body extends StatelessWidget {
       children: [
         LearnerTabHeader(
           learner: state.learner,
-          title: Strings.profileTitle.i18n,
+          title: Strings.profile.i18n,
           subtitle: '${Strings.levelNumber.i18n.fill([state.learner.level])}'
               ' · ${state.learner.xp} XP',
           isProfileTab: true,
@@ -104,7 +104,7 @@ class _LanguageSetting extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          Strings.profileLanguage.i18n,
+          Strings.language.i18n,
           style: AppText.mono(11, height: 16),
         ),
         SizedBox(height: 8.dsp),
@@ -151,7 +151,7 @@ class _ResetProgressTile extends StatelessWidget {
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
             child: Text(
-              Strings.profileResetCancel.i18n,
+              Strings.cancel.i18n,
               style: AppText.sans(14, weight: FontWeight.w600),
             ),
           ),

@@ -61,6 +61,7 @@ void main() {
       graph.saved,
       graph.roadmaps,
       graph.usage,
+      graph.savedQuestions,
     );
     return AuthCubit(
       WatchAuthUser(graph.auth),
@@ -181,7 +182,7 @@ void main() {
     await tester.tap(find.text(Strings.profileReset.i18n));
     await tester.pumpAndSettle();
     expect(find.text(Strings.profileResetTitle.i18n), findsOneWidget);
-    await tester.tap(find.text(Strings.profileResetCancel.i18n));
+    await tester.tap(find.text(Strings.cancel.i18n));
     await tester.pumpAndSettle();
 
     await tester.pumpWidget(const SizedBox());

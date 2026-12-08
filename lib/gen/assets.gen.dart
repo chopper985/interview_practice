@@ -223,9 +223,6 @@ class $AssetsIconsGen {
 class $AssetsImagesGen {
   const $AssetsImagesGen();
 
-  /// Directory path: assets/images/figma
-  $AssetsImagesFigmaGen get figma => const $AssetsImagesFigmaGen();
-
   /// File path: assets/images/img_splash_screen.png
   AssetGenImage get imgSplashScreen =>
       const AssetGenImage('assets/images/img_splash_screen.png');
@@ -966,14 +963,11 @@ class $AssetsFigmaPracticeGen {
   /// File path: assets/figma/practice/.keep
   String get aKeep => 'assets/figma/practice/.keep';
 
-  /// File path: assets/figma/practice/ic_flag.svg
-  String get icFlag => 'assets/figma/practice/ic_flag.svg';
-
   /// File path: assets/figma/practice/ic_timer.svg
   String get icTimer => 'assets/figma/practice/ic_timer.svg';
 
   /// List of all assets
-  List<String> get values => [aKeep, icFlag, icTimer];
+  List<String> get values => [aKeep, icTimer];
 }
 
 class $AssetsFigmaResultGen {
@@ -984,9 +978,6 @@ class $AssetsFigmaResultGen {
 
   /// File path: assets/figma/result/analysis.svg
   String get analysis => 'assets/figma/result/analysis.svg';
-
-  /// File path: assets/figma/result/back.svg
-  String get back => 'assets/figma/result/back.svg';
 
   /// File path: assets/figma/result/check_circle.svg
   String get checkCircle => 'assets/figma/result/check_circle.svg';
@@ -1031,7 +1022,6 @@ class $AssetsFigmaResultGen {
   List<String> get values => [
         aKeep,
         analysis,
-        back,
         checkCircle,
         closeSmall,
         code,
@@ -1056,20 +1046,6 @@ class $AssetsFigmaTrackGen {
 
   /// List of all assets
   List<String> get values => [aKeep];
-}
-
-class $AssetsImagesFigmaGen {
-  const $AssetsImagesFigmaGen();
-
-  /// File path: assets/images/figma/avatar.jpg
-  AssetGenImage get avatar =>
-      const AssetGenImage('assets/images/figma/avatar.jpg');
-
-  /// File path: assets/images/figma/logo.jpg
-  AssetGenImage get logo => const AssetGenImage('assets/images/figma/logo.jpg');
-
-  /// List of all assets
-  List<AssetGenImage> get values => [avatar, logo];
 }
 
 abstract final class Assets {

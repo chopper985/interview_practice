@@ -116,7 +116,7 @@ class _PhoneStep extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _Heading(
-          title: Strings.authPhoneTitle.i18n,
+          title: Strings.phoneNumber.i18n,
           subtitle: Strings.authPhoneSubtitle.i18n,
         ),
         ProfileTextField(

@@ -13,7 +13,6 @@ class PracticeJson {
         'trackId': session.trackId,
         'questionIds': session.questionIds,
         'answers': session.answers,
-        'flagged': session.flagged.toList(),
         'currentIndex': session.currentIndex,
         'startedAt': _date(session.startedAt),
         'updatedAt': _date(session.updatedAt),
@@ -28,7 +27,6 @@ class PracticeJson {
       trackId: json['trackId'] as String,
       questionIds: questionIds,
       answers: Map<String, String>.from(json['answers'] as Map),
-      flagged: Set<String>.from(json['flagged'] as List),
       currentIndex: (json['currentIndex'] as int)
           .clamp(0, questionIds.isEmpty ? 0 : questionIds.length - 1),
       startedAt: _dateFrom(json['startedAt'])!,

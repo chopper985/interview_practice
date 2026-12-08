@@ -12,8 +12,6 @@ class PracticeSession extends Equatable {
   /// Selected option id per question id.
   final Map<String, String> answers;
 
-  /// Questions the user flagged to review later.
-  final Set<String> flagged;
   final int currentIndex;
   final DateTime startedAt;
 
@@ -31,7 +29,6 @@ class PracticeSession extends Equatable {
     required this.startedAt,
     DateTime? updatedAt,
     this.answers = const {},
-    this.flagged = const {},
     this.currentIndex = 0,
     this.endsAt,
   }) : updatedAt = updatedAt ?? startedAt;
@@ -45,7 +42,6 @@ class PracticeSession extends Equatable {
 
   PracticeSession copyWith({
     Map<String, String>? answers,
-    Set<String>? flagged,
     int? currentIndex,
     DateTime? updatedAt,
   }) {
@@ -58,7 +54,6 @@ class PracticeSession extends Equatable {
       endsAt: endsAt,
       updatedAt: updatedAt ?? this.updatedAt,
       answers: answers ?? this.answers,
-      flagged: flagged ?? this.flagged,
       currentIndex: currentIndex ?? this.currentIndex,
     );
   }
@@ -70,7 +65,6 @@ class PracticeSession extends Equatable {
         trackId,
         questionIds,
         answers,
-        flagged,
         currentIndex,
         startedAt,
         updatedAt,

@@ -312,7 +312,7 @@ class _Footer extends StatelessWidget {
                     children: [
                       Text(
                         filled
-                            ? Strings.trackTopicContinue.i18n
+                            ? Strings.continueAction.i18n
                             : Strings.trackTopicReview.i18n,
                         style: AppText.mono(
                           12,
@@ -377,7 +377,7 @@ class _StatusLook {
           ),
         TopicStatus.learning => _StatusLook(
             icon: Icons.sync,
-            label: Strings.trackStatusLearning.i18n,
+            label: Strings.inProgress.i18n,
             color: AppPalette.primary,
             indexColor: AppPalette.primary,
             scoreColor: AppPalette.primary,

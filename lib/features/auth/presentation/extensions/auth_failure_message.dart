@@ -4,11 +4,11 @@ import 'package:interview_practice/features/auth/domain/entities/auth_failure.da
 
 extension AuthFailureMessage on AuthFailure {
   String get message => switch (code) {
-        AuthFailureCode.invalidPhoneNumber => Strings.authErrorInvalidPhone,
+        AuthFailureCode.invalidPhoneNumber => Strings.errorInvalidPhone,
         AuthFailureCode.invalidCode => Strings.authErrorInvalidCode,
         AuthFailureCode.codeExpired => Strings.authErrorCodeExpired,
         AuthFailureCode.tooManyRequests => Strings.authErrorTooMany,
-        AuthFailureCode.network => Strings.authErrorNetwork,
+        AuthFailureCode.network => Strings.errorNetwork,
         AuthFailureCode.requiresRecentLogin => Strings.authErrorRecentLogin,
         AuthFailureCode.userMismatch => Strings.authErrorUserMismatch,
         AuthFailureCode.accountExistsWithOtherProvider =>

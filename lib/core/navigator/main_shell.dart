@@ -17,10 +17,10 @@ class MainShell extends StatelessWidget {
   const MainShell({super.key, required this.navigationShell});
 
   static final List<_NavItem> _items = [
-    _NavItem(Strings.navExplore, Assets.figma.nav.icExplore, 16.67, 16.67),
+    _NavItem(Strings.explore, Assets.figma.nav.icExplore, 16.67, 16.67),
     _NavItem(Strings.navRoadmaps, Assets.figma.nav.icRoadmap, 15, 16.67),
-    _NavItem(Strings.navPractice, Assets.figma.nav.icPractice, 16.67, 13.33),
-    _NavItem(Strings.navProfile, Assets.figma.nav.icProfile, 13.33, 13.33),
+    _NavItem(Strings.practice, Assets.figma.nav.icPractice, 16.67, 13.33),
+    _NavItem(Strings.profile, Assets.figma.nav.icProfile, 13.33, 13.33),
   ];
 
   void _onTap(int index) {

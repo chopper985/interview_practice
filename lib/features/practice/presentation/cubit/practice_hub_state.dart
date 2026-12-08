@@ -29,12 +29,16 @@ final class PracticeHubLoaded extends PracticeHubState {
   /// Spaced-repetition reviews due today.
   final ReviewQueue review;
 
+  /// Questions saved for later practice, by track.
+  final SavedQuestions saved;
+
   const PracticeHubLoaded({
     required this.hub,
     required this.learner,
     this.review = const ReviewQueue(),
+    this.saved = const SavedQuestions(),
   });
 
   @override
-  List<Object?> get props => [hub, learner, review];
+  List<Object?> get props => [hub, learner, review, saved];
 }

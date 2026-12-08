@@ -18,6 +18,7 @@ List<RouteBase> get $appRoutes => [
       $practiceRoute,
       $resultRoute,
       $interviewHistoryRoute,
+      $savedQuestionsRoute,
     ];
 
 RouteBase get $onboardingRoute => GoRouteData.$route(
@@ -465,6 +466,36 @@ mixin $InterviewHistoryRoute on GoRouteData {
   @override
   String get location => GoRouteData.$location(
         '/interview-history',
+      );
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $savedQuestionsRoute => GoRouteData.$route(
+      path: '/saved-questions',
+      name: '/saved-questions',
+      hasOverriddenOnExit: false,
+      factory: $SavedQuestionsRoute._fromState,
+    );
+
+mixin $SavedQuestionsRoute on GoRouteData {
+  static SavedQuestionsRoute _fromState(GoRouterState state) =>
+      const SavedQuestionsRoute();
+
+  @override
+  String get location => GoRouteData.$location(
+        '/saved-questions',
       );
 
   @override

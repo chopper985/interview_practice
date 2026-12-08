@@ -17,6 +17,9 @@ class LearnerSnapshot extends Equatable {
   final String? activeRoadmapId;
   final List<String> savedTrackIds;
 
+  /// Questions saved for later practice, most recent first.
+  final List<String> savedQuestionIds;
+
   /// Extra (bought) sessions already used, so they are not refilled.
   final int extraSessionsUsed;
 
@@ -26,6 +29,7 @@ class LearnerSnapshot extends Equatable {
     this.roadmaps = const [],
     this.activeRoadmapId,
     this.savedTrackIds = const [],
+    this.savedQuestionIds = const [],
     this.extraSessionsUsed = 0,
   });
 
@@ -40,6 +44,7 @@ class LearnerSnapshot extends Equatable {
         roadmaps,
         activeRoadmapId,
         savedTrackIds,
+        savedQuestionIds,
         extraSessionsUsed,
       ];
 }

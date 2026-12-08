@@ -271,7 +271,7 @@ class _TechRow extends StatelessWidget {
                         AppText.mono(10, height: 14, color: AppPalette.primary),
                   ),
                 Text(
-                  Strings.exploreRoleQuestions.i18n
+                  Strings.questionCount.i18n
                       .fill([overview.questionCount]),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

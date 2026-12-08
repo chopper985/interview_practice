@@ -29,7 +29,7 @@ class RoadmapPickerScreen extends StatelessWidget {
         body: SafeArea(
           top: false,
           child: RoadmapPickerView(
-            title: Strings.pickerAddTitle.i18n,
+            title: Strings.addRoadmap.i18n,
             subtitle: Strings.pickerSubtitle.i18n,
             primary: true,
             leading: IconButton(

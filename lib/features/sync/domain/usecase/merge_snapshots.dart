@@ -6,7 +6,8 @@ import 'package:interview_practice/features/sync/domain/entities/learner_snapsho
 /// - results: union by session id (a result never changes once graded);
 /// - profile: the most recently updated one wins, the avatar file name of
 ///   the device is kept because images are not synced;
-/// - roadmaps and saved tracks: device order first, then the cloud extras;
+/// - roadmaps, saved tracks and saved questions: device order first, then
+///   the cloud extras;
 ///   the device's active roadmap wins when it exists;
 /// - extra sessions used: the higher count (usage only grows).
 class MergeSnapshots {
@@ -39,6 +40,8 @@ class MergeSnapshots {
       roadmaps: roadmaps,
       activeRoadmapId: activeId,
       savedTrackIds: {...local.savedTrackIds, ...remote.savedTrackIds}.toList(),
+      savedQuestionIds:
+          {...local.savedQuestionIds, ...remote.savedQuestionIds}.toList(),
       extraSessionsUsed: local.extraSessionsUsed > remote.extraSessionsUsed
           ? local.extraSessionsUsed
           : remote.extraSessionsUsed,
@@ -64,6 +67,9 @@ class MergeSnapshots {
                 remote.roadmaps.isEmpty ? local.activeRoadmapId : null,
             savedTrackIds:
                 remote.savedTrackIds.isEmpty ? local.savedTrackIds : const [],
+            savedQuestionIds: remote.savedQuestionIds.isEmpty
+                ? local.savedQuestionIds
+                : const [],
           );
     // Account first, then what the guest adds.
     final combined = call(remote, guest);
@@ -82,6 +88,7 @@ class MergeSnapshots {
       roadmaps: combined.roadmaps,
       activeRoadmapId: combined.activeRoadmapId,
       savedTrackIds: combined.savedTrackIds,
+      savedQuestionIds: combined.savedQuestionIds,
       extraSessionsUsed: combined.extraSessionsUsed,
     );
   }

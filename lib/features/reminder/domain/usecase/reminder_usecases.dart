@@ -43,6 +43,17 @@ class SaveReminderSettings {
   }
 }
 
+/// Asks the OS for notification permission (e.g. before enabling the
+/// alert ahead of the interview). `true` when notifications may be shown.
+@injectable
+class RequestNotificationPermission {
+  final NotificationScheduler _scheduler;
+
+  RequestNotificationPermission(this._scheduler);
+
+  Future<bool> call() => _scheduler.requestPermission();
+}
+
 /// Keeps the scheduled reminders up to date: at app start and whenever
 /// practice, the profile (interview date) or the settings change.
 @lazySingleton

@@ -18,6 +18,9 @@ import 'package:interview_practice/features/practice/presentation/widgets/hub_se
 
 /// Practice tab: mistakes to review, quick practice and history.
 class PracticeHubScreen extends StatelessWidget {
+  /// Saved-question tracks listed on the tab; the rest are on "See all".
+  static const int savedGroupsShown = 3;
+
   const PracticeHubScreen({super.key});
 
   @override
@@ -53,7 +56,7 @@ class _Body extends StatelessWidget {
       children: [
         LearnerTabHeader(
           learner: state.learner,
-          title: Strings.hubTitle.i18n,
+          title: Strings.practice.i18n,
           subtitle: state.review.dueCount > 0
               ? Strings.reviewDueCount.i18n.fill([state.review.dueCount])
               : Strings.hubSessionCount.i18n.fill([hub.sessionCount]),
@@ -92,6 +95,42 @@ class _Body extends StatelessWidget {
                       only: group.questionIds
                           .take(GetReviewQueue.sessionSize)
                           .join(','),
+                    ).push<void>(context),
+                  ),
+              SizedBox(height: 24.dsp),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: HubSectionTitle(Strings.savedQuestionsTitle.i18n),
+                  ),
+                  if (!state.saved.isEmpty)
+                    TextButton(
+                      onPressed: () =>
+                          const SavedQuestionsRoute().push<void>(context),
+                      child: Text(
+                        Strings.savedQuestionsSeeAll.i18n
+                            .fill([state.saved.total]),
+                        style: AppText.sans(
+                          13,
+                          height: 18,
+                          weight: FontWeight.w600,
+                          color: AppPalette.primary,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              if (state.saved.isEmpty)
+                HubEmpty(Strings.savedQuestionsEmpty.i18n)
+              else
+                for (final group
+                    in state.saved.groups.take(PracticeHubScreen.savedGroupsShown))
+                  SavedQuestionRow(
+                    group: group,
+                    onTap: () => PracticeRoute(
+                      setId: ContentCatalog.trackPoolSetId(group.track.id),
+                      only: group.practiceIds.join(','),
                     ).push<void>(context),
                   ),
               if (hub.quickPractices.isNotEmpty) ...[

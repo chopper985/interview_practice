@@ -10,6 +10,7 @@ import 'package:interview_practice/features/catalog/presentation/widgets/track_i
 import 'package:interview_practice/features/content/presentation/extensions/localized_text_extension.dart';
 import 'package:interview_practice/features/practice/domain/entities/practice_hub.dart';
 import 'package:interview_practice/features/practice/domain/entities/review_queue.dart';
+import 'package:interview_practice/features/practice/domain/entities/saved_questions.dart';
 import 'package:interview_practice/features/practice/domain/usecase/get_review_queue.dart';
 
 class HubSectionTitle extends StatelessWidget {
@@ -215,6 +216,37 @@ class MistakeRow extends StatelessWidget {
         child: Text(
           Strings.hubReviewNow.i18n,
           style: AppText.mono(11, height: 16, color: AppPalette.error),
+        ),
+      ),
+    );
+  }
+}
+
+/// A track with saved questions; tap to practise them.
+class SavedQuestionRow extends StatelessWidget {
+  final SavedQuestionGroup group;
+  final VoidCallback onTap;
+
+  const SavedQuestionRow({super.key, required this.group, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return HubRow(
+      trackId: group.track.id,
+      title: group.track.name.text,
+      subtitle:
+          Strings.savedQuestionsCount.i18n.fill([group.questions.length]),
+      onTap: onTap,
+      trailing: Container(
+        padding: EdgeInsets.symmetric(horizontal: 10.dsp, vertical: 6.dsp),
+        decoration: BoxDecoration(
+          color: AppPalette.primaryContainer,
+          borderRadius: BorderRadius.circular(6.dsp),
+        ),
+        child: Text(
+          Strings.savedQuestionsPractice.i18n
+              .fill([group.practiceIds.length]),
+          style: AppText.mono(11, height: 16, color: AppPalette.primary),
         ),
       ),
     );

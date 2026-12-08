@@ -6,6 +6,7 @@ import 'package:interview_practice/core/helpers/app_clock.dart';
 import 'package:interview_practice/features/catalog/domain/entities/learner_progress.dart';
 import 'package:interview_practice/features/practice/domain/repositories/practice_repository.dart';
 import 'package:interview_practice/features/practice/domain/usecase/get_review_queue.dart';
+import 'package:interview_practice/features/profile/domain/entities/learner_profile.dart';
 import 'package:interview_practice/features/profile/domain/repositories/profile_repository.dart';
 import 'package:interview_practice/features/reminder/domain/entities/enums/index.dart';
 import 'package:interview_practice/features/reminder/domain/entities/reminder_message.dart';
@@ -15,6 +16,10 @@ import 'package:interview_practice/features/reminder/domain/entities/reminder_se
 /// skipped once the learner practiced today or the time has passed. Each
 /// message says what matters most: the interview countdown, reviews due
 /// today, the streak to keep, else a generic nudge.
+///
+/// Independently of the daily reminders, an alert is planned
+/// [ProfileFields.interviewReminderLead] before the interview when the
+/// learner turned it on in the profile.
 @injectable
 class PlanReminders {
   static const int days = 7;
@@ -32,8 +37,9 @@ class PlanReminders {
   );
 
   Future<List<ReminderMessage>> call(ReminderSettings settings) async {
-    if (!settings.enabled) return const [];
     final now = _clock.now();
+    final alert = _interviewAlert(now);
+    if (!settings.enabled) return [if (alert != null) alert];
     final today = DateTime(now.year, now.month, now.day);
     final results = await _practiceRepository.getResults();
     final practicedToday = results.any((result) {
@@ -82,6 +88,22 @@ class PlanReminders {
         );
       }
     }
+    if (alert != null) messages.add(alert);
     return messages;
+  }
+
+  ReminderMessage? _interviewAlert(DateTime now) {
+    final profile = _profileRepository.profile;
+    final interview = profile?.interviewDate;
+    if (profile == null || interview == null) return null;
+    if (!profile.remindBeforeInterview) return null;
+    const lead = ProfileFields.interviewReminderLead;
+    final at = interview.subtract(lead);
+    if (!at.isAfter(now)) return null;
+    return ReminderMessage(
+      at: at,
+      kind: ReminderKind.interviewSoon,
+      count: lead.inHours,
+    );
   }
 }

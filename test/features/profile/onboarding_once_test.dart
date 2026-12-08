@@ -7,7 +7,9 @@ import 'package:interview_practice/features/catalog/domain/usecase/get_explore_d
 import 'package:interview_practice/features/profile/domain/entities/learner_profile.dart';
 import 'package:interview_practice/features/profile/domain/usecase/profile_usecases.dart';
 import 'package:interview_practice/features/profile/presentation/cubit/edit_profile_cubit.dart';
+import 'package:interview_practice/features/reminder/domain/usecase/reminder_usecases.dart';
 import '../../helpers/fake_auth_repository.dart';
+import '../../helpers/fake_notification_scheduler.dart';
 import '../../helpers/test_graph.dart';
 
 void main() {
@@ -50,6 +52,7 @@ void main() {
       graph.saved,
       graph.roadmaps,
       graph.usage,
+      graph.savedQuestions,
     );
     await SignOut(graph.auth, graph.sync, clear)();
 
@@ -80,6 +83,7 @@ void main() {
       StoreAvatar(graph.profiles),
       SaveProfile(graph.profiles),
       GetTracks(graph.catalog),
+      RequestNotificationPermission(FakeNotificationScheduler()),
     );
     await cubit.load();
     expect(cubit.state.original, isNull);

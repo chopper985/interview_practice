@@ -12,6 +12,7 @@ import 'package:interview_practice/features/auth/domain/usecase/normalize_phone_
 import 'package:interview_practice/features/catalog/domain/repositories/saved_tracks_repository.dart';
 import 'package:interview_practice/features/catalog/domain/repositories/user_roadmaps_repository.dart';
 import 'package:interview_practice/features/practice/domain/repositories/practice_repository.dart';
+import 'package:interview_practice/features/practice/domain/repositories/saved_questions_repository.dart';
 import 'package:interview_practice/features/premium/domain/repositories/usage_repository.dart';
 import 'package:interview_practice/features/profile/domain/repositories/profile_repository.dart';
 import 'package:interview_practice/features/sync/domain/usecase/learner_sync.dart';
@@ -88,6 +89,7 @@ class ClearLocalLearnerData {
   final SavedTracksRepository _saved;
   final UserRoadmapsRepository _roadmaps;
   final UsageRepository _usage;
+  final SavedQuestionsRepository _savedQuestions;
 
   ClearLocalLearnerData(
     this._practice,
@@ -95,11 +97,13 @@ class ClearLocalLearnerData {
     this._saved,
     this._roadmaps,
     this._usage,
+    this._savedQuestions,
   );
 
   Future<void> call() async {
     await _practice.clearHistory();
     await _saved.replaceAll(const []);
+    await _savedQuestions.replaceAll(const []);
     await _roadmaps.replaceAll(const [], null);
     await _profile.restore(null);
     // Bought sessions belong to the account; today's count stays on the

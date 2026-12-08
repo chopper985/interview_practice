@@ -98,7 +98,7 @@ class _ExploreBody extends StatelessWidget {
               ],
               SizedBox(height: 24.dsp),
               RoadmapSectionHeader(
-                title: Strings.exploreMyTracks.i18n,
+                title: Strings.yourRoadmaps.i18n,
                 subtitle: Strings.exploreMyTracksSubtitle.i18n,
                 onSeeAll: () async {
                   final added =

@@ -43,8 +43,8 @@ class PlanSection extends StatelessWidget {
                     Expanded(
                       child: Text(
                         quota.isPremium
-                            ? Strings.planPremium.i18n
-                            : Strings.planFree.i18n,
+                            ? Strings.premium.i18n
+                            : Strings.free.i18n,
                         style: AppText.sans(
                           15,
                           height: 22,

@@ -13,6 +13,8 @@ import 'package:interview_practice/features/profile/domain/entities/learner_prof
 import 'package:interview_practice/features/profile/domain/usecase/profile_usecases.dart';
 import 'package:interview_practice/features/profile/presentation/cubit/edit_profile_cubit.dart';
 import 'package:interview_practice/features/profile/presentation/screens/edit_profile_screen.dart';
+import 'package:interview_practice/features/reminder/domain/usecase/reminder_usecases.dart';
+import '../../helpers/fake_notification_scheduler.dart';
 import '../../helpers/in_memory_avatar_datasource.dart';
 import '../../helpers/test_graph.dart';
 
@@ -41,6 +43,7 @@ void main() {
         StoreAvatar(profiles),
         SaveProfile(profiles),
         GetTracks(graph.catalog),
+        RequestNotificationPermission(FakeNotificationScheduler()),
       );
 
   group('ProfileFields validation', () {
@@ -202,7 +205,7 @@ void main() {
     );
     await tester.pump();
     expect(tester.takeException(), isNull);
-    expect(find.text(Strings.editProfileTitle.i18n), findsOneWidget);
+    expect(find.text(Strings.editProfile.i18n), findsOneWidget);
 
     // Email field is the second text field.
     await tester.enterText(find.byType(TextField).at(1), 'not-an-email');
@@ -211,7 +214,7 @@ void main() {
     expect(cubit.state.canSave, isFalse);
 
     await tester.scrollUntilVisible(
-      find.text(Strings.editProfileInterviewDate.i18n),
+      find.text(Strings.interviewDate.i18n),
       300,
       scrollable: find
           .descendant(

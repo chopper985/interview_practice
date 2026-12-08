@@ -209,6 +209,7 @@ void main() {
           graph.saved,
           graph.roadmaps,
           graph.usage,
+          graph.savedQuestions,
         )..start();
         graph.auth.emitUser(googleUser);
         // Finish the initial merge (it waits one timer tick) before counting.
@@ -259,6 +260,7 @@ void main() {
           graph.saved,
           graph.roadmaps,
           graph.usage,
+          graph.savedQuestions,
         ),
       )();
 
@@ -281,6 +283,7 @@ void main() {
               graph.saved,
               graph.roadmaps,
               graph.usage,
+              graph.savedQuestions,
             ),
             const NoopAppAnalytics(),
           );

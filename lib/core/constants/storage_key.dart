@@ -20,6 +20,9 @@ class StorageKeys {
   // Bookmarked track ids: one JSON list.
   static const String savedTracksBox = 'saved-tracks';
 
+  // Questions saved to practise again later: one JSON list of ids.
+  static const String savedQuestionsBox = 'saved-questions';
+
   // Roadmaps the learner follows (track + level) and the active one.
   static const String userRoadmapsBox = 'user-roadmaps';
 

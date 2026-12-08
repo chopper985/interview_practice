@@ -5,7 +5,7 @@ import 'package:interview_practice/features/premium/domain/entities/store_models
 extension PurchaseFailureMessage on PurchaseFailure {
   String get message => switch (code) {
         PurchaseFailureCode.notConfigured => Strings.premiumNotReady,
-        PurchaseFailureCode.network => Strings.premiumErrorNetwork,
+        PurchaseFailureCode.network => Strings.errorNetwork,
         PurchaseFailureCode.notAllowed => Strings.premiumErrorNotAllowed,
         PurchaseFailureCode.pending => Strings.premiumErrorPending,
         PurchaseFailureCode.unknown => Strings.premiumErrorUnknown,

@@ -9,6 +9,7 @@ import 'package:interview_practice/core/app/themes/data/app_text.dart';
 import 'package:interview_practice/core/utils/sizer/design_size.dart';
 import 'package:interview_practice/core/utils/widgets/app_toast.dart';
 import 'package:interview_practice/features/reminder/presentation/cubit/reminder_cubit.dart';
+import 'package:interview_practice/features/reminder/presentation/widgets/reminder_time_picker.dart';
 
 /// "Daily practice reminder" switch and time, in the Profile settings.
 /// Needs a [ReminderCubit] above (provided by the Profile route).
@@ -87,15 +88,12 @@ class ReminderSettingTile extends StatelessWidget {
                         color: AppPalette.primary,
                       ),
                     ),
-                    onTap: () async {
-                      final picked = await showTimePicker(
-                        context: context,
-                        initialTime: time,
-                      );
-                      if (picked != null) {
-                        await cubit.setTime(picked.hour, picked.minute);
-                      }
-                    },
+                    onTap: () => showReminderTimePicker(
+                      context,
+                      initial: time,
+                      onSelected: (picked) =>
+                          cubit.setTime(picked.hour, picked.minute),
+                    ),
                   ),
               ],
             ),

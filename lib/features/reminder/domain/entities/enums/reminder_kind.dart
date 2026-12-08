@@ -9,6 +9,10 @@ enum ReminderKind {
   @JsonValue('interview_countdown')
   interviewCountdown('interview_countdown'),
 
+  /// Shortly before the interview (opt-in in the profile); count = hours.
+  @JsonValue('interview_soon')
+  interviewSoon('interview_soon'),
+
   /// Questions due for spaced-repetition review.
   @JsonValue('review_due')
   reviewDue('review_due'),

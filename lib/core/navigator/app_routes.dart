@@ -24,4 +24,5 @@ class Routes {
   static const String practiceRoute = '/practice/:setId';
   static const String resultRoute = '/result/:sessionId';
   static const String interviewHistoryRoute = '/interview-history';
+  static const String savedQuestionsRoute = '/saved-questions';
 }

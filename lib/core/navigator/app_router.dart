@@ -29,10 +29,12 @@ import 'package:interview_practice/features/practice/presentation/cubit/intervie
 import 'package:interview_practice/features/practice/presentation/cubit/practice_cubit.dart';
 import 'package:interview_practice/features/practice/presentation/cubit/practice_hub_cubit.dart';
 import 'package:interview_practice/features/practice/presentation/cubit/result_cubit.dart';
+import 'package:interview_practice/features/practice/presentation/cubit/saved_questions_cubit.dart';
 import 'package:interview_practice/features/practice/presentation/screens/interview_history_screen.dart';
 import 'package:interview_practice/features/practice/presentation/screens/practice_hub_screen.dart';
 import 'package:interview_practice/features/practice/presentation/screens/practice_screen.dart';
 import 'package:interview_practice/features/practice/presentation/screens/result_screen.dart';
+import 'package:interview_practice/features/practice/presentation/screens/saved_questions_screen.dart';
 import 'package:interview_practice/features/premium/presentation/cubit/paywall_cubit.dart';
 import 'package:interview_practice/features/premium/presentation/screens/paywall_screen.dart';
 import 'package:interview_practice/features/profile/domain/repositories/profile_repository.dart';
@@ -472,6 +474,22 @@ class InterviewHistoryRoute extends GoRouteData with $InterviewHistoryRoute {
     return BlocProvider(
       create: (_) => getIt<InterviewHistoryCubit>()..load(),
       child: const InterviewHistoryScreen(),
+    );
+  }
+}
+
+@TypedGoRoute<SavedQuestionsRoute>(
+  path: Routes.savedQuestionsRoute,
+  name: Routes.savedQuestionsRoute,
+)
+class SavedQuestionsRoute extends GoRouteData with $SavedQuestionsRoute {
+  const SavedQuestionsRoute();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) {
+    return BlocProvider(
+      create: (_) => getIt<SavedQuestionsCubit>()..load(),
+      child: const SavedQuestionsScreen(),
     );
   }
 }

@@ -13,6 +13,7 @@ import 'package:interview_practice/features/auth/domain/repositories/auth_reposi
 import 'package:interview_practice/features/catalog/domain/repositories/saved_tracks_repository.dart';
 import 'package:interview_practice/features/catalog/domain/repositories/user_roadmaps_repository.dart';
 import 'package:interview_practice/features/practice/domain/repositories/practice_repository.dart';
+import 'package:interview_practice/features/practice/domain/repositories/saved_questions_repository.dart';
 import 'package:interview_practice/features/premium/domain/repositories/usage_repository.dart';
 import 'package:interview_practice/features/profile/domain/repositories/profile_repository.dart';
 import 'package:interview_practice/features/sync/domain/entities/guest_data_prompt.dart';
@@ -38,6 +39,7 @@ class LearnerSync {
   final SavedTracksRepository _saved;
   final UserRoadmapsRepository _roadmaps;
   final UsageRepository _usage;
+  final SavedQuestionsRepository _savedQuestions;
   final MergeSnapshots _merge = const MergeSnapshots();
 
   StreamSubscription<AuthUser?>? _authSubscription;
@@ -61,6 +63,7 @@ class LearnerSync {
     this._saved,
     this._roadmaps,
     this._usage,
+    this._savedQuestions,
   );
 
   /// The uid being synced, `null` while anonymous or signed out.
@@ -105,6 +108,7 @@ class LearnerSync {
         _saved.changes,
         _roadmaps.changes,
         _usage.changes,
+        _savedQuestions.changes,
       ])
         stream.listen((_) => _schedulePush()),
     ]);
@@ -229,6 +233,7 @@ class LearnerSync {
         roadmaps: _roadmaps.roadmaps,
         activeRoadmapId: _roadmaps.active?.id,
         savedTrackIds: _saved.savedTrackIds,
+        savedQuestionIds: _savedQuestions.savedQuestionIds,
         extraSessionsUsed: _usage.extraSessionsUsed,
       );
 
@@ -259,6 +264,9 @@ class LearnerSync {
       }
       if (!listEquals(merged.savedTrackIds, local.savedTrackIds)) {
         await _saved.replaceAll(merged.savedTrackIds);
+      }
+      if (!listEquals(merged.savedQuestionIds, local.savedQuestionIds)) {
+        await _savedQuestions.replaceAll(merged.savedQuestionIds);
       }
       if (!listEquals(merged.roadmaps, local.roadmaps) ||
           merged.activeRoadmapId != local.activeRoadmapId) {

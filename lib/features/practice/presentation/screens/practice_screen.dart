@@ -14,6 +14,7 @@ import 'package:interview_practice/core/injection/injection_container.dart';
 import 'package:interview_practice/core/navigator/app_router.dart';
 import 'package:interview_practice/core/utils/sizer/design_size.dart';
 import 'package:interview_practice/core/utils/widgets/app_badge.dart';
+import 'package:interview_practice/core/utils/widgets/app_toast.dart';
 import 'package:interview_practice/features/ads/domain/usecase/ads_usecases.dart';
 import 'package:interview_practice/features/content/domain/entities/question.dart';
 import 'package:interview_practice/features/content/presentation/extensions/localized_text_extension.dart';
@@ -117,13 +118,14 @@ class _PracticeScreenState extends State<PracticeScreen> {
                     current.bundle.session.currentIndex),
         listener: _onStateChanged,
         builder: (context, state) => switch (state) {
-          PracticeInProgress(:final bundle) => PopScope(
+          PracticeInProgress(:final bundle, :final currentSaved) => PopScope(
               canPop: false,
               onPopInvokedWithResult: (didPop, _) {
                 if (!didPop) _confirmLeave(context);
               },
               child: _InProgress(
                 bundle: bundle,
+                saved: currentSaved,
                 scroll: _scroll,
                 onBack: () => _confirmLeave(context),
               ),
@@ -144,8 +146,12 @@ class _InProgress extends StatelessWidget {
   final ScrollController scroll;
   final VoidCallback onBack;
 
+  /// The current question is saved for later practice.
+  final bool saved;
+
   const _InProgress({
     required this.bundle,
+    required this.saved,
     required this.scroll,
     required this.onBack,
   });
@@ -161,11 +167,20 @@ class _InProgress extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        PracticeHeader(pillLabel: bundle.track.name.text, onBack: onBack),
+        PracticeHeader(bundle: bundle, onClose: onBack),
         PracticeStepTracker(
           session: session,
           typeLabel: _typeLabel(question.type),
-          onToggleFlag: cubit.toggleFlag,
+          saved: saved,
+          onToggleSaved: () async {
+            final nowSaved = await cubit.toggleSaved();
+            if (nowSaved == null) return;
+            AppToast.info(
+              nowSaved
+                  ? Strings.practiceQuestionSaved.i18n
+                  : Strings.practiceQuestionUnsaved.i18n,
+            );
+          },
           onTimeout: () => cubit.submit(timedOut: true),
         ),
         Expanded(

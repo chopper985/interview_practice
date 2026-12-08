@@ -38,6 +38,7 @@ void main() {
       graph.saved,
       graph.roadmaps,
       graph.usage,
+      graph.savedQuestions,
     );
     final auth = AuthCubit(
       WatchAuthUser(graph.auth),
@@ -89,7 +90,7 @@ void main() {
       await tester.scrollUntilVisible(find.text(label), 100);
       expect(find.text(label), findsOneWidget);
     }
-    expect(find.text(Strings.premiumContinue.i18n), findsOneWidget);
+    expect(find.text(Strings.continueAction.i18n), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox());

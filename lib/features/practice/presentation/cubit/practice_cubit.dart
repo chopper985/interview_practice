@@ -9,6 +9,7 @@ import 'package:interview_practice/features/practice/domain/entities/practice_bu
 import 'package:interview_practice/features/practice/domain/entities/practice_session.dart';
 import 'package:interview_practice/features/practice/domain/repositories/practice_gate.dart';
 import 'package:interview_practice/features/practice/domain/usecase/practice_usecases.dart';
+import 'package:interview_practice/features/practice/domain/usecase/saved_question_usecases.dart';
 
 part 'practice_state.dart';
 
@@ -20,6 +21,9 @@ class PracticeCubit extends Cubit<PracticeState> {
   final SubmitPractice _submitPractice;
   final AppAnalytics _analytics;
 
+  /// Optional so tests that do not save questions can leave it out.
+  final ToggleSavedQuestion? _toggleSaved;
+
   bool _submitting = false;
 
   PracticeCubit(
@@ -28,7 +32,9 @@ class PracticeCubit extends Cubit<PracticeState> {
     this._savePractice,
     this._submitPractice, {
     AppAnalytics analytics = const NoopAppAnalytics(),
+    ToggleSavedQuestion? toggleSaved,
   })  : _analytics = analytics,
+        _toggleSaved = toggleSaved,
         super(const PracticeLoading());
 
   /// Resumes [sessionId] when given and still open, otherwise starts a new
@@ -64,7 +70,12 @@ class PracticeCubit extends Cubit<PracticeState> {
       );
     }
     emit(
-      bundle == null ? const PracticeNotFound() : PracticeInProgress(bundle),
+      bundle == null
+          ? const PracticeNotFound()
+          : PracticeInProgress(
+              bundle,
+              savedQuestionIds: _toggleSaved?.savedIds ?? const {},
+            ),
     );
   }
 
@@ -77,14 +88,18 @@ class PracticeCubit extends Cubit<PracticeState> {
     });
   }
 
-  void toggleFlag() {
-    _update((bundle) {
-      final session = bundle.session;
-      final id = session.currentQuestionId;
-      final flagged = {...session.flagged};
-      if (!flagged.remove(id)) flagged.add(id);
-      return session.copyWith(flagged: flagged);
-    });
+  /// Saves the current question for later practice, or unsaves it.
+  /// Returns whether it is saved afterwards (`null` when nothing happened).
+  Future<bool?> toggleSaved() async {
+    final current = state;
+    final toggle = _toggleSaved;
+    if (current is! PracticeInProgress || toggle == null) return null;
+    final saved = await toggle(current.bundle.session.currentQuestionId);
+    final latest = state;
+    if (latest is PracticeInProgress && !isClosed) {
+      emit(PracticeInProgress(latest.bundle, savedQuestionIds: toggle.savedIds));
+    }
+    return saved;
   }
 
   void goTo(int index) {
@@ -137,7 +152,9 @@ class PracticeCubit extends Cubit<PracticeState> {
     if (current is! PracticeInProgress || _submitting) return;
     final session = change(current.bundle);
     final bundle = current.bundle.withSession(session);
-    emit(PracticeInProgress(bundle));
+    emit(
+      PracticeInProgress(bundle, savedQuestionIds: current.savedQuestionIds),
+    );
     _savePractice(session);
   }
 }

@@ -288,7 +288,7 @@ class _OverallProgress extends StatelessWidget {
               SizedBox(width: 6.dsp),
               Expanded(
                 child: Text(
-                  Strings.trackOverallProgress.i18n,
+                  Strings.overallProgress.i18n,
                   style: AppText.sans(12, height: 18),
                 ),
               ),

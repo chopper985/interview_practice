@@ -2,7 +2,8 @@
 import 'package:interview_practice/features/profile/domain/entities/learner_profile.dart';
 
 /// JSON mapping of [LearnerProfile]. Timestamps are UTC epoch milliseconds;
-/// calendar days (interview, birth date) are stored as `yyyy-MM-dd`.
+/// the birth date is stored as `yyyy-MM-dd` and the interview as local
+/// `yyyy-MM-ddTHH:mm` (older profiles hold only `yyyy-MM-dd`).
 class ProfileJson {
   const ProfileJson._();
 
@@ -14,7 +15,8 @@ class ProfileJson {
       'experience': fields.experience.name,
       'techStack': fields.techStack,
       if (fields.interviewDate != null)
-        'interviewDate': _day(fields.interviewDate!),
+        'interviewDate': _dayTime(fields.interviewDate!),
+      if (fields.remindBeforeInterview) 'remindBeforeInterview': true,
       if (fields.birthDate != null) 'birthDate': _day(fields.birthDate!),
       if (fields.email != null) 'email': fields.email,
       if (fields.phone != null) 'phone': fields.phone,
@@ -32,6 +34,7 @@ class ProfileJson {
               ExperienceLevel.values.byName(json['experience'] as String),
           techStack: List<String>.unmodifiable(json['techStack'] as List),
           interviewDate: _dayFrom(json['interviewDate']),
+          remindBeforeInterview: json['remindBeforeInterview'] == true,
           birthDate: _dayFrom(json['birthDate']),
           email: json['email'] as String?,
           phone: json['phone'] as String?,
@@ -46,6 +49,11 @@ class ProfileJson {
       '${date.month.toString().padLeft(2, '0')}-'
       '${date.day.toString().padLeft(2, '0')}';
 
+  static String _dayTime(DateTime date) =>
+      '${_day(date)}T${date.hour.toString().padLeft(2, '0')}:'
+      '${date.minute.toString().padLeft(2, '0')}';
+
+  /// Parses both `yyyy-MM-dd` and `yyyy-MM-ddTHH:mm` as local time.
   static DateTime? _dayFrom(Object? value) =>
       value is String ? DateTime.parse(value) : null;
 

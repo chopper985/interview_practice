@@ -8,10 +8,13 @@ import 'package:interview_practice/features/content/data/parsers/content_parser.
 import 'package:interview_practice/features/content/domain/entities/content_catalog.dart';
 import 'package:interview_practice/features/content/domain/repositories/content_repository.dart';
 import 'package:interview_practice/features/practice/data/repositories/practice_repository_impl.dart';
+import 'package:interview_practice/features/practice/data/repositories/saved_questions_repository_impl.dart';
 import 'package:interview_practice/features/practice/domain/entities/session_result.dart';
 import 'package:interview_practice/features/practice/domain/usecase/practice_usecases.dart';
+import 'package:interview_practice/features/practice/domain/usecase/saved_question_usecases.dart';
 import 'package:interview_practice/features/practice/presentation/cubit/practice_cubit.dart';
 import '../../helpers/in_memory_practice_datasource.dart';
+import '../../helpers/in_memory_saved_questions_datasource.dart';
 import '../../helpers/open_practice_gate.dart';
 import '../content/content_test_data.dart';
 
@@ -128,13 +131,22 @@ void main() {
     expect(cubit.state, isA<PracticeNotFound>());
   });
 
-  test('flag toggles and navigation clamps to bounds', () async {
-    final cubit = newCubit();
+  test('save toggles and navigation clamps to bounds', () async {
+    final cubit = PracticeCubit(
+      StartPractice(repository, const OpenPracticeGate()),
+      ResumePractice(repository),
+      SavePractice(repository),
+      SubmitPractice(repository),
+      toggleSaved: ToggleSavedQuestion(
+        SavedQuestionsRepositoryImpl(InMemorySavedQuestionsLocalDataSource()),
+      ),
+    );
     await cubit.start('dart.set1');
-    cubit.toggleFlag();
+    expect(await cubit.toggleSaved(), isTrue);
     cubit.previous();
-    var session = (cubit.state as PracticeInProgress).bundle.session;
-    expect(session.flagged, {'dart.q1'});
+    final state = cubit.state as PracticeInProgress;
+    var session = state.bundle.session;
+    expect(state.savedQuestionIds, {'dart.q1'});
     expect(session.currentIndex, 0);
 
     cubit.goTo(99);

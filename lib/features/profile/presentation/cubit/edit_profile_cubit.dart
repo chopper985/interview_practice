@@ -9,6 +9,7 @@ import 'package:interview_practice/features/catalog/domain/entities/track_overvi
 import 'package:interview_practice/features/catalog/domain/usecase/get_explore_data.dart';
 import 'package:interview_practice/features/profile/domain/entities/learner_profile.dart';
 import 'package:interview_practice/features/profile/domain/usecase/profile_usecases.dart';
+import 'package:interview_practice/features/reminder/domain/usecase/reminder_usecases.dart';
 
 part 'edit_profile_state.dart';
 
@@ -19,6 +20,7 @@ class EditProfileCubit extends Cubit<EditProfileState> {
   final StoreAvatar _storeAvatar;
   final SaveProfile _saveProfile;
   final GetTracks _getTracks;
+  final RequestNotificationPermission _requestNotificationPermission;
   final AppAnalytics _analytics;
 
   EditProfileCubit(
@@ -26,7 +28,8 @@ class EditProfileCubit extends Cubit<EditProfileState> {
     this._getAvatarPath,
     this._storeAvatar,
     this._saveProfile,
-    this._getTracks, {
+    this._getTracks,
+    this._requestNotificationPermission, {
     AppAnalytics analytics = const NoopAppAnalytics(),
   })  : _analytics = analytics,
         super(const EditProfileState());
@@ -59,8 +62,25 @@ class EditProfileCubit extends Cubit<EditProfileState> {
   void setBirthDate(DateTime? date) =>
       _update((f) => f.copyWith(birthDate: () => date));
 
-  void setInterviewDate(DateTime? date) =>
-      _update((f) => f.copyWith(interviewDate: () => date));
+  void setInterviewDate(DateTime? date) => _update(
+        (f) => f.copyWith(
+          interviewDate: () => date,
+          // Clearing the date also turns its alert off.
+          remindBeforeInterview: date != null && f.remindBeforeInterview,
+        ),
+      );
+
+  /// Turning the alert on asks for notification permission first; when
+  /// refused the switch stays off and [EditProfileState.notificationDenied]
+  /// is raised.
+  Future<void> setRemindBeforeInterview(bool on) async {
+    if (on && !await _requestNotificationPermission()) {
+      if (!isClosed) emit(state.copyWith(notificationDenied: true));
+      return;
+    }
+    if (isClosed) return;
+    _update((f) => f.copyWith(remindBeforeInterview: on));
+  }
 
   void selectRole(TargetRole role) => _update((f) => f.copyWith(role: role));
 
@@ -113,6 +133,6 @@ class EditProfileCubit extends Cubit<EditProfileState> {
   void _update(ProfileFields Function(ProfileFields fields) change) {
     final fields = state.fields;
     if (fields == null || state.saving) return;
-    emit(state.copyWith(fields: change(fields)));
+    emit(state.copyWith(fields: change(fields), notificationDenied: false));
   }
 }

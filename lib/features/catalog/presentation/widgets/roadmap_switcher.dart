@@ -111,7 +111,7 @@ class RoadmapSwitcher extends StatelessWidget {
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
             child: Text(
-              Strings.switcherRemoveCancel.i18n,
+              Strings.cancel.i18n,
               style: AppText.sans(14, weight: FontWeight.w600),
             ),
           ),
@@ -236,7 +236,7 @@ class _RoadmapSheet extends StatelessWidget {
             Padding(
               padding: EdgeInsets.fromLTRB(16.dsp, 4.dsp, 16.dsp, 8.dsp),
               child: Text(
-                Strings.switcherTitle.i18n,
+                Strings.yourRoadmaps.i18n,
                 style: AppText.sans(18, height: 26, weight: FontWeight.w600),
               ),
             ),
@@ -291,7 +291,7 @@ class _RoadmapSheet extends StatelessWidget {
                 color: AppPalette.primary,
               ),
               title: Text(
-                Strings.switcherAdd.i18n,
+                Strings.addRoadmap.i18n,
                 style: AppText.sans(
                   15,
                   height: 22,

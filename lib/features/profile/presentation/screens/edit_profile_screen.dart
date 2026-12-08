@@ -18,6 +18,7 @@ import 'package:interview_practice/features/content/presentation/extensions/loca
 import 'package:interview_practice/features/profile/domain/entities/learner_profile.dart';
 import 'package:interview_practice/features/profile/presentation/cubit/edit_profile_cubit.dart';
 import 'package:interview_practice/features/profile/presentation/extensions/profile_labels.dart';
+import 'package:interview_practice/features/profile/presentation/widgets/interview_date_field.dart';
 import 'package:interview_practice/features/profile/presentation/widgets/profile_form_fields.dart';
 import 'package:interview_practice/features/profile/presentation/widgets/profile_sections.dart';
 
@@ -81,8 +82,14 @@ class EditProfileScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final cubit = context.read<EditProfileCubit>();
     return BlocConsumer<EditProfileCubit, EditProfileState>(
-      listenWhen: (previous, current) => !previous.saved && current.saved,
-      listener: (context, _) {
+      listenWhen: (previous, current) =>
+          (!previous.saved && current.saved) ||
+          (!previous.notificationDenied && current.notificationDenied),
+      listener: (context, state) {
+        if (state.notificationDenied) {
+          AppToast.error(Strings.reminderPermissionDenied.i18n);
+          return;
+        }
         AppToast.success(Strings.editProfileSaved.i18n);
         context.pop();
       },
@@ -142,7 +149,7 @@ class _TopBar extends StatelessWidget {
           SizedBox(width: 4.dsp),
           Expanded(
             child: Text(
-              Strings.editProfileTitle.i18n,
+              Strings.editProfile.i18n,
               style: AppText.sans(18, height: 26, weight: FontWeight.w600),
             ),
           ),
@@ -199,7 +206,7 @@ class _Form extends StatelessWidget {
           onChanged: cubit.setEmail,
         ),
         SizedBox(height: 16.dsp),
-        FieldLabel(Strings.editProfilePhone.i18n),
+        FieldLabel(Strings.phoneNumber.i18n),
         ProfileTextField(
           initial: phone,
           hint: '0912 345 678',
@@ -210,7 +217,7 @@ class _Form extends StatelessWidget {
           ],
           errorText: ProfileFields.isValidPhone(phone)
               ? null
-              : Strings.editProfilePhoneError.i18n,
+              : Strings.errorInvalidPhone.i18n,
           onChanged: cubit.setPhone,
           textInputAction: TextInputAction.done,
         ),
@@ -235,6 +242,17 @@ class _Form extends StatelessWidget {
         ),
         SizedBox(height: 24.dsp),
         ProfileSectionTitle(Strings.editProfileCareer.i18n),
+        FieldLabel(Strings.interviewDate.i18n),
+        InterviewDateField(
+          value: fields.interviewDate,
+          onChanged: cubit.setInterviewDate,
+        ),
+        InterviewReminderSwitch(
+          value: fields.remindBeforeInterview,
+          enabled: fields.interviewDate != null,
+          onChanged: cubit.setRemindBeforeInterview,
+        ),
+        SizedBox(height: 16.dsp),
         FieldLabel(Strings.editProfileRole.i18n, required: true),
         _ChipWrap(
           children: [
@@ -269,16 +287,6 @@ class _Form extends StatelessWidget {
                 onTap: () => cubit.toggleTrack(overview.track.id),
               ),
           ],
-        ),
-        SizedBox(height: 16.dsp),
-        FieldLabel(Strings.editProfileInterviewDate.i18n),
-        DatePickerField(
-          date: fields.interviewDate,
-          placeholder: Strings.onboardingPickDate.i18n,
-          firstDate: today,
-          lastDate: today.add(const Duration(days: 365)),
-          initialDate: today.add(const Duration(days: 7)),
-          onChanged: cubit.setInterviewDate,
         ),
       ],
     );

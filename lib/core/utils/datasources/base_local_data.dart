@@ -21,6 +21,7 @@ class BaseLocalData {
     await Hive.openBox<String>(StorageKeys.practiceResultsBox);
     await Hive.openBox<String>(StorageKeys.profileBox);
     await Hive.openBox<String>(StorageKeys.savedTracksBox);
+    await Hive.openBox<String>(StorageKeys.savedQuestionsBox);
     await Hive.openBox<String>(StorageKeys.userRoadmapsBox);
     await Hive.openBox<String>(StorageKeys.practiceUsageBox);
     await Hive.openBox<String>(StorageKeys.reminderBox);

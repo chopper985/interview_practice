@@ -75,7 +75,7 @@ class _CompletedDialog extends StatelessWidget {
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: Text(
-            Strings.retryCancel.i18n,
+            Strings.cancel.i18n,
             style: AppText.sans(
               14,
               weight: FontWeight.w600,

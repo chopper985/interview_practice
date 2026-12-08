@@ -96,6 +96,10 @@ class LocalNotificationScheduler implements NotificationScheduler {
                 Strings.reminderCountdownTitle.i18n.fill([message.count]),
                 Strings.reminderCountdownBody.i18n,
               ),
+        ReminderKind.interviewSoon => (
+            Strings.reminderInterviewSoonTitle.i18n.fill([message.count]),
+            Strings.reminderInterviewSoonBody.i18n,
+          ),
         ReminderKind.reviewDue => (
             Strings.reminderReviewTitle.i18n.fill([message.count]),
             Strings.reminderReviewBody.i18n,

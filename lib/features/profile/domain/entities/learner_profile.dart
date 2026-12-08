@@ -13,6 +13,9 @@ class ProfileFields extends Equatable {
   static const int minPhoneDigits = 9;
   static const int maxPhoneDigits = 15;
 
+  /// How long before the interview the optional notification is sent.
+  static const Duration interviewReminderLead = Duration(hours: 2);
+
   static final RegExp _email = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
   static final RegExp _phoneChars = RegExp(r'^\+?[0-9 .\-]+$');
 
@@ -22,7 +25,12 @@ class ProfileFields extends Equatable {
 
   /// Track ids the learner works with, in the order they were picked.
   final List<String> techStack;
+
+  /// Interview day and time (older profiles have only the day, at 00:00).
   final DateTime? interviewDate;
+
+  /// Send a notification [interviewReminderLead] before [interviewDate].
+  final bool remindBeforeInterview;
   final DateTime? birthDate;
   final String? email;
   final String? phone;
@@ -37,6 +45,7 @@ class ProfileFields extends Equatable {
     required this.experience,
     required this.techStack,
     this.interviewDate,
+    this.remindBeforeInterview = false,
     this.birthDate,
     this.email,
     this.phone,
@@ -76,6 +85,8 @@ class ProfileFields extends Equatable {
         experience: experience,
         techStack: List.unmodifiable(techStack),
         interviewDate: interviewDate,
+        // Nothing to remind about without a date.
+        remindBeforeInterview: interviewDate != null && remindBeforeInterview,
         birthDate: birthDate,
         email: _blankToNull(email),
         phone: _blankToNull(phone),
@@ -93,6 +104,7 @@ class ProfileFields extends Equatable {
     ExperienceLevel? experience,
     List<String>? techStack,
     DateTime? Function()? interviewDate,
+    bool? remindBeforeInterview,
     DateTime? Function()? birthDate,
     String? Function()? email,
     String? Function()? phone,
@@ -105,6 +117,8 @@ class ProfileFields extends Equatable {
       techStack: techStack ?? this.techStack,
       interviewDate:
           interviewDate == null ? this.interviewDate : interviewDate(),
+      remindBeforeInterview:
+          remindBeforeInterview ?? this.remindBeforeInterview,
       birthDate: birthDate == null ? this.birthDate : birthDate(),
       email: email == null ? this.email : email(),
       phone: phone == null ? this.phone : phone(),
@@ -120,6 +134,7 @@ class ProfileFields extends Equatable {
         experience,
         techStack,
         interviewDate,
+        remindBeforeInterview,
         birthDate,
         email,
         phone,
@@ -151,6 +166,8 @@ class LearnerProfile extends Equatable {
   List<String> get techStack => fields.techStack;
 
   DateTime? get interviewDate => fields.interviewDate;
+
+  bool get remindBeforeInterview => fields.remindBeforeInterview;
 
   DateTime? get birthDate => fields.birthDate;
 

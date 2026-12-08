@@ -273,7 +273,7 @@ class _Footer extends StatelessWidget {
                     ),
                   )
                 : Text(
-                    Strings.premiumContinue.i18n,
+                    Strings.continueAction.i18n,
                     style: AppText.sans(
                       15,
                       weight: FontWeight.w600,

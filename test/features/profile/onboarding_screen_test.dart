@@ -109,18 +109,18 @@ void main() {
 
     await tester.enterText(find.byType(TextField), 'Lan');
     await tester.pump();
-    await tester.tap(find.text(Strings.onboardingNext.i18n));
+    await tester.tap(find.text(Strings.continueAction.i18n));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text(TargetRole.fullstack.label));
     await tester.pump();
-    await tester.tap(find.text(Strings.onboardingNext.i18n));
+    await tester.tap(find.text(Strings.continueAction.i18n));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
 
     await tester.tap(find.text(ExperienceLevel.student.label));
     await tester.pump();
-    await tester.tap(find.text(Strings.onboardingNext.i18n));
+    await tester.tap(find.text(Strings.continueAction.i18n));
     await tester.pumpAndSettle();
 
     expect(find.text(Strings.onboardingFinish.i18n), findsOneWidget);

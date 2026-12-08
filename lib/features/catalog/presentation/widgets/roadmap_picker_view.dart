@@ -227,7 +227,7 @@ class _Body extends StatelessWidget {
                         for (final level in QuestionLevel.values)
                           SelectChip(
                             label: level.isPremium
-                                ? '${level.label} · ${Strings.pickerPremium.i18n}'
+                                ? '${level.label} · ${Strings.premium.i18n}'
                                 : level.label,
                             selected: state.level == level,
                             onTap: () => cubit.selectLevel(level),

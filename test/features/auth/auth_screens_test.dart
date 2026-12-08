@@ -89,7 +89,7 @@ void main() {
       BlocProvider.value(value: cubit, child: const PhoneSignInScreen()),
     );
     expect(tester.takeException(), isNull);
-    expect(find.text(Strings.authPhoneTitle.i18n), findsOneWidget);
+    expect(find.text(Strings.phoneNumber.i18n), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), '0912345678');
     await tester.pump();
@@ -120,6 +120,7 @@ void main() {
         graph.saved,
         graph.roadmaps,
         graph.usage,
+        graph.savedQuestions,
       );
       return AuthCubit(
         WatchAuthUser(graph.auth),
@@ -164,7 +165,7 @@ void main() {
       await tester.tap(find.text(Strings.accountSignOut.i18n));
       await tester.pumpAndSettle();
       expect(find.text(Strings.accountSignOutTitle.i18n), findsOneWidget);
-      await tester.tap(find.text(Strings.accountCancel.i18n));
+      await tester.tap(find.text(Strings.cancel.i18n));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());

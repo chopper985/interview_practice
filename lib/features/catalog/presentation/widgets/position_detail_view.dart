@@ -215,7 +215,7 @@ class _Hero extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  Strings.positionProgress.i18n,
+                  Strings.overallProgress.i18n,
                   style: AppText.sans(13, height: 18),
                 ),
               ),
@@ -318,7 +318,7 @@ class _TrackRow extends StatelessWidget {
                                     ? Strings.addonBadge
                                     : progress.isMain
                                         ? Strings.positionMain
-                                        : Strings.positionCore)
+                                        : Strings.categoryGeneral)
                                 .i18n,
                             background: progress.isAddon
                                 ? AppPalette.purpleContainer

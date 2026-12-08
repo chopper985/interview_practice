@@ -43,7 +43,7 @@ class ResultActions extends StatelessWidget {
                   height: 13.33,
                   color: AppPalette.primary,
                 ),
-                label: Strings.resultExplore.i18n,
+                label: Strings.explore.i18n,
                 onTap: onExplore,
               ),
             ),

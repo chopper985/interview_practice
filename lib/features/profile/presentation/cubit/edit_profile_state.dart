@@ -14,6 +14,9 @@ class EditProfileState extends Equatable {
   final bool saving;
   final bool saved;
 
+  /// The learner refused notifications when turning on the interview alert.
+  final bool notificationDenied;
+
   const EditProfileState({
     this.original,
     this.fields,
@@ -22,6 +25,7 @@ class EditProfileState extends Equatable {
     this.tracks = const [],
     this.saving = false,
     this.saved = false,
+    this.notificationDenied = false,
   });
 
   /// What the avatar shows now: the new pick, else the saved one unless it
@@ -47,6 +51,7 @@ class EditProfileState extends Equatable {
     List<TrackOverview>? tracks,
     bool? saving,
     bool? saved,
+    bool? notificationDenied,
   }) {
     return EditProfileState(
       original: original ?? this.original,
@@ -58,6 +63,7 @@ class EditProfileState extends Equatable {
       tracks: tracks ?? this.tracks,
       saving: saving ?? this.saving,
       saved: saved ?? this.saved,
+      notificationDenied: notificationDenied ?? this.notificationDenied,
     );
   }
 
@@ -70,5 +76,6 @@ class EditProfileState extends Equatable {
         tracks,
         saving,
         saved,
+        notificationDenied,
       ];
 }

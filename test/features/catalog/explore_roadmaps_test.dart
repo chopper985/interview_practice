@@ -490,7 +490,7 @@ void main() {
     expect(opacityOf(find.text('Subtitle')), 0);
     expect(titles, findsNWidgets(2), reason: 'header stays pinned');
 
-    final senior = find.text('Senior · ${Strings.pickerPremium.i18n}');
+    final senior = find.text('Senior · ${Strings.premium.i18n}');
     await tester.scrollUntilVisible(
       senior,
       200,
@@ -543,14 +543,14 @@ void main() {
 
     await tester.tap(find.byType(RoadmapSwitcher));
     await tester.pumpAndSettle();
-    expect(find.text(Strings.switcherTitle.i18n), findsOneWidget);
+    expect(find.text(Strings.yourRoadmaps.i18n), findsOneWidget);
     await tester.tap(find.text('dart · Fresher'));
     await tester.pumpAndSettle();
     expect(selected, 'dart:fresher');
 
     await tester.tap(find.byType(RoadmapSwitcher));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(Strings.switcherAdd.i18n));
+    await tester.tap(find.text(Strings.addRoadmap.i18n));
     await tester.pumpAndSettle();
     expect(added, isTrue);
     expect(tester.takeException(), isNull);

@@ -11,9 +11,6 @@ import 'package:interview_practice/core/navigator/app_router.dart';
 import 'package:interview_practice/core/utils/sizer/design_size.dart';
 import 'package:interview_practice/features/ads/presentation/widgets/ad_banner.dart';
 import 'package:interview_practice/features/content/domain/entities/content_catalog.dart';
-import 'package:interview_practice/features/content/domain/entities/question.dart';
-import 'package:interview_practice/features/content/presentation/extensions/question_level_label.dart';
-import 'package:interview_practice/features/practice/domain/entities/practice_bundle.dart';
 import 'package:interview_practice/features/practice/presentation/cubit/result_cubit.dart';
 import 'package:interview_practice/features/practice/presentation/widgets/interview_verdict_card.dart';
 import 'package:interview_practice/features/practice/presentation/widgets/result_actions.dart';
@@ -37,8 +34,7 @@ class ResultScreen extends StatelessWidget {
             children: [
               ResultHeader(
                 onBack: () => _back(context),
-                levelLabel: loaded == null ? null : _levelLabel(loaded.bundle),
-                progress: loaded?.bundle.result.scoreRatio,
+                bundle: loaded?.bundle,
               ),
               Expanded(
                 child: switch (state) {
@@ -75,15 +71,6 @@ class ResultScreen extends StatelessWidget {
     } else {
       const RootRoute().go(context);
     }
-  }
-
-  /// The hardest level of the set.
-  static String _levelLabel(ResultBundle bundle) {
-    var level = QuestionLevel.fresher;
-    for (final question in bundle.questions.values) {
-      if (question.level.index > level.index) level = question.level;
-    }
-    return level.label;
   }
 }
 

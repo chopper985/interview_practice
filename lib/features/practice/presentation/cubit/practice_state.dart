@@ -28,10 +28,16 @@ final class PracticeLocked extends PracticeState {
 final class PracticeInProgress extends PracticeState {
   final PracticeBundle bundle;
 
-  const PracticeInProgress(this.bundle);
+  /// Questions saved for later practice (any session).
+  final Set<String> savedQuestionIds;
+
+  const PracticeInProgress(this.bundle, {this.savedQuestionIds = const {}});
+
+  bool get currentSaved =>
+      savedQuestionIds.contains(bundle.session.currentQuestionId);
 
   @override
-  List<Object?> get props => [bundle];
+  List<Object?> get props => [bundle, savedQuestionIds];
 }
 
 final class PracticeSubmitted extends PracticeState {
