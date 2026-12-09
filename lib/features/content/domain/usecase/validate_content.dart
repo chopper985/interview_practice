@@ -1,8 +1,8 @@
 // Project imports:
-import 'package:interview_practice/features/content/domain/entities/content_catalog.dart';
-import 'package:interview_practice/features/content/domain/entities/content_issue.dart';
-import 'package:interview_practice/features/content/domain/entities/localized_text.dart';
-import 'package:interview_practice/features/content/domain/entities/question.dart';
+import 'package:hirebound/features/content/domain/entities/content_catalog.dart';
+import 'package:hirebound/features/content/domain/entities/content_issue.dart';
+import 'package:hirebound/features/content/domain/entities/localized_text.dart';
+import 'package:hirebound/features/content/domain/entities/question.dart';
 
 /// Semantic checks on parsed content. Pure Dart so `tool/validate_content.dart`
 /// runs the exact same rules as the app.

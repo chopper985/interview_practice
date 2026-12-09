@@ -2,14 +2,14 @@
 import 'package:injectable/injectable.dart';
 
 // Project imports:
-import 'package:interview_practice/core/utils/dio_api/result.dart';
-import 'package:interview_practice/features/content/domain/entities/content_catalog.dart';
-import 'package:interview_practice/features/content/domain/entities/quiz_set.dart';
-import 'package:interview_practice/features/content/domain/repositories/content_repository.dart';
-import 'package:interview_practice/features/practice/domain/entities/practice_hub.dart';
-import 'package:interview_practice/features/practice/domain/entities/session_result.dart';
-import 'package:interview_practice/features/practice/domain/repositories/practice_repository.dart';
-import 'package:interview_practice/features/profile/domain/repositories/profile_repository.dart';
+import 'package:hirebound/core/utils/dio_api/result.dart';
+import 'package:hirebound/features/content/domain/entities/content_catalog.dart';
+import 'package:hirebound/features/content/domain/entities/quiz_set.dart';
+import 'package:hirebound/features/content/domain/repositories/content_repository.dart';
+import 'package:hirebound/features/practice/domain/entities/practice_hub.dart';
+import 'package:hirebound/features/practice/domain/entities/session_result.dart';
+import 'package:hirebound/features/practice/domain/repositories/practice_repository.dart';
+import 'package:hirebound/features/profile/domain/repositories/profile_repository.dart';
 
 /// Builds the Practice tab from history and content.
 @injectable

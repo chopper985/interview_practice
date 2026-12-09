@@ -7,28 +7,28 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/app/colors/app_palette.dart';
-import 'package:interview_practice/core/app/languages/data/localization.dart';
-import 'package:interview_practice/core/app/themes/data/app_text.dart';
-import 'package:interview_practice/core/injection/injection_container.dart';
-import 'package:interview_practice/core/navigator/app_router.dart';
-import 'package:interview_practice/core/utils/sizer/design_size.dart';
-import 'package:interview_practice/core/utils/widgets/app_badge.dart';
-import 'package:interview_practice/core/utils/widgets/app_toast.dart';
-import 'package:interview_practice/features/ads/domain/usecase/ads_usecases.dart';
-import 'package:interview_practice/features/content/domain/entities/question.dart';
-import 'package:interview_practice/features/content/presentation/extensions/localized_text_extension.dart';
-import 'package:interview_practice/features/content/presentation/extensions/question_level_label.dart';
-import 'package:interview_practice/features/practice/domain/entities/practice_bundle.dart';
-import 'package:interview_practice/features/practice/domain/repositories/practice_gate.dart';
-import 'package:interview_practice/features/practice/presentation/cubit/practice_cubit.dart';
-import 'package:interview_practice/features/practice/presentation/widgets/code_block.dart';
-import 'package:interview_practice/features/practice/presentation/widgets/practice_header.dart';
-import 'package:interview_practice/features/practice/presentation/widgets/practice_note_box.dart';
-import 'package:interview_practice/features/practice/presentation/widgets/practice_option_tile.dart';
-import 'package:interview_practice/features/practice/presentation/widgets/practice_step_tracker.dart';
-import 'package:interview_practice/features/practice/presentation/widgets/self_rating_panel.dart';
-import 'package:interview_practice/features/premium/presentation/cubit/quota_cubit.dart';
+import 'package:hirebound/core/app/colors/app_palette.dart';
+import 'package:hirebound/core/app/languages/data/localization.dart';
+import 'package:hirebound/core/app/themes/data/app_text.dart';
+import 'package:hirebound/core/injection/injection_container.dart';
+import 'package:hirebound/core/navigator/app_router.dart';
+import 'package:hirebound/core/utils/sizer/design_size.dart';
+import 'package:hirebound/core/utils/widgets/app_badge.dart';
+import 'package:hirebound/core/utils/widgets/app_toast.dart';
+import 'package:hirebound/features/ads/domain/usecase/ads_usecases.dart';
+import 'package:hirebound/features/content/domain/entities/question.dart';
+import 'package:hirebound/features/content/presentation/extensions/localized_text_extension.dart';
+import 'package:hirebound/features/content/presentation/extensions/question_level_label.dart';
+import 'package:hirebound/features/practice/domain/entities/practice_bundle.dart';
+import 'package:hirebound/features/practice/domain/repositories/practice_gate.dart';
+import 'package:hirebound/features/practice/presentation/cubit/practice_cubit.dart';
+import 'package:hirebound/features/practice/presentation/widgets/code_block.dart';
+import 'package:hirebound/features/practice/presentation/widgets/practice_header.dart';
+import 'package:hirebound/features/practice/presentation/widgets/practice_note_box.dart';
+import 'package:hirebound/features/practice/presentation/widgets/practice_option_tile.dart';
+import 'package:hirebound/features/practice/presentation/widgets/practice_step_tracker.dart';
+import 'package:hirebound/features/practice/presentation/widgets/self_rating_panel.dart';
+import 'package:hirebound/features/premium/presentation/cubit/quota_cubit.dart';
 
 /// "Làm bài - Câu hỏi phỏng vấn": one question at a time.
 class PracticeScreen extends StatefulWidget {

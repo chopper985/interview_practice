@@ -5,10 +5,10 @@ import 'dart:math';
 import 'package:injectable/injectable.dart';
 
 // Project imports:
-import 'package:interview_practice/features/content/domain/entities/question.dart';
-import 'package:interview_practice/features/content/domain/repositories/content_repository.dart';
-import 'package:interview_practice/features/practice/domain/entities/session_result.dart';
-import 'package:interview_practice/features/practice/domain/repositories/practice_repository.dart';
+import 'package:hirebound/features/content/domain/entities/question.dart';
+import 'package:hirebound/features/content/domain/repositories/content_repository.dart';
+import 'package:hirebound/features/practice/domain/entities/session_result.dart';
+import 'package:hirebound/features/practice/domain/repositories/practice_repository.dart';
 
 /// Picks the questions of a mock interview from a roadmap's pool:
 /// - questions never answered first, then last answered wrong, then
@@ -67,9 +67,8 @@ class PickMockInterview {
         if (index >= 0 && index < QuestionLevel.values.length)
           QuestionLevel.values[index],
     ];
-    final targetCount = neighbors.isEmpty
-        ? count
-        : (count * targetShare).round();
+    final targetCount =
+        neighbors.isEmpty ? count : (count * targetShare).round();
     final picked = <Question>[
       ..._pick(byLevel[targetLevel] ?? const [], targetCount),
     ];
@@ -114,12 +113,10 @@ class PickMockInterview {
     if (count <= 0) return const [];
     if (candidates.length <= count) return [...candidates];
     final openTarget = (count * selfExplainShare).round();
-    final open = candidates
-        .where((q) => q.type == QuestionType.selfExplain)
-        .toList();
-    final graded = candidates
-        .where((q) => q.type != QuestionType.selfExplain)
-        .toList();
+    final open =
+        candidates.where((q) => q.type == QuestionType.selfExplain).toList();
+    final graded =
+        candidates.where((q) => q.type != QuestionType.selfExplain).toList();
     final picked = [
       ..._byTopic(open, min(openTarget, open.length)),
     ];

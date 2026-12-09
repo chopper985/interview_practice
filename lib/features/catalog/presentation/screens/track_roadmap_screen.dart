@@ -3,11 +3,11 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/app/colors/app_palette.dart';
-import 'package:interview_practice/core/app/languages/data/localization.dart';
-import 'package:interview_practice/core/app/themes/data/app_text.dart';
-import 'package:interview_practice/core/utils/sizer/design_size.dart';
-import 'package:interview_practice/features/catalog/presentation/widgets/track_detail_view.dart';
+import 'package:hirebound/core/app/colors/app_palette.dart';
+import 'package:hirebound/core/app/languages/data/localization.dart';
+import 'package:hirebound/core/app/themes/data/app_text.dart';
+import 'package:hirebound/core/utils/sizer/design_size.dart';
+import 'package:hirebound/features/catalog/presentation/widgets/track_detail_view.dart';
 
 /// One track of a position roadmap, full screen with a back link.
 class TrackRoadmapScreen extends StatelessWidget {

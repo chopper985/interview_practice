@@ -1,6 +1,6 @@
 // Project imports:
-import 'package:interview_practice/core/app/languages/data/localization.dart';
-import 'package:interview_practice/features/content/domain/entities/question.dart';
+import 'package:hirebound/core/app/languages/data/localization.dart';
+import 'package:hirebound/features/content/domain/entities/question.dart';
 
 extension QuestionLevelLabel on QuestionLevel {
   String get label => switch (this) {

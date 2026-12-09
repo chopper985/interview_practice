@@ -5,11 +5,11 @@ import 'dart:async';
 import 'package:injectable/injectable.dart';
 
 // Project imports:
-import 'package:interview_practice/core/helpers/app_clock.dart';
-import 'package:interview_practice/features/catalog/data/datasources/user_roadmaps_local_datasource.dart';
-import 'package:interview_practice/features/catalog/domain/entities/user_roadmap.dart';
-import 'package:interview_practice/features/catalog/domain/repositories/user_roadmaps_repository.dart';
-import 'package:interview_practice/features/content/domain/entities/question.dart';
+import 'package:hirebound/core/helpers/app_clock.dart';
+import 'package:hirebound/features/catalog/data/datasources/user_roadmaps_local_datasource.dart';
+import 'package:hirebound/features/catalog/domain/entities/user_roadmap.dart';
+import 'package:hirebound/features/catalog/domain/repositories/user_roadmaps_repository.dart';
+import 'package:hirebound/features/content/domain/entities/question.dart';
 
 @LazySingleton(as: UserRoadmapsRepository)
 class UserRoadmapsRepositoryImpl implements UserRoadmapsRepository {

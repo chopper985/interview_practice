@@ -2,17 +2,17 @@
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/app/colors/app_palette.dart';
-import 'package:interview_practice/core/app/languages/data/localization.dart';
-import 'package:interview_practice/core/app/themes/data/app_text.dart';
-import 'package:interview_practice/core/utils/sizer/design_size.dart';
-import 'package:interview_practice/features/catalog/domain/entities/track_overview.dart';
-import 'package:interview_practice/features/catalog/domain/entities/user_roadmap.dart';
-import 'package:interview_practice/features/catalog/presentation/widgets/position_icon_box.dart';
-import 'package:interview_practice/features/catalog/presentation/widgets/track_icon_box.dart';
-import 'package:interview_practice/features/content/domain/entities/position.dart';
-import 'package:interview_practice/features/content/presentation/extensions/localized_text_extension.dart';
-import 'package:interview_practice/features/content/presentation/extensions/question_level_label.dart';
+import 'package:hirebound/core/app/colors/app_palette.dart';
+import 'package:hirebound/core/app/languages/data/localization.dart';
+import 'package:hirebound/core/app/themes/data/app_text.dart';
+import 'package:hirebound/core/utils/sizer/design_size.dart';
+import 'package:hirebound/features/catalog/domain/entities/track_overview.dart';
+import 'package:hirebound/features/catalog/domain/entities/user_roadmap.dart';
+import 'package:hirebound/features/catalog/presentation/widgets/position_icon_box.dart';
+import 'package:hirebound/features/catalog/presentation/widgets/track_icon_box.dart';
+import 'package:hirebound/features/content/domain/entities/position.dart';
+import 'package:hirebound/features/content/presentation/extensions/localized_text_extension.dart';
+import 'package:hirebound/features/content/presentation/extensions/question_level_label.dart';
 
 /// "Flutter · Fresher / Junior" or "Back-end Developer · Java · Fresher /
 /// Junior": the roadmap name and its level range.

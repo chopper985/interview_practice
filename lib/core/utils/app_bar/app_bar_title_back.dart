@@ -9,7 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sizer/sizer.dart';
 
 // Project imports:
-import 'package:interview_practice/core/navigator/app_router.dart';
+import 'package:hirebound/core/navigator/app_router.dart';
 
 AppBar appBarTitleBack(
   BuildContext context, {

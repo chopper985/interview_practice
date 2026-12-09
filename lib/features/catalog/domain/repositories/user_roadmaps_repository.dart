@@ -1,6 +1,6 @@
 // Project imports:
-import 'package:interview_practice/features/catalog/domain/entities/user_roadmap.dart';
-import 'package:interview_practice/features/content/domain/entities/question.dart';
+import 'package:hirebound/features/catalog/domain/entities/user_roadmap.dart';
+import 'package:hirebound/features/content/domain/entities/question.dart';
 
 abstract class UserRoadmapsRepository {
   /// Most recently selected (or added) first.

@@ -2,15 +2,15 @@
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/app/colors/app_palette.dart';
-import 'package:interview_practice/core/app/languages/data/localization.dart';
-import 'package:interview_practice/core/app/themes/data/app_text.dart';
-import 'package:interview_practice/core/utils/sizer/design_size.dart';
-import 'package:interview_practice/core/utils/widgets/app_svg.dart';
-import 'package:interview_practice/features/catalog/domain/entities/track_progress.dart';
-import 'package:interview_practice/features/catalog/presentation/widgets/segmented_progress_bar.dart';
-import 'package:interview_practice/features/content/presentation/extensions/localized_text_extension.dart';
-import 'package:interview_practice/gen/assets.gen.dart';
+import 'package:hirebound/core/app/colors/app_palette.dart';
+import 'package:hirebound/core/app/languages/data/localization.dart';
+import 'package:hirebound/core/app/themes/data/app_text.dart';
+import 'package:hirebound/core/utils/sizer/design_size.dart';
+import 'package:hirebound/core/utils/widgets/app_svg.dart';
+import 'package:hirebound/features/catalog/domain/entities/track_progress.dart';
+import 'package:hirebound/features/catalog/presentation/widgets/segmented_progress_bar.dart';
+import 'package:hirebound/features/content/presentation/extensions/localized_text_extension.dart';
+import 'package:hirebound/gen/assets.gen.dart';
 
 /// Header of the "Core Topic Modules" section.
 class TopicSectionHeader extends StatelessWidget {

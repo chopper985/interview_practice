@@ -2,9 +2,9 @@
 import 'package:flutter_test/flutter_test.dart';
 
 // Project imports:
-import 'package:interview_practice/features/content/data/parsers/content_parser.dart';
-import 'package:interview_practice/features/content/domain/entities/content_issue.dart';
-import 'package:interview_practice/features/content/domain/usecase/validate_content.dart';
+import 'package:hirebound/features/content/data/parsers/content_parser.dart';
+import 'package:hirebound/features/content/domain/entities/content_issue.dart';
+import 'package:hirebound/features/content/domain/usecase/validate_content.dart';
 import 'content_test_data.dart';
 
 Future<List<ContentIssue>> validate(Map<String, String> data) async {

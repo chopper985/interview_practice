@@ -2,7 +2,7 @@
 import 'dart:ui';
 
 // Project imports:
-import 'package:interview_practice/core/app/languages/data/localization.dart';
+import 'package:hirebound/core/app/languages/data/localization.dart';
 
 enum Language {
   vietnam(Locale('vi', 'VN'), Strings.vietnamese, 'vi', 'Tiếng Việt'),

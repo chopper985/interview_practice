@@ -2,10 +2,10 @@
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/app/colors/app_palette.dart';
-import 'package:interview_practice/core/app/themes/data/app_text.dart';
-import 'package:interview_practice/core/utils/sizer/design_size.dart';
-import 'package:interview_practice/features/content/domain/entities/question.dart';
+import 'package:hirebound/core/app/colors/app_palette.dart';
+import 'package:hirebound/core/app/themes/data/app_text.dart';
+import 'package:hirebound/core/utils/sizer/design_size.dart';
+import 'package:hirebound/features/content/domain/entities/question.dart';
 
 /// IDE-like code window: window bar with file label, line numbers and a
 /// light syntax highlight. Long lines scroll horizontally, never wrap.

@@ -11,10 +11,10 @@ import 'package:injectable/injectable.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
 
 // Project imports:
-import 'package:interview_practice/core/constants/revenuecat_config.dart';
-import 'package:interview_practice/features/premium/domain/entities/practice_quota.dart';
-import 'package:interview_practice/features/premium/domain/entities/store_models.dart';
-import 'package:interview_practice/features/premium/domain/repositories/purchase_repository.dart';
+import 'package:hirebound/core/constants/revenuecat_config.dart';
+import 'package:hirebound/features/premium/domain/entities/practice_quota.dart';
+import 'package:hirebound/features/premium/domain/entities/store_models.dart';
+import 'package:hirebound/features/premium/domain/repositories/purchase_repository.dart';
 
 /// RevenueCat: the `premium` entitlement (monthly / yearly subscriptions)
 /// and consumable extra-session packs, counted from the account's

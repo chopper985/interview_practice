@@ -2,11 +2,11 @@
 import 'package:equatable/equatable.dart';
 
 // Project imports:
-import 'package:interview_practice/features/content/domain/entities/question.dart';
-import 'package:interview_practice/features/content/domain/entities/quiz_set.dart';
-import 'package:interview_practice/features/content/domain/entities/track.dart';
-import 'package:interview_practice/features/practice/domain/entities/practice_session.dart';
-import 'package:interview_practice/features/practice/domain/entities/session_result.dart';
+import 'package:hirebound/features/content/domain/entities/question.dart';
+import 'package:hirebound/features/content/domain/entities/quiz_set.dart';
+import 'package:hirebound/features/content/domain/entities/track.dart';
+import 'package:hirebound/features/practice/domain/entities/practice_session.dart';
+import 'package:hirebound/features/practice/domain/entities/session_result.dart';
 
 /// A session with the content it needs to render.
 class PracticeBundle extends Equatable {

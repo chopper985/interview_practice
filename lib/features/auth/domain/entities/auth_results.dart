@@ -2,8 +2,8 @@
 import 'package:equatable/equatable.dart';
 
 // Project imports:
-import 'package:interview_practice/features/auth/domain/entities/auth_failure.dart';
-import 'package:interview_practice/features/auth/domain/entities/auth_user.dart';
+import 'package:hirebound/features/auth/domain/entities/auth_failure.dart';
+import 'package:hirebound/features/auth/domain/entities/auth_user.dart';
 
 /// Outcome of a sign-in attempt.
 sealed class SignInResult extends Equatable {

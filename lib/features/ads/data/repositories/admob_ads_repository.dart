@@ -9,8 +9,8 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:injectable/injectable.dart';
 
 // Project imports:
-import 'package:interview_practice/core/constants/admob_config.dart';
-import 'package:interview_practice/features/ads/domain/repositories/ads_repository.dart';
+import 'package:hirebound/core/constants/admob_config.dart';
+import 'package:hirebound/features/ads/domain/repositories/ads_repository.dart';
 
 @LazySingleton(as: AdsRepository)
 class AdMobAdsRepository implements AdsRepository {

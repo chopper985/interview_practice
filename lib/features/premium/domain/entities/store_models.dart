@@ -2,7 +2,7 @@
 import 'package:equatable/equatable.dart';
 
 // Project imports:
-import 'package:interview_practice/core/error/failure.dart';
+import 'package:hirebound/core/error/failure.dart';
 
 /// What the store says the learner owns.
 class StoreStatus extends Equatable {

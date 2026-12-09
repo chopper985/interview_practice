@@ -6,14 +6,14 @@ import 'dart:math';
 import 'package:injectable/injectable.dart';
 
 // Project imports:
-import 'package:interview_practice/core/constants/dev_config.dart';
-import 'package:interview_practice/core/helpers/app_clock.dart';
-import 'package:interview_practice/features/content/domain/entities/quiz_set.dart';
-import 'package:interview_practice/features/content/domain/repositories/content_repository.dart';
-import 'package:interview_practice/features/practice/domain/repositories/practice_gate.dart';
-import 'package:interview_practice/features/premium/domain/entities/practice_quota.dart';
-import 'package:interview_practice/features/premium/domain/repositories/purchase_repository.dart';
-import 'package:interview_practice/features/premium/domain/repositories/usage_repository.dart';
+import 'package:hirebound/core/constants/dev_config.dart';
+import 'package:hirebound/core/helpers/app_clock.dart';
+import 'package:hirebound/features/content/domain/entities/quiz_set.dart';
+import 'package:hirebound/features/content/domain/repositories/content_repository.dart';
+import 'package:hirebound/features/practice/domain/repositories/practice_gate.dart';
+import 'package:hirebound/features/premium/domain/entities/practice_quota.dart';
+import 'package:hirebound/features/premium/domain/repositories/purchase_repository.dart';
+import 'package:hirebound/features/premium/domain/repositories/usage_repository.dart';
 
 /// Plan rules: Free has 3 sessions a day, Premium 10 a day and the
 /// Middle/Senior sets; bought extra sessions are used once the day's

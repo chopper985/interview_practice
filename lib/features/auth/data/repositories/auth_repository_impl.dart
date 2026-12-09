@@ -14,11 +14,11 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:injectable/injectable.dart';
 
 // Project imports:
-import 'package:interview_practice/core/analytics/app_firebase.dart';
-import 'package:interview_practice/features/auth/domain/entities/auth_failure.dart';
-import 'package:interview_practice/features/auth/domain/entities/auth_results.dart';
-import 'package:interview_practice/features/auth/domain/entities/auth_user.dart';
-import 'package:interview_practice/features/auth/domain/repositories/auth_repository.dart';
+import 'package:hirebound/core/analytics/app_firebase.dart';
+import 'package:hirebound/features/auth/domain/entities/auth_failure.dart';
+import 'package:hirebound/features/auth/domain/entities/auth_results.dart';
+import 'package:hirebound/features/auth/domain/entities/auth_user.dart';
+import 'package:hirebound/features/auth/domain/repositories/auth_repository.dart';
 
 /// Firebase Auth with Google, Facebook and phone (SMS) sign-in. New credentials are
 /// linked to the current anonymous account so its local data keeps its uid;

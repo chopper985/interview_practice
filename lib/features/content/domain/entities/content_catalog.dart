@@ -2,11 +2,11 @@
 import 'package:equatable/equatable.dart';
 
 // Project imports:
-import 'package:interview_practice/features/content/domain/entities/localized_text.dart';
-import 'package:interview_practice/features/content/domain/entities/position.dart';
-import 'package:interview_practice/features/content/domain/entities/question.dart';
-import 'package:interview_practice/features/content/domain/entities/quiz_set.dart';
-import 'package:interview_practice/features/content/domain/entities/track.dart';
+import 'package:hirebound/features/content/domain/entities/localized_text.dart';
+import 'package:hirebound/features/content/domain/entities/position.dart';
+import 'package:hirebound/features/content/domain/entities/question.dart';
+import 'package:hirebound/features/content/domain/entities/quiz_set.dart';
+import 'package:hirebound/features/content/domain/entities/track.dart';
 
 /// All bundled content. Kept as lists so the validator can detect duplicates.
 class ContentCatalog extends Equatable {
@@ -84,8 +84,7 @@ class ContentCatalog extends Equatable {
   /// Full interview run from a track or a roadmap. Its pool is every
   /// question of the catalog so a roadmap mixing several tracks and add-ons
   /// can use it; the questions are always picked per run (`onlyQuestionIds`).
-  static String fullInterviewSetId(String trackId) =>
-      '$trackId.full_interview';
+  static String fullInterviewSetId(String trackId) => '$trackId.full_interview';
 
   static const int fullInterviewQuestions = 30;
   static const int fullInterviewMinutes = 45;

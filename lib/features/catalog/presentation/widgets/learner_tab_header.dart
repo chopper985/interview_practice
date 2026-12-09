@@ -2,9 +2,9 @@
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/navigator/app_router.dart';
-import 'package:interview_practice/core/utils/widgets/app_tab_header.dart';
-import 'package:interview_practice/features/catalog/domain/entities/explore_dashboard.dart';
+import 'package:hirebound/core/navigator/app_router.dart';
+import 'package:hirebound/core/utils/widgets/app_tab_header.dart';
+import 'package:hirebound/features/catalog/domain/entities/explore_dashboard.dart';
 
 /// [AppTabHeader] filled from the learner: streak and avatar. Tapping the
 /// avatar opens the Profile tab, except on the Profile tab itself.

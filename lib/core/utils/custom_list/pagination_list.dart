@@ -12,8 +12,8 @@ import 'package:sizer/sizer.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
 
 // Project imports:
-import 'package:interview_practice/core/types/extensions/int_extension.dart';
-import 'package:interview_practice/core/utils/sizer/sizer_util.dart';
+import 'package:hirebound/core/types/extensions/int_extension.dart';
+import 'package:hirebound/core/utils/sizer/sizer_util.dart';
 
 class PaginationListView extends StatefulWidget {
   final int itemCount;

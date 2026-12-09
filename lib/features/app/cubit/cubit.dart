@@ -2,10 +2,10 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 // Project imports:
-import 'package:interview_practice/core/injection/injection_container.dart';
-import 'package:interview_practice/features/auth/presentation/cubit/auth_cubit.dart';
-import 'package:interview_practice/features/premium/presentation/cubit/quota_cubit.dart';
-import 'package:interview_practice/features/theme/presentation/cubit/theme_cubit.dart';
+import 'package:hirebound/core/injection/injection_container.dart';
+import 'package:hirebound/features/auth/presentation/cubit/auth_cubit.dart';
+import 'package:hirebound/features/premium/presentation/cubit/quota_cubit.dart';
+import 'package:hirebound/features/theme/presentation/cubit/theme_cubit.dart';
 
 class AppCubit {
   static final ThemeCubit themeCubit = getIt<ThemeCubit>();

@@ -2,20 +2,20 @@
 import 'package:injectable/injectable.dart';
 
 // Project imports:
-import 'package:interview_practice/core/analytics/app_analytics.dart';
-import 'package:interview_practice/features/auth/domain/entities/auth_failure.dart';
-import 'package:interview_practice/features/auth/domain/entities/auth_results.dart';
-import 'package:interview_practice/features/auth/domain/entities/auth_user.dart';
-import 'package:interview_practice/features/auth/domain/entities/delete_account_outcome.dart';
-import 'package:interview_practice/features/auth/domain/repositories/auth_repository.dart';
-import 'package:interview_practice/features/auth/domain/usecase/normalize_phone_number.dart';
-import 'package:interview_practice/features/catalog/domain/repositories/saved_tracks_repository.dart';
-import 'package:interview_practice/features/catalog/domain/repositories/user_roadmaps_repository.dart';
-import 'package:interview_practice/features/practice/domain/repositories/practice_repository.dart';
-import 'package:interview_practice/features/practice/domain/repositories/saved_questions_repository.dart';
-import 'package:interview_practice/features/premium/domain/repositories/usage_repository.dart';
-import 'package:interview_practice/features/profile/domain/repositories/profile_repository.dart';
-import 'package:interview_practice/features/sync/domain/usecase/learner_sync.dart';
+import 'package:hirebound/core/analytics/app_analytics.dart';
+import 'package:hirebound/features/auth/domain/entities/auth_failure.dart';
+import 'package:hirebound/features/auth/domain/entities/auth_results.dart';
+import 'package:hirebound/features/auth/domain/entities/auth_user.dart';
+import 'package:hirebound/features/auth/domain/entities/delete_account_outcome.dart';
+import 'package:hirebound/features/auth/domain/repositories/auth_repository.dart';
+import 'package:hirebound/features/auth/domain/usecase/normalize_phone_number.dart';
+import 'package:hirebound/features/catalog/domain/repositories/saved_tracks_repository.dart';
+import 'package:hirebound/features/catalog/domain/repositories/user_roadmaps_repository.dart';
+import 'package:hirebound/features/practice/domain/repositories/practice_repository.dart';
+import 'package:hirebound/features/practice/domain/repositories/saved_questions_repository.dart';
+import 'package:hirebound/features/premium/domain/repositories/usage_repository.dart';
+import 'package:hirebound/features/profile/domain/repositories/profile_repository.dart';
+import 'package:hirebound/features/sync/domain/usecase/learner_sync.dart';
 
 @injectable
 class WatchAuthUser {

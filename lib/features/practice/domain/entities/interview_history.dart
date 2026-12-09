@@ -2,8 +2,8 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 // Project imports:
-import 'package:interview_practice/features/content/domain/entities/localized_text.dart';
-import 'package:interview_practice/features/content/domain/entities/question.dart';
+import 'package:hirebound/features/content/domain/entities/localized_text.dart';
+import 'package:hirebound/features/content/domain/entities/question.dart';
 
 part 'interview_history.freezed.dart';
 

@@ -7,8 +7,8 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:injectable/injectable.dart';
 
 // Project imports:
-import 'package:interview_practice/features/practice/domain/entities/saved_questions.dart';
-import 'package:interview_practice/features/practice/domain/usecase/saved_question_usecases.dart';
+import 'package:hirebound/features/practice/domain/entities/saved_questions.dart';
+import 'package:hirebound/features/practice/domain/usecase/saved_question_usecases.dart';
 
 part 'saved_questions_cubit.freezed.dart';
 part 'saved_questions_state.dart';

@@ -2,7 +2,7 @@
 import 'package:equatable/equatable.dart';
 
 // Project imports:
-import 'package:interview_practice/features/content/domain/entities/localized_text.dart';
+import 'package:hirebound/features/content/domain/entities/localized_text.dart';
 
 class QuizSet extends Equatable {
   final String id;

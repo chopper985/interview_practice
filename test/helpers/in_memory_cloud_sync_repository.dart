@@ -1,6 +1,6 @@
 // Project imports:
-import 'package:interview_practice/features/sync/domain/entities/learner_snapshot.dart';
-import 'package:interview_practice/features/sync/domain/repositories/cloud_sync_repository.dart';
+import 'package:hirebound/features/sync/domain/entities/learner_snapshot.dart';
+import 'package:hirebound/features/sync/domain/repositories/cloud_sync_repository.dart';
 
 /// Cloud copy per uid, with a log of uploaded result ids.
 class InMemoryCloudSyncRepository implements CloudSyncRepository {

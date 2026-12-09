@@ -6,10 +6,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sizer/sizer.dart';
 
 // Project imports:
-import 'package:interview_practice/core/helpers/device_utils.dart';
-import 'package:interview_practice/core/navigator/app_router.dart';
-import 'package:interview_practice/core/types/extensions/int_extension.dart';
-import 'package:interview_practice/gen/assets.gen.dart';
+import 'package:hirebound/core/helpers/device_utils.dart';
+import 'package:hirebound/core/navigator/app_router.dart';
+import 'package:hirebound/core/types/extensions/int_extension.dart';
+import 'package:hirebound/gen/assets.gen.dart';
 
 Future showDialogDone({
   required String text,

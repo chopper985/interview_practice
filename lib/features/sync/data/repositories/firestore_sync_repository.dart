@@ -3,12 +3,12 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:injectable/injectable.dart';
 
 // Project imports:
-import 'package:interview_practice/core/analytics/app_firebase.dart';
-import 'package:interview_practice/features/catalog/data/datasources/user_roadmaps_local_datasource.dart';
-import 'package:interview_practice/features/practice/data/models/practice_json.dart';
-import 'package:interview_practice/features/profile/data/models/profile_json.dart';
-import 'package:interview_practice/features/sync/domain/entities/learner_snapshot.dart';
-import 'package:interview_practice/features/sync/domain/repositories/cloud_sync_repository.dart';
+import 'package:hirebound/core/analytics/app_firebase.dart';
+import 'package:hirebound/features/catalog/data/datasources/user_roadmaps_local_datasource.dart';
+import 'package:hirebound/features/practice/data/models/practice_json.dart';
+import 'package:hirebound/features/profile/data/models/profile_json.dart';
+import 'package:hirebound/features/sync/domain/entities/learner_snapshot.dart';
+import 'package:hirebound/features/sync/domain/repositories/cloud_sync_repository.dart';
 
 /// Layout: `users/{uid}` holds profile, roadmaps and saved tracks;
 /// `users/{uid}/results/{sessionId}` holds one graded session each.

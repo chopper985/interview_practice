@@ -3,18 +3,18 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/app/colors/app_palette.dart';
-import 'package:interview_practice/core/app/languages/data/localization.dart';
-import 'package:interview_practice/core/app/themes/data/app_text.dart';
-import 'package:interview_practice/core/navigator/app_router.dart';
-import 'package:interview_practice/core/utils/sizer/design_size.dart';
-import 'package:interview_practice/features/ads/presentation/widgets/ad_banner.dart';
-import 'package:interview_practice/features/catalog/presentation/widgets/learner_tab_header.dart';
-import 'package:interview_practice/features/content/domain/entities/content_catalog.dart';
-import 'package:interview_practice/features/content/presentation/widgets/content_issue_view.dart';
-import 'package:interview_practice/features/practice/domain/usecase/get_review_queue.dart';
-import 'package:interview_practice/features/practice/presentation/cubit/practice_hub_cubit.dart';
-import 'package:interview_practice/features/practice/presentation/widgets/hub_sections.dart';
+import 'package:hirebound/core/app/colors/app_palette.dart';
+import 'package:hirebound/core/app/languages/data/localization.dart';
+import 'package:hirebound/core/app/themes/data/app_text.dart';
+import 'package:hirebound/core/navigator/app_router.dart';
+import 'package:hirebound/core/utils/sizer/design_size.dart';
+import 'package:hirebound/features/ads/presentation/widgets/ad_banner.dart';
+import 'package:hirebound/features/catalog/presentation/widgets/learner_tab_header.dart';
+import 'package:hirebound/features/content/domain/entities/content_catalog.dart';
+import 'package:hirebound/features/content/presentation/widgets/content_issue_view.dart';
+import 'package:hirebound/features/practice/domain/usecase/get_review_queue.dart';
+import 'package:hirebound/features/practice/presentation/cubit/practice_hub_cubit.dart';
+import 'package:hirebound/features/practice/presentation/widgets/hub_sections.dart';
 
 /// Practice tab: mistakes to review, quick practice and history.
 class PracticeHubScreen extends StatelessWidget {
@@ -124,8 +124,8 @@ class _Body extends StatelessWidget {
               if (state.saved.isEmpty)
                 HubEmpty(Strings.savedQuestionsEmpty.i18n)
               else
-                for (final group
-                    in state.saved.groups.take(PracticeHubScreen.savedGroupsShown))
+                for (final group in state.saved.groups
+                    .take(PracticeHubScreen.savedGroupsShown))
                   SavedQuestionRow(
                     group: group,
                     onTap: () => PracticeRoute(

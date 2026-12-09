@@ -1,6 +1,6 @@
 // Project imports:
-import 'package:interview_practice/core/app/languages/data/localization.dart';
-import 'package:interview_practice/features/profile/domain/entities/learner_profile.dart';
+import 'package:hirebound/core/app/languages/data/localization.dart';
+import 'package:hirebound/features/profile/domain/entities/learner_profile.dart';
 
 extension TargetRoleLabel on TargetRole {
   String get label => switch (this) {

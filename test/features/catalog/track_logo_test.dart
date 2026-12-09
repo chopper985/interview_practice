@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sizer/sizer.dart';
 
 // Project imports:
-import 'package:interview_practice/features/catalog/presentation/widgets/track_logo.dart';
+import 'package:hirebound/features/catalog/presentation/widgets/track_logo.dart';
 
 void main() {
   Future<void> pumpLogo(WidgetTester tester, Widget logo) => tester.pumpWidget(

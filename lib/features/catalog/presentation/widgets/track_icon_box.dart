@@ -2,9 +2,9 @@
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/app/colors/app_palette.dart';
-import 'package:interview_practice/core/utils/sizer/design_size.dart';
-import 'package:interview_practice/features/catalog/presentation/widgets/track_logo.dart';
+import 'package:hirebound/core/app/colors/app_palette.dart';
+import 'package:hirebound/core/utils/sizer/design_size.dart';
+import 'package:hirebound/features/catalog/presentation/widgets/track_logo.dart';
 
 /// Track logo on a rounded square.
 class TrackIconBox extends StatelessWidget {

@@ -2,16 +2,16 @@
 import 'package:flutter_test/flutter_test.dart';
 
 // Project imports:
-import 'package:interview_practice/core/analytics/app_analytics.dart';
-import 'package:interview_practice/features/catalog/domain/usecase/get_explore_data.dart';
-import 'package:interview_practice/features/catalog/domain/usecase/get_track_detail.dart';
-import 'package:interview_practice/features/catalog/domain/usecase/saved_tracks.dart';
-import 'package:interview_practice/features/catalog/presentation/cubit/track_detail_cubit.dart';
-import 'package:interview_practice/features/practice/domain/usecase/practice_usecases.dart';
-import 'package:interview_practice/features/practice/presentation/cubit/practice_cubit.dart';
-import 'package:interview_practice/features/profile/domain/entities/learner_profile.dart';
-import 'package:interview_practice/features/profile/domain/usecase/profile_usecases.dart';
-import 'package:interview_practice/features/profile/presentation/cubit/onboarding_cubit.dart';
+import 'package:hirebound/core/analytics/app_analytics.dart';
+import 'package:hirebound/features/catalog/domain/usecase/get_explore_data.dart';
+import 'package:hirebound/features/catalog/domain/usecase/get_track_detail.dart';
+import 'package:hirebound/features/catalog/domain/usecase/saved_tracks.dart';
+import 'package:hirebound/features/catalog/presentation/cubit/track_detail_cubit.dart';
+import 'package:hirebound/features/practice/domain/usecase/practice_usecases.dart';
+import 'package:hirebound/features/practice/presentation/cubit/practice_cubit.dart';
+import 'package:hirebound/features/profile/domain/entities/learner_profile.dart';
+import 'package:hirebound/features/profile/domain/usecase/profile_usecases.dart';
+import 'package:hirebound/features/profile/presentation/cubit/onboarding_cubit.dart';
 import '../helpers/open_practice_gate.dart';
 import '../helpers/test_graph.dart';
 

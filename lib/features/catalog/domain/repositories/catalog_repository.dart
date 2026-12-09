@@ -1,12 +1,12 @@
 // Project imports:
-import 'package:interview_practice/core/utils/dio_api/result.dart';
-import 'package:interview_practice/features/catalog/domain/entities/explore_dashboard.dart';
-import 'package:interview_practice/features/catalog/domain/entities/position_detail.dart';
-import 'package:interview_practice/features/catalog/domain/entities/track_detail.dart';
-import 'package:interview_practice/features/catalog/domain/entities/track_overview.dart';
-import 'package:interview_practice/features/catalog/domain/entities/user_roadmap.dart';
-import 'package:interview_practice/features/content/domain/entities/position.dart';
-import 'package:interview_practice/features/content/domain/entities/question.dart';
+import 'package:hirebound/core/utils/dio_api/result.dart';
+import 'package:hirebound/features/catalog/domain/entities/explore_dashboard.dart';
+import 'package:hirebound/features/catalog/domain/entities/position_detail.dart';
+import 'package:hirebound/features/catalog/domain/entities/track_detail.dart';
+import 'package:hirebound/features/catalog/domain/entities/track_overview.dart';
+import 'package:hirebound/features/catalog/domain/entities/user_roadmap.dart';
+import 'package:hirebound/features/content/domain/entities/position.dart';
+import 'package:hirebound/features/content/domain/entities/question.dart';
 
 abstract class CatalogRepository {
   /// All tracks in display order, available or not.

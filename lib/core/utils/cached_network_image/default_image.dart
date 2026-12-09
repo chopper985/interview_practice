@@ -2,8 +2,8 @@
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/utils/cached_network_image/default_avatar.dart';
-import 'package:interview_practice/gen/assets.gen.dart';
+import 'package:hirebound/core/utils/cached_network_image/default_avatar.dart';
+import 'package:hirebound/gen/assets.gen.dart';
 
 class DefaultImage extends StatelessWidget {
   final double height;

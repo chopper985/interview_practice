@@ -2,8 +2,8 @@
 import 'package:equatable/equatable.dart';
 
 // Project imports:
-import 'package:interview_practice/features/catalog/domain/entities/track_learning.dart';
-import 'package:interview_practice/features/content/domain/entities/track.dart';
+import 'package:hirebound/features/catalog/domain/entities/track_learning.dart';
+import 'package:hirebound/features/content/domain/entities/track.dart';
 
 enum TopicStatus { almostDone, learning, needsReview, lowPractice }
 

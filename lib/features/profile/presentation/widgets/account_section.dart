@@ -3,17 +3,17 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/app/colors/app_palette.dart';
-import 'package:interview_practice/core/app/languages/data/localization.dart';
-import 'package:interview_practice/core/app/themes/data/app_text.dart';
-import 'package:interview_practice/core/navigator/app_router.dart';
-import 'package:interview_practice/core/utils/sizer/design_size.dart';
-import 'package:interview_practice/core/utils/widgets/app_toast.dart';
-import 'package:interview_practice/features/auth/domain/entities/auth_user.dart';
-import 'package:interview_practice/features/auth/domain/entities/delete_account_outcome.dart';
-import 'package:interview_practice/features/auth/presentation/cubit/auth_cubit.dart';
-import 'package:interview_practice/features/auth/presentation/extensions/auth_failure_message.dart';
-import 'package:interview_practice/features/profile/presentation/widgets/profile_sections.dart';
+import 'package:hirebound/core/app/colors/app_palette.dart';
+import 'package:hirebound/core/app/languages/data/localization.dart';
+import 'package:hirebound/core/app/themes/data/app_text.dart';
+import 'package:hirebound/core/navigator/app_router.dart';
+import 'package:hirebound/core/utils/sizer/design_size.dart';
+import 'package:hirebound/core/utils/widgets/app_toast.dart';
+import 'package:hirebound/features/auth/domain/entities/auth_user.dart';
+import 'package:hirebound/features/auth/domain/entities/delete_account_outcome.dart';
+import 'package:hirebound/features/auth/presentation/cubit/auth_cubit.dart';
+import 'package:hirebound/features/auth/presentation/extensions/auth_failure_message.dart';
+import 'package:hirebound/features/profile/presentation/widgets/profile_sections.dart';
 
 /// Account status in the Profile tab: sign in as a guest, or the linked
 /// account with sign-out and account deletion.

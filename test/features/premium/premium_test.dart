@@ -2,21 +2,21 @@
 import 'package:flutter_test/flutter_test.dart';
 
 // Project imports:
-import 'package:interview_practice/core/utils/dio_api/result.dart';
-import 'package:interview_practice/features/content/domain/entities/content_catalog.dart';
-import 'package:interview_practice/features/content/domain/entities/localized_text.dart';
-import 'package:interview_practice/features/content/domain/entities/quiz_set.dart';
-import 'package:interview_practice/features/content/domain/repositories/content_repository.dart';
-import 'package:interview_practice/features/practice/domain/repositories/practice_gate.dart';
-import 'package:interview_practice/features/premium/data/repositories/usage_repository_impl.dart';
-import 'package:interview_practice/features/premium/domain/entities/practice_quota.dart';
-import 'package:interview_practice/features/premium/domain/entities/store_models.dart';
-import 'package:interview_practice/features/premium/domain/usecase/practice_access.dart';
-import 'package:interview_practice/features/premium/domain/usecase/premium_usecases.dart';
-import 'package:interview_practice/features/premium/presentation/cubit/paywall_cubit.dart';
-import 'package:interview_practice/features/premium/presentation/cubit/quota_cubit.dart';
-import 'package:interview_practice/features/sync/domain/entities/learner_snapshot.dart';
-import 'package:interview_practice/features/sync/domain/usecase/merge_snapshots.dart';
+import 'package:hirebound/core/utils/dio_api/result.dart';
+import 'package:hirebound/features/content/domain/entities/content_catalog.dart';
+import 'package:hirebound/features/content/domain/entities/localized_text.dart';
+import 'package:hirebound/features/content/domain/entities/quiz_set.dart';
+import 'package:hirebound/features/content/domain/repositories/content_repository.dart';
+import 'package:hirebound/features/practice/domain/repositories/practice_gate.dart';
+import 'package:hirebound/features/premium/data/repositories/usage_repository_impl.dart';
+import 'package:hirebound/features/premium/domain/entities/practice_quota.dart';
+import 'package:hirebound/features/premium/domain/entities/store_models.dart';
+import 'package:hirebound/features/premium/domain/usecase/practice_access.dart';
+import 'package:hirebound/features/premium/domain/usecase/premium_usecases.dart';
+import 'package:hirebound/features/premium/presentation/cubit/paywall_cubit.dart';
+import 'package:hirebound/features/premium/presentation/cubit/quota_cubit.dart';
+import 'package:hirebound/features/sync/domain/entities/learner_snapshot.dart';
+import 'package:hirebound/features/sync/domain/usecase/merge_snapshots.dart';
 import '../../helpers/fake_auth_repository.dart';
 import '../../helpers/fake_purchase_repository.dart';
 import '../../helpers/in_memory_usage_datasource.dart';

@@ -4,11 +4,11 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/constants/admob_config.dart';
-import 'package:interview_practice/core/injection/injection_container.dart';
-import 'package:interview_practice/features/ads/domain/repositories/ads_repository.dart';
-import 'package:interview_practice/features/premium/domain/entities/practice_quota.dart';
-import 'package:interview_practice/features/premium/presentation/cubit/quota_cubit.dart';
+import 'package:hirebound/core/constants/admob_config.dart';
+import 'package:hirebound/core/injection/injection_container.dart';
+import 'package:hirebound/features/ads/domain/repositories/ads_repository.dart';
+import 'package:hirebound/features/premium/domain/entities/practice_quota.dart';
+import 'package:hirebound/features/premium/presentation/cubit/quota_cubit.dart';
 
 /// Adaptive banner across the full width for free learners; takes no space
 /// for Premium learners, until the ads SDK is ready, before the ad loads or
@@ -58,8 +58,7 @@ class _BannerSlotState extends State<_BannerSlot> {
   Future<void> _load() async {
     final unitId = AdMobConfig.bannerId;
     if (unitId.isEmpty || widget.width <= 0) return;
-    final size =
-        await AdSize.getLargeAnchoredAdaptiveBannerAdSize(
+    final size = await AdSize.getLargeAnchoredAdaptiveBannerAdSize(
       widget.width,
     );
     if (!mounted || size == null) return;

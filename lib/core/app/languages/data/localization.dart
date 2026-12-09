@@ -2,8 +2,8 @@
 import 'package:i18n_extension/i18n_extension.dart';
 
 // Project imports:
-import 'package:interview_practice/core/app/languages/data/english.dart';
-import 'package:interview_practice/core/app/languages/data/vietnamese.dart';
+import 'package:hirebound/core/app/languages/data/english.dart';
+import 'package:hirebound/core/app/languages/data/vietnamese.dart';
 
 class Strings {
   static const String home = "home";
@@ -190,7 +190,8 @@ class Strings {
   static const String interviewVerdictWeak = "interviewVerdictWeak";
   static const String interviewProgressLink = "interviewProgressLink";
   static const String interviewHistoryTitle = "interviewHistoryTitle";
-  static const String interviewHistoryHubSubtitle = "interviewHistoryHubSubtitle";
+  static const String interviewHistoryHubSubtitle =
+      "interviewHistoryHubSubtitle";
   static const String interviewHistoryEmpty = "interviewHistoryEmpty";
   static const String interviewHistoryTrend = "interviewHistoryTrend";
   static const String interviewHistoryAttempts = "interviewHistoryAttempts";
@@ -209,7 +210,8 @@ class Strings {
   static const String reminderChannelDescription = "reminderChannelDescription";
   static const String reminderCountdownTitle = "reminderCountdownTitle";
   static const String reminderCountdownBody = "reminderCountdownBody";
-  static const String reminderInterviewTodayTitle = "reminderInterviewTodayTitle";
+  static const String reminderInterviewTodayTitle =
+      "reminderInterviewTodayTitle";
   static const String reminderInterviewTodayBody = "reminderInterviewTodayBody";
   static const String reminderReviewTitle = "reminderReviewTitle";
   static const String reminderReviewBody = "reminderReviewBody";
@@ -218,7 +220,8 @@ class Strings {
   static const String editProfileInterviewPick = "editProfileInterviewPick";
   static const String editProfileInterviewSave = "editProfileInterviewSave";
   static const String editProfileInterviewRemind = "editProfileInterviewRemind";
-  static const String editProfileInterviewRemindHint = "editProfileInterviewRemindHint";
+  static const String editProfileInterviewRemindHint =
+      "editProfileInterviewRemindHint";
   static const String reminderStreakTitle = "reminderStreakTitle";
   static const String reminderStreakBody = "reminderStreakBody";
   static const String reminderGeneric1Title = "reminderGeneric1Title";

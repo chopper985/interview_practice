@@ -2,12 +2,12 @@
 import 'package:flutter_test/flutter_test.dart';
 
 // Project imports:
-import 'package:interview_practice/features/auth/domain/usecase/account_usecases.dart';
-import 'package:interview_practice/features/catalog/domain/usecase/get_explore_data.dart';
-import 'package:interview_practice/features/profile/domain/entities/learner_profile.dart';
-import 'package:interview_practice/features/profile/domain/usecase/profile_usecases.dart';
-import 'package:interview_practice/features/profile/presentation/cubit/edit_profile_cubit.dart';
-import 'package:interview_practice/features/reminder/domain/usecase/reminder_usecases.dart';
+import 'package:hirebound/features/auth/domain/usecase/account_usecases.dart';
+import 'package:hirebound/features/catalog/domain/usecase/get_explore_data.dart';
+import 'package:hirebound/features/profile/domain/entities/learner_profile.dart';
+import 'package:hirebound/features/profile/domain/usecase/profile_usecases.dart';
+import 'package:hirebound/features/profile/presentation/cubit/edit_profile_cubit.dart';
+import 'package:hirebound/features/reminder/domain/usecase/reminder_usecases.dart';
 import '../../helpers/fake_auth_repository.dart';
 import '../../helpers/fake_notification_scheduler.dart';
 import '../../helpers/test_graph.dart';
@@ -30,8 +30,7 @@ void main() {
     expect(graph.profiles.onboardingCompleted, isTrue);
   });
 
-  test('a profile restored from the cloud also completes onboarding',
-      () async {
+  test('a profile restored from the cloud also completes onboarding', () async {
     await graph.profiles.restore(
       LearnerProfile(
         fields: fields,

@@ -3,19 +3,19 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/app/colors/app_palette.dart';
-import 'package:interview_practice/core/app/languages/data/localization.dart';
-import 'package:interview_practice/core/injection/injection_container.dart';
-import 'package:interview_practice/core/navigator/app_router.dart';
-import 'package:interview_practice/features/catalog/presentation/cubit/position_detail_cubit.dart';
-import 'package:interview_practice/features/catalog/presentation/cubit/roadmap_picker_cubit.dart';
-import 'package:interview_practice/features/catalog/presentation/cubit/roadmaps_cubit.dart';
-import 'package:interview_practice/features/catalog/presentation/cubit/track_detail_cubit.dart';
-import 'package:interview_practice/features/catalog/presentation/widgets/learner_tab_header.dart';
-import 'package:interview_practice/features/catalog/presentation/widgets/position_detail_view.dart';
-import 'package:interview_practice/features/catalog/presentation/widgets/roadmap_picker_view.dart';
-import 'package:interview_practice/features/catalog/presentation/widgets/roadmap_switcher.dart';
-import 'package:interview_practice/features/catalog/presentation/widgets/track_detail_view.dart';
+import 'package:hirebound/core/app/colors/app_palette.dart';
+import 'package:hirebound/core/app/languages/data/localization.dart';
+import 'package:hirebound/core/injection/injection_container.dart';
+import 'package:hirebound/core/navigator/app_router.dart';
+import 'package:hirebound/features/catalog/presentation/cubit/position_detail_cubit.dart';
+import 'package:hirebound/features/catalog/presentation/cubit/roadmap_picker_cubit.dart';
+import 'package:hirebound/features/catalog/presentation/cubit/roadmaps_cubit.dart';
+import 'package:hirebound/features/catalog/presentation/cubit/track_detail_cubit.dart';
+import 'package:hirebound/features/catalog/presentation/widgets/learner_tab_header.dart';
+import 'package:hirebound/features/catalog/presentation/widgets/position_detail_view.dart';
+import 'package:hirebound/features/catalog/presentation/widgets/roadmap_picker_view.dart';
+import 'package:hirebound/features/catalog/presentation/widgets/roadmap_switcher.dart';
+import 'package:hirebound/features/catalog/presentation/widgets/track_detail_view.dart';
 
 /// "Lộ trình" tab: asks for a language and a level the first time, then shows
 /// the active roadmap (Figma 310:866) with a switcher to change or add one.

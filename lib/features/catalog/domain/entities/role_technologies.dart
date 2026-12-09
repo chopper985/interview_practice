@@ -2,8 +2,8 @@
 import 'package:equatable/equatable.dart';
 
 // Project imports:
-import 'package:interview_practice/features/catalog/domain/entities/track_overview.dart';
-import 'package:interview_practice/features/content/domain/entities/position.dart';
+import 'package:hirebound/features/catalog/domain/entities/track_overview.dart';
+import 'package:hirebound/features/content/domain/entities/position.dart';
 
 /// What a position (Mobile, Front-end, Back-end, Tester) asks for: the
 /// languages/platforms to choose from and the shared knowledge.

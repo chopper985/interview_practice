@@ -1,6 +1,6 @@
 // Project imports:
-import 'package:interview_practice/core/app/languages/data/localization.dart';
-import 'package:interview_practice/features/premium/domain/entities/store_models.dart';
+import 'package:hirebound/core/app/languages/data/localization.dart';
+import 'package:hirebound/features/premium/domain/entities/store_models.dart';
 
 extension PurchaseFailureMessage on PurchaseFailure {
   String get message => switch (code) {

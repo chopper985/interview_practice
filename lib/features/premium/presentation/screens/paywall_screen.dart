@@ -4,19 +4,19 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/app/colors/app_palette.dart';
-import 'package:interview_practice/core/app/languages/data/localization.dart';
-import 'package:interview_practice/core/app/themes/data/app_text.dart';
-import 'package:interview_practice/core/navigator/app_router.dart';
-import 'package:interview_practice/core/utils/sizer/design_size.dart';
-import 'package:interview_practice/core/utils/widgets/app_toast.dart';
-import 'package:interview_practice/features/auth/presentation/cubit/auth_cubit.dart';
-import 'package:interview_practice/features/premium/domain/entities/practice_quota.dart';
-import 'package:interview_practice/features/premium/domain/entities/store_models.dart';
-import 'package:interview_practice/features/premium/presentation/cubit/paywall_cubit.dart';
-import 'package:interview_practice/features/premium/presentation/cubit/quota_cubit.dart';
-import 'package:interview_practice/features/premium/presentation/extensions/purchase_failure_message.dart';
-import 'package:interview_practice/features/premium/presentation/widgets/package_card.dart';
+import 'package:hirebound/core/app/colors/app_palette.dart';
+import 'package:hirebound/core/app/languages/data/localization.dart';
+import 'package:hirebound/core/app/themes/data/app_text.dart';
+import 'package:hirebound/core/navigator/app_router.dart';
+import 'package:hirebound/core/utils/sizer/design_size.dart';
+import 'package:hirebound/core/utils/widgets/app_toast.dart';
+import 'package:hirebound/features/auth/presentation/cubit/auth_cubit.dart';
+import 'package:hirebound/features/premium/domain/entities/practice_quota.dart';
+import 'package:hirebound/features/premium/domain/entities/store_models.dart';
+import 'package:hirebound/features/premium/presentation/cubit/paywall_cubit.dart';
+import 'package:hirebound/features/premium/presentation/cubit/quota_cubit.dart';
+import 'package:hirebound/features/premium/presentation/extensions/purchase_failure_message.dart';
+import 'package:hirebound/features/premium/presentation/widgets/package_card.dart';
 
 /// Premium plans and extra-session packs. Guests sign in first so the
 /// purchase is saved to an account.

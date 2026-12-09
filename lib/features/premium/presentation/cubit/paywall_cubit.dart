@@ -4,9 +4,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
 
 // Project imports:
-import 'package:interview_practice/features/premium/domain/entities/store_models.dart';
-import 'package:interview_practice/features/premium/domain/repositories/purchase_repository.dart';
-import 'package:interview_practice/features/premium/domain/usecase/premium_usecases.dart';
+import 'package:hirebound/features/premium/domain/entities/store_models.dart';
+import 'package:hirebound/features/premium/domain/repositories/purchase_repository.dart';
+import 'package:hirebound/features/premium/domain/usecase/premium_usecases.dart';
 
 part 'paywall_state.dart';
 

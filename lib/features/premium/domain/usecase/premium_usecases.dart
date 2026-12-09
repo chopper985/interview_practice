@@ -5,10 +5,10 @@ import 'dart:async';
 import 'package:injectable/injectable.dart';
 
 // Project imports:
-import 'package:interview_practice/features/auth/domain/entities/auth_user.dart';
-import 'package:interview_practice/features/auth/domain/repositories/auth_repository.dart';
-import 'package:interview_practice/features/premium/domain/entities/store_models.dart';
-import 'package:interview_practice/features/premium/domain/repositories/purchase_repository.dart';
+import 'package:hirebound/features/auth/domain/entities/auth_user.dart';
+import 'package:hirebound/features/auth/domain/repositories/auth_repository.dart';
+import 'package:hirebound/features/premium/domain/entities/store_models.dart';
+import 'package:hirebound/features/premium/domain/repositories/purchase_repository.dart';
 
 @injectable
 class LoadStorePackages {

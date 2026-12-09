@@ -1,6 +1,6 @@
 // Project imports:
-import 'package:interview_practice/core/error/failure.dart';
-import 'package:interview_practice/features/content/domain/entities/content_issue.dart';
+import 'package:hirebound/core/error/failure.dart';
+import 'package:hirebound/features/content/domain/entities/content_issue.dart';
 
 class ContentFailure extends Failure {
   final List<ContentIssue> issues;

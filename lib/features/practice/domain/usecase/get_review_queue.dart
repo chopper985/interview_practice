@@ -2,12 +2,12 @@
 import 'package:injectable/injectable.dart';
 
 // Project imports:
-import 'package:interview_practice/core/helpers/app_clock.dart';
-import 'package:interview_practice/features/content/domain/entities/content_catalog.dart';
-import 'package:interview_practice/features/content/domain/repositories/content_repository.dart';
-import 'package:interview_practice/features/practice/domain/entities/review_queue.dart';
-import 'package:interview_practice/features/practice/domain/entities/session_result.dart';
-import 'package:interview_practice/features/practice/domain/repositories/practice_repository.dart';
+import 'package:hirebound/core/helpers/app_clock.dart';
+import 'package:hirebound/features/content/domain/entities/content_catalog.dart';
+import 'package:hirebound/features/content/domain/repositories/content_repository.dart';
+import 'package:hirebound/features/practice/domain/entities/review_queue.dart';
+import 'package:hirebound/features/practice/domain/entities/session_result.dart';
+import 'package:hirebound/features/practice/domain/repositories/practice_repository.dart';
 
 /// Spaced repetition built from the practice history (nothing extra is
 /// stored, so it follows the learner across devices):
@@ -26,7 +26,8 @@ class GetReviewQueue {
   final PracticeRepository _practiceRepository;
   final AppClock _clock;
 
-  GetReviewQueue(this._contentRepository, this._practiceRepository, this._clock);
+  GetReviewQueue(
+      this._contentRepository, this._practiceRepository, this._clock);
 
   Future<ReviewQueue> call() async {
     final catalog = (await _contentRepository.loadCatalog()).value;

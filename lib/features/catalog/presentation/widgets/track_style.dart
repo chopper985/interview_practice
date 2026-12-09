@@ -2,8 +2,8 @@
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/app/colors/app_palette.dart';
-import 'package:interview_practice/gen/assets.gen.dart';
+import 'package:hirebound/core/app/colors/app_palette.dart';
+import 'package:hirebound/gen/assets.gen.dart';
 
 /// Text badge used when a track has no Figma icon: brand color text on an
 /// optional brand background (e.g. black "JS" on yellow).

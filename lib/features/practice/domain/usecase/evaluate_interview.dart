@@ -2,11 +2,11 @@
 import 'dart:math' as math;
 
 // Project imports:
-import 'package:interview_practice/features/content/domain/entities/localized_text.dart';
-import 'package:interview_practice/features/content/domain/entities/question.dart';
-import 'package:interview_practice/features/content/domain/entities/track.dart';
-import 'package:interview_practice/features/practice/domain/entities/interview_history.dart';
-import 'package:interview_practice/features/practice/domain/entities/session_result.dart';
+import 'package:hirebound/features/content/domain/entities/localized_text.dart';
+import 'package:hirebound/features/content/domain/entities/question.dart';
+import 'package:hirebound/features/content/domain/entities/track.dart';
+import 'package:hirebound/features/practice/domain/entities/interview_history.dart';
+import 'package:hirebound/features/practice/domain/entities/session_result.dart';
 
 /// Grades an interview as a whole: the level is the one most questions were
 /// asked at, passing needs [passRatio] of the graded answers, and topics
@@ -38,7 +38,8 @@ class EvaluateInterview {
       if (!item.status.isGraded) continue;
       final key = '${question.trackId}.${question.topicId}';
       final topic = trackOf(question.trackId)?.topicById(question.topicId);
-      names[key] = topic?.name ?? LocalizedText({LocalizedText.defaultLanguage: question.topicId});
+      names[key] = topic?.name ??
+          LocalizedText({LocalizedText.defaultLanguage: question.topicId});
       total[key] = (total[key] ?? 0) + 1;
       if (item.status == AnswerStatus.correct) {
         correct[key] = (correct[key] ?? 0) + 1;

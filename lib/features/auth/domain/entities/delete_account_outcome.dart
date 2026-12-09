@@ -2,7 +2,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 // Project imports:
-import 'package:interview_practice/features/auth/domain/entities/auth_failure.dart';
+import 'package:hirebound/features/auth/domain/entities/auth_failure.dart';
 
 part 'delete_account_outcome.freezed.dart';
 

@@ -5,8 +5,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 // Project imports:
-import 'package:interview_practice/features/content/data/parsers/content_parser.dart';
-import 'package:interview_practice/features/content/domain/usecase/validate_content.dart';
+import 'package:hirebound/features/content/data/parsers/content_parser.dart';
+import 'package:hirebound/features/content/domain/usecase/validate_content.dart';
 
 void main() {
   test('bundled assets/content is valid', () async {

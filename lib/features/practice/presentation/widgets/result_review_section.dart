@@ -2,17 +2,17 @@
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/app/colors/app_palette.dart';
-import 'package:interview_practice/core/app/languages/data/localization.dart';
-import 'package:interview_practice/core/app/themes/data/app_text.dart';
-import 'package:interview_practice/core/utils/sizer/design_size.dart';
-import 'package:interview_practice/core/utils/widgets/app_svg.dart';
-import 'package:interview_practice/features/content/domain/entities/question.dart';
-import 'package:interview_practice/features/content/presentation/extensions/localized_text_extension.dart';
-import 'package:interview_practice/features/practice/domain/entities/practice_bundle.dart';
-import 'package:interview_practice/features/practice/domain/entities/session_result.dart';
-import 'package:interview_practice/features/practice/presentation/widgets/result_review_card.dart';
-import 'package:interview_practice/gen/assets.gen.dart';
+import 'package:hirebound/core/app/colors/app_palette.dart';
+import 'package:hirebound/core/app/languages/data/localization.dart';
+import 'package:hirebound/core/app/themes/data/app_text.dart';
+import 'package:hirebound/core/utils/sizer/design_size.dart';
+import 'package:hirebound/core/utils/widgets/app_svg.dart';
+import 'package:hirebound/features/content/domain/entities/question.dart';
+import 'package:hirebound/features/content/presentation/extensions/localized_text_extension.dart';
+import 'package:hirebound/features/practice/domain/entities/practice_bundle.dart';
+import 'package:hirebound/features/practice/domain/entities/session_result.dart';
+import 'package:hirebound/features/practice/presentation/widgets/result_review_card.dart';
+import 'package:hirebound/gen/assets.gen.dart';
 
 /// Section 3: wrong/skipped questions, then self-explain self-checks.
 class ResultReviewSection extends StatelessWidget {
@@ -41,9 +41,8 @@ class ResultReviewSection extends StatelessWidget {
       if (question == null) continue;
       // Self-explain questions keep their key-point card even when the
       // learner graded themselves.
-      final status = question.type.isAutoGraded
-          ? item.status
-          : AnswerStatus.selfCheck;
+      final status =
+          question.type.isAutoGraded ? item.status : AnswerStatus.selfCheck;
       switch (status) {
         case AnswerStatus.incorrect || AnswerStatus.skipped:
           mistakes.add(

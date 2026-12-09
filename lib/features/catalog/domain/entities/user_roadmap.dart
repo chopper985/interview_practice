@@ -2,7 +2,7 @@
 import 'package:equatable/equatable.dart';
 
 // Project imports:
-import 'package:interview_practice/features/content/domain/entities/question.dart';
+import 'package:hirebound/features/content/domain/entities/question.dart';
 
 /// A roadmap the learner follows up to one level (Junior covers Fresher and
 /// Junior questions):

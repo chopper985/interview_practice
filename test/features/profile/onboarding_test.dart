@@ -2,21 +2,21 @@
 import 'package:flutter_test/flutter_test.dart';
 
 // Project imports:
-import 'package:interview_practice/core/helpers/app_clock.dart';
-import 'package:interview_practice/core/utils/dio_api/result.dart';
-import 'package:interview_practice/features/catalog/data/datasources/mock_dashboard_datasource.dart';
-import 'package:interview_practice/features/catalog/data/repositories/catalog_repository_impl.dart';
-import 'package:interview_practice/features/catalog/data/repositories/saved_tracks_repository_impl.dart';
-import 'package:interview_practice/features/catalog/data/repositories/user_roadmaps_repository_impl.dart';
-import 'package:interview_practice/features/catalog/domain/usecase/get_explore_data.dart';
-import 'package:interview_practice/features/content/data/parsers/content_parser.dart';
-import 'package:interview_practice/features/content/domain/entities/content_catalog.dart';
-import 'package:interview_practice/features/content/domain/repositories/content_repository.dart';
-import 'package:interview_practice/features/practice/data/repositories/practice_repository_impl.dart';
-import 'package:interview_practice/features/profile/data/repositories/profile_repository_impl.dart';
-import 'package:interview_practice/features/profile/domain/entities/learner_profile.dart';
-import 'package:interview_practice/features/profile/domain/usecase/profile_usecases.dart';
-import 'package:interview_practice/features/profile/presentation/cubit/onboarding_cubit.dart';
+import 'package:hirebound/core/helpers/app_clock.dart';
+import 'package:hirebound/core/utils/dio_api/result.dart';
+import 'package:hirebound/features/catalog/data/datasources/mock_dashboard_datasource.dart';
+import 'package:hirebound/features/catalog/data/repositories/catalog_repository_impl.dart';
+import 'package:hirebound/features/catalog/data/repositories/saved_tracks_repository_impl.dart';
+import 'package:hirebound/features/catalog/data/repositories/user_roadmaps_repository_impl.dart';
+import 'package:hirebound/features/catalog/domain/usecase/get_explore_data.dart';
+import 'package:hirebound/features/content/data/parsers/content_parser.dart';
+import 'package:hirebound/features/content/domain/entities/content_catalog.dart';
+import 'package:hirebound/features/content/domain/repositories/content_repository.dart';
+import 'package:hirebound/features/practice/data/repositories/practice_repository_impl.dart';
+import 'package:hirebound/features/profile/data/repositories/profile_repository_impl.dart';
+import 'package:hirebound/features/profile/domain/entities/learner_profile.dart';
+import 'package:hirebound/features/profile/domain/usecase/profile_usecases.dart';
+import 'package:hirebound/features/profile/presentation/cubit/onboarding_cubit.dart';
 import '../../helpers/in_memory_avatar_datasource.dart';
 import '../../helpers/in_memory_practice_datasource.dart';
 import '../../helpers/in_memory_profile_datasource.dart';

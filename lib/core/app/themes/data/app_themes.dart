@@ -7,8 +7,8 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/app/colors/app_palette.dart';
-import 'package:interview_practice/core/app/themes/data/app_text.dart';
+import 'package:hirebound/core/app/colors/app_palette.dart';
+import 'package:hirebound/core/app/themes/data/app_text.dart';
 
 /// The app ships a single dark theme (IDE slate style from Figma).
 class AppTheme {

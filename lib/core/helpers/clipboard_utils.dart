@@ -2,9 +2,9 @@
 import 'package:flutter/services.dart';
 
 // Project imports:
-import 'package:interview_practice/core/app/languages/data/localization.dart';
-import 'package:interview_practice/core/helpers/device_utils.dart';
-import 'package:interview_practice/core/utils/dialog/show_dialog_complete.dart';
+import 'package:hirebound/core/app/languages/data/localization.dart';
+import 'package:hirebound/core/helpers/device_utils.dart';
+import 'package:hirebound/core/utils/dialog/show_dialog_complete.dart';
 
 /// A Flutter Clipboard Plugin.
 class ClipboardUtils {

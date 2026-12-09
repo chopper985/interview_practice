@@ -6,16 +6,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sizer/sizer.dart';
 
 // Project imports:
-import 'package:interview_practice/core/analytics/app_analytics.dart';
-import 'package:interview_practice/core/app/languages/data/localization.dart';
-import 'package:interview_practice/features/auth/domain/entities/auth_results.dart';
-import 'package:interview_practice/features/auth/domain/usecase/account_usecases.dart';
-import 'package:interview_practice/features/auth/presentation/cubit/auth_cubit.dart';
-import 'package:interview_practice/features/auth/presentation/cubit/sign_in_cubit.dart';
-import 'package:interview_practice/features/auth/presentation/screens/phone_sign_in_screen.dart';
-import 'package:interview_practice/features/auth/presentation/screens/sign_in_screen.dart';
-import 'package:interview_practice/features/profile/presentation/widgets/account_section.dart';
-import 'package:interview_practice/features/sync/domain/usecase/learner_sync.dart';
+import 'package:hirebound/core/analytics/app_analytics.dart';
+import 'package:hirebound/core/app/languages/data/localization.dart';
+import 'package:hirebound/features/auth/domain/entities/auth_results.dart';
+import 'package:hirebound/features/auth/domain/usecase/account_usecases.dart';
+import 'package:hirebound/features/auth/presentation/cubit/auth_cubit.dart';
+import 'package:hirebound/features/auth/presentation/cubit/sign_in_cubit.dart';
+import 'package:hirebound/features/auth/presentation/screens/phone_sign_in_screen.dart';
+import 'package:hirebound/features/auth/presentation/screens/sign_in_screen.dart';
+import 'package:hirebound/features/profile/presentation/widgets/account_section.dart';
+import 'package:hirebound/features/sync/domain/usecase/learner_sync.dart';
 import '../../helpers/fake_auth_repository.dart';
 import '../../helpers/test_graph.dart';
 

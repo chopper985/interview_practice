@@ -2,13 +2,13 @@
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/app/colors/app_palette.dart';
-import 'package:interview_practice/core/app/languages/data/localization.dart';
-import 'package:interview_practice/core/app/themes/data/app_text.dart';
-import 'package:interview_practice/core/utils/sizer/design_size.dart';
-import 'package:interview_practice/core/utils/widgets/app_svg.dart';
-import 'package:interview_practice/features/content/domain/entities/question.dart';
-import 'package:interview_practice/gen/assets.gen.dart';
+import 'package:hirebound/core/app/colors/app_palette.dart';
+import 'package:hirebound/core/app/languages/data/localization.dart';
+import 'package:hirebound/core/app/themes/data/app_text.dart';
+import 'package:hirebound/core/utils/sizer/design_size.dart';
+import 'package:hirebound/core/utils/widgets/app_svg.dart';
+import 'package:hirebound/features/content/domain/entities/question.dart';
+import 'package:hirebound/gen/assets.gen.dart';
 
 /// Read-only code block (Code Snippet Container): line numbers, no wrapping,
 /// horizontal scroll.

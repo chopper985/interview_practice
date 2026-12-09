@@ -3,20 +3,20 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/app/colors/app_palette.dart';
-import 'package:interview_practice/core/app/languages/data/localization.dart';
-import 'package:interview_practice/core/app/themes/data/app_text.dart';
-import 'package:interview_practice/core/navigator/app_router.dart';
-import 'package:interview_practice/core/utils/sizer/design_size.dart';
-import 'package:interview_practice/core/utils/widgets/app_progress_bar.dart';
-import 'package:interview_practice/features/catalog/domain/entities/track_overview.dart';
-import 'package:interview_practice/features/catalog/presentation/widgets/track_icon_box.dart';
-import 'package:interview_practice/features/content/presentation/extensions/localized_text_extension.dart';
-import 'package:interview_practice/features/profile/domain/entities/learner_profile.dart';
-import 'package:interview_practice/features/profile/presentation/cubit/onboarding_cubit.dart';
-import 'package:interview_practice/features/profile/presentation/extensions/profile_labels.dart';
-import 'package:interview_practice/features/profile/presentation/widgets/choice_tile.dart';
-import 'package:interview_practice/features/profile/presentation/widgets/profile_form_fields.dart';
+import 'package:hirebound/core/app/colors/app_palette.dart';
+import 'package:hirebound/core/app/languages/data/localization.dart';
+import 'package:hirebound/core/app/themes/data/app_text.dart';
+import 'package:hirebound/core/navigator/app_router.dart';
+import 'package:hirebound/core/utils/sizer/design_size.dart';
+import 'package:hirebound/core/utils/widgets/app_progress_bar.dart';
+import 'package:hirebound/features/catalog/domain/entities/track_overview.dart';
+import 'package:hirebound/features/catalog/presentation/widgets/track_icon_box.dart';
+import 'package:hirebound/features/content/presentation/extensions/localized_text_extension.dart';
+import 'package:hirebound/features/profile/domain/entities/learner_profile.dart';
+import 'package:hirebound/features/profile/presentation/cubit/onboarding_cubit.dart';
+import 'package:hirebound/features/profile/presentation/extensions/profile_labels.dart';
+import 'package:hirebound/features/profile/presentation/widgets/choice_tile.dart';
+import 'package:hirebound/features/profile/presentation/widgets/profile_form_fields.dart';
 
 class OnboardingScreen extends StatelessWidget {
   const OnboardingScreen({super.key});

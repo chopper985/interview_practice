@@ -2,15 +2,15 @@
 import 'package:injectable/injectable.dart';
 
 // Project imports:
-import 'package:interview_practice/core/utils/dio_api/result.dart';
-import 'package:interview_practice/features/catalog/domain/entities/position_detail.dart';
-import 'package:interview_practice/features/catalog/domain/entities/user_roadmap.dart';
-import 'package:interview_practice/features/catalog/domain/repositories/catalog_repository.dart';
-import 'package:interview_practice/features/catalog/domain/repositories/user_roadmaps_repository.dart';
-import 'package:interview_practice/features/content/domain/entities/position.dart';
-import 'package:interview_practice/features/content/domain/entities/question.dart';
-import 'package:interview_practice/features/profile/domain/entities/learner_profile.dart';
-import 'package:interview_practice/features/profile/domain/repositories/profile_repository.dart';
+import 'package:hirebound/core/utils/dio_api/result.dart';
+import 'package:hirebound/features/catalog/domain/entities/position_detail.dart';
+import 'package:hirebound/features/catalog/domain/entities/user_roadmap.dart';
+import 'package:hirebound/features/catalog/domain/repositories/catalog_repository.dart';
+import 'package:hirebound/features/catalog/domain/repositories/user_roadmaps_repository.dart';
+import 'package:hirebound/features/content/domain/entities/position.dart';
+import 'package:hirebound/features/content/domain/entities/question.dart';
+import 'package:hirebound/features/profile/domain/entities/learner_profile.dart';
+import 'package:hirebound/features/profile/domain/repositories/profile_repository.dart';
 
 @injectable
 class GetUserRoadmaps {

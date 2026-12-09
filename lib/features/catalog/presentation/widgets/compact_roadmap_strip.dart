@@ -2,12 +2,12 @@
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/app/colors/app_palette.dart';
-import 'package:interview_practice/core/app/themes/data/app_text.dart';
-import 'package:interview_practice/core/utils/sizer/design_size.dart';
-import 'package:interview_practice/features/catalog/domain/entities/track_overview.dart';
-import 'package:interview_practice/features/catalog/presentation/widgets/track_icon_box.dart';
-import 'package:interview_practice/features/content/presentation/extensions/localized_text_extension.dart';
+import 'package:hirebound/core/app/colors/app_palette.dart';
+import 'package:hirebound/core/app/themes/data/app_text.dart';
+import 'package:hirebound/core/utils/sizer/design_size.dart';
+import 'package:hirebound/features/catalog/domain/entities/track_overview.dart';
+import 'package:hirebound/features/catalog/presentation/widgets/track_icon_box.dart';
+import 'package:hirebound/features/content/presentation/extensions/localized_text_extension.dart';
 
 /// The learner's roadmaps as small horizontal cards (logo, name, progress).
 class CompactRoadmapStrip extends StatelessWidget {

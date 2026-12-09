@@ -8,12 +8,12 @@ import 'package:flutter/foundation.dart';
 import 'package:injectable/injectable.dart';
 
 // Project imports:
-import 'package:interview_practice/features/practice/domain/repositories/practice_repository.dart';
-import 'package:interview_practice/features/profile/domain/repositories/profile_repository.dart';
-import 'package:interview_practice/features/reminder/domain/entities/reminder_settings.dart';
-import 'package:interview_practice/features/reminder/domain/repositories/notification_scheduler.dart';
-import 'package:interview_practice/features/reminder/domain/repositories/reminder_repository.dart';
-import 'package:interview_practice/features/reminder/domain/usecase/plan_reminders.dart';
+import 'package:hirebound/features/practice/domain/repositories/practice_repository.dart';
+import 'package:hirebound/features/profile/domain/repositories/profile_repository.dart';
+import 'package:hirebound/features/reminder/domain/entities/reminder_settings.dart';
+import 'package:hirebound/features/reminder/domain/repositories/notification_scheduler.dart';
+import 'package:hirebound/features/reminder/domain/repositories/reminder_repository.dart';
+import 'package:hirebound/features/reminder/domain/usecase/plan_reminders.dart';
 
 @injectable
 class GetReminderSettings {

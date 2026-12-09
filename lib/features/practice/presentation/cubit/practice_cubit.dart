@@ -4,12 +4,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
 
 // Project imports:
-import 'package:interview_practice/core/analytics/app_analytics.dart';
-import 'package:interview_practice/features/practice/domain/entities/practice_bundle.dart';
-import 'package:interview_practice/features/practice/domain/entities/practice_session.dart';
-import 'package:interview_practice/features/practice/domain/repositories/practice_gate.dart';
-import 'package:interview_practice/features/practice/domain/usecase/practice_usecases.dart';
-import 'package:interview_practice/features/practice/domain/usecase/saved_question_usecases.dart';
+import 'package:hirebound/core/analytics/app_analytics.dart';
+import 'package:hirebound/features/practice/domain/entities/practice_bundle.dart';
+import 'package:hirebound/features/practice/domain/entities/practice_session.dart';
+import 'package:hirebound/features/practice/domain/repositories/practice_gate.dart';
+import 'package:hirebound/features/practice/domain/usecase/practice_usecases.dart';
+import 'package:hirebound/features/practice/domain/usecase/saved_question_usecases.dart';
 
 part 'practice_state.dart';
 
@@ -97,7 +97,8 @@ class PracticeCubit extends Cubit<PracticeState> {
     final saved = await toggle(current.bundle.session.currentQuestionId);
     final latest = state;
     if (latest is PracticeInProgress && !isClosed) {
-      emit(PracticeInProgress(latest.bundle, savedQuestionIds: toggle.savedIds));
+      emit(
+          PracticeInProgress(latest.bundle, savedQuestionIds: toggle.savedIds));
     }
     return saved;
   }

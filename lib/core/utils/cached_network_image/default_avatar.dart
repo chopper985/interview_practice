@@ -3,8 +3,8 @@ import 'dart:core';
 import 'dart:ui';
 
 // Project imports:
-import 'package:interview_practice/core/constants/colors_constants.dart';
-import 'package:interview_practice/core/types/extensions/string_extension.dart';
+import 'package:hirebound/core/constants/colors_constants.dart';
+import 'package:hirebound/core/types/extensions/string_extension.dart';
 
 class DefaultAvatarByText {
   final String keyword;

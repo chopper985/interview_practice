@@ -5,8 +5,8 @@ import 'dart:async';
 import 'package:injectable/injectable.dart';
 
 // Project imports:
-import 'package:interview_practice/features/practice/data/datasources/saved_questions_local_datasource.dart';
-import 'package:interview_practice/features/practice/domain/repositories/saved_questions_repository.dart';
+import 'package:hirebound/features/practice/data/datasources/saved_questions_local_datasource.dart';
+import 'package:hirebound/features/practice/domain/repositories/saved_questions_repository.dart';
 
 @LazySingleton(as: SavedQuestionsRepository)
 class SavedQuestionsRepositoryImpl extends SavedQuestionsRepository {

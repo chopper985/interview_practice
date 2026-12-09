@@ -2,9 +2,9 @@
 import 'package:injectable/injectable.dart';
 
 // Project imports:
-import 'package:interview_practice/core/utils/dio_api/result.dart';
-import 'package:interview_practice/features/content/domain/entities/content_catalog.dart';
-import 'package:interview_practice/features/content/domain/repositories/content_repository.dart';
+import 'package:hirebound/core/utils/dio_api/result.dart';
+import 'package:hirebound/features/content/domain/entities/content_catalog.dart';
+import 'package:hirebound/features/content/domain/repositories/content_repository.dart';
 
 @injectable
 class LoadCatalog {

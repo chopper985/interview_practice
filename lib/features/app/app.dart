@@ -9,10 +9,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sizer/sizer.dart';
 
 // Project imports:
-import 'package:interview_practice/core/app/languages/service/service.dart';
-import 'package:interview_practice/core/app/themes/data/app_themes.dart';
-import 'package:interview_practice/core/navigator/app_router.dart';
-import 'package:interview_practice/features/app/cubit/cubit.dart';
+import 'package:hirebound/core/app/languages/service/service.dart';
+import 'package:hirebound/core/app/themes/data/app_themes.dart';
+import 'package:hirebound/core/navigator/app_router.dart';
+import 'package:hirebound/features/app/cubit/cubit.dart';
 
 class App extends StatefulWidget {
   const App({super.key});

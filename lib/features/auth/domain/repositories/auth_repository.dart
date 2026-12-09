@@ -1,7 +1,7 @@
 // Project imports:
-import 'package:interview_practice/features/auth/domain/entities/auth_failure.dart';
-import 'package:interview_practice/features/auth/domain/entities/auth_results.dart';
-import 'package:interview_practice/features/auth/domain/entities/auth_user.dart';
+import 'package:hirebound/features/auth/domain/entities/auth_failure.dart';
+import 'package:hirebound/features/auth/domain/entities/auth_results.dart';
+import 'package:hirebound/features/auth/domain/entities/auth_user.dart';
 
 abstract class AuthRepository {
   AuthUser? get currentUser;

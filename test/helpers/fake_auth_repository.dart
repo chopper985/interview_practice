@@ -2,10 +2,10 @@
 import 'dart:async';
 
 // Project imports:
-import 'package:interview_practice/features/auth/domain/entities/auth_failure.dart';
-import 'package:interview_practice/features/auth/domain/entities/auth_results.dart';
-import 'package:interview_practice/features/auth/domain/entities/auth_user.dart';
-import 'package:interview_practice/features/auth/domain/repositories/auth_repository.dart';
+import 'package:hirebound/features/auth/domain/entities/auth_failure.dart';
+import 'package:hirebound/features/auth/domain/entities/auth_results.dart';
+import 'package:hirebound/features/auth/domain/entities/auth_user.dart';
+import 'package:hirebound/features/auth/domain/repositories/auth_repository.dart';
 
 const AuthUser anonymousUser = AuthUser(uid: 'anon-1', isAnonymous: true);
 

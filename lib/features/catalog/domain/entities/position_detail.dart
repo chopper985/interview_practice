@@ -2,10 +2,10 @@
 import 'package:equatable/equatable.dart';
 
 // Project imports:
-import 'package:interview_practice/features/catalog/domain/entities/explore_dashboard.dart';
-import 'package:interview_practice/features/content/domain/entities/position.dart';
-import 'package:interview_practice/features/content/domain/entities/question.dart';
-import 'package:interview_practice/features/content/domain/entities/track.dart';
+import 'package:hirebound/features/catalog/domain/entities/explore_dashboard.dart';
+import 'package:hirebound/features/content/domain/entities/position.dart';
+import 'package:hirebound/features/content/domain/entities/question.dart';
+import 'package:hirebound/features/content/domain/entities/track.dart';
 
 /// Progress of one track inside a position roadmap, up to its level.
 class PositionTrackProgress extends Equatable {

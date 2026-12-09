@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:toastification/toastification.dart';
 
 // Project imports:
-import 'package:interview_practice/core/app/colors/app_palette.dart';
-import 'package:interview_practice/core/app/themes/data/app_text.dart';
+import 'package:hirebound/core/app/colors/app_palette.dart';
+import 'package:hirebound/core/app/themes/data/app_text.dart';
 
 /// App-wide toasts (replaces SnackBars). Needs the [ToastificationWrapper]
 /// above the app, so a toast stays visible after the screen that showed it

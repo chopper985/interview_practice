@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/app/themes/service/theme_local.dart';
+import 'package:hirebound/core/app/themes/service/theme_local.dart';
 
 enum ThemeOptions { light, dark }
 

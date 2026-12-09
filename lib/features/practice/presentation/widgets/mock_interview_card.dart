@@ -3,15 +3,15 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/app/colors/app_palette.dart';
-import 'package:interview_practice/core/app/languages/data/localization.dart';
-import 'package:interview_practice/core/app/themes/data/app_text.dart';
-import 'package:interview_practice/core/injection/injection_container.dart';
-import 'package:interview_practice/core/navigator/app_router.dart';
-import 'package:interview_practice/core/utils/sizer/design_size.dart';
-import 'package:interview_practice/features/content/domain/entities/question.dart';
-import 'package:interview_practice/features/practice/domain/usecase/pick_mock_interview.dart';
-import 'package:interview_practice/features/premium/presentation/cubit/quota_cubit.dart';
+import 'package:hirebound/core/app/colors/app_palette.dart';
+import 'package:hirebound/core/app/languages/data/localization.dart';
+import 'package:hirebound/core/app/themes/data/app_text.dart';
+import 'package:hirebound/core/injection/injection_container.dart';
+import 'package:hirebound/core/navigator/app_router.dart';
+import 'package:hirebound/core/utils/sizer/design_size.dart';
+import 'package:hirebound/features/content/domain/entities/question.dart';
+import 'package:hirebound/features/practice/domain/usecase/pick_mock_interview.dart';
+import 'package:hirebound/features/premium/presentation/cubit/quota_cubit.dart';
 
 /// "Mock interview": questions from every topic of the roadmap, easy to hard,
 /// with open questions graded against their key points.
@@ -54,15 +54,13 @@ class MockInterviewCard extends StatelessWidget {
               : null),
     );
     if (!context.mounted || ids.isEmpty) return;
-    await PracticeRoute(setId: setId, only: ids.join(','))
-        .push<void>(context);
+    await PracticeRoute(setId: setId, only: ids.join(',')).push<void>(context);
   }
 
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(8.dsp);
-    final foreground =
-        full ? AppPalette.onPrimaryStrong : AppPalette.primary;
+    final foreground = full ? AppPalette.onPrimaryStrong : AppPalette.primary;
     return Material(
       color: full ? AppPalette.primaryStrong : AppPalette.surfaceLow,
       shape: RoundedRectangleBorder(

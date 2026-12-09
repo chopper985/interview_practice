@@ -4,14 +4,14 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/app/colors/app_palette.dart';
-import 'package:interview_practice/core/app/languages/data/localization.dart';
-import 'package:interview_practice/core/app/themes/data/app_text.dart';
-import 'package:interview_practice/core/navigator/app_router.dart';
-import 'package:interview_practice/core/utils/sizer/design_size.dart';
-import 'package:interview_practice/features/practice/presentation/cubit/interview_history_cubit.dart';
-import 'package:interview_practice/features/practice/presentation/widgets/hub_sections.dart';
-import 'package:interview_practice/features/practice/presentation/widgets/interview_progress_widgets.dart';
+import 'package:hirebound/core/app/colors/app_palette.dart';
+import 'package:hirebound/core/app/languages/data/localization.dart';
+import 'package:hirebound/core/app/themes/data/app_text.dart';
+import 'package:hirebound/core/navigator/app_router.dart';
+import 'package:hirebound/core/utils/sizer/design_size.dart';
+import 'package:hirebound/features/practice/presentation/cubit/interview_history_cubit.dart';
+import 'package:hirebound/features/practice/presentation/widgets/hub_sections.dart';
+import 'package:hirebound/features/practice/presentation/widgets/interview_progress_widgets.dart';
 
 /// "Interview progress": the next step, recent scores and every interview.
 class InterviewHistoryScreen extends StatelessWidget {

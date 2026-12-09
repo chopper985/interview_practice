@@ -2,15 +2,15 @@
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/app/colors/app_palette.dart';
-import 'package:interview_practice/core/app/themes/data/app_text.dart';
-import 'package:interview_practice/core/utils/sizer/design_size.dart';
-import 'package:interview_practice/core/utils/widgets/app_progress_bar.dart';
-import 'package:interview_practice/features/catalog/presentation/widgets/track_icon_box.dart';
-import 'package:interview_practice/features/content/domain/entities/question.dart';
-import 'package:interview_practice/features/content/domain/entities/track.dart';
-import 'package:interview_practice/features/content/presentation/extensions/localized_text_extension.dart';
-import 'package:interview_practice/features/content/presentation/extensions/question_level_label.dart';
+import 'package:hirebound/core/app/colors/app_palette.dart';
+import 'package:hirebound/core/app/themes/data/app_text.dart';
+import 'package:hirebound/core/utils/sizer/design_size.dart';
+import 'package:hirebound/core/utils/widgets/app_progress_bar.dart';
+import 'package:hirebound/features/catalog/presentation/widgets/track_icon_box.dart';
+import 'package:hirebound/features/content/domain/entities/question.dart';
+import 'package:hirebound/features/content/domain/entities/track.dart';
+import 'package:hirebound/features/content/presentation/extensions/localized_text_extension.dart';
+import 'package:hirebound/features/content/presentation/extensions/question_level_label.dart';
 
 /// Top bar of a practice session and its report: leading action, the
 /// track's logo, the set title and a subtitle (track · level), with an
@@ -19,6 +19,7 @@ class SessionTopBar extends StatelessWidget {
   final IconData leadingIcon;
   final String leadingTooltip;
   final VoidCallback onLeading;
+
   /// Track whose logo is shown; `null` hides it (e.g. while loading).
   final String? trackId;
   final String title;

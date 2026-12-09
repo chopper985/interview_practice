@@ -2,15 +2,15 @@
 import 'package:injectable/injectable.dart';
 
 // Project imports:
-import 'package:interview_practice/core/helpers/app_clock.dart';
-import 'package:interview_practice/features/catalog/domain/entities/learner_progress.dart';
-import 'package:interview_practice/features/practice/domain/repositories/practice_repository.dart';
-import 'package:interview_practice/features/practice/domain/usecase/get_review_queue.dart';
-import 'package:interview_practice/features/profile/domain/entities/learner_profile.dart';
-import 'package:interview_practice/features/profile/domain/repositories/profile_repository.dart';
-import 'package:interview_practice/features/reminder/domain/entities/enums/index.dart';
-import 'package:interview_practice/features/reminder/domain/entities/reminder_message.dart';
-import 'package:interview_practice/features/reminder/domain/entities/reminder_settings.dart';
+import 'package:hirebound/core/helpers/app_clock.dart';
+import 'package:hirebound/features/catalog/domain/entities/learner_progress.dart';
+import 'package:hirebound/features/practice/domain/repositories/practice_repository.dart';
+import 'package:hirebound/features/practice/domain/usecase/get_review_queue.dart';
+import 'package:hirebound/features/profile/domain/entities/learner_profile.dart';
+import 'package:hirebound/features/profile/domain/repositories/profile_repository.dart';
+import 'package:hirebound/features/reminder/domain/entities/enums/index.dart';
+import 'package:hirebound/features/reminder/domain/entities/reminder_message.dart';
+import 'package:hirebound/features/reminder/domain/entities/reminder_settings.dart';
 
 /// The reminders of the next [days] days at the chosen time. Today's is
 /// skipped once the learner practiced today or the time has passed. Each
@@ -76,7 +76,8 @@ class PlanReminders {
         );
       } else if (day == 0 && reviewDue > 0) {
         messages.add(
-          ReminderMessage(at: at, kind: ReminderKind.reviewDue, count: reviewDue),
+          ReminderMessage(
+              at: at, kind: ReminderKind.reviewDue, count: reviewDue),
         );
       } else if (day == 0 && streak > 0) {
         messages.add(

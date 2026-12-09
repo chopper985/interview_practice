@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sizer/sizer.dart';
 
 // Project imports:
-import 'package:interview_practice/core/utils/widgets/app_tab_header.dart';
+import 'package:hirebound/core/utils/widgets/app_tab_header.dart';
 
 void main() {
   Future<void> pump(WidgetTester tester, Widget header) async {

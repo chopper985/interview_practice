@@ -7,10 +7,10 @@ import 'package:dio/dio.dart';
 import 'package:injectable/injectable.dart';
 
 // Project imports:
-import 'package:interview_practice/core/constants/api_endpoints.dart';
-import 'package:interview_practice/core/constants/http_status_code.dart';
-import 'package:interview_practice/core/types/extensions/int_extension.dart';
-import 'package:interview_practice/core/utils/dio_api/dio_configuration.dart';
+import 'package:hirebound/core/constants/api_endpoints.dart';
+import 'package:hirebound/core/constants/http_status_code.dart';
+import 'package:hirebound/core/types/extensions/int_extension.dart';
+import 'package:hirebound/core/utils/dio_api/dio_configuration.dart';
 
 @lazySingleton
 class BaseRepository {

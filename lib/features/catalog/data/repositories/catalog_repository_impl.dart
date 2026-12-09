@@ -6,30 +6,30 @@ import 'dart:math' as math;
 import 'package:injectable/injectable.dart';
 
 // Project imports:
-import 'package:interview_practice/core/helpers/app_clock.dart';
-import 'package:interview_practice/core/utils/dio_api/result.dart';
-import 'package:interview_practice/features/catalog/data/datasources/mock_dashboard_datasource.dart';
-import 'package:interview_practice/features/catalog/domain/entities/explore_dashboard.dart';
-import 'package:interview_practice/features/catalog/domain/entities/learner_progress.dart';
-import 'package:interview_practice/features/catalog/domain/entities/position_detail.dart';
-import 'package:interview_practice/features/catalog/domain/entities/quiz_set_summary.dart';
-import 'package:interview_practice/features/catalog/domain/entities/track_detail.dart';
-import 'package:interview_practice/features/catalog/domain/entities/track_learning.dart';
-import 'package:interview_practice/features/catalog/domain/entities/track_not_found_failure.dart';
-import 'package:interview_practice/features/catalog/domain/entities/track_overview.dart';
-import 'package:interview_practice/features/catalog/domain/entities/user_roadmap.dart';
-import 'package:interview_practice/features/catalog/domain/repositories/catalog_repository.dart';
-import 'package:interview_practice/features/catalog/domain/repositories/saved_tracks_repository.dart';
-import 'package:interview_practice/features/catalog/domain/repositories/user_roadmaps_repository.dart';
-import 'package:interview_practice/features/content/domain/entities/content_catalog.dart';
-import 'package:interview_practice/features/content/domain/entities/localized_text.dart';
-import 'package:interview_practice/features/content/domain/entities/position.dart';
-import 'package:interview_practice/features/content/domain/entities/question.dart';
-import 'package:interview_practice/features/content/domain/entities/quiz_set.dart';
-import 'package:interview_practice/features/content/domain/entities/track.dart';
-import 'package:interview_practice/features/content/domain/repositories/content_repository.dart';
-import 'package:interview_practice/features/practice/domain/repositories/practice_repository.dart';
-import 'package:interview_practice/features/profile/domain/repositories/profile_repository.dart';
+import 'package:hirebound/core/helpers/app_clock.dart';
+import 'package:hirebound/core/utils/dio_api/result.dart';
+import 'package:hirebound/features/catalog/data/datasources/mock_dashboard_datasource.dart';
+import 'package:hirebound/features/catalog/domain/entities/explore_dashboard.dart';
+import 'package:hirebound/features/catalog/domain/entities/learner_progress.dart';
+import 'package:hirebound/features/catalog/domain/entities/position_detail.dart';
+import 'package:hirebound/features/catalog/domain/entities/quiz_set_summary.dart';
+import 'package:hirebound/features/catalog/domain/entities/track_detail.dart';
+import 'package:hirebound/features/catalog/domain/entities/track_learning.dart';
+import 'package:hirebound/features/catalog/domain/entities/track_not_found_failure.dart';
+import 'package:hirebound/features/catalog/domain/entities/track_overview.dart';
+import 'package:hirebound/features/catalog/domain/entities/user_roadmap.dart';
+import 'package:hirebound/features/catalog/domain/repositories/catalog_repository.dart';
+import 'package:hirebound/features/catalog/domain/repositories/saved_tracks_repository.dart';
+import 'package:hirebound/features/catalog/domain/repositories/user_roadmaps_repository.dart';
+import 'package:hirebound/features/content/domain/entities/content_catalog.dart';
+import 'package:hirebound/features/content/domain/entities/localized_text.dart';
+import 'package:hirebound/features/content/domain/entities/position.dart';
+import 'package:hirebound/features/content/domain/entities/question.dart';
+import 'package:hirebound/features/content/domain/entities/quiz_set.dart';
+import 'package:hirebound/features/content/domain/entities/track.dart';
+import 'package:hirebound/features/content/domain/repositories/content_repository.dart';
+import 'package:hirebound/features/practice/domain/repositories/practice_repository.dart';
+import 'package:hirebound/features/profile/domain/repositories/profile_repository.dart';
 
 @LazySingleton(as: CatalogRepository)
 class CatalogRepositoryImpl implements CatalogRepository {

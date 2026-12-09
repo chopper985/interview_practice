@@ -4,8 +4,8 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:injectable/injectable.dart';
 
 // Project imports:
-import 'package:interview_practice/features/reminder/domain/entities/reminder_settings.dart';
-import 'package:interview_practice/features/reminder/domain/usecase/reminder_usecases.dart';
+import 'package:hirebound/features/reminder/domain/entities/reminder_settings.dart';
+import 'package:hirebound/features/reminder/domain/usecase/reminder_usecases.dart';
 
 part 'reminder_cubit.freezed.dart';
 part 'reminder_state.dart';

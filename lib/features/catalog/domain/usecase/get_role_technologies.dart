@@ -2,9 +2,9 @@
 import 'package:injectable/injectable.dart';
 
 // Project imports:
-import 'package:interview_practice/features/catalog/domain/entities/role_technologies.dart';
-import 'package:interview_practice/features/catalog/domain/entities/track_overview.dart';
-import 'package:interview_practice/features/catalog/domain/repositories/catalog_repository.dart';
+import 'package:hirebound/features/catalog/domain/entities/role_technologies.dart';
+import 'package:hirebound/features/catalog/domain/entities/track_overview.dart';
+import 'package:hirebound/features/catalog/domain/repositories/catalog_repository.dart';
 
 /// Technologies grouped by position, from `positions.json`. Unavailable or
 /// unknown tracks are left out; positions without any track are skipped.

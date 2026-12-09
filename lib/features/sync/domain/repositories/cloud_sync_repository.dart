@@ -1,5 +1,5 @@
 // Project imports:
-import 'package:interview_practice/features/sync/domain/entities/learner_snapshot.dart';
+import 'package:hirebound/features/sync/domain/entities/learner_snapshot.dart';
 
 /// The learner's copy in the cloud, keyed by Firebase uid.
 abstract class CloudSyncRepository {

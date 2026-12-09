@@ -1,5 +1,5 @@
 // Project imports:
-import 'package:interview_practice/features/profile/domain/entities/learner_profile.dart';
+import 'package:hirebound/features/profile/domain/entities/learner_profile.dart';
 
 /// JSON mapping of [LearnerProfile]. Timestamps are UTC epoch milliseconds;
 /// the birth date is stored as `yyyy-MM-dd` and the interview as local

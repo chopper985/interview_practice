@@ -7,15 +7,15 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/app/colors/app_palette.dart';
-import 'package:interview_practice/core/app/languages/data/localization.dart';
-import 'package:interview_practice/core/app/themes/data/app_text.dart';
-import 'package:interview_practice/core/utils/sizer/design_size.dart';
-import 'package:interview_practice/features/auth/presentation/cubit/sign_in_cubit.dart';
-import 'package:interview_practice/features/auth/presentation/extensions/auth_failure_message.dart';
-import 'package:interview_practice/features/auth/presentation/widgets/auth_button.dart';
-import 'package:interview_practice/features/auth/presentation/widgets/guest_data_dialog.dart';
-import 'package:interview_practice/features/profile/presentation/widgets/profile_form_fields.dart';
+import 'package:hirebound/core/app/colors/app_palette.dart';
+import 'package:hirebound/core/app/languages/data/localization.dart';
+import 'package:hirebound/core/app/themes/data/app_text.dart';
+import 'package:hirebound/core/utils/sizer/design_size.dart';
+import 'package:hirebound/features/auth/presentation/cubit/sign_in_cubit.dart';
+import 'package:hirebound/features/auth/presentation/extensions/auth_failure_message.dart';
+import 'package:hirebound/features/auth/presentation/widgets/auth_button.dart';
+import 'package:hirebound/features/auth/presentation/widgets/guest_data_dialog.dart';
+import 'package:hirebound/features/profile/presentation/widgets/profile_form_fields.dart';
 
 /// Phone number, then the 6-digit SMS code. Pops `true` once signed in.
 class PhoneSignInScreen extends StatelessWidget {

@@ -6,7 +6,7 @@ import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:injectable/injectable.dart';
 
 // Project imports:
-import 'package:interview_practice/core/analytics/app_firebase.dart';
+import 'package:hirebound/core/analytics/app_firebase.dart';
 
 /// How a practice session was opened.
 enum PracticeMode {

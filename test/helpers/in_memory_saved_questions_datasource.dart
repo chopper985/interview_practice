@@ -1,5 +1,5 @@
 // Project imports:
-import 'package:interview_practice/features/practice/data/datasources/saved_questions_local_datasource.dart';
+import 'package:hirebound/features/practice/data/datasources/saved_questions_local_datasource.dart';
 
 class InMemorySavedQuestionsLocalDataSource
     implements SavedQuestionsLocalDataSource {

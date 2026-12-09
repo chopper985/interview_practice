@@ -2,14 +2,14 @@
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/app/colors/app_palette.dart';
-import 'package:interview_practice/core/app/languages/data/localization.dart';
-import 'package:interview_practice/core/app/themes/data/app_text.dart';
-import 'package:interview_practice/core/utils/sizer/design_size.dart';
-import 'package:interview_practice/features/content/presentation/extensions/localized_text_extension.dart';
-import 'package:interview_practice/features/content/presentation/extensions/question_level_label.dart';
-import 'package:interview_practice/features/practice/domain/entities/interview_history.dart';
-import 'package:interview_practice/features/practice/presentation/widgets/hub_sections.dart';
+import 'package:hirebound/core/app/colors/app_palette.dart';
+import 'package:hirebound/core/app/languages/data/localization.dart';
+import 'package:hirebound/core/app/themes/data/app_text.dart';
+import 'package:hirebound/core/utils/sizer/design_size.dart';
+import 'package:hirebound/features/content/presentation/extensions/localized_text_extension.dart';
+import 'package:hirebound/features/content/presentation/extensions/question_level_label.dart';
+import 'package:hirebound/features/practice/domain/entities/interview_history.dart';
+import 'package:hirebound/features/practice/presentation/widgets/hub_sections.dart';
 
 /// Next step after the latest full interviews.
 class InterviewSuggestionCard extends StatelessWidget {

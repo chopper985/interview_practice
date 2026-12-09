@@ -10,11 +10,11 @@ import 'package:i18n_extension/i18n_extension.dart';
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/analytics/app_firebase.dart';
-import 'package:interview_practice/core/app/application/application.dart';
-import 'package:interview_practice/core/app/languages/service/service.dart';
-import 'package:interview_practice/core/app/themes/data/app_themes.dart';
-import 'package:interview_practice/features/app/app.dart';
+import 'package:hirebound/core/analytics/app_firebase.dart';
+import 'package:hirebound/core/app/application/application.dart';
+import 'package:hirebound/core/app/languages/service/service.dart';
+import 'package:hirebound/core/app/themes/data/app_themes.dart';
+import 'package:hirebound/features/app/app.dart';
 
 Future<void> main() async {
   await runZonedGuarded(

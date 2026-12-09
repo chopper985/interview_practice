@@ -4,15 +4,15 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
 
 // Project imports:
-import 'package:interview_practice/features/catalog/domain/entities/track_overview.dart';
-import 'package:interview_practice/features/catalog/domain/entities/user_roadmap.dart';
-import 'package:interview_practice/features/catalog/domain/usecase/filter_tracks.dart';
-import 'package:interview_practice/features/catalog/domain/usecase/get_explore_data.dart';
-import 'package:interview_practice/features/catalog/domain/usecase/saved_tracks.dart';
-import 'package:interview_practice/features/catalog/domain/usecase/user_roadmaps.dart';
-import 'package:interview_practice/features/content/domain/entities/position.dart';
-import 'package:interview_practice/features/content/domain/entities/question.dart';
-import 'package:interview_practice/features/profile/domain/usecase/profile_usecases.dart';
+import 'package:hirebound/features/catalog/domain/entities/track_overview.dart';
+import 'package:hirebound/features/catalog/domain/entities/user_roadmap.dart';
+import 'package:hirebound/features/catalog/domain/usecase/filter_tracks.dart';
+import 'package:hirebound/features/catalog/domain/usecase/get_explore_data.dart';
+import 'package:hirebound/features/catalog/domain/usecase/saved_tracks.dart';
+import 'package:hirebound/features/catalog/domain/usecase/user_roadmaps.dart';
+import 'package:hirebound/features/content/domain/entities/position.dart';
+import 'package:hirebound/features/content/domain/entities/question.dart';
+import 'package:hirebound/features/profile/domain/usecase/profile_usecases.dart';
 
 part 'roadmap_picker_state.dart';
 

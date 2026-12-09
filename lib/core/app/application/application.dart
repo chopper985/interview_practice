@@ -6,16 +6,16 @@ import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/analytics/app_analytics.dart';
-import 'package:interview_practice/core/app/languages/service/service.dart';
-import 'package:interview_practice/core/injection/injection_container.dart';
-import 'package:interview_practice/core/utils/datasources/base_local_data.dart';
-import 'package:interview_practice/features/ads/domain/repositories/ads_repository.dart';
-import 'package:interview_practice/features/auth/domain/repositories/auth_repository.dart';
-import 'package:interview_practice/features/premium/domain/usecase/premium_usecases.dart';
-import 'package:interview_practice/features/profile/domain/repositories/profile_repository.dart';
-import 'package:interview_practice/features/reminder/domain/usecase/reminder_usecases.dart';
-import 'package:interview_practice/features/sync/domain/usecase/learner_sync.dart';
+import 'package:hirebound/core/analytics/app_analytics.dart';
+import 'package:hirebound/core/app/languages/service/service.dart';
+import 'package:hirebound/core/injection/injection_container.dart';
+import 'package:hirebound/core/utils/datasources/base_local_data.dart';
+import 'package:hirebound/features/ads/domain/repositories/ads_repository.dart';
+import 'package:hirebound/features/auth/domain/repositories/auth_repository.dart';
+import 'package:hirebound/features/premium/domain/usecase/premium_usecases.dart';
+import 'package:hirebound/features/profile/domain/repositories/profile_repository.dart';
+import 'package:hirebound/features/reminder/domain/usecase/reminder_usecases.dart';
+import 'package:hirebound/features/sync/domain/usecase/learner_sync.dart';
 
 class Application {
   /// [Production - Dev]

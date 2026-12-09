@@ -3,15 +3,15 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/app/colors/app_palette.dart';
-import 'package:interview_practice/core/app/languages/data/localization.dart';
-import 'package:interview_practice/core/app/themes/data/app_text.dart';
-import 'package:interview_practice/core/navigator/app_router.dart';
-import 'package:interview_practice/core/utils/sizer/design_size.dart';
-import 'package:interview_practice/features/premium/domain/entities/practice_quota.dart';
-import 'package:interview_practice/features/premium/presentation/cubit/quota_cubit.dart';
-import 'package:interview_practice/features/premium/presentation/extensions/purchase_failure_message.dart';
-import 'package:interview_practice/features/profile/presentation/widgets/profile_sections.dart';
+import 'package:hirebound/core/app/colors/app_palette.dart';
+import 'package:hirebound/core/app/languages/data/localization.dart';
+import 'package:hirebound/core/app/themes/data/app_text.dart';
+import 'package:hirebound/core/navigator/app_router.dart';
+import 'package:hirebound/core/utils/sizer/design_size.dart';
+import 'package:hirebound/features/premium/domain/entities/practice_quota.dart';
+import 'package:hirebound/features/premium/presentation/cubit/quota_cubit.dart';
+import 'package:hirebound/features/premium/presentation/extensions/purchase_failure_message.dart';
+import 'package:hirebound/features/profile/presentation/widgets/profile_sections.dart';
 
 /// Plan, sessions left today and extra sessions, in the Profile tab.
 class PlanSection extends StatelessWidget {

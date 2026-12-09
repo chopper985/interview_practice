@@ -2,15 +2,15 @@
 import 'package:flutter_test/flutter_test.dart';
 
 // Project imports:
-import 'package:interview_practice/features/auth/domain/entities/auth_results.dart';
-import 'package:interview_practice/features/auth/domain/usecase/account_usecases.dart';
-import 'package:interview_practice/features/auth/presentation/cubit/sign_in_cubit.dart';
-import 'package:interview_practice/features/catalog/domain/entities/user_roadmap.dart';
-import 'package:interview_practice/features/content/domain/entities/question.dart';
-import 'package:interview_practice/features/practice/domain/entities/session_result.dart';
-import 'package:interview_practice/features/profile/domain/entities/learner_profile.dart';
-import 'package:interview_practice/features/sync/domain/entities/learner_snapshot.dart';
-import 'package:interview_practice/features/sync/domain/usecase/merge_snapshots.dart';
+import 'package:hirebound/features/auth/domain/entities/auth_results.dart';
+import 'package:hirebound/features/auth/domain/usecase/account_usecases.dart';
+import 'package:hirebound/features/auth/presentation/cubit/sign_in_cubit.dart';
+import 'package:hirebound/features/catalog/domain/entities/user_roadmap.dart';
+import 'package:hirebound/features/content/domain/entities/question.dart';
+import 'package:hirebound/features/practice/domain/entities/session_result.dart';
+import 'package:hirebound/features/profile/domain/entities/learner_profile.dart';
+import 'package:hirebound/features/sync/domain/entities/learner_snapshot.dart';
+import 'package:hirebound/features/sync/domain/usecase/merge_snapshots.dart';
 import '../../helpers/fake_auth_repository.dart';
 import '../../helpers/test_graph.dart';
 

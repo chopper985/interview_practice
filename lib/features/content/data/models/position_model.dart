@@ -1,6 +1,6 @@
 // Project imports:
-import 'package:interview_practice/features/content/data/models/json_reader.dart';
-import 'package:interview_practice/features/content/domain/entities/position.dart';
+import 'package:hirebound/features/content/data/models/json_reader.dart';
+import 'package:hirebound/features/content/domain/entities/position.dart';
 
 class PositionModel {
   const PositionModel._();

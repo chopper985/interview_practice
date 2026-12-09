@@ -9,10 +9,10 @@ import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
 // Project imports:
-import 'package:interview_practice/core/app/languages/data/localization.dart';
-import 'package:interview_practice/features/reminder/domain/entities/enums/index.dart';
-import 'package:interview_practice/features/reminder/domain/entities/reminder_message.dart';
-import 'package:interview_practice/features/reminder/domain/repositories/notification_scheduler.dart';
+import 'package:hirebound/core/app/languages/data/localization.dart';
+import 'package:hirebound/features/reminder/domain/entities/enums/index.dart';
+import 'package:hirebound/features/reminder/domain/entities/reminder_message.dart';
+import 'package:hirebound/features/reminder/domain/repositories/notification_scheduler.dart';
 
 /// flutter_local_notifications: one notification per planned day, inexact
 /// (no exact-alarm permission), in the device time zone.

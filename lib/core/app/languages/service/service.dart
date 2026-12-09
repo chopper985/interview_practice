@@ -2,8 +2,8 @@
 import 'dart:ui';
 
 // Project imports:
-import 'package:interview_practice/core/app/languages/service/lang_local.dart';
-import 'package:interview_practice/core/app/languages/service/model.dart';
+import 'package:hirebound/core/app/languages/service/lang_local.dart';
+import 'package:hirebound/core/app/languages/service/model.dart';
 
 class LanguageService {
   static List<Locale> supportLanguages = [

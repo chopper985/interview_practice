@@ -1,5 +1,5 @@
 // Project imports:
-import 'package:interview_practice/features/premium/data/datasources/usage_local_datasource.dart';
+import 'package:hirebound/features/premium/data/datasources/usage_local_datasource.dart';
 
 class InMemoryUsageLocalDataSource implements UsageLocalDataSource {
   Map<String, int> days = {};

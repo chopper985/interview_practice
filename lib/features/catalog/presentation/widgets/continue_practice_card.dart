@@ -2,16 +2,16 @@
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/app/colors/app_palette.dart';
-import 'package:interview_practice/core/app/languages/data/localization.dart';
-import 'package:interview_practice/core/app/themes/data/app_text.dart';
-import 'package:interview_practice/core/utils/sizer/design_size.dart';
-import 'package:interview_practice/core/utils/widgets/app_badge.dart';
-import 'package:interview_practice/core/utils/widgets/app_progress_bar.dart';
-import 'package:interview_practice/core/utils/widgets/app_svg.dart';
-import 'package:interview_practice/features/catalog/domain/entities/explore_dashboard.dart';
-import 'package:interview_practice/features/catalog/presentation/widgets/track_logo.dart';
-import 'package:interview_practice/gen/assets.gen.dart';
+import 'package:hirebound/core/app/colors/app_palette.dart';
+import 'package:hirebound/core/app/languages/data/localization.dart';
+import 'package:hirebound/core/app/themes/data/app_text.dart';
+import 'package:hirebound/core/utils/sizer/design_size.dart';
+import 'package:hirebound/core/utils/widgets/app_badge.dart';
+import 'package:hirebound/core/utils/widgets/app_progress_bar.dart';
+import 'package:hirebound/core/utils/widgets/app_svg.dart';
+import 'package:hirebound/features/catalog/domain/entities/explore_dashboard.dart';
+import 'package:hirebound/features/catalog/presentation/widgets/track_logo.dart';
+import 'package:hirebound/gen/assets.gen.dart';
 
 /// Hero panel "Continue practice" (Technical Slate Panel).
 class ContinuePracticeCard extends StatelessWidget {

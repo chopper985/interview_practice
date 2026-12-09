@@ -8,11 +8,11 @@ import 'package:injectable/injectable.dart';
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/constants/api_endpoints.dart';
-import 'package:interview_practice/core/constants/http_status_code.dart';
-import 'package:interview_practice/core/types/extensions/int_extension.dart';
-import 'package:interview_practice/core/utils/datasources/base_repository.dart';
-import 'package:interview_practice/core/utils/dio_api/completer_queue.dart';
+import 'package:hirebound/core/constants/api_endpoints.dart';
+import 'package:hirebound/core/constants/http_status_code.dart';
+import 'package:hirebound/core/types/extensions/int_extension.dart';
+import 'package:hirebound/core/utils/datasources/base_repository.dart';
+import 'package:hirebound/core/utils/dio_api/completer_queue.dart';
 
 @lazySingleton
 class DioConfiguration {

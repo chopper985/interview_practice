@@ -4,17 +4,17 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/app/colors/app_palette.dart';
-import 'package:interview_practice/core/app/languages/data/localization.dart';
-import 'package:interview_practice/core/app/themes/data/app_text.dart';
-import 'package:interview_practice/core/navigator/app_router.dart';
-import 'package:interview_practice/core/utils/sizer/design_size.dart';
-import 'package:interview_practice/core/utils/widgets/app_svg.dart';
-import 'package:interview_practice/core/utils/widgets/app_toast.dart';
-import 'package:interview_practice/features/auth/presentation/cubit/sign_in_cubit.dart';
-import 'package:interview_practice/features/auth/presentation/extensions/auth_failure_message.dart';
-import 'package:interview_practice/features/auth/presentation/widgets/guest_data_dialog.dart';
-import 'package:interview_practice/gen/assets.gen.dart';
+import 'package:hirebound/core/app/colors/app_palette.dart';
+import 'package:hirebound/core/app/languages/data/localization.dart';
+import 'package:hirebound/core/app/themes/data/app_text.dart';
+import 'package:hirebound/core/navigator/app_router.dart';
+import 'package:hirebound/core/utils/sizer/design_size.dart';
+import 'package:hirebound/core/utils/widgets/app_svg.dart';
+import 'package:hirebound/core/utils/widgets/app_toast.dart';
+import 'package:hirebound/features/auth/presentation/cubit/sign_in_cubit.dart';
+import 'package:hirebound/features/auth/presentation/extensions/auth_failure_message.dart';
+import 'package:hirebound/features/auth/presentation/widgets/guest_data_dialog.dart';
+import 'package:hirebound/gen/assets.gen.dart';
 
 /// Welcome / sign-in screen (Figma 343:1356), opened from "Sign in".
 /// Pops `true` once signed in, `false` when the learner stays a guest.

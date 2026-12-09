@@ -1,5 +1,5 @@
 // Project imports:
-import 'package:interview_practice/core/app/languages/data/localization.dart';
+import 'package:hirebound/core/app/languages/data/localization.dart';
 
 Map<String, String> english = {
   Strings.home: "Home",
@@ -98,7 +98,8 @@ Map<String, String> english = {
   Strings.practiceQuestionSaved: "Saved to Saved questions (Practice tab)",
   Strings.practiceQuestionUnsaved: "Removed from saved questions",
   Strings.savedQuestionsTitle: "Saved questions",
-  Strings.savedQuestionsEmpty: "Nothing saved yet. While answering, tap the save icon next to the timer to keep a question for later.",
+  Strings.savedQuestionsEmpty:
+      "Nothing saved yet. While answering, tap the save icon next to the timer to keep a question for later.",
   Strings.savedQuestionsCount: "%d saved",
   Strings.savedQuestionsPractice: "Practise %d",
   Strings.savedQuestionsSeeAll: "See all (%d)",
@@ -299,9 +300,12 @@ Map<String, String> english = {
       "Pick one or more languages / frameworks; their questions are merged into one roadmap.",
   Strings.pickerCustomPicked: "Picked: %s",
   Strings.reviewTitle: "Today's review",
-  Strings.reviewHint: "Questions you missed come back after 1, 3, 7, 14 and 30 days until you know them.",
-  Strings.reviewEmpty: "Nothing to review yet. Questions you get wrong will show up here.",
-  Strings.reviewNothingDue: "All done for today. %d questions will come back in the next days.",
+  Strings.reviewHint:
+      "Questions you missed come back after 1, 3, 7, 14 and 30 days until you know them.",
+  Strings.reviewEmpty:
+      "Nothing to review yet. Questions you get wrong will show up here.",
+  Strings.reviewNothingDue:
+      "All done for today. %d questions will come back in the next days.",
   Strings.reviewGroupSubtitle: "%d questions due",
   Strings.reviewStart: "Review %d",
   Strings.reviewDueCount: "%d questions due today",
@@ -310,52 +314,68 @@ Map<String, String> english = {
   Strings.selfRatePass: "Covered",
   Strings.selfRateFail: "Missed",
   Strings.mockInterviewTitle: "Mock interview",
-  Strings.mockInterviewSubtitle: "%d questions across topics, easy to hard · %d min · self-grade open answers",
+  Strings.mockInterviewSubtitle:
+      "%d questions across topics, easy to hard · %d min · self-grade open answers",
   Strings.resultByTopicTitle: "Score by topic",
   Strings.resultTopicWeak: "REVIEW",
   Strings.fullInterviewTitle: "Full interview",
-  Strings.fullInterviewSubtitle: "%d questions at your level across every topic · %d min · like a real interview",
+  Strings.fullInterviewSubtitle:
+      "%d questions at your level across every topic · %d min · like a real interview",
   Strings.interviewVerdictPass: "%s level: passed",
   Strings.interviewVerdictFail: "%s level: not yet",
-  Strings.interviewVerdictScore: "%d/%d graded answers correct · %d needed to pass",
+  Strings.interviewVerdictScore:
+      "%d/%d graded answers correct · %d needed to pass",
   Strings.interviewVerdictWeak: "Review next: %s",
   Strings.interviewProgressLink: "See interview progress →",
   Strings.interviewHistoryTitle: "Interview progress",
-  Strings.interviewHistoryHubSubtitle: "Scores, pass/not yet by level and your next step",
-  Strings.interviewHistoryEmpty: "No interviews yet. Open a track or roadmap and pick “Full interview” to start.",
+  Strings.interviewHistoryHubSubtitle:
+      "Scores, pass/not yet by level and your next step",
+  Strings.interviewHistoryEmpty:
+      "No interviews yet. Open a track or roadmap and pick “Full interview” to start.",
   Strings.interviewHistoryTrend: "Recent scores",
   Strings.interviewHistoryAttempts: "Interviews",
   Strings.interviewKindFull: "Full",
   Strings.interviewKindMock: "Mock",
-  Strings.interviewSuggestLevelUp: "Passed %s %d times in a row. Try a %s interview next!",
-  Strings.interviewSuggestKeepGoing: "Passing at %s (%d/%d in a row). Keep it up to level up.",
+  Strings.interviewSuggestLevelUp:
+      "Passed %s %d times in a row. Try a %s interview next!",
+  Strings.interviewSuggestKeepGoing:
+      "Passing at %s (%d/%d in a row). Keep it up to level up.",
   Strings.interviewSuggestReview: "Not yet at %s. Review %s, then try again.",
-  Strings.interviewSuggestRetry: "Not yet at %s. Review your mistakes in Review, then try again.",
+  Strings.interviewSuggestRetry:
+      "Not yet at %s. Review your mistakes in Review, then try again.",
   Strings.reminderTitle: "Daily practice reminder",
-  Strings.reminderHint: "Interview countdown, reviews due and your streak. Skipped on days you practised.",
+  Strings.reminderHint:
+      "Interview countdown, reviews due and your streak. Skipped on days you practised.",
   Strings.reminderTime: "Reminder time",
   Strings.reminderTimeSave: "Save time",
-  Strings.reminderPermissionDenied: "Allow notifications for the app in Settings to get reminders.",
+  Strings.reminderPermissionDenied:
+      "Allow notifications for the app in Settings to get reminders.",
   Strings.reminderChannel: "Practice reminders",
   Strings.reminderChannelDescription: "Daily interview practice reminders",
   Strings.reminderCountdownTitle: "%d days until your interview",
-  Strings.reminderCountdownBody: "Spend 10 minutes today to walk in more confident.",
+  Strings.reminderCountdownBody:
+      "Spend 10 minutes today to walk in more confident.",
   Strings.reminderInterviewTodayTitle: "Interview day!",
-  Strings.reminderInterviewTodayBody: "Warm up with a few questions. Good luck!",
+  Strings.reminderInterviewTodayBody:
+      "Warm up with a few questions. Good luck!",
   Strings.reminderReviewTitle: "%d questions are waiting for review",
-  Strings.reminderReviewBody: "Reviewing at the right time makes it stick. It only takes a few minutes.",
+  Strings.reminderReviewBody:
+      "Reviewing at the right time makes it stick. It only takes a few minutes.",
   Strings.reminderInterviewSoonTitle: "Your interview starts in %d hours",
-  Strings.reminderInterviewSoonBody: "Take a breath, skim your key points and get ready. Good luck!",
+  Strings.reminderInterviewSoonBody:
+      "Take a breath, skim your key points and get ready. Good luck!",
   Strings.editProfileInterviewPick: "Pick date and time",
   Strings.editProfileInterviewSave: "Save interview time",
   Strings.editProfileInterviewRemind: "Remind me 2 hours before",
-  Strings.editProfileInterviewRemindHint: "Get a notification so you have time to prepare",
+  Strings.editProfileInterviewRemindHint:
+      "Get a notification so you have time to prepare",
   Strings.reminderStreakTitle: "Keep your %d-day streak",
   Strings.reminderStreakBody: "Do one short set today to keep it going.",
   Strings.reminderGeneric1Title: "10 minutes of interview practice?",
   Strings.reminderGeneric1Body: "A short set a day makes a big difference.",
   Strings.reminderGeneric2Title: "Try a mock interview",
-  Strings.reminderGeneric2Body: "Mixed topics: see where you are strong and weak.",
+  Strings.reminderGeneric2Body:
+      "Mixed topics: see where you are strong and weak.",
   Strings.reminderGeneric3Title: "Learn something new today?",
   Strings.reminderGeneric3Body: "Open your roadmap and continue a topic.",
   Strings.exploreMyTracksSubtitle: "The roadmaps you are learning",
@@ -409,7 +429,8 @@ Map<String, String> english = {
   Strings.authErrorTooMany: "Too many attempts, please try again later",
   Strings.authErrorNotConfigured: "Sign-in is not configured yet",
   Strings.authErrorRecentLogin: "Please sign in again, then delete the account",
-  Strings.authErrorUserMismatch: "Pick the account you are signed in with to confirm",
+  Strings.authErrorUserMismatch:
+      "Pick the account you are signed in with to confirm",
   Strings.authErrorUnknown: "Something went wrong, please try again",
   Strings.authBadge: "AI INTERVIEW COACH",
   Strings.authBrandFirst: "Hire",

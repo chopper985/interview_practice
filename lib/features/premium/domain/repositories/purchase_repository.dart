@@ -1,5 +1,5 @@
 // Project imports:
-import 'package:interview_practice/features/premium/domain/entities/store_models.dart';
+import 'package:hirebound/features/premium/domain/entities/store_models.dart';
 
 /// In-app purchases (RevenueCat).
 abstract class PurchaseRepository {

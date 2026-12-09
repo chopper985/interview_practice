@@ -3,8 +3,8 @@ import 'package:bottom_picker/bottom_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/app/languages/data/localization.dart';
-import 'package:interview_practice/core/utils/widgets/app_bottom_picker.dart';
+import 'package:hirebound/core/app/languages/data/localization.dart';
+import 'package:hirebound/core/utils/widgets/app_bottom_picker.dart';
 
 /// Bottom sheet wheel picker (24h) for the daily reminder time; calls
 /// [onSelected] when the learner taps Save.

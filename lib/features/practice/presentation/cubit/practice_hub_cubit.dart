@@ -7,16 +7,16 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
 
 // Project imports:
-import 'package:interview_practice/features/catalog/domain/entities/explore_dashboard.dart';
-import 'package:interview_practice/features/catalog/domain/usecase/get_explore_data.dart';
-import 'package:interview_practice/features/content/domain/entities/content_failure.dart';
-import 'package:interview_practice/features/content/domain/entities/content_issue.dart';
-import 'package:interview_practice/features/practice/domain/entities/practice_hub.dart';
-import 'package:interview_practice/features/practice/domain/entities/review_queue.dart';
-import 'package:interview_practice/features/practice/domain/entities/saved_questions.dart';
-import 'package:interview_practice/features/practice/domain/usecase/get_practice_hub.dart';
-import 'package:interview_practice/features/practice/domain/usecase/get_review_queue.dart';
-import 'package:interview_practice/features/practice/domain/usecase/saved_question_usecases.dart';
+import 'package:hirebound/features/catalog/domain/entities/explore_dashboard.dart';
+import 'package:hirebound/features/catalog/domain/usecase/get_explore_data.dart';
+import 'package:hirebound/features/content/domain/entities/content_failure.dart';
+import 'package:hirebound/features/content/domain/entities/content_issue.dart';
+import 'package:hirebound/features/practice/domain/entities/practice_hub.dart';
+import 'package:hirebound/features/practice/domain/entities/review_queue.dart';
+import 'package:hirebound/features/practice/domain/entities/saved_questions.dart';
+import 'package:hirebound/features/practice/domain/usecase/get_practice_hub.dart';
+import 'package:hirebound/features/practice/domain/usecase/get_review_queue.dart';
+import 'package:hirebound/features/practice/domain/usecase/saved_question_usecases.dart';
 
 part 'practice_hub_state.dart';
 

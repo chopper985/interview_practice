@@ -2,8 +2,8 @@
 import 'dart:async';
 
 // Project imports:
-import 'package:interview_practice/features/premium/domain/entities/store_models.dart';
-import 'package:interview_practice/features/premium/domain/repositories/purchase_repository.dart';
+import 'package:hirebound/features/premium/domain/entities/store_models.dart';
+import 'package:hirebound/features/premium/domain/repositories/purchase_repository.dart';
 
 const StorePackage monthlyPackage = StorePackage(
   id: r'$rc_monthly',

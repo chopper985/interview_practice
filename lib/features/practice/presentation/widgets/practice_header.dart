@@ -2,9 +2,9 @@
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/features/content/presentation/extensions/localized_text_extension.dart';
-import 'package:interview_practice/features/practice/domain/entities/practice_bundle.dart';
-import 'package:interview_practice/features/practice/presentation/widgets/session_top_bar.dart';
+import 'package:hirebound/features/content/presentation/extensions/localized_text_extension.dart';
+import 'package:hirebound/features/practice/domain/entities/practice_bundle.dart';
+import 'package:hirebound/features/practice/presentation/widgets/session_top_bar.dart';
 
 /// Top bar while answering: close, track logo, set title, track · level.
 class PracticeHeader extends StatelessWidget {

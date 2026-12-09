@@ -1,5 +1,5 @@
 // Project imports:
-import 'package:interview_practice/features/reminder/domain/entities/reminder_settings.dart';
+import 'package:hirebound/features/reminder/domain/entities/reminder_settings.dart';
 
 abstract class ReminderRepository {
   ReminderSettings get settings;

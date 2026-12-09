@@ -7,17 +7,17 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
 
 // Project imports:
-import 'package:interview_practice/features/catalog/domain/entities/explore_dashboard.dart';
-import 'package:interview_practice/features/catalog/domain/entities/role_technologies.dart';
-import 'package:interview_practice/features/catalog/domain/entities/track_detail.dart';
-import 'package:interview_practice/features/catalog/domain/entities/track_overview.dart';
-import 'package:interview_practice/features/catalog/domain/usecase/get_explore_data.dart';
-import 'package:interview_practice/features/catalog/domain/usecase/get_role_technologies.dart';
-import 'package:interview_practice/features/catalog/domain/usecase/get_track_detail.dart';
-import 'package:interview_practice/features/catalog/domain/usecase/user_roadmaps.dart';
-import 'package:interview_practice/features/content/domain/entities/content_failure.dart';
-import 'package:interview_practice/features/content/domain/entities/content_issue.dart';
-import 'package:interview_practice/features/profile/domain/usecase/profile_usecases.dart';
+import 'package:hirebound/features/catalog/domain/entities/explore_dashboard.dart';
+import 'package:hirebound/features/catalog/domain/entities/role_technologies.dart';
+import 'package:hirebound/features/catalog/domain/entities/track_detail.dart';
+import 'package:hirebound/features/catalog/domain/entities/track_overview.dart';
+import 'package:hirebound/features/catalog/domain/usecase/get_explore_data.dart';
+import 'package:hirebound/features/catalog/domain/usecase/get_role_technologies.dart';
+import 'package:hirebound/features/catalog/domain/usecase/get_track_detail.dart';
+import 'package:hirebound/features/catalog/domain/usecase/user_roadmaps.dart';
+import 'package:hirebound/features/content/domain/entities/content_failure.dart';
+import 'package:hirebound/features/content/domain/entities/content_issue.dart';
+import 'package:hirebound/features/profile/domain/usecase/profile_usecases.dart';
 
 part 'explore_state.dart';
 

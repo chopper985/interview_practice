@@ -5,10 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sizer/sizer.dart';
 
 // Project imports:
-import 'package:interview_practice/core/app/languages/data/localization.dart';
-import 'package:interview_practice/features/catalog/domain/usecase/get_role_technologies.dart';
-import 'package:interview_practice/features/catalog/presentation/widgets/compact_roadmap_strip.dart';
-import 'package:interview_practice/features/catalog/presentation/widgets/role_technologies_section.dart';
+import 'package:hirebound/core/app/languages/data/localization.dart';
+import 'package:hirebound/features/catalog/domain/usecase/get_role_technologies.dart';
+import 'package:hirebound/features/catalog/presentation/widgets/compact_roadmap_strip.dart';
+import 'package:hirebound/features/catalog/presentation/widgets/role_technologies_section.dart';
 import '../../helpers/test_graph.dart';
 import 'position_roadmap_test.dart' show positionData;
 

@@ -2,8 +2,8 @@
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/app/colors/app_palette.dart';
-import 'package:interview_practice/core/utils/sizer/design_size.dart';
+import 'package:hirebound/core/app/colors/app_palette.dart';
+import 'package:hirebound/core/utils/sizer/design_size.dart';
 
 /// Rounded progress track. Uses [gradient] when given, otherwise [color].
 class AppProgressBar extends StatelessWidget {

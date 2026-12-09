@@ -1,6 +1,6 @@
 // Project imports:
-import 'package:interview_practice/core/app/languages/data/localization.dart';
-import 'package:interview_practice/features/auth/domain/entities/auth_failure.dart';
+import 'package:hirebound/core/app/languages/data/localization.dart';
+import 'package:hirebound/features/auth/domain/entities/auth_failure.dart';
 
 extension AuthFailureMessage on AuthFailure {
   String get message => switch (code) {

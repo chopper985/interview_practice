@@ -2,17 +2,17 @@
 import 'package:flutter_test/flutter_test.dart';
 
 // Project imports:
-import 'package:interview_practice/core/helpers/app_clock.dart';
-import 'package:interview_practice/core/utils/dio_api/result.dart';
-import 'package:interview_practice/features/content/data/parsers/content_parser.dart';
-import 'package:interview_practice/features/content/domain/entities/content_catalog.dart';
-import 'package:interview_practice/features/content/domain/repositories/content_repository.dart';
-import 'package:interview_practice/features/practice/data/repositories/practice_repository_impl.dart';
-import 'package:interview_practice/features/practice/data/repositories/saved_questions_repository_impl.dart';
-import 'package:interview_practice/features/practice/domain/entities/session_result.dart';
-import 'package:interview_practice/features/practice/domain/usecase/practice_usecases.dart';
-import 'package:interview_practice/features/practice/domain/usecase/saved_question_usecases.dart';
-import 'package:interview_practice/features/practice/presentation/cubit/practice_cubit.dart';
+import 'package:hirebound/core/helpers/app_clock.dart';
+import 'package:hirebound/core/utils/dio_api/result.dart';
+import 'package:hirebound/features/content/data/parsers/content_parser.dart';
+import 'package:hirebound/features/content/domain/entities/content_catalog.dart';
+import 'package:hirebound/features/content/domain/repositories/content_repository.dart';
+import 'package:hirebound/features/practice/data/repositories/practice_repository_impl.dart';
+import 'package:hirebound/features/practice/data/repositories/saved_questions_repository_impl.dart';
+import 'package:hirebound/features/practice/domain/entities/session_result.dart';
+import 'package:hirebound/features/practice/domain/usecase/practice_usecases.dart';
+import 'package:hirebound/features/practice/domain/usecase/saved_question_usecases.dart';
+import 'package:hirebound/features/practice/presentation/cubit/practice_cubit.dart';
 import '../../helpers/in_memory_practice_datasource.dart';
 import '../../helpers/in_memory_saved_questions_datasource.dart';
 import '../../helpers/open_practice_gate.dart';

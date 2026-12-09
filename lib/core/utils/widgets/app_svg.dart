@@ -3,7 +3,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/utils/sizer/design_size.dart';
+import 'package:hirebound/core/utils/sizer/design_size.dart';
 
 /// SVG asset sized in Figma px. [color] recolors single-color icons.
 class AppSvg extends StatelessWidget {

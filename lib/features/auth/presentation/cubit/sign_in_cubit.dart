@@ -7,11 +7,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
 
 // Project imports:
-import 'package:interview_practice/features/auth/domain/entities/auth_failure.dart';
-import 'package:interview_practice/features/auth/domain/entities/auth_results.dart';
-import 'package:interview_practice/features/auth/domain/usecase/account_usecases.dart';
-import 'package:interview_practice/features/sync/domain/entities/guest_data_prompt.dart';
-import 'package:interview_practice/features/sync/domain/usecase/learner_sync.dart';
+import 'package:hirebound/features/auth/domain/entities/auth_failure.dart';
+import 'package:hirebound/features/auth/domain/entities/auth_results.dart';
+import 'package:hirebound/features/auth/domain/usecase/account_usecases.dart';
+import 'package:hirebound/features/sync/domain/entities/guest_data_prompt.dart';
+import 'package:hirebound/features/sync/domain/usecase/learner_sync.dart';
 
 part 'sign_in_state.dart';
 

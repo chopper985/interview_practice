@@ -1,5 +1,5 @@
 // Project imports:
-import 'package:interview_practice/core/error/failure.dart';
+import 'package:hirebound/core/error/failure.dart';
 
 /// Why a new practice session cannot start.
 enum PracticeDenial {

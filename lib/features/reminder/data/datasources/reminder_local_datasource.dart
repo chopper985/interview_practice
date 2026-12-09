@@ -9,8 +9,8 @@ import 'package:hive_ce/hive.dart';
 import 'package:injectable/injectable.dart';
 
 // Project imports:
-import 'package:interview_practice/core/constants/storage_key.dart';
-import 'package:interview_practice/features/reminder/domain/entities/reminder_settings.dart';
+import 'package:hirebound/core/constants/storage_key.dart';
+import 'package:hirebound/features/reminder/domain/entities/reminder_settings.dart';
 
 abstract class ReminderLocalDataSource {
   ReminderSettings read();

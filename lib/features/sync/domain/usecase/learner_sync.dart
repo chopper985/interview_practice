@@ -8,18 +8,18 @@ import 'package:flutter/foundation.dart';
 import 'package:injectable/injectable.dart';
 
 // Project imports:
-import 'package:interview_practice/features/auth/domain/entities/auth_user.dart';
-import 'package:interview_practice/features/auth/domain/repositories/auth_repository.dart';
-import 'package:interview_practice/features/catalog/domain/repositories/saved_tracks_repository.dart';
-import 'package:interview_practice/features/catalog/domain/repositories/user_roadmaps_repository.dart';
-import 'package:interview_practice/features/practice/domain/repositories/practice_repository.dart';
-import 'package:interview_practice/features/practice/domain/repositories/saved_questions_repository.dart';
-import 'package:interview_practice/features/premium/domain/repositories/usage_repository.dart';
-import 'package:interview_practice/features/profile/domain/repositories/profile_repository.dart';
-import 'package:interview_practice/features/sync/domain/entities/guest_data_prompt.dart';
-import 'package:interview_practice/features/sync/domain/entities/learner_snapshot.dart';
-import 'package:interview_practice/features/sync/domain/repositories/cloud_sync_repository.dart';
-import 'package:interview_practice/features/sync/domain/usecase/merge_snapshots.dart';
+import 'package:hirebound/features/auth/domain/entities/auth_user.dart';
+import 'package:hirebound/features/auth/domain/repositories/auth_repository.dart';
+import 'package:hirebound/features/catalog/domain/repositories/saved_tracks_repository.dart';
+import 'package:hirebound/features/catalog/domain/repositories/user_roadmaps_repository.dart';
+import 'package:hirebound/features/practice/domain/repositories/practice_repository.dart';
+import 'package:hirebound/features/practice/domain/repositories/saved_questions_repository.dart';
+import 'package:hirebound/features/premium/domain/repositories/usage_repository.dart';
+import 'package:hirebound/features/profile/domain/repositories/profile_repository.dart';
+import 'package:hirebound/features/sync/domain/entities/guest_data_prompt.dart';
+import 'package:hirebound/features/sync/domain/entities/learner_snapshot.dart';
+import 'package:hirebound/features/sync/domain/repositories/cloud_sync_repository.dart';
+import 'package:hirebound/features/sync/domain/usecase/merge_snapshots.dart';
 
 /// Keeps the device and the cloud copy of a linked account in step: merges
 /// both when the account is linked or signed in, then pushes local changes

@@ -2,7 +2,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 // Project imports:
-import 'package:interview_practice/features/reminder/domain/entities/enums/index.dart';
+import 'package:hirebound/features/reminder/domain/entities/enums/index.dart';
 
 part 'reminder_message.freezed.dart';
 

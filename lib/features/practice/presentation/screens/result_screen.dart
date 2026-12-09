@@ -4,20 +4,20 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/app/colors/app_palette.dart';
-import 'package:interview_practice/core/app/languages/data/localization.dart';
-import 'package:interview_practice/core/app/themes/data/app_text.dart';
-import 'package:interview_practice/core/navigator/app_router.dart';
-import 'package:interview_practice/core/utils/sizer/design_size.dart';
-import 'package:interview_practice/features/ads/presentation/widgets/ad_banner.dart';
-import 'package:interview_practice/features/content/domain/entities/content_catalog.dart';
-import 'package:interview_practice/features/practice/presentation/cubit/result_cubit.dart';
-import 'package:interview_practice/features/practice/presentation/widgets/interview_verdict_card.dart';
-import 'package:interview_practice/features/practice/presentation/widgets/result_actions.dart';
-import 'package:interview_practice/features/practice/presentation/widgets/result_header.dart';
-import 'package:interview_practice/features/practice/presentation/widgets/result_overview_card.dart';
-import 'package:interview_practice/features/practice/presentation/widgets/result_review_section.dart';
-import 'package:interview_practice/features/practice/presentation/widgets/result_topic_breakdown.dart';
+import 'package:hirebound/core/app/colors/app_palette.dart';
+import 'package:hirebound/core/app/languages/data/localization.dart';
+import 'package:hirebound/core/app/themes/data/app_text.dart';
+import 'package:hirebound/core/navigator/app_router.dart';
+import 'package:hirebound/core/utils/sizer/design_size.dart';
+import 'package:hirebound/features/ads/presentation/widgets/ad_banner.dart';
+import 'package:hirebound/features/content/domain/entities/content_catalog.dart';
+import 'package:hirebound/features/practice/presentation/cubit/result_cubit.dart';
+import 'package:hirebound/features/practice/presentation/widgets/interview_verdict_card.dart';
+import 'package:hirebound/features/practice/presentation/widgets/result_actions.dart';
+import 'package:hirebound/features/practice/presentation/widgets/result_header.dart';
+import 'package:hirebound/features/practice/presentation/widgets/result_overview_card.dart';
+import 'package:hirebound/features/practice/presentation/widgets/result_review_section.dart';
+import 'package:hirebound/features/practice/presentation/widgets/result_topic_breakdown.dart';
 
 /// "Kết quả bài luyện - Chi tiết câu sai".
 class ResultScreen extends StatelessWidget {

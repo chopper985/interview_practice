@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sizer/sizer.dart';
 
 // Project imports:
-import 'package:interview_practice/core/app/languages/data/localization.dart';
-import 'package:interview_practice/features/content/domain/entities/content_issue.dart';
+import 'package:hirebound/core/app/languages/data/localization.dart';
+import 'package:hirebound/features/content/domain/entities/content_issue.dart';
 
 /// Lists every content problem so the author can fix the data.
 class ContentIssueView extends StatelessWidget {

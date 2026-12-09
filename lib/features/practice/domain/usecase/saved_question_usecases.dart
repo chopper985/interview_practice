@@ -2,10 +2,10 @@
 import 'package:injectable/injectable.dart';
 
 // Project imports:
-import 'package:interview_practice/features/content/domain/entities/question.dart';
-import 'package:interview_practice/features/content/domain/repositories/content_repository.dart';
-import 'package:interview_practice/features/practice/domain/entities/saved_questions.dart';
-import 'package:interview_practice/features/practice/domain/repositories/saved_questions_repository.dart';
+import 'package:hirebound/features/content/domain/entities/question.dart';
+import 'package:hirebound/features/content/domain/repositories/content_repository.dart';
+import 'package:hirebound/features/practice/domain/entities/saved_questions.dart';
+import 'package:hirebound/features/practice/domain/repositories/saved_questions_repository.dart';
 
 /// Saves or unsaves a question for later practice.
 @injectable
@@ -52,8 +52,7 @@ class GetSavedQuestions {
     }
     return SavedQuestions(
       groups: [
-        for (final MapEntry(key: trackId, value: questions)
-            in byTrack.entries)
+        for (final MapEntry(key: trackId, value: questions) in byTrack.entries)
           if (catalog.trackById(trackId) case final track?)
             SavedQuestionGroup(track: track, questions: questions),
       ],

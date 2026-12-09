@@ -5,8 +5,8 @@ import 'dart:async';
 import 'package:injectable/injectable.dart';
 
 // Project imports:
-import 'package:interview_practice/features/premium/data/datasources/usage_local_datasource.dart';
-import 'package:interview_practice/features/premium/domain/repositories/usage_repository.dart';
+import 'package:hirebound/features/premium/data/datasources/usage_local_datasource.dart';
+import 'package:hirebound/features/premium/domain/repositories/usage_repository.dart';
 
 @LazySingleton(as: UsageRepository)
 class UsageRepositoryImpl implements UsageRepository {

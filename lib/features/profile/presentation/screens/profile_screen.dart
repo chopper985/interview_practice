@@ -4,21 +4,21 @@ import 'package:i18n_extension/i18n_extension.dart' show I18n;
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/app/colors/app_palette.dart';
-import 'package:interview_practice/core/app/languages/data/localization.dart';
-import 'package:interview_practice/core/app/languages/service/model.dart';
-import 'package:interview_practice/core/app/languages/service/service.dart';
-import 'package:interview_practice/core/app/themes/data/app_text.dart';
-import 'package:interview_practice/core/navigator/app_router.dart';
-import 'package:interview_practice/core/utils/sizer/design_size.dart';
-import 'package:interview_practice/core/utils/widgets/app_toast.dart';
-import 'package:interview_practice/features/catalog/presentation/widgets/learner_tab_header.dart';
-import 'package:interview_practice/features/premium/presentation/widgets/plan_section.dart';
-import 'package:interview_practice/features/profile/presentation/cubit/profile_cubit.dart';
-import 'package:interview_practice/features/profile/presentation/widgets/account_section.dart';
-import 'package:interview_practice/features/profile/presentation/widgets/choice_tile.dart';
-import 'package:interview_practice/features/profile/presentation/widgets/profile_sections.dart';
-import 'package:interview_practice/features/reminder/presentation/widgets/reminder_setting_tile.dart';
+import 'package:hirebound/core/app/colors/app_palette.dart';
+import 'package:hirebound/core/app/languages/data/localization.dart';
+import 'package:hirebound/core/app/languages/service/model.dart';
+import 'package:hirebound/core/app/languages/service/service.dart';
+import 'package:hirebound/core/app/themes/data/app_text.dart';
+import 'package:hirebound/core/navigator/app_router.dart';
+import 'package:hirebound/core/utils/sizer/design_size.dart';
+import 'package:hirebound/core/utils/widgets/app_toast.dart';
+import 'package:hirebound/features/catalog/presentation/widgets/learner_tab_header.dart';
+import 'package:hirebound/features/premium/presentation/widgets/plan_section.dart';
+import 'package:hirebound/features/profile/presentation/cubit/profile_cubit.dart';
+import 'package:hirebound/features/profile/presentation/widgets/account_section.dart';
+import 'package:hirebound/features/profile/presentation/widgets/choice_tile.dart';
+import 'package:hirebound/features/profile/presentation/widgets/profile_sections.dart';
+import 'package:hirebound/features/reminder/presentation/widgets/reminder_setting_tile.dart';
 
 /// Profile tab: profile card, statistics, roadmaps and settings.
 class ProfileScreen extends StatelessWidget {

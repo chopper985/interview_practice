@@ -2,7 +2,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 // Project imports:
-import 'package:interview_practice/features/content/domain/entities/track.dart';
+import 'package:hirebound/features/content/domain/entities/track.dart';
 
 part 'review_queue.freezed.dart';
 

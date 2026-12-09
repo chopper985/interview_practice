@@ -2,8 +2,8 @@
 import 'package:injectable/injectable.dart';
 
 // Project imports:
-import 'package:interview_practice/features/profile/domain/entities/learner_profile.dart';
-import 'package:interview_practice/features/profile/domain/repositories/profile_repository.dart';
+import 'package:hirebound/features/profile/domain/entities/learner_profile.dart';
+import 'package:hirebound/features/profile/domain/repositories/profile_repository.dart';
 
 @injectable
 class GetProfile {

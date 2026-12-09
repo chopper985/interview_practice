@@ -2,8 +2,8 @@
 import 'package:injectable/injectable.dart';
 
 // Project imports:
-import 'package:interview_practice/features/ads/domain/repositories/ads_repository.dart';
-import 'package:interview_practice/features/premium/domain/usecase/practice_access.dart';
+import 'package:hirebound/features/ads/domain/repositories/ads_repository.dart';
+import 'package:hirebound/features/premium/domain/usecase/practice_access.dart';
 
 /// Whether ads may be shown now: never to Premium learners.
 @injectable

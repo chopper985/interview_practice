@@ -1,5 +1,5 @@
 // Project imports:
-import 'package:interview_practice/core/app/languages/data/localization.dart';
+import 'package:hirebound/core/app/languages/data/localization.dart';
 
 Map<String, String> vietnamese = {
   Strings.home: "Trang chủ",
@@ -97,7 +97,8 @@ Map<String, String> vietnamese = {
   Strings.practiceQuestionSaved: "Đã lưu vào Câu hỏi đã lưu (tab Luyện tập)",
   Strings.practiceQuestionUnsaved: "Đã bỏ lưu câu hỏi",
   Strings.savedQuestionsTitle: "Câu hỏi đã lưu",
-  Strings.savedQuestionsEmpty: "Chưa có câu nào. Khi làm bài, bấm biểu tượng lưu cạnh đồng hồ để lưu câu muốn luyện lại.",
+  Strings.savedQuestionsEmpty:
+      "Chưa có câu nào. Khi làm bài, bấm biểu tượng lưu cạnh đồng hồ để lưu câu muốn luyện lại.",
   Strings.savedQuestionsCount: "%d câu đã lưu",
   Strings.savedQuestionsPractice: "Luyện %d câu",
   Strings.savedQuestionsSeeAll: "Xem tất cả (%d)",
@@ -298,9 +299,12 @@ Map<String, String> vietnamese = {
       "Chọn một hoặc nhiều ngôn ngữ / framework, câu hỏi sẽ được gộp chung một lộ trình.",
   Strings.pickerCustomPicked: "Đã chọn: %s",
   Strings.reviewTitle: "Ôn tập hôm nay",
-  Strings.reviewHint: "Câu từng sai sẽ quay lại sau 1, 3, 7, 14 rồi 30 ngày cho tới khi bạn nhớ chắc.",
-  Strings.reviewEmpty: "Chưa có câu nào cần ôn. Câu bạn trả lời sai sẽ xuất hiện ở đây.",
-  Strings.reviewNothingDue: "Hôm nay đã ôn xong. Còn %d câu sẽ quay lại vào những ngày tới.",
+  Strings.reviewHint:
+      "Câu từng sai sẽ quay lại sau 1, 3, 7, 14 rồi 30 ngày cho tới khi bạn nhớ chắc.",
+  Strings.reviewEmpty:
+      "Chưa có câu nào cần ôn. Câu bạn trả lời sai sẽ xuất hiện ở đây.",
+  Strings.reviewNothingDue:
+      "Hôm nay đã ôn xong. Còn %d câu sẽ quay lại vào những ngày tới.",
   Strings.reviewGroupSubtitle: "%d câu cần ôn",
   Strings.reviewStart: "Ôn %d câu",
   Strings.reviewDueCount: "%d câu cần ôn hôm nay",
@@ -309,42 +313,56 @@ Map<String, String> vietnamese = {
   Strings.selfRatePass: "Đạt",
   Strings.selfRateFail: "Chưa đạt",
   Strings.mockInterviewTitle: "Phỏng vấn thử",
-  Strings.mockInterviewSubtitle: "%d câu trộn mọi chủ đề, dễ đến khó · %d phút · tự chấm câu trình bày",
+  Strings.mockInterviewSubtitle:
+      "%d câu trộn mọi chủ đề, dễ đến khó · %d phút · tự chấm câu trình bày",
   Strings.resultByTopicTitle: "Kết quả theo chủ đề",
   Strings.resultTopicWeak: "CẦN ÔN",
   Strings.fullInterviewTitle: "Phỏng vấn đầy đủ",
-  Strings.fullInterviewSubtitle: "%d câu theo level của bạn, phủ mọi chủ đề · %d phút · như buổi phỏng vấn thật",
+  Strings.fullInterviewSubtitle:
+      "%d câu theo level của bạn, phủ mọi chủ đề · %d phút · như buổi phỏng vấn thật",
   Strings.interviewVerdictPass: "Đạt mức %s",
   Strings.interviewVerdictFail: "Chưa đạt mức %s",
   Strings.interviewVerdictScore: "Đúng %d/%d câu được chấm · cần %d câu để đạt",
   Strings.interviewVerdictWeak: "Nên ôn thêm: %s",
   Strings.interviewProgressLink: "Xem tiến bộ phỏng vấn →",
   Strings.interviewHistoryTitle: "Tiến bộ phỏng vấn",
-  Strings.interviewHistoryHubSubtitle: "Điểm từng lần, đạt/chưa đạt theo level và bước tiếp theo",
-  Strings.interviewHistoryEmpty: "Chưa có buổi phỏng vấn nào. Mở một track hoặc lộ trình và chọn “Phỏng vấn đầy đủ” để bắt đầu.",
+  Strings.interviewHistoryHubSubtitle:
+      "Điểm từng lần, đạt/chưa đạt theo level và bước tiếp theo",
+  Strings.interviewHistoryEmpty:
+      "Chưa có buổi phỏng vấn nào. Mở một track hoặc lộ trình và chọn “Phỏng vấn đầy đủ” để bắt đầu.",
   Strings.interviewHistoryTrend: "Điểm các lần gần đây",
   Strings.interviewHistoryAttempts: "Các lần phỏng vấn",
   Strings.interviewKindFull: "Đầy đủ",
   Strings.interviewKindMock: "Thử",
-  Strings.interviewSuggestLevelUp: "Đã đạt mức %s %d lần liên tiếp. Thử phỏng vấn ở mức %s nhé!",
-  Strings.interviewSuggestKeepGoing: "Đang đạt mức %s (%d/%d lần liên tiếp). Đạt đủ để lên level tiếp theo.",
-  Strings.interviewSuggestReview: "Chưa đạt mức %s. Ôn lại: %s, rồi phỏng vấn lại.",
-  Strings.interviewSuggestRetry: "Chưa đạt mức %s. Ôn các câu sai trong mục Ôn tập rồi phỏng vấn lại.",
+  Strings.interviewSuggestLevelUp:
+      "Đã đạt mức %s %d lần liên tiếp. Thử phỏng vấn ở mức %s nhé!",
+  Strings.interviewSuggestKeepGoing:
+      "Đang đạt mức %s (%d/%d lần liên tiếp). Đạt đủ để lên level tiếp theo.",
+  Strings.interviewSuggestReview:
+      "Chưa đạt mức %s. Ôn lại: %s, rồi phỏng vấn lại.",
+  Strings.interviewSuggestRetry:
+      "Chưa đạt mức %s. Ôn các câu sai trong mục Ôn tập rồi phỏng vấn lại.",
   Strings.reminderTitle: "Nhắc luyện tập hằng ngày",
-  Strings.reminderHint: "Nhắc ngày phỏng vấn, câu cần ôn và streak. Ngày đã luyện thì không nhắc.",
+  Strings.reminderHint:
+      "Nhắc ngày phỏng vấn, câu cần ôn và streak. Ngày đã luyện thì không nhắc.",
   Strings.reminderTime: "Giờ nhắc",
   Strings.reminderTimeSave: "Lưu giờ nhắc",
-  Strings.reminderPermissionDenied: "Hãy bật quyền thông báo cho ứng dụng trong Cài đặt để nhận nhắc nhở.",
+  Strings.reminderPermissionDenied:
+      "Hãy bật quyền thông báo cho ứng dụng trong Cài đặt để nhận nhắc nhở.",
   Strings.reminderChannel: "Nhắc luyện tập",
   Strings.reminderChannelDescription: "Nhắc luyện phỏng vấn mỗi ngày",
   Strings.reminderCountdownTitle: "Còn %d ngày tới buổi phỏng vấn",
-  Strings.reminderCountdownBody: "Dành 10 phút luyện hôm nay để vào phỏng vấn tự tin hơn.",
+  Strings.reminderCountdownBody:
+      "Dành 10 phút luyện hôm nay để vào phỏng vấn tự tin hơn.",
   Strings.reminderInterviewTodayTitle: "Hôm nay là ngày phỏng vấn!",
-  Strings.reminderInterviewTodayBody: "Ôn nhanh vài câu để khởi động. Chúc bạn thành công!",
+  Strings.reminderInterviewTodayBody:
+      "Ôn nhanh vài câu để khởi động. Chúc bạn thành công!",
   Strings.reminderReviewTitle: "%d câu đang chờ bạn ôn lại",
-  Strings.reminderReviewBody: "Ôn đúng lúc giúp bạn nhớ lâu hơn. Chỉ mất vài phút.",
+  Strings.reminderReviewBody:
+      "Ôn đúng lúc giúp bạn nhớ lâu hơn. Chỉ mất vài phút.",
   Strings.reminderInterviewSoonTitle: "Còn %d giờ nữa là phỏng vấn",
-  Strings.reminderInterviewSoonBody: "Hít thở sâu, lướt lại vài ý chính và chuẩn bị sẵn sàng. Chúc bạn thành công!",
+  Strings.reminderInterviewSoonBody:
+      "Hít thở sâu, lướt lại vài ý chính và chuẩn bị sẵn sàng. Chúc bạn thành công!",
   Strings.editProfileInterviewPick: "Chọn ngày và giờ",
   Strings.editProfileInterviewSave: "Lưu ngày phỏng vấn",
   Strings.editProfileInterviewRemind: "Nhắc trước giờ phỏng vấn 2 tiếng",
@@ -407,7 +425,8 @@ Map<String, String> vietnamese = {
   Strings.authErrorTooMany: "Thử quá nhiều lần, vui lòng thử lại sau",
   Strings.authErrorNotConfigured: "Tính năng đăng nhập chưa được cấu hình",
   Strings.authErrorRecentLogin: "Vui lòng đăng nhập lại rồi thử xoá tài khoản",
-  Strings.authErrorUserMismatch: "Hãy chọn đúng tài khoản đang đăng nhập để xác nhận",
+  Strings.authErrorUserMismatch:
+      "Hãy chọn đúng tài khoản đang đăng nhập để xác nhận",
   Strings.authErrorUnknown: "Có lỗi xảy ra, vui lòng thử lại",
   Strings.authBadge: "AI INTERVIEW COACH",
   Strings.authBrandFirst: "Hire",

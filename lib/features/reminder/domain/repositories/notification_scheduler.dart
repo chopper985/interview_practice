@@ -1,5 +1,5 @@
 // Project imports:
-import 'package:interview_practice/features/reminder/domain/entities/reminder_message.dart';
+import 'package:hirebound/features/reminder/domain/entities/reminder_message.dart';
 
 /// Local notifications of the device.
 abstract class NotificationScheduler {

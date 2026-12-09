@@ -1,7 +1,7 @@
 // Project imports:
-import 'package:interview_practice/features/content/domain/entities/question.dart';
-import 'package:interview_practice/features/practice/domain/entities/practice_session.dart';
-import 'package:interview_practice/features/practice/domain/entities/session_result.dart';
+import 'package:hirebound/features/content/domain/entities/question.dart';
+import 'package:hirebound/features/practice/domain/entities/practice_session.dart';
+import 'package:hirebound/features/practice/domain/entities/session_result.dart';
 
 /// Grades a session.
 ///

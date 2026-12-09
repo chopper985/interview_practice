@@ -2,7 +2,7 @@
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/navigator/app_router.dart';
+import 'package:hirebound/core/navigator/app_router.dart';
 
 class AppScaffold extends StatelessWidget {
   final Widget child;

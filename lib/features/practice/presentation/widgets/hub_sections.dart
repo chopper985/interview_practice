@@ -2,16 +2,16 @@
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/app/colors/app_palette.dart';
-import 'package:interview_practice/core/app/languages/data/localization.dart';
-import 'package:interview_practice/core/app/themes/data/app_text.dart';
-import 'package:interview_practice/core/utils/sizer/design_size.dart';
-import 'package:interview_practice/features/catalog/presentation/widgets/track_icon_box.dart';
-import 'package:interview_practice/features/content/presentation/extensions/localized_text_extension.dart';
-import 'package:interview_practice/features/practice/domain/entities/practice_hub.dart';
-import 'package:interview_practice/features/practice/domain/entities/review_queue.dart';
-import 'package:interview_practice/features/practice/domain/entities/saved_questions.dart';
-import 'package:interview_practice/features/practice/domain/usecase/get_review_queue.dart';
+import 'package:hirebound/core/app/colors/app_palette.dart';
+import 'package:hirebound/core/app/languages/data/localization.dart';
+import 'package:hirebound/core/app/themes/data/app_text.dart';
+import 'package:hirebound/core/utils/sizer/design_size.dart';
+import 'package:hirebound/features/catalog/presentation/widgets/track_icon_box.dart';
+import 'package:hirebound/features/content/presentation/extensions/localized_text_extension.dart';
+import 'package:hirebound/features/practice/domain/entities/practice_hub.dart';
+import 'package:hirebound/features/practice/domain/entities/review_queue.dart';
+import 'package:hirebound/features/practice/domain/entities/saved_questions.dart';
+import 'package:hirebound/features/practice/domain/usecase/get_review_queue.dart';
 
 class HubSectionTitle extends StatelessWidget {
   final String title;
@@ -234,8 +234,7 @@ class SavedQuestionRow extends StatelessWidget {
     return HubRow(
       trackId: group.track.id,
       title: group.track.name.text,
-      subtitle:
-          Strings.savedQuestionsCount.i18n.fill([group.questions.length]),
+      subtitle: Strings.savedQuestionsCount.i18n.fill([group.questions.length]),
       onTap: onTap,
       trailing: Container(
         padding: EdgeInsets.symmetric(horizontal: 10.dsp, vertical: 6.dsp),
@@ -244,8 +243,7 @@ class SavedQuestionRow extends StatelessWidget {
           borderRadius: BorderRadius.circular(6.dsp),
         ),
         child: Text(
-          Strings.savedQuestionsPractice.i18n
-              .fill([group.practiceIds.length]),
+          Strings.savedQuestionsPractice.i18n.fill([group.practiceIds.length]),
           style: AppText.mono(11, height: 16, color: AppPalette.primary),
         ),
       ),

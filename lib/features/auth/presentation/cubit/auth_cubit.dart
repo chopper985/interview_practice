@@ -7,9 +7,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
 
 // Project imports:
-import 'package:interview_practice/features/auth/domain/entities/auth_user.dart';
-import 'package:interview_practice/features/auth/domain/entities/delete_account_outcome.dart';
-import 'package:interview_practice/features/auth/domain/usecase/account_usecases.dart';
+import 'package:hirebound/features/auth/domain/entities/auth_user.dart';
+import 'package:hirebound/features/auth/domain/entities/delete_account_outcome.dart';
+import 'package:hirebound/features/auth/domain/usecase/account_usecases.dart';
 
 part 'auth_state.dart';
 

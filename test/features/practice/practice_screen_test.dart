@@ -6,17 +6,17 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sizer/sizer.dart';
 
 // Project imports:
-import 'package:interview_practice/core/app/languages/data/localization.dart';
-import 'package:interview_practice/core/helpers/app_clock.dart';
-import 'package:interview_practice/core/utils/dio_api/result.dart';
-import 'package:interview_practice/features/content/data/parsers/content_parser.dart';
-import 'package:interview_practice/features/content/domain/entities/content_catalog.dart';
-import 'package:interview_practice/features/content/domain/repositories/content_repository.dart';
-import 'package:interview_practice/features/practice/data/repositories/practice_repository_impl.dart';
-import 'package:interview_practice/features/practice/domain/usecase/practice_usecases.dart';
-import 'package:interview_practice/features/practice/presentation/cubit/practice_cubit.dart';
-import 'package:interview_practice/features/practice/presentation/screens/practice_screen.dart';
-import 'package:interview_practice/features/practice/presentation/widgets/practice_option_tile.dart';
+import 'package:hirebound/core/app/languages/data/localization.dart';
+import 'package:hirebound/core/helpers/app_clock.dart';
+import 'package:hirebound/core/utils/dio_api/result.dart';
+import 'package:hirebound/features/content/data/parsers/content_parser.dart';
+import 'package:hirebound/features/content/domain/entities/content_catalog.dart';
+import 'package:hirebound/features/content/domain/repositories/content_repository.dart';
+import 'package:hirebound/features/practice/data/repositories/practice_repository_impl.dart';
+import 'package:hirebound/features/practice/domain/usecase/practice_usecases.dart';
+import 'package:hirebound/features/practice/presentation/cubit/practice_cubit.dart';
+import 'package:hirebound/features/practice/presentation/screens/practice_screen.dart';
+import 'package:hirebound/features/practice/presentation/widgets/practice_option_tile.dart';
 import '../../helpers/in_memory_practice_datasource.dart';
 import '../../helpers/open_practice_gate.dart';
 import '../content/content_test_data.dart';

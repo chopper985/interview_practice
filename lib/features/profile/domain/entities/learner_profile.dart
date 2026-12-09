@@ -2,10 +2,10 @@
 import 'package:equatable/equatable.dart';
 
 // Project imports:
-import 'package:interview_practice/features/profile/domain/entities/enums/index.dart';
+import 'package:hirebound/features/profile/domain/entities/enums/index.dart';
 
 // Existing imports of this file keep getting the enums.
-export 'package:interview_practice/features/profile/domain/entities/enums/index.dart';
+export 'package:hirebound/features/profile/domain/entities/enums/index.dart';
 
 /// Everything the learner can edit. Personal fields are optional.
 class ProfileFields extends Equatable {

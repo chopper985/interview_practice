@@ -4,11 +4,11 @@ import 'package:cupertino_ui/cupertino_ui.dart' show DatePickerDateOrder;
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/app/colors/app_palette.dart';
-import 'package:interview_practice/core/app/languages/data/localization.dart';
-import 'package:interview_practice/core/app/themes/data/app_text.dart';
-import 'package:interview_practice/core/utils/sizer/design_size.dart';
-import 'package:interview_practice/core/utils/widgets/app_bottom_picker.dart';
+import 'package:hirebound/core/app/colors/app_palette.dart';
+import 'package:hirebound/core/app/languages/data/localization.dart';
+import 'package:hirebound/core/app/themes/data/app_text.dart';
+import 'package:hirebound/core/utils/sizer/design_size.dart';
+import 'package:hirebound/core/utils/widgets/app_bottom_picker.dart';
 
 /// Interview day and time, picked with a bottom sheet wheel (24h, 5-minute
 /// steps, from today up to a year ahead); the cross clears it.
@@ -50,8 +50,7 @@ class InterviewDateField extends StatelessWidget {
       pickerTextStyle: AppBottomPicker.wheelTextStyle,
       itemExtent: AppBottomPicker.itemExtent,
       height: AppBottomPicker.height,
-      headerBuilder:
-          AppBottomPicker.header(Strings.interviewDate.i18n),
+      headerBuilder: AppBottomPicker.header(Strings.interviewDate.i18n),
       buttonBuilder: AppBottomPicker.saveButton<DateTime>(
         Strings.editProfileInterviewSave.i18n,
         onChanged,
@@ -67,9 +66,9 @@ class InterviewDateField extends StatelessWidget {
         ? Strings.editProfileInterviewPick.i18n
         : '${localizations.formatMediumDate(date)} · '
             '${localizations.formatTimeOfDay(
-              TimeOfDay.fromDateTime(date),
-              alwaysUse24HourFormat: true,
-            )}';
+            TimeOfDay.fromDateTime(date),
+            alwaysUse24HourFormat: true,
+          )}';
     return Row(
       children: [
         Expanded(

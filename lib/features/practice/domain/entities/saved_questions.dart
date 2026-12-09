@@ -2,8 +2,8 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 // Project imports:
-import 'package:interview_practice/features/content/domain/entities/question.dart';
-import 'package:interview_practice/features/content/domain/entities/track.dart';
+import 'package:hirebound/features/content/domain/entities/question.dart';
+import 'package:hirebound/features/content/domain/entities/track.dart';
 
 part 'saved_questions.freezed.dart';
 
@@ -19,8 +19,7 @@ abstract class SavedQuestionGroup with _$SavedQuestionGroup {
 
   /// Questions of one practice run from this group (newest first).
   List<String> get practiceIds => [
-        for (final question
-            in questions.take(SavedQuestions.maxPerSession))
+        for (final question in questions.take(SavedQuestions.maxPerSession))
           question.id,
       ];
 }

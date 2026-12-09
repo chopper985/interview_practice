@@ -5,10 +5,10 @@ import 'dart:math' as math;
 import 'package:equatable/equatable.dart';
 
 // Project imports:
-import 'package:interview_practice/features/content/domain/entities/content_catalog.dart';
-import 'package:interview_practice/features/content/domain/entities/quiz_set.dart';
-import 'package:interview_practice/features/content/domain/entities/track.dart';
-import 'package:interview_practice/features/practice/domain/entities/session_result.dart';
+import 'package:hirebound/features/content/domain/entities/content_catalog.dart';
+import 'package:hirebound/features/content/domain/entities/quiz_set.dart';
+import 'package:hirebound/features/content/domain/entities/track.dart';
+import 'package:hirebound/features/practice/domain/entities/session_result.dart';
 
 /// Questions of one set whose latest attempt was wrong or skipped.
 class MistakeGroup extends Equatable {

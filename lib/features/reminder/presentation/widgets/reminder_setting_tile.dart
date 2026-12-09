@@ -3,13 +3,13 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/app/colors/app_palette.dart';
-import 'package:interview_practice/core/app/languages/data/localization.dart';
-import 'package:interview_practice/core/app/themes/data/app_text.dart';
-import 'package:interview_practice/core/utils/sizer/design_size.dart';
-import 'package:interview_practice/core/utils/widgets/app_toast.dart';
-import 'package:interview_practice/features/reminder/presentation/cubit/reminder_cubit.dart';
-import 'package:interview_practice/features/reminder/presentation/widgets/reminder_time_picker.dart';
+import 'package:hirebound/core/app/colors/app_palette.dart';
+import 'package:hirebound/core/app/languages/data/localization.dart';
+import 'package:hirebound/core/app/themes/data/app_text.dart';
+import 'package:hirebound/core/utils/sizer/design_size.dart';
+import 'package:hirebound/core/utils/widgets/app_toast.dart';
+import 'package:hirebound/features/reminder/presentation/cubit/reminder_cubit.dart';
+import 'package:hirebound/features/reminder/presentation/widgets/reminder_time_picker.dart';
 
 /// "Daily practice reminder" switch and time, in the Profile settings.
 /// Needs a [ReminderCubit] above (provided by the Profile route).

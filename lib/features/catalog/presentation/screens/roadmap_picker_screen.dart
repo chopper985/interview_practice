@@ -4,11 +4,11 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 // Project imports:
-import 'package:interview_practice/core/app/colors/app_palette.dart';
-import 'package:interview_practice/core/app/languages/data/localization.dart';
-import 'package:interview_practice/core/utils/sizer/design_size.dart';
-import 'package:interview_practice/features/catalog/presentation/cubit/roadmap_picker_cubit.dart';
-import 'package:interview_practice/features/catalog/presentation/widgets/roadmap_picker_view.dart';
+import 'package:hirebound/core/app/colors/app_palette.dart';
+import 'package:hirebound/core/app/languages/data/localization.dart';
+import 'package:hirebound/core/utils/sizer/design_size.dart';
+import 'package:hirebound/features/catalog/presentation/cubit/roadmap_picker_cubit.dart';
+import 'package:hirebound/features/catalog/presentation/widgets/roadmap_picker_view.dart';
 
 /// Full-screen "Add a roadmap". Pops with `true` once a roadmap is added.
 class RoadmapPickerScreen extends StatelessWidget {

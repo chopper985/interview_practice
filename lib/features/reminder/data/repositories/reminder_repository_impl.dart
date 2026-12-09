@@ -5,9 +5,9 @@ import 'dart:async';
 import 'package:injectable/injectable.dart';
 
 // Project imports:
-import 'package:interview_practice/features/reminder/data/datasources/reminder_local_datasource.dart';
-import 'package:interview_practice/features/reminder/domain/entities/reminder_settings.dart';
-import 'package:interview_practice/features/reminder/domain/repositories/reminder_repository.dart';
+import 'package:hirebound/features/reminder/data/datasources/reminder_local_datasource.dart';
+import 'package:hirebound/features/reminder/domain/entities/reminder_settings.dart';
+import 'package:hirebound/features/reminder/domain/repositories/reminder_repository.dart';
 
 @LazySingleton(as: ReminderRepository)
 class ReminderRepositoryImpl implements ReminderRepository {

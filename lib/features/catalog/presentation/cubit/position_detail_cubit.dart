@@ -8,11 +8,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
 
 // Project imports:
-import 'package:interview_practice/features/catalog/domain/entities/position_detail.dart';
-import 'package:interview_practice/features/catalog/domain/entities/user_roadmap.dart';
-import 'package:interview_practice/features/catalog/domain/usecase/get_explore_data.dart';
-import 'package:interview_practice/features/catalog/domain/usecase/user_roadmaps.dart';
-import 'package:interview_practice/features/content/domain/entities/content_catalog.dart';
+import 'package:hirebound/features/catalog/domain/entities/position_detail.dart';
+import 'package:hirebound/features/catalog/domain/entities/user_roadmap.dart';
+import 'package:hirebound/features/catalog/domain/usecase/get_explore_data.dart';
+import 'package:hirebound/features/catalog/domain/usecase/user_roadmaps.dart';
+import 'package:hirebound/features/content/domain/entities/content_catalog.dart';
 
 part 'position_detail_state.dart';
 

@@ -1,6 +1,6 @@
 // Project imports:
-import 'package:interview_practice/features/profile/domain/entities/learner_profile.dart';
-import 'package:interview_practice/features/sync/domain/entities/learner_snapshot.dart';
+import 'package:hirebound/features/profile/domain/entities/learner_profile.dart';
+import 'package:hirebound/features/sync/domain/entities/learner_snapshot.dart';
 
 /// Combines the device data with the cloud copy without losing either:
 /// - results: union by session id (a result never changes once graded);
