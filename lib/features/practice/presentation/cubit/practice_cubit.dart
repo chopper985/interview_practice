@@ -98,7 +98,8 @@ class PracticeCubit extends Cubit<PracticeState> {
     final latest = state;
     if (latest is PracticeInProgress && !isClosed) {
       emit(
-          PracticeInProgress(latest.bundle, savedQuestionIds: toggle.savedIds));
+        PracticeInProgress(latest.bundle, savedQuestionIds: toggle.savedIds),
+      );
     }
     return saved;
   }

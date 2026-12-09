@@ -77,7 +77,10 @@ class PlanReminders {
       } else if (day == 0 && reviewDue > 0) {
         messages.add(
           ReminderMessage(
-              at: at, kind: ReminderKind.reviewDue, count: reviewDue),
+            at: at,
+            kind: ReminderKind.reviewDue,
+            count: reviewDue,
+          ),
         );
       } else if (day == 0 && streak > 0) {
         messages.add(

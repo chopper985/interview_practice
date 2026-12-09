@@ -27,7 +27,10 @@ class GetReviewQueue {
   final AppClock _clock;
 
   GetReviewQueue(
-      this._contentRepository, this._practiceRepository, this._clock);
+    this._contentRepository,
+    this._practiceRepository,
+    this._clock,
+  );
 
   Future<ReviewQueue> call() async {
     final catalog = (await _contentRepository.loadCatalog()).value;
