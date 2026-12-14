@@ -6626,6 +6626,1097 @@
         "vi": "Cache lưu `Task<Rate>` chứ không lưu kết quả, nên nếu `FetchAsync` lỗi thì một Task ở trạng thái faulted nằm trong dictionary mãi mãi và mọi lần `await` sau đều ném lại cùng exception. Cache Task giúp gộp các lệnh gọi đồng thời (tránh stampede), nhưng phải gỡ entry khi Task lỗi, ví dụ `TryRemove` trong `catch`, và nên có thời hạn hết hạn; dùng `IMemoryCache` với expiration hoặc `HybridCache` (.NET 9) là lựa chọn an toàn hơn. `GetOrAdd` có thể gọi factory nhiều lần khi tranh chấp nhưng chỉ một giá trị được lưu, nên đó không phải nguyên nhân ở đây.",
         "en": "The cache stores a `Task<Rate>` rather than the result, so if `FetchAsync` fails, a faulted Task stays in the dictionary forever and every later `await` rethrows the same exception. Caching the Task coalesces concurrent calls (avoiding a stampede), but you must evict the entry when the Task faults, e.g. `TryRemove` in a `catch`, and add an expiry; `IMemoryCache` with expiration or `HybridCache` (.NET 9) is a safer choice. `GetOrAdd` may run the factory more than once under contention but only one value is stored, so that is not the cause here."
       }
+    },
+    {
+      "id": "dotnet.csharp_basics.017",
+      "contentVersion": 1,
+      "trackId": "dotnet",
+      "topicId": "csharp_basics",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Project bật `<Nullable>enable</Nullable>`. Method public `Register(string email)` được một thư viện cũ (không bật nullable) gọi với `null`. Điều gì xảy ra?",
+        "en": "A project has `<Nullable>enable</Nullable>`. Its public method `Register(string email)` is called with `null` by an old library that does not enable nullable. What happens?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Runtime tự ném `ArgumentNullException` trước khi vào method vì tham số được khai báo là `string` không nullable",
+            "en": "The runtime throws `ArgumentNullException` before entering the method because the parameter is a non-nullable `string`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Vẫn biên dịch, `email` thật sự là `null` lúc chạy; API public vẫn cần `ThrowIfNull`",
+            "en": "It compiles; `email` is really `null` at runtime, so public APIs keep `ThrowIfNull`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thư viện cũ không biên dịch được khi tham chiếu tới một assembly có bật nullable reference types",
+            "en": "The old library fails to compile once it references an assembly that has nullable reference types enabled"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`email` được runtime tự động chuyển thành `string.Empty` khi phía gọi truyền vào giá trị `null`",
+            "en": "`email` is automatically converted to `string.Empty` by the runtime when the caller passes `null`"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Nullable reference types chỉ là phân tích tĩnh của compiler: annotation được lưu dưới dạng metadata, không có kiểm tra nào được chèn vào lúc chạy. Code ở ngữ cảnh \"nullable-oblivious\" hoặc gọi qua reflection, deserialization, hay dùng `null!` vẫn truyền `null` vào được mà không có cảnh báo. Vì vậy với API public hoặc ranh giới hệ thống, vẫn nên kiểm tra đầu vào bằng `ArgumentNullException.ThrowIfNull(email)`. Bên trong code đã bật nullable hoàn toàn, có thể tin cảnh báo của compiler và giảm bớt kiểm tra thừa.",
+        "en": "Nullable reference types are purely static compiler analysis: annotations are stored as metadata and no runtime checks are injected. Code in a \"nullable-oblivious\" context, or calls via reflection, deserialization or `null!`, can still pass `null` with no warning. So public APIs and system boundaries should still validate input with `ArgumentNullException.ThrowIfNull(email)`. Inside code that fully enables nullable, you can trust compiler warnings and drop redundant checks."
+      }
+    },
+    {
+      "id": "dotnet.csharp_basics.018",
+      "contentVersion": 1,
+      "trackId": "dotnet",
+      "topicId": "csharp_basics",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Khi nào bạn dùng `struct` để tối ưu hiệu năng trong C#, và những cạm bẫy nào có thể khiến nó chậm hơn cả `class`?",
+        "en": "When do you use a `struct` to optimise performance in C#, and which pitfalls can make it slower than a `class`?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Hợp với kiểu nhỏ (khoảng ≤ 16 byte), bất biến, sống ngắn, không cần identity",
+          "en": "Fits small (roughly ≤ 16 bytes), immutable, short-lived types without identity"
+        },
+        {
+          "vi": "Struct lớn bị copy mỗi lần gán/truyền; dùng `in`/`ref readonly` khi cần",
+          "en": "Large structs are copied on every assignment/call; use `in`/`ref readonly` when needed"
+        },
+        {
+          "vi": "Defensive copy khi gọi method qua `readonly` field hoặc `in` nếu không phải `readonly struct`",
+          "en": "Defensive copies when calling methods via `readonly` fields or `in` unless it is a `readonly struct`"
+        },
+        {
+          "vi": "Boxing khi ép sang `object`/interface; `Equals` mặc định dùng reflection, nên implement `IEquatable<T>`",
+          "en": "Boxing when cast to `object`/interfaces; default `Equals` uses reflection, so implement `IEquatable<T>`"
+        },
+        {
+          "vi": "Đo bằng BenchmarkDotNet trước và sau khi đổi",
+          "en": "Measure with BenchmarkDotNet before and after the change"
+        }
+      ],
+      "explanation": {
+        "vi": "`struct` tránh cấp phát trên heap và giảm áp lực GC, nên hợp với kiểu nhỏ, bất biến như `Money`, `Point`, khoá tổng hợp trong `Dictionary`. Nhưng struct được copy theo giá trị: struct 64 byte truyền qua nhiều tầng có thể tốn hơn một tham chiếu 8 byte, khi đó dùng `in` hoặc `ref readonly`. Nếu struct không khai báo `readonly struct`, gọi method trên field `readonly` hoặc tham số `in` sẽ khiến compiler tạo defensive copy để bảo vệ bất biến. Ép struct sang `object` hoặc interface sẽ boxing; `ValueType.Equals`/`GetHashCode` mặc định có thể dùng reflection, nên hãy implement `IEquatable<T>` (hoặc dùng `record struct`). Mọi quyết định nên dựa trên số đo từ BenchmarkDotNet với `[MemoryDiagnoser]`.",
+        "en": "A `struct` avoids heap allocation and reduces GC pressure, so it suits small immutable types such as `Money`, `Point` or composite `Dictionary` keys. But structs are copied by value: passing a 64-byte struct through several layers can cost more than an 8-byte reference, so use `in` or `ref readonly`. If the struct is not declared `readonly struct`, calling a method on a `readonly` field or an `in` parameter makes the compiler create a defensive copy to preserve immutability. Casting a struct to `object` or an interface boxes it; the default `ValueType.Equals`/`GetHashCode` may use reflection, so implement `IEquatable<T>` (or use a `record struct`). Base every decision on BenchmarkDotNet measurements with `[MemoryDiagnoser]`."
+      }
+    },
+    {
+      "id": "dotnet.oop.025",
+      "contentVersion": 1,
+      "trackId": "dotnet",
+      "topicId": "oop",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Đoạn code sau in ra gì?",
+        "en": "What does the following code print?"
+      },
+      "code": {
+        "language": "csharp",
+        "source": "var a = new Order(1, new List<string> { \"new\" });\nvar b = a with { Id = 2 };\nb.Tags.Add(\"vip\");\n\nConsole.WriteLine($\"{a.Tags.Count} {ReferenceEquals(a.Tags, b.Tags)} {a == b}\");\n\npublic record Order(int Id, List<string> Tags);"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "1 False False",
+            "en": "1 False False"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "2 True True",
+            "en": "2 True True"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "2 True False",
+            "en": "2 True False"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "1 False True",
+            "en": "1 False True"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Biểu thức `with` tạo record mới bằng cách sao chép nông (shallow copy) mọi field rồi gán lại `Id`. Field `Tags` là tham chiếu, nên `a` và `b` dùng chung một `List<string>`: thêm `\"vip\"` qua `b` cũng làm `a.Tags.Count` thành 2, và `ReferenceEquals` là `True`. Toán tử `==` của record so sánh từng thành phần: `Tags` giống nhau nhưng `Id` khác (1 và 2), nên kết quả là `False`. Muốn record thực sự bất biến, hãy dùng `ImmutableList<string>` hoặc `IReadOnlyList<string>` với bản sao riêng; và lưu ý equality của record so sánh collection theo tham chiếu chứ không theo nội dung.",
+        "en": "A `with` expression creates a new record by shallow-copying every field and then reassigning `Id`. `Tags` is a reference, so `a` and `b` share one `List<string>`: adding `\"vip\"` through `b` also makes `a.Tags.Count` 2, and `ReferenceEquals` is `True`. The record `==` operator compares member by member: `Tags` is the same but `Id` differs (1 vs 2), so the result is `False`. For a truly immutable record, use `ImmutableList<string>` or an `IReadOnlyList<string>` over a private copy; note that record equality compares collections by reference, not by content."
+      }
+    },
+    {
+      "id": "dotnet.linq.016",
+      "contentVersion": 1,
+      "trackId": "dotnet",
+      "topicId": "linq",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "File import có nhiều dòng trùng email, nhưng `unique` vẫn giữ đủ mọi dòng. Lỗi nằm ở đâu?",
+        "en": "The import file has many rows with duplicate emails, yet `unique` still keeps every row. Where is the bug?"
+      },
+      "code": {
+        "language": "csharp",
+        "source": "public class Customer\n{\n  public string Email { get; init; } = \"\";\n  public string Name { get; init; } = \"\";\n}\n\nvar unique = imported\n  .Select(c => new Customer\n  {\n    Email = c.Email.Trim().ToLowerInvariant(),\n    Name = c.Name\n  })\n  .Distinct()\n  .ToList();"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`Distinct()` so sánh object `class` theo tham chiếu; dùng `DistinctBy(c => c.Email)` hoặc comparer",
+            "en": "`Distinct()` compares `class` instances by reference; use `DistinctBy(c => c.Email)` or a comparer"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`ToLowerInvariant()` trả về chuỗi mới nên các email không bao giờ bằng nhau",
+            "en": "`ToLowerInvariant()` returns a new string, so the emails are never equal"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`Distinct()` chỉ loại các phần tử trùng nằm liền kề nhau, nên cần gọi `OrderBy(c => c.Email)` trước đó",
+            "en": "`Distinct()` only removes duplicates that sit next to each other, so you need `OrderBy(c => c.Email)` first"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`Distinct()` bị deferred nên phải gọi `ToList()` trước, rồi mới gọi `Distinct()` trên danh sách kết quả",
+            "en": "`Distinct()` is deferred, so you must call `ToList()` first and only then call `Distinct()` on the result"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`Distinct()` dùng `EqualityComparer<T>.Default`; `Customer` là `class` không override `Equals`/`GetHashCode`, nên mỗi object mới tạo trong `Select` đều khác nhau theo tham chiếu. Từ .NET 6 có `DistinctBy(c => c.Email)` giữ phần tử đầu tiên cho mỗi email; cách khác là truyền `IEqualityComparer<Customer>` hoặc đổi `Customer` thành `record` (khi đó so sánh mọi thuộc tính, gồm cả `Name`). So sánh chuỗi trong .NET là theo giá trị nên `ToLowerInvariant()` không phải vấn đề, và `Distinct()` dùng hash set nên không cần sắp xếp. Với email, cũng có thể dùng `StringComparer.OrdinalIgnoreCase` thay vì tự lowercase.",
+        "en": "`Distinct()` uses `EqualityComparer<T>.Default`; `Customer` is a `class` without `Equals`/`GetHashCode` overrides, so each object created in `Select` differs by reference. Since .NET 6, `DistinctBy(c => c.Email)` keeps the first item per email; alternatively pass an `IEqualityComparer<Customer>` or make `Customer` a `record` (which then compares every property, including `Name`). String comparison in .NET is by value, so `ToLowerInvariant()` is not the issue, and `Distinct()` uses a hash set, so no sorting is required. For emails you can also use `StringComparer.OrdinalIgnoreCase` instead of lowercasing manually."
+      }
+    },
+    {
+      "id": "dotnet.linq.017",
+      "contentVersion": 1,
+      "trackId": "dotnet",
+      "topicId": "linq",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Profiler cho thấy một đoạn LINQ trên hot path (gọi hàng triệu lần mỗi phút) cấp phát rất nhiều bộ nhớ. Bạn phân tích và tối ưu như thế nào mà không hy sinh khả năng đọc của toàn bộ codebase?",
+        "en": "A profiler shows a LINQ pipeline on a hot path (called millions of times per minute) allocating a lot of memory. How do you analyse and optimise it without sacrificing readability across the codebase?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Nguồn cấp phát: enumerator, delegate/closure bắt biến, `ToList()`/`ToArray()` trung gian",
+          "en": "Allocation sources: enumerators, capturing delegates/closures, intermediate `ToList()`/`ToArray()`"
+        },
+        {
+          "vi": "Tránh enumerate nhiều lần; chọn cấu trúc phù hợp (`HashSet`, `Dictionary`) cho tra cứu",
+          "en": "Avoid multiple enumeration; pick the right structure (`HashSet`, `Dictionary`) for lookups"
+        },
+        {
+          "vi": "Dùng lambda `static`/không capture, `TryGetNonEnumeratedCount`, làm việc trên kiểu cụ thể",
+          "en": "Use `static`/non-capturing lambdas, `TryGetNonEnumeratedCount`, work on concrete types"
+        },
+        {
+          "vi": "Chỉ viết lại bằng `for`/`Span<T>` ở chỗ đo được là nóng, giữ LINQ ở nơi khác",
+          "en": "Rewrite with `for`/`Span<T>` only where measurements show heat; keep LINQ elsewhere"
+        },
+        {
+          "vi": "Đo bằng BenchmarkDotNet `[MemoryDiagnoser]` trước và sau thay đổi",
+          "en": "Measure with BenchmarkDotNet `[MemoryDiagnoser]` before and after"
+        }
+      ],
+      "explanation": {
+        "vi": "Mỗi toán tử LINQ trên `IEnumerable<T>` thường tạo một enumerator object, và lambda bắt biến cục bộ tạo thêm closure cùng delegate mỗi lần gọi. Các `ToList()` trung gian, hoặc gọi `Count()` rồi duyệt lại, làm tăng cả cấp phát lẫn CPU; còn `list.Contains` bên trong `Where` biến thuật toán thành O(n·m), nên đổi sang `HashSet`. Có thể giảm cấp phát bằng lambda `static`, truyền state qua tham số, dùng `TryGetNonEnumeratedCount`, và làm việc trực tiếp trên `List<T>`/mảng để tận dụng fast path. Chỉ ở đúng chỗ profiler chỉ ra mới nên viết lại bằng vòng `for`, `Span<T>` hoặc `CollectionsMarshal.AsSpan`, kèm comment giải thích; phần còn lại của codebase vẫn giữ LINQ cho dễ đọc. Mọi thay đổi cần BenchmarkDotNet với `[MemoryDiagnoser]` để chứng minh, và nhớ rằng các bản .NET mới đã tối ưu nhiều toán tử LINQ.",
+        "en": "Each LINQ operator over `IEnumerable<T>` usually allocates an enumerator, and a lambda capturing locals adds a closure and delegate per call. Intermediate `ToList()`s, or calling `Count()` and then iterating again, add both allocations and CPU, while `list.Contains` inside `Where` turns the algorithm into O(n·m), so switch to a `HashSet`. Reduce allocations with `static` lambdas, passing state through parameters, `TryGetNonEnumeratedCount`, and working directly on `List<T>`/arrays to hit fast paths. Only where the profiler points should you rewrite with a `for` loop, `Span<T>` or `CollectionsMarshal.AsSpan`, with a comment explaining why; the rest of the codebase keeps LINQ for readability. Prove each change with BenchmarkDotNet and `[MemoryDiagnoser]`, and remember that newer .NET releases have already optimised many LINQ operators."
+      }
+    },
+    {
+      "id": "dotnet.async.017",
+      "contentVersion": 1,
+      "trackId": "dotnet",
+      "topicId": "async",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Trong một controller, dev viết `_ = _emailService.SendWelcomeAsync(user.Id);` rồi trả `200 OK` ngay để API phản hồi nhanh hơn. Cách làm này có vấn đề gì, và bạn đề xuất gì thay thế?",
+        "en": "In a controller, a developer writes `_ = _emailService.SendWelcomeAsync(user.Id);` and returns `200 OK` immediately to make the API faster. What is wrong with this, and what would you propose instead?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Exception bị nuốt vì không ai `await`/observe Task",
+          "en": "Exceptions are swallowed because nobody awaits/observes the Task"
+        },
+        {
+          "vi": "Service scoped (như `DbContext`) có thể bị dispose khi request kết thúc",
+          "en": "Scoped services (such as `DbContext`) may be disposed when the request ends"
+        },
+        {
+          "vi": "Mất việc khi app restart hoặc scale down, không có retry",
+          "en": "Work is lost on restart or scale-down, with no retries"
+        },
+        {
+          "vi": "Thay bằng `BackgroundService` + `Channel<T>` hoặc hàng đợi bền (Hangfire, broker, outbox)",
+          "en": "Use a `BackgroundService` + `Channel<T>` or a durable queue (Hangfire, a broker, an outbox)"
+        },
+        {
+          "vi": "Worker tạo scope riêng qua `IServiceScopeFactory`, có log và metric",
+          "en": "The worker creates its own scope via `IServiceScopeFactory`, with logs and metrics"
+        }
+      ],
+      "explanation": {
+        "vi": "Task bị bỏ rơi không ai `await`, nên nếu gửi email lỗi thì exception biến mất và không có log. `SendWelcomeAsync` thường dùng các service scoped như `DbContext`; khi controller trả response, scope của request bị dispose và task đang chạy dở có thể gặp `ObjectDisposedException`. Công việc chỉ nằm trong bộ nhớ, nên deploy, restart hay scale down sẽ làm mất email mà không ai biết. Với việc nhẹ, có thể đẩy message vào `Channel<T>` và xử lý trong một `BackgroundService` tự tạo scope bằng `IServiceScopeFactory`. Với việc quan trọng cần đảm bảo, hãy dùng hàng đợi bền như Hangfire, message broker hoặc outbox trong cùng transaction, kèm retry và giám sát.",
+        "en": "The abandoned task is never awaited, so if sending fails the exception vanishes without a log. `SendWelcomeAsync` typically uses scoped services such as `DbContext`; once the controller returns, the request scope is disposed and the in-flight task may hit `ObjectDisposedException`. The work exists only in memory, so a deploy, restart or scale-down silently drops emails. For light work, push a message into a `Channel<T>` and process it in a `BackgroundService` that creates its own scope via `IServiceScopeFactory`. For work that must be guaranteed, use a durable queue such as Hangfire, a message broker or an outbox in the same transaction, with retries and monitoring."
+      }
+    },
+    {
+      "id": "dotnet.async.018",
+      "contentVersion": 1,
+      "trackId": "dotnet",
+      "topicId": "async",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "`await Task.WhenAll(syncCustomers, syncOrders);` được đặt trong `try`, và cả hai task đều ném exception. Khối `catch (Exception ex)` nhận được gì?",
+        "en": "`await Task.WhenAll(syncCustomers, syncOrders);` sits inside a `try`, and both tasks throw. What does `catch (Exception ex)` receive?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Một `AggregateException` chứa cả hai exception, giống như khi gọi `.Wait()`",
+            "en": "An `AggregateException` holding both exceptions, just like calling `.Wait()`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Exception của task hoàn thành sau cùng, còn exception kia bị mất hẳn khỏi task",
+            "en": "The exception from the task that finished last; the other is lost from the task entirely"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Không có exception nào vì `WhenAll` chuyển sang trạng thái `Canceled` khi có lỗi",
+            "en": "No exception, because `WhenAll` moves to the `Canceled` state when something fails"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chỉ exception đầu tiên; muốn xem hết phải đọc `Exception.InnerExceptions` của task `WhenAll`",
+            "en": "Only the first exception; to see them all, read `Exception.InnerExceptions` on the `WhenAll` task"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Task trả về từ `WhenAll` ở trạng thái `Faulted` và `Exception` của nó là một `AggregateException` chứa lỗi của mọi task con. Tuy nhiên `await` cố ý \"unwrap\" và chỉ ném lại exception đầu tiên trong danh sách để code `catch` tự nhiên như code đồng bộ. Vì vậy nếu cần log tất cả lỗi, hãy giữ tham chiếu tới task: `var all = Task.WhenAll(a, b); try { await all; } catch { foreach (var e in all.Exception!.InnerExceptions) ... }`. Ngược lại, `.Wait()` hoặc `.Result` ném nguyên `AggregateException`. `WhenAll` chỉ ở trạng thái `Canceled` khi có task bị huỷ mà không có task nào lỗi.",
+        "en": "The task returned by `WhenAll` ends up `Faulted`, and its `Exception` is an `AggregateException` containing every child failure. However, `await` deliberately unwraps it and rethrows only the first exception in the list so that `catch` feels like synchronous code. If you need to log every error, keep a reference to the task: `var all = Task.WhenAll(a, b); try { await all; } catch { foreach (var e in all.Exception!.InnerExceptions) ... }`. By contrast, `.Wait()` or `.Result` throw the whole `AggregateException`. `WhenAll` ends `Canceled` only when some task was cancelled and none faulted."
+      }
+    },
+    {
+      "id": "dotnet.async.019",
+      "contentVersion": 1,
+      "trackId": "dotnet",
+      "topicId": "async",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Sau một lần `RefreshAsync` lỗi do mạng chập chờn, mọi request gọi `GetTokenAsync` đều treo vĩnh viễn. Lỗi nằm ở đâu?",
+        "en": "After one `RefreshAsync` call fails due to a network blip, every request calling `GetTokenAsync` hangs forever. Where is the bug?"
+      },
+      "code": {
+        "language": "csharp",
+        "source": "private static readonly SemaphoreSlim _gate = new(1, 1);\nprivate static Token? _token;\n\npublic async Task<Token> GetTokenAsync()\n{\n  await _gate.WaitAsync();\n  if (_token is null || _token.IsExpired)\n  {\n    _token = await _authClient.RefreshAsync();\n  }\n  _gate.Release();\n  return _token;\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`SemaphoreSlim` không dùng được cùng `await`; phải thay bằng `lock`",
+            "en": "`SemaphoreSlim` cannot be used with `await`; replace it with `lock`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Khi `RefreshAsync` ném exception thì `Release()` không chạy; phải đặt nó trong `try/finally`",
+            "en": "When `RefreshAsync` throws, `Release()` never runs; it must be in a `try/finally`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`_gate` khai báo `static` nên mỗi request có semaphore riêng, không ai phải chờ",
+            "en": "`_gate` is `static`, so each request gets its own semaphore and nobody waits"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`WaitAsync()` thiếu `ConfigureAwait(false)` nên gây deadlock trong ASP.NET Core",
+            "en": "`WaitAsync()` lacks `ConfigureAwait(false)`, which deadlocks in ASP.NET Core"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`SemaphoreSlim(1, 1)` là cách chuẩn để khoá vùng code có `await` (vì `lock` không cho phép `await` bên trong). Nhưng nếu `RefreshAsync` ném lỗi, dòng `_gate.Release()` bị bỏ qua, semaphore giữ count 0 mãi mãi và mọi lần `WaitAsync()` sau đó chờ vô hạn. Sửa: `await _gate.WaitAsync(ct); try { ... } finally { _gate.Release(); }`, và nên truyền `CancellationToken` hoặc timeout cho `WaitAsync`. ASP.NET Core không có `SynchronizationContext` nên `ConfigureAwait(false)` không liên quan tới lỗi này, còn field `static` chính là thứ giúp mọi request dùng chung một semaphore.",
+        "en": "`SemaphoreSlim(1, 1)` is the standard way to guard code containing `await` (since `lock` does not allow `await` inside). But if `RefreshAsync` throws, `_gate.Release()` is skipped, the semaphore stays at count 0 forever and every later `WaitAsync()` waits indefinitely. Fix: `await _gate.WaitAsync(ct); try { ... } finally { _gate.Release(); }`, and pass a `CancellationToken` or timeout to `WaitAsync`. ASP.NET Core has no `SynchronizationContext`, so `ConfigureAwait(false)` is irrelevant here, and the `static` field is exactly what makes all requests share one semaphore."
+      }
+    },
+    {
+      "id": "dotnet.delegates.015",
+      "contentVersion": 1,
+      "trackId": "dotnet",
+      "topicId": "delegates",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Đoạn code sau in ra gì?",
+        "en": "What does the following code print?"
+      },
+      "code": {
+        "language": "csharp",
+        "source": "Func<int, int> pipeline = x => x + 1;\npipeline += x => x * 10;\npipeline += x => x - 3;\n\nConsole.WriteLine($\"{pipeline(5)} {pipeline.GetInvocationList().Length}\");"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "2 3",
+            "en": "2 3"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "57 3",
+            "en": "57 3"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "6 3",
+            "en": "6 3"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Lỗi biên dịch: `+=` chỉ dùng được với `Action` hoặc `event`",
+            "en": "Compile error: `+=` only works with `Action` or `event`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Mọi delegate trong C# đều là multicast, kể cả `Func<int, int>`, nên `+=` hợp lệ và `GetInvocationList()` trả về 3 phần tử. Khi gọi `pipeline(5)`, cả ba lambda đều chạy theo thứ tự đăng ký và đều nhận cùng đầu vào 5; chúng không nối kết quả vào nhau như một pipeline. Giá trị trả về của delegate multicast là kết quả của handler cuối cùng, `5 - 3 = 2`, còn các kết quả trước bị bỏ đi. Muốn xâu chuỗi thật sự, hãy dùng `List<Func<int, int>>` và `Aggregate`, hoặc duyệt `GetInvocationList()` để lấy từng kết quả.",
+        "en": "Every C# delegate is multicast, including `Func<int, int>`, so `+=` is valid and `GetInvocationList()` returns 3 entries. Calling `pipeline(5)` runs all three lambdas in subscription order, each receiving the same input 5; they do not feed results into each other like a pipeline. The return value of a multicast delegate is the last handler's result, `5 - 3 = 2`, and the earlier results are discarded. For real chaining, use a `List<Func<int, int>>` with `Aggregate`, or iterate `GetInvocationList()` to collect each result."
+      }
+    },
+    {
+      "id": "dotnet.aspnet.017",
+      "contentVersion": 1,
+      "trackId": "dotnet",
+      "topicId": "aspnet",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Service chạy trên Kubernetes có `/health/live` (liveness probe) và `/health/ready` (readiness probe). Khi database tạm thời không truy cập được, cấu hình health check nào hợp lý?",
+        "en": "A service on Kubernetes exposes `/health/live` (liveness probe) and `/health/ready` (readiness probe). When the database is temporarily unreachable, which health-check setup makes sense?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Cả hai endpoint kiểm tra DB để Kubernetes restart pod khi database có bất kỳ sự cố nào",
+            "en": "Both endpoints check the DB so Kubernetes restarts the pod on any database trouble"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chỉ `/health/live` kiểm tra DB, còn readiness luôn trả `Healthy` sau khi khởi động xong",
+            "en": "Only `/health/live` checks the DB, while readiness always returns `Healthy` after startup"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chỉ `/health/ready` kiểm tra DB để pod rút khỏi traffic; `/health/live` chỉ kiểm tra process",
+            "en": "Only `/health/ready` checks the DB so the pod leaves traffic; `/health/live` just checks the process"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Không endpoint nào kiểm tra DB vì health check không được phép gọi ra ngoài process",
+            "en": "Neither endpoint checks the DB because health checks must never call outside the process"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Liveness trả lời câu hỏi \"process có bị treo cần restart không\"; nếu liveness phụ thuộc DB, một sự cố DB sẽ khiến Kubernetes restart toàn bộ pod liên tục, gây thêm tải và không giải quyết được gì. Readiness trả lời \"pod có sẵn sàng nhận request không\", nên là nơi đặt kiểm tra phụ thuộc quan trọng: pod tạm bị rút khỏi Service rồi tự quay lại khi DB ổn. Trong ASP.NET Core, gắn tag cho check (`AddHealthChecks().AddDbContextCheck<AppDbContext>(tags: new[] { \"ready\" })`) và lọc bằng `MapHealthChecks(\"/health/ready\", new HealthCheckOptions { Predicate = c => c.Tags.Contains(\"ready\") })`, còn `/health/live` dùng `Predicate = _ => false`. Cũng cần cân nhắc: nếu mọi pod cùng mất readiness thì service không còn endpoint nào, nên đôi khi trả lỗi có kiểm soát vẫn tốt hơn.",
+        "en": "Liveness answers \"is the process stuck and in need of a restart\"; if it depends on the DB, a DB outage makes Kubernetes restart every pod repeatedly, adding load and fixing nothing. Readiness answers \"can this pod take requests\", so it is the right place for critical dependency checks: the pod is temporarily removed from the Service and comes back when the DB recovers. In ASP.NET Core, tag checks (`AddHealthChecks().AddDbContextCheck<AppDbContext>(tags: new[] { \"ready\" })`) and filter with `MapHealthChecks(\"/health/ready\", new HealthCheckOptions { Predicate = c => c.Tags.Contains(\"ready\") })`, while `/health/live` uses `Predicate = _ => false`. Also consider that if every pod loses readiness the service has no endpoints at all, so sometimes returning controlled errors is better."
+      }
+    },
+    {
+      "id": "dotnet.aspnet.018",
+      "contentVersion": 1,
+      "trackId": "dotnet",
+      "topicId": "aspnet",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn viết integration test cho một ASP.NET Core 8 API như thế nào để vừa sát với thực tế vừa chạy đủ nhanh trên CI?",
+        "en": "How do you write integration tests for an ASP.NET Core 8 API so they are realistic yet fast enough on CI?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`WebApplicationFactory<Program>` dựng app trong bộ nhớ, gọi qua `HttpClient` thật",
+          "en": "`WebApplicationFactory<Program>` hosts the app in memory and calls it through a real `HttpClient`"
+        },
+        {
+          "vi": "Thay dịch vụ bên ngoài (payment, email) bằng fake qua `ConfigureTestServices`",
+          "en": "Replace external services (payment, email) with fakes via `ConfigureTestServices`"
+        },
+        {
+          "vi": "DB thật bằng Testcontainers thay vì EF Core InMemory provider",
+          "en": "A real DB via Testcontainers instead of the EF Core InMemory provider"
+        },
+        {
+          "vi": "Reset dữ liệu giữa các test (Respawn, transaction) và dùng chung fixture/container",
+          "en": "Reset data between tests (Respawn, transactions) and share fixtures/containers"
+        },
+        {
+          "vi": "Giả lập đăng nhập bằng test authentication handler",
+          "en": "Fake authentication with a test authentication handler"
+        }
+      ],
+      "explanation": {
+        "vi": "`WebApplicationFactory<Program>` (cần `public partial class Program {}` khi dùng top-level statements) chạy toàn bộ pipeline thật: middleware, routing, model binding, filter, DI, nhưng trên TestServer trong bộ nhớ nên nhanh. Trong `ConfigureTestServices`, thay các phụ thuộc ra ngoài như payment gateway hay email bằng fake để test ổn định. EF Core InMemory provider không phải database quan hệ: không có transaction thật, constraint hay cách dịch SQL, nên dễ cho kết quả \"xanh\" sai; Testcontainers với SQL Server/PostgreSQL thật đáng tin hơn. Để chạy nhanh, dùng chung container qua collection fixture của xUnit và reset dữ liệu bằng Respawn thay vì tạo lại DB mỗi test. Phần xác thực có thể thay bằng một `AuthenticationHandler` dành cho test, và logic thuần vẫn nên được kiểm bằng unit test riêng.",
+        "en": "`WebApplicationFactory<Program>` (needing `public partial class Program {}` with top-level statements) runs the full real pipeline: middleware, routing, model binding, filters, DI, but on an in-memory TestServer, so it is fast. In `ConfigureTestServices`, replace outbound dependencies like the payment gateway or email with fakes to keep tests stable. The EF Core InMemory provider is not a relational database: no real transactions, constraints or SQL translation, so it easily gives false greens; Testcontainers with real SQL Server/PostgreSQL is more trustworthy. For speed, share the container through an xUnit collection fixture and reset data with Respawn rather than recreating the DB per test. Authentication can be replaced by a test `AuthenticationHandler`, and pure logic should still be covered by separate unit tests."
+      }
+    },
+    {
+      "id": "dotnet.di.015",
+      "contentVersion": 1,
+      "trackId": "dotnet",
+      "topicId": "di",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Singleton `ReportScheduler` nhận `IServiceProvider`, và mỗi lần chạy gọi `provider.GetRequiredService<PdfRenderer>()`, trong đó `PdfRenderer` là transient và implement `IDisposable`. Bộ nhớ tăng dần theo thời gian. Vì sao?",
+        "en": "A singleton `ReportScheduler` takes `IServiceProvider` and on each run calls `provider.GetRequiredService<PdfRenderer>()`, where `PdfRenderer` is transient and implements `IDisposable`. Memory grows over time. Why?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Container gốc giữ mọi transient `IDisposable` tới lúc tắt app; hãy tạo scope cho mỗi lần chạy",
+            "en": "The root container tracks disposable transients until shutdown; create a scope per run"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Transient được cache giống singleton nên cùng một instance cứ phình to dần sau mỗi lần được dùng",
+            "en": "Transients are cached like singletons, so the same instance keeps growing with every use"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "GC không thu hồi object implement `IDisposable` cho tới khi gọi `GC.Collect()`",
+            "en": "The GC does not reclaim `IDisposable` objects until `GC.Collect()` is called"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`GetRequiredService` tạo một container con mới ở mỗi lần gọi và không bao giờ giải phóng nó sau đó",
+            "en": "`GetRequiredService` creates a new child container on every single call and never releases it afterwards"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Container của Microsoft.Extensions.DependencyInjection theo dõi mọi service `IDisposable` mà nó tạo ra để dispose khi scope sở hữu bị dispose. Resolve từ root provider (provider mà singleton nhận được) nghĩa là scope sở hữu là root, chỉ bị dispose khi app tắt, nên mỗi `PdfRenderer` bị giữ lại mãi: rò rỉ bộ nhớ dù code không giữ tham chiếu. Cách đúng là inject `IServiceScopeFactory` và mỗi lần chạy `using var scope = scopeFactory.CreateScope();` rồi resolve từ `scope.ServiceProvider`, hoặc tự `new`/dùng factory và tự dispose. Bản thân transient không được cache, và GC vẫn thu hồi object disposable khi không còn tham chiếu.",
+        "en": "The Microsoft.Extensions.DependencyInjection container tracks every `IDisposable` service it creates so it can dispose them when the owning scope is disposed. Resolving from the root provider (the one a singleton receives) makes the root the owner, which is disposed only at shutdown, so every `PdfRenderer` is retained forever: a leak even though your code holds no reference. Inject `IServiceScopeFactory` instead and on each run do `using var scope = scopeFactory.CreateScope();` and resolve from `scope.ServiceProvider`, or create it yourself/via a factory and dispose it yourself. Transients themselves are not cached, and the GC does reclaim disposable objects once unreferenced."
+      }
+    },
+    {
+      "id": "dotnet.ef_core.017",
+      "contentVersion": 1,
+      "trackId": "dotnet",
+      "topicId": "ef_core",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Với EF Core 8, câu lệnh nào sau đây có nguy cơ SQL injection khi `name` đến từ người dùng?",
+        "en": "With EF Core 8, which of the following is vulnerable to SQL injection when `name` comes from the user?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "db.Users.FromSql($\"SELECT * FROM dbo.Users WHERE Name = {name}\")",
+            "en": "db.Users.FromSql($\"SELECT * FROM dbo.Users WHERE Name = {name}\")"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "db.Users.FromSqlRaw(\"SELECT * FROM Users WHERE Name = {0}\", name)",
+            "en": "db.Users.FromSqlRaw(\"SELECT * FROM Users WHERE Name = {0}\", name)"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "db.Database.SqlQuery<UserDto>($\"SELECT Id, Name FROM Users WHERE Name = {name}\")",
+            "en": "db.Database.SqlQuery<UserDto>($\"SELECT Id, Name FROM Users WHERE Name = {name}\")"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "db.Users.FromSqlRaw($\"SELECT * FROM Users WHERE Name='{name}'\")",
+            "en": "db.Users.FromSqlRaw($\"SELECT * FROM Users WHERE Name='{name}'\")"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`FromSql` và `SqlQuery` nhận `FormattableString`, nên mỗi giá trị nội suy `{name}` được EF Core chuyển thành `DbParameter`, an toàn với injection. `FromSqlRaw` nhận `string` thường: khi truyền chuỗi nội suy `$\"...'{name}'\"`, C# ghép giá trị vào chuỗi trước khi EF Core nhìn thấy, nên input như `' OR 1=1 --` trở thành một phần câu SQL. `FromSqlRaw` vẫn an toàn khi dùng placeholder `{0}` kèm tham số riêng như phương án còn lại. Quy tắc cho team: ưu tiên LINQ, khi cần SQL thì dùng `FromSql`/`SqlQuery` nội suy; chỉ dùng `FromSqlRaw` khi phải ghép phần động không tham số hoá được (tên cột) và phải whitelist phần đó.",
+        "en": "`FromSql` and `SqlQuery` take a `FormattableString`, so each interpolated `{name}` becomes a `DbParameter` in EF Core, which is injection-safe. `FromSqlRaw` takes a plain `string`: passing an interpolated `$\"...'{name}'\"` makes C# splice the value into the string before EF Core ever sees it, so input like `' OR 1=1 --` becomes part of the SQL. `FromSqlRaw` is still safe with a `{0}` placeholder and a separate argument, as in the other option. Team rule: prefer LINQ; when you need SQL use interpolated `FromSql`/`SqlQuery`; reserve `FromSqlRaw` for dynamic parts that cannot be parameterised (column names) and whitelist those parts."
+      }
+    },
+    {
+      "id": "dotnet.ef_core.018",
+      "contentVersion": 1,
+      "trackId": "dotnet",
+      "topicId": "ef_core",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một batch job dùng một `DbContext` duy nhất để đọc và cập nhật 500.000 bản ghi theo lô 1.000. Lô đầu chạy 1 giây, nhưng càng về sau càng chậm và RAM tăng liên tục. Vì sao, và sửa thế nào?",
+        "en": "A batch job uses a single `DbContext` to read and update 500,000 records in batches of 1,000. The first batch takes 1 second, but later batches get slower and slower while RAM keeps growing. Why, and how do you fix it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Change tracker giữ mọi entity đã nạp; `DetectChanges` khi `SaveChanges` tốn thời gian theo số entity đang track",
+          "en": "The change tracker keeps every loaded entity; `DetectChanges` on `SaveChanges` scales with the tracked count"
+        },
+        {
+          "vi": "Mỗi lô dùng `DbContext` mới hoặc gọi `ChangeTracker.Clear()` sau `SaveChanges`",
+          "en": "Use a new `DbContext` per batch or call `ChangeTracker.Clear()` after `SaveChanges`"
+        },
+        {
+          "vi": "Đọc với `AsNoTracking()` khi không cần cập nhật entity",
+          "en": "Read with `AsNoTracking()` when entities are not updated"
+        },
+        {
+          "vi": "Cập nhật hàng loạt bằng `ExecuteUpdateAsync` khi không cần logic từng entity",
+          "en": "Use `ExecuteUpdateAsync` for bulk updates that need no per-entity logic"
+        },
+        {
+          "vi": "Phân trang theo keyset (`Id > lastId`) thay vì `Skip` ngày càng lớn",
+          "en": "Page by keyset (`Id > lastId`) instead of an ever-growing `Skip`"
+        }
+      ],
+      "explanation": {
+        "vi": "`DbContext` được thiết kế cho một unit of work ngắn. Mỗi entity được query sẽ nằm lại trong change tracker cho tới khi context bị dispose, nên sau 400 lô context giữ 400.000 entity cùng snapshot giá trị gốc; mỗi `SaveChanges` lại chạy `DetectChanges` qua toàn bộ chúng, khiến thời gian tăng dần và RAM phình ra. Cách sửa: tạo `DbContext` mới cho mỗi lô (qua `IDbContextFactory<T>`) hoặc gọi `ChangeTracker.Clear()` sau mỗi lần lưu. Phần chỉ đọc nên dùng `AsNoTracking()`. Nếu cập nhật là một công thức đơn giản, `ExecuteUpdateAsync` thực hiện bằng một câu SQL mà không nạp entity. Ngoài ra, phân trang bằng `Skip(n)` với `n` lớn cũng làm DB chậm dần; keyset pagination (`WHERE Id > @lastId ORDER BY Id`) giữ mỗi lô có chi phí ổn định.",
+        "en": "A `DbContext` is designed for a short unit of work. Every queried entity stays in the change tracker until the context is disposed, so after 400 batches the context holds 400,000 entities plus their original-value snapshots; each `SaveChanges` runs `DetectChanges` over all of them, so time grows and RAM balloons. Fix: create a new `DbContext` per batch (via `IDbContextFactory<T>`) or call `ChangeTracker.Clear()` after each save. Read-only parts should use `AsNoTracking()`. If the update is a simple formula, `ExecuteUpdateAsync` does it in one SQL statement without loading entities. Also, paging with `Skip(n)` for large `n` slows the DB down progressively; keyset pagination (`WHERE Id > @lastId ORDER BY Id`) keeps each batch's cost constant."
+      }
+    },
+    {
+      "id": "dotnet.clean_architecture.012",
+      "contentVersion": 1,
+      "trackId": "dotnet",
+      "topicId": "clean_architecture",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Team đang tranh luận có nên dùng MediatR (hoặc một mediator tự viết) cho mọi use case trong ASP.NET Core API hay không. Bạn phân tích đánh đổi như thế nào?",
+        "en": "The team is debating whether to use MediatR (or a home-grown mediator) for every use case in an ASP.NET Core API. How do you analyse the trade-offs?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Lợi: mỗi use case là một handler nhỏ; pipeline behavior cho validation, logging, transaction",
+          "en": "Pro: each use case is a small handler; pipeline behaviors for validation, logging, transactions"
+        },
+        {
+          "vi": "Hại: thêm một lớp gián tiếp, khó \"Go to definition\", thiếu đăng ký chỉ lộ ra lúc chạy",
+          "en": "Con: an extra indirection, harder \"Go to definition\", missing registrations surface only at runtime"
+        },
+        {
+          "vi": "Có thể đạt tương tự bằng inject trực tiếp class use case cùng decorator hoặc endpoint filter",
+          "en": "Similar benefits come from injecting use-case classes directly with decorators or endpoint filters"
+        },
+        {
+          "vi": "Cân nhắc giấy phép và phụ thuộc lâu dài (các bản MediatR mới dùng license thương mại)",
+          "en": "Weigh licensing and long-term dependency (newer MediatR versions use a commercial license)"
+        },
+        {
+          "vi": "Quyết định theo quy mô team, ghi lại trong ADR và áp dụng nhất quán",
+          "en": "Decide by team/codebase size, record it in an ADR and apply it consistently"
+        }
+      ],
+      "explanation": {
+        "vi": "Mediator giúp tách controller khỏi logic: mỗi request/command là một class, mỗi handler làm một việc, và các mối quan tâm cắt ngang (validation bằng FluentValidation, logging, transaction, đo thời gian) đặt một lần trong pipeline behavior. Cái giá là thêm một lớp gián tiếp: từ controller không nhảy thẳng tới code thực thi được, stack trace dài hơn, và handler bị quên đăng ký chỉ lỗi lúc chạy. Phần lớn lợi ích có thể đạt bằng cách inject trực tiếp một class `PlaceOrderHandler` và dùng decorator (Scrutor) hoặc endpoint filter cho cross-cutting. Cũng cần cân nhắc phụ thuộc dài hạn: các phiên bản MediatR gần đây chuyển sang mô hình license thương mại cho tổ chức lớn. Với codebase nhỏ, gọi trực tiếp thường đủ; với codebase lớn nhiều team, sự đồng nhất mà mediator mang lại có thể đáng giá. Quan trọng nhất là ghi quyết định vào ADR và áp dụng nhất quán, tránh nửa dùng nửa không.",
+        "en": "A mediator decouples controllers from logic: each request/command is a class, each handler does one thing, and cross-cutting concerns (FluentValidation, logging, transactions, timing) live once in pipeline behaviors. The cost is an extra indirection: you cannot jump from the controller straight to the executing code, stack traces get longer, and a forgotten handler registration fails only at runtime. Most of the benefit is achievable by injecting a `PlaceOrderHandler` class directly and using decorators (Scrutor) or endpoint filters for cross-cutting concerns. Also weigh the long-term dependency: recent MediatR versions moved to a commercial license model for larger organisations. For a small codebase direct calls are usually enough; for a large multi-team codebase the uniformity a mediator brings may be worth it. Above all, record the decision in an ADR and apply it consistently instead of half-adopting it."
+      }
+    },
+    {
+      "id": "dotnet.csharp_basics.019",
+      "contentVersion": 1,
+      "trackId": "dotnet",
+      "topicId": "csharp_basics",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn được giao dẫn dắt việc chuyển một hệ thống ASP.NET MVC 5 trên .NET Framework 4.8 (hơn 300.000 dòng, nhiều thư viện dùng chung) sang .NET 8. Bạn lên kế hoạch như thế nào?",
+        "en": "You are asked to lead the migration of an ASP.NET MVC 5 system on .NET Framework 4.8 (over 300,000 lines, many shared libraries) to .NET 8. How do you plan it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Đánh giá bằng .NET Upgrade Assistant; liệt kê phần không còn hỗ trợ (`System.Web`, WCF server, AppDomain, Remoting)",
+          "en": "Assess with the .NET Upgrade Assistant; list unsupported pieces (`System.Web`, WCF server, AppDomain, Remoting)"
+        },
+        {
+          "vi": "Chuyển thư viện dùng chung sang `netstandard2.0` hoặc multi-target trước",
+          "en": "Move shared libraries to `netstandard2.0` or multi-target them first"
+        },
+        {
+          "vi": "Đổi csproj sang SDK-style, `packages.config` sang `PackageReference`",
+          "en": "Convert to SDK-style csproj and `packages.config` to `PackageReference`"
+        },
+        {
+          "vi": "Strangler fig: đặt YARP phía trước, chuyển dần từng route sang ASP.NET Core",
+          "en": "Strangler fig: put YARP in front and move routes to ASP.NET Core incrementally"
+        },
+        {
+          "vi": "Kiểm thử hồi quy, so sánh hiệu năng và chú ý khác biệt hành vi (globalization ICU, cấu hình)",
+          "en": "Regression tests, performance comparison, and attention to behaviour differences (ICU globalization, configuration)"
+        }
+      ],
+      "explanation": {
+        "vi": "Không nên \"big bang\": bắt đầu bằng đánh giá với .NET Upgrade Assistant và phân tích phụ thuộc NuGet, liệt kê những gì không có trên .NET hiện đại như `System.Web`/`HttpContext.Current`, WCF phía server (có thể dùng CoreWCF hoặc chuyển sang gRPC/REST), AppDomain và Remoting. Các thư viện dùng chung được chuyển trước sang `netstandard2.0` hoặc multi-target `net48;net8.0`, đồng thời đổi sang csproj SDK-style và `PackageReference`, để cả app cũ và mới dùng được. Với web app, mẫu strangler fig dùng YARP (Microsoft có hướng dẫn \"incremental migration\" kèm System.Web adapters) cho phép chuyển từng route sang ASP.NET Core trong khi app cũ vẫn chạy. Mỗi bước cần test hồi quy, so sánh hiệu năng và kiểm tra khác biệt hành vi như globalization dùng ICU, cấu hình `web.config` sang `appsettings.json`. Về tổ chức: xếp thứ tự theo rủi ro và giá trị, có người phụ trách nền tảng chung và tài liệu hướng dẫn cho các team.",
+        "en": "Avoid a big bang: start by assessing with the .NET Upgrade Assistant and analysing NuGet dependencies, listing what does not exist on modern .NET such as `System.Web`/`HttpContext.Current`, server-side WCF (CoreWCF, or move to gRPC/REST), AppDomains and Remoting. Shared libraries go first to `netstandard2.0` or multi-target `net48;net8.0`, along with SDK-style csproj and `PackageReference`, so both old and new apps can consume them. For the web app, the strangler-fig pattern with YARP (Microsoft's \"incremental migration\" guidance plus System.Web adapters) lets you move route by route to ASP.NET Core while the old app keeps running. Each step needs regression tests, performance comparisons and checks for behaviour differences such as ICU-based globalization and moving `web.config` settings to `appsettings.json`. Organisationally: order the work by risk and value, have someone own the shared platform pieces, and write guidance for the teams."
+      }
+    },
+    {
+      "id": "dotnet.csharp_basics.020",
+      "contentVersion": 1,
+      "trackId": "dotnet",
+      "topicId": "csharp_basics",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "RAM của một ASP.NET Core service trên Kubernetes tăng dần mỗi ngày cho tới khi pod bị `OOMKilled`. Bạn điều tra và xử lý như thế nào?",
+        "en": "The memory of an ASP.NET Core service on Kubernetes grows every day until the pod is `OOMKilled`. How do you investigate and fix it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`dotnet-counters`: GC heap size, Gen2/LOH, số lần GC; phân biệt managed và native memory",
+          "en": "`dotnet-counters`: GC heap size, Gen2/LOH, GC counts; separate managed from native memory"
+        },
+        {
+          "vi": "Chụp `dotnet-gcdump`/`dotnet-dump` ở hai thời điểm, so sánh kiểu đang tăng và GC root",
+          "en": "Take `dotnet-gcdump`/`dotnet-dump` at two points in time, diff growing types and GC roots"
+        },
+        {
+          "vi": "Nghi phạm: cache không giới hạn, event chưa huỷ, static collection, stream/`HttpClient` không dispose",
+          "en": "Suspects: unbounded caches, unremoved event handlers, static collections, undisposed streams/`HttpClient`s"
+        },
+        {
+          "vi": "Container: Server GC theo giới hạn memory, `GCHeapHardLimitPercent`, DATAS trên .NET 9",
+          "en": "Containers: Server GC vs memory limits, `GCHeapHardLimitPercent`, DATAS on .NET 9"
+        },
+        {
+          "vi": "Giảm thiểu tạm thời, sửa gốc, rồi thêm metric/alert để phát hiện sớm",
+          "en": "Mitigate temporarily, fix the root cause, then add metrics/alerts for early detection"
+        }
+      ],
+      "explanation": {
+        "vi": "Đầu tiên dùng `dotnet-counters monitor` (hoặc metric OpenTelemetry) để xem GC heap có tăng theo bộ nhớ của process không: nếu heap ổn mà RSS tăng thì nghi native memory (thư viện native, buffer unmanaged). Nếu heap tăng, chụp `dotnet-gcdump` ở hai thời điểm cách nhau vài giờ và so sánh kiểu object tăng nhiều nhất, rồi dùng `dotnet-dump analyze` với `gcroot` để tìm ai đang giữ chúng. Nguyên nhân hay gặp: `IMemoryCache`/`Dictionary` static không giới hạn kích thước, đăng ký event vào object sống lâu mà không huỷ, service scoped bị giữ trong singleton, stream không dispose. Trong container, cấu hình GC phải hợp với memory limit: Server GC có thể dùng nhiều heap hơn mong đợi, nên cân nhắc `DOTNET_GCHeapHardLimitPercent` hoặc DATAS (mặc định với Server GC từ .NET 9). Trong lúc chờ sửa, có thể tăng limit hoặc restart định kỳ, nhưng phải tìm và sửa nguyên nhân gốc, sau đó thêm alert theo xu hướng bộ nhớ.",
+        "en": "Start with `dotnet-counters monitor` (or OpenTelemetry metrics) to see whether the GC heap grows with process memory: if the heap is flat while RSS rises, suspect native memory (native libraries, unmanaged buffers). If the heap grows, take `dotnet-gcdump`s a few hours apart and diff the fastest-growing types, then use `dotnet-dump analyze` with `gcroot` to find what holds them. Common causes: static `IMemoryCache`/`Dictionary` without size limits, event subscriptions on long-lived objects that are never removed, scoped services captured by singletons, undisposed streams. In containers the GC configuration must match the memory limit: Server GC may use more heaps than expected, so consider `DOTNET_GCHeapHardLimitPercent` or DATAS (on by default with Server GC since .NET 9). While the fix is pending you may raise the limit or restart periodically, but find and fix the root cause, then add alerts on the memory trend."
+      }
+    },
+    {
+      "id": "dotnet.oop.026",
+      "contentVersion": 1,
+      "trackId": "dotnet",
+      "topicId": "oop",
+      "level": "senior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Base class `Entity` được dùng chung cho mọi entity trong một hệ thống lớn. Đoạn code dưới in `False`, và đôi khi hai đơn hàng mới tạo bị coi là một. Vấn đề thiết kế là gì?",
+        "en": "The `Entity` base class is shared by every entity in a large system. The code below prints `False`, and sometimes two newly created orders are treated as one. What is the design problem?"
+      },
+      "code": {
+        "language": "csharp",
+        "source": "public abstract class Entity\n{\n  public int Id { get; protected set; }\n\n  public override bool Equals(object? obj) =>\n    obj is Entity other && other.GetType() == GetType() && other.Id == Id;\n\n  public override int GetHashCode() => Id.GetHashCode();\n}\n\nvar pending = new HashSet<Order>();\nvar order = new Order(customerId: 7);\npending.Add(order);          // Id = 0\ndb.Orders.Add(order);\nawait db.SaveChangesAsync(); // Id = 1042\nConsole.WriteLine(pending.Contains(order));"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Phải dùng `record` thay cho `class` để entity có equality theo giá trị",
+            "en": "Entities must be `record`s instead of `class`es to get value equality"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`GetType()` trả về proxy của EF Core nên mọi phép so sánh giữa hai entity luôn trả `false`",
+            "en": "`GetType()` returns an EF Core proxy type, so every comparison between two entities is always `false`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Hash dựa trên `Id` do DB sinh: mọi entity mới có `Id = 0`, và hash đổi sau `SaveChanges`",
+            "en": "Hash relies on the DB-generated `Id`: all new entities have `Id = 0` and it changes on save"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`HashSet` chỉ gọi `Equals` của `IEquatable<T>`, mà `Entity` chưa implement interface đó nên `Contains` luôn sai",
+            "en": "`HashSet` only calls `IEquatable<T>.Equals`, and `Entity` does not implement it, so `Contains` is always wrong"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Equality theo `Id` chỉ đúng khi `Id` đã được gán và không đổi. Với khoá do DB sinh, mọi entity chưa lưu đều có `Id = 0`, nên hai đơn hàng mới bị coi là bằng nhau và `HashSet` bỏ qua đơn thứ hai. Sau `SaveChanges`, `Id` thành 1042 nên `GetHashCode` đổi, entity nằm ở bucket cũ và `Contains` trả `False`. Cách phổ biến: coi entity \"transient\" (`Id == 0`) chỉ bằng chính nó theo tham chiếu, hoặc tốt hơn là tạo định danh ngay khi khởi tạo (ví dụ `Guid.CreateVersion7()` trên .NET 9) để `Id` không bao giờ đổi. `record` không hợp cho entity vì so sánh mọi thuộc tính; proxy của EF chỉ là một vấn đề phụ cần xử lý trong `GetType()`. Vì base class này dùng toàn hệ thống, thay đổi cần kèm test và thông báo cho các team.",
+        "en": "Equality by `Id` is only correct once the `Id` is assigned and never changes. With DB-generated keys every unsaved entity has `Id = 0`, so two new orders compare equal and the `HashSet` drops the second one. After `SaveChanges` the `Id` becomes 1042, `GetHashCode` changes, the entity sits in the old bucket and `Contains` returns `False`. Common fixes: treat a \"transient\" entity (`Id == 0`) as equal only to itself by reference, or better, assign the identity at construction (e.g. `Guid.CreateVersion7()` on .NET 9) so the `Id` never changes. A `record` is a poor fit for entities because it compares every property; EF proxies are a secondary concern to handle in `GetType()`. Since this base class is used system-wide, the change needs tests and a heads-up to the teams."
+      }
+    },
+    {
+      "id": "dotnet.async.020",
+      "contentVersion": 1,
+      "trackId": "dotnet",
+      "topicId": "async",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một job phải gọi API của đối tác cho 20.000 khách hàng, và đối tác chỉ cho phép tối đa 10 request đồng thời. Cách nào phù hợp nhất trong .NET 8?",
+        "en": "A job must call a partner API for 20,000 customers, and the partner allows at most 10 concurrent requests. Which approach fits best in .NET 8?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`await Task.WhenAll(customers.Select(c => client.SyncAsync(c)))`, vì `HttpClient` tự giới hạn số kết nối tới mỗi host",
+            "en": "`await Task.WhenAll(customers.Select(c => client.SyncAsync(c)))`, since `HttpClient` limits connections per host on its own"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`Parallel.ForEach` với `MaxDegreeOfParallelism = 10`, gọi `client.SyncAsync(c).Wait()` trong thân vòng lặp",
+            "en": "`Parallel.ForEach` with `MaxDegreeOfParallelism = 10`, calling `client.SyncAsync(c).Wait()` in the loop body"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Tạo 10 `Thread` riêng, mỗi thread xử lý 2.000 khách hàng bằng `.Result`",
+            "en": "Create 10 dedicated `Thread`s, each handling 2,000 customers via `.Result`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`Parallel.ForEachAsync` với `MaxDegreeOfParallelism = 10`, kèm retry và `CancellationToken`",
+            "en": "`Parallel.ForEachAsync` with `MaxDegreeOfParallelism = 10`, plus retries and a `CancellationToken`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`Parallel.ForEachAsync` (từ .NET 6) chạy delegate bất đồng bộ với số lượng đồng thời tối đa cố định, không chặn thread trong lúc chờ I/O, và hỗ trợ `CancellationToken`; kết hợp với retry có backoff (Polly/`Microsoft.Extensions.Http.Resilience`) để xử lý lỗi `429`/`503` từ đối tác. `Task.WhenAll` trên 20.000 task khởi động gần như tất cả cùng lúc; `SocketsHttpHandler` mặc định không giới hạn `MaxConnectionsPerServer`, nên đối tác sẽ bị dồn tải. `Parallel.ForEach` với `.Wait()` hoặc thread tự tạo với `.Result` đều chặn thread trong lúc chờ mạng, lãng phí thread pool và dễ gây starvation. Các lựa chọn khác cũng hợp lệ là `SemaphoreSlim` + `WhenAll`, `Channel<T>` với N consumer, hoặc rate limiter của `System.Threading.RateLimiting` nếu đối tác giới hạn theo số request mỗi giây.",
+        "en": "`Parallel.ForEachAsync` (since .NET 6) runs async delegates with a fixed maximum concurrency, does not block threads while waiting on I/O, and supports a `CancellationToken`; pair it with backoff retries (Polly/`Microsoft.Extensions.Http.Resilience`) to handle the partner's `429`/`503`s. `Task.WhenAll` over 20,000 tasks starts nearly all of them at once; the default `SocketsHttpHandler` does not cap `MaxConnectionsPerServer`, so the partner gets flooded. `Parallel.ForEach` with `.Wait()` or hand-made threads with `.Result` block threads while waiting on the network, wasting the thread pool and risking starvation. Other valid options are `SemaphoreSlim` + `WhenAll`, a `Channel<T>` with N consumers, or a `System.Threading.RateLimiting` limiter if the partner limits requests per second."
+      }
+    },
+    {
+      "id": "dotnet.delegates.016",
+      "contentVersion": 1,
+      "trackId": "dotnet",
+      "topicId": "delegates",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Trong một codebase lớn, các module giao tiếp với nhau qua `public static event EventHandler<OrderPlacedEventArgs>? OrderPlaced` (Loyalty, Email, Analytics đều đăng ký). Team gặp memory leak, lỗi của một handler làm hỏng luồng đặt hàng, và rất khó test. Bạn đề xuất thay thế như thế nào?",
+        "en": "In a large codebase, modules talk to each other through `public static event EventHandler<OrderPlacedEventArgs>? OrderPlaced` (Loyalty, Email and Analytics all subscribe). The team suffers memory leaks, one handler's failure breaks the ordering flow, and testing is very hard. What would you replace it with?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Static event giữ handler (và object của nó) sống suốt vòng đời app, gây leak",
+          "en": "A static event keeps handlers (and their objects) alive for the app's lifetime, causing leaks"
+        },
+        {
+          "vi": "Handler chạy đồng bộ trên thread của publisher; exception lan ngược, không hợp với `async`",
+          "en": "Handlers run synchronously on the publisher's thread; exceptions propagate back, and it does not fit `async`"
+        },
+        {
+          "vi": "Thay bằng domain event + dispatcher qua DI (`IDomainEventHandler<T>`), có scope và dễ test",
+          "en": "Replace with domain events + a DI-based dispatcher (`IDomainEventHandler<T>`), scoped and testable"
+        },
+        {
+          "vi": "Tác dụng phụ ra ngoài (email, analytics) đi qua outbox/broker, xử lý sau commit",
+          "en": "External side effects (email, analytics) go through an outbox/broker, processed after commit"
+        },
+        {
+          "vi": "Lộ trình chuyển dần, quy ước rõ ràng cho các team",
+          "en": "An incremental migration path and clear conventions for the teams"
+        }
+      ],
+      "explanation": {
+        "vi": "Static event là một biến toàn cục: mọi handler đăng ký vào đó, cùng object mà handler tham chiếu tới, sống tới khi app tắt nếu không `-=`, gây leak, nhất là với object scoped. Khi `OrderPlaced?.Invoke` chạy, các handler thực thi tuần tự trên thread của publisher; một handler ném lỗi sẽ dừng các handler sau và làm hỏng chính luồng đặt hàng, còn handler `async void` thì lỗi có thể làm sập process. Thay thế hợp lý là domain event: aggregate ghi nhận `OrderPlaced`, một dispatcher resolve các `IDomainEventHandler<OrderPlaced>` từ DI trong scope hiện tại, cho phép `async`, kiểm soát lỗi và dễ thay thế khi test. Các tác dụng phụ ra hệ thống ngoài nên đi qua outbox hoặc message broker để chỉ chạy sau khi transaction commit và có retry. Chuyển đổi nên làm dần từng event, có quy ước đặt tên, vị trí handler và hướng dẫn cho các team.",
+        "en": "A static event is a global variable: every subscribed handler, and the objects it references, live until shutdown unless removed with `-=`, causing leaks, especially for scoped objects. When `OrderPlaced?.Invoke` runs, handlers execute sequentially on the publisher's thread; one throwing handler stops the rest and breaks the ordering flow itself, and an `async void` handler can crash the process. A better replacement is domain events: the aggregate records `OrderPlaced`, a dispatcher resolves `IDomainEventHandler<OrderPlaced>` implementations from DI in the current scope, allowing `async`, controlled error handling and easy substitution in tests. Side effects on external systems should go through an outbox or message broker so they run only after the transaction commits and can be retried. Migrate one event at a time, with conventions on naming and handler placement and guidance for the teams."
+      }
+    },
+    {
+      "id": "dotnet.aspnet.019",
+      "contentVersion": 1,
+      "trackId": "dotnet",
+      "topicId": "aspnet",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "API của bạn phục vụ app mobile, và nhiều người dùng không cập nhật app trong nhiều tháng. Bạn thiết kế việc thay đổi và versioning API như thế nào để không làm vỡ client cũ?",
+        "en": "Your API serves a mobile app, and many users do not update the app for months. How do you design API changes and versioning so that old clients do not break?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Ưu tiên thay đổi additive: thêm field optional, không đổi tên/kiểu/ý nghĩa field cũ",
+          "en": "Prefer additive changes: add optional fields, never rename or change the type/meaning of existing ones"
+        },
+        {
+          "vi": "Client đọc \"lỏng\" (tolerant reader): bỏ qua field lạ, enum có giá trị mặc định cho giá trị mới",
+          "en": "Clients are tolerant readers: ignore unknown fields, map unknown enum values to a default"
+        },
+        {
+          "vi": "Breaking change thì ra version mới (`/v2` hoặc header) với `Asp.Versioning`",
+          "en": "Breaking changes get a new version (`/v2` or a header) with `Asp.Versioning`"
+        },
+        {
+          "vi": "Chính sách deprecate: header `Deprecation`/`Sunset`, đo traffic theo version, phiên bản app tối thiểu",
+          "en": "Deprecation policy: `Deprecation`/`Sunset` headers, traffic per version, a minimum supported app version"
+        },
+        {
+          "vi": "So sánh OpenAPI và contract test trên CI để chặn breaking change",
+          "en": "OpenAPI diffs and contract tests on CI to block breaking changes"
+        }
+      ],
+      "explanation": {
+        "vi": "Với client không kiểm soát được thời điểm cập nhật, nguyên tắc số một là chỉ thay đổi theo kiểu thêm vào: thêm field optional, thêm endpoint, không đổi tên, kiểu hay ý nghĩa của field có sẵn và không biến field optional thành bắt buộc. Phía app cần được viết theo kiểu tolerant reader: bỏ qua field lạ và có giá trị mặc định cho enum mới, nếu không ngay cả thay đổi additive cũng làm app crash. Khi buộc phải breaking, tạo version mới (URL `/v2` dễ debug, hoặc header/media type) bằng thư viện `Asp.Versioning.Http`/`Mvc`, và chạy song song hai version trong thời gian chuyển tiếp. Cần có chính sách vòng đời: gửi header `Deprecation` và `Sunset`, đo traffic theo version và theo phiên bản app, và dùng cơ chế \"phiên bản app tối thiểu\" để buộc cập nhật khi thật cần. Cuối cùng, so sánh file OpenAPI giữa các bản build (như oasdiff) và contract test trên CI để phát hiện breaking change trước khi deploy.",
+        "en": "With clients whose update timing you cannot control, rule number one is additive-only change: add optional fields and endpoints, never rename or change the type or meaning of existing fields, and never make an optional field required. The app must be a tolerant reader: ignore unknown fields and default unknown enum values, otherwise even additive changes crash it. When a break is unavoidable, introduce a new version (a `/v2` URL is easy to debug, or a header/media type) with `Asp.Versioning.Http`/`Mvc`, and run both versions side by side during the transition. Have a lifecycle policy: send `Deprecation` and `Sunset` headers, track traffic by API version and app version, and use a \"minimum app version\" mechanism to force updates when truly necessary. Finally, diff OpenAPI documents between builds (e.g. with oasdiff) and run contract tests on CI to catch breaking changes before deployment."
+      }
+    },
+    {
+      "id": "dotnet.aspnet.020",
+      "contentVersion": 1,
+      "trackId": "dotnet",
+      "topicId": "aspnet",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Sau khi scale app ASP.NET Core từ 1 lên 3 instance (container, không dùng sticky session), người dùng bị đăng xuất ngẫu nhiên và form báo lỗi antiforgery token. Nguyên nhân khả dĩ nhất là gì?",
+        "en": "After scaling an ASP.NET Core app from 1 to 3 instances (containers, no sticky sessions), users get logged out at random and forms fail antiforgery validation. What is the most likely cause?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Cookie authentication không hỗ trợ chạy nhiều instance, phải chuyển hẳn sang JWT",
+            "en": "Cookie authentication does not support multiple instances, so you must switch to JWT entirely"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Mỗi instance tự sinh key Data Protection riêng, nên không giải mã được cookie do instance khác tạo",
+            "en": "Each instance generates its own Data Protection keys, so it cannot decrypt cookies issued by the others"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Load balancer xoá các cookie có thuộc tính `HttpOnly` khi chuyển request sang instance khác",
+            "en": "The load balancer strips `HttpOnly` cookies when it routes a request to a different instance"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`AddSession` mặc định lưu session trong bộ nhớ nên token đăng nhập bị mất",
+            "en": "`AddSession` keeps session in memory by default, so the login token is lost"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Cookie xác thực và antiforgery token được mã hoá bằng Data Protection. Mặc định key ring được lưu trong thư mục của user hoặc trong bộ nhớ; trong container không có volume, mỗi instance tự sinh key riêng (và mất key khi restart). Request tới instance khác không giải mã được cookie, nên người dùng bị coi là chưa đăng nhập và antiforgery thất bại. Sửa bằng cách lưu key ring ở nơi dùng chung như `PersistKeysToStackExchangeRedis`, `PersistKeysToDbContext` hoặc Azure Blob, mã hoá key khi lưu (`ProtectKeysWithCertificate`/Key Vault), và đặt `SetApplicationName` giống nhau. Cookie auth hoàn toàn chạy được nhiều instance; xác thực bằng cookie không phụ thuộc vào session.",
+        "en": "Auth cookies and antiforgery tokens are encrypted with Data Protection. By default the key ring lives in a user profile folder or in memory; in containers without a volume each instance generates its own keys (and loses them on restart). A request that lands on another instance cannot decrypt the cookie, so the user looks logged out and antiforgery fails. Fix it by persisting the key ring to shared storage such as `PersistKeysToStackExchangeRedis`, `PersistKeysToDbContext` or Azure Blob, encrypting keys at rest (`ProtectKeysWithCertificate`/Key Vault), and using the same `SetApplicationName`. Cookie auth works fine across many instances; cookie authentication does not depend on session."
+      }
+    },
+    {
+      "id": "dotnet.di.016",
+      "contentVersion": 1,
+      "trackId": "dotnet",
+      "topicId": "di",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Solution có hơn 40 project và `Program.cs` dài 600 dòng chỉ để đăng ký service. Lỗi thiếu đăng ký hoặc sai lifetime thường chỉ được phát hiện trên staging. Bạn tổ chức lại DI như thế nào?",
+        "en": "The solution has 40+ projects and a 600-line `Program.cs` just registering services. Missing registrations or wrong lifetimes usually surface only on staging. How would you reorganise DI?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Mỗi module có extension method riêng, ví dụ `AddOrdering(this IServiceCollection, IConfiguration)`",
+          "en": "Each module owns an extension method, e.g. `AddOrdering(this IServiceCollection, IConfiguration)`"
+        },
+        {
+          "vi": "Bật `ValidateOnBuild` và `ValidateScopes`; có test khởi động app và resolve mọi controller/handler",
+          "en": "Enable `ValidateOnBuild` and `ValidateScopes`; add a test that boots the app and resolves every controller/handler"
+        },
+        {
+          "vi": "Đăng ký theo convention (Scrutor) có kiểm soát, không quét mơ hồ cả assembly",
+          "en": "Use controlled convention-based registration (Scrutor), not vague whole-assembly scanning"
+        },
+        {
+          "vi": "Options pattern với `ValidateDataAnnotations().ValidateOnStart()` để lỗi cấu hình lộ sớm",
+          "en": "Options with `ValidateDataAnnotations().ValidateOnStart()` so config errors fail fast"
+        },
+        {
+          "vi": "Tránh service locator (`IServiceProvider` rải rác); dùng keyed services khi thực sự cần",
+          "en": "Avoid service locator (`IServiceProvider` everywhere); use keyed services only when truly needed"
+        }
+      ],
+      "explanation": {
+        "vi": "Mỗi module (project) nên tự chịu trách nhiệm đăng ký phần của nó qua một extension method như `services.AddOrdering(config)`, giúp `Program.cs` chỉ còn vài dòng và chủ sở hữu module biết rõ mình đăng ký gì. Bật `ValidateOnBuild = true` và `ValidateScopes = true` (mặc định chỉ bật ở Development) trong môi trường test/CI để phát hiện thiếu đăng ký và captive dependency khi build container, cộng thêm một test dùng `WebApplicationFactory` để resolve mọi controller và handler. Convention scanning bằng Scrutor giảm boilerplate nhưng cần giới hạn rõ (theo namespace, interface marker) để tránh đăng ký nhầm. Cấu hình nên dùng options pattern với validation và `ValidateOnStart()` để app không khởi động được khi thiếu giá trị. Cuối cùng, cấm inject `IServiceProvider` vào code nghiệp vụ (service locator che giấu phụ thuộc), và chỉ dùng keyed services (.NET 8) khi thật sự có nhiều implementation cần chọn theo tên.",
+        "en": "Each module (project) should own its registrations through an extension method like `services.AddOrdering(config)`, shrinking `Program.cs` to a few lines and making each module owner accountable for what they register. Turn on `ValidateOnBuild = true` and `ValidateScopes = true` (by default only in Development) in test/CI environments to catch missing registrations and captive dependencies when the container is built, plus a `WebApplicationFactory` test that resolves every controller and handler. Convention scanning with Scrutor cuts boilerplate but needs clear limits (by namespace or marker interface) to avoid accidental registrations. Configuration should use the options pattern with validation and `ValidateOnStart()` so the app refuses to start when values are missing. Finally, ban injecting `IServiceProvider` into business code (service locator hides dependencies), and use keyed services (.NET 8) only when several implementations genuinely need selecting by name."
+      }
+    },
+    {
+      "id": "dotnet.ef_core.019",
+      "contentVersion": 1,
+      "trackId": "dotnet",
+      "topicId": "ef_core",
+      "level": "senior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Sau khi deploy, khách hàng của tenant B nhìn thấy hoá đơn của tenant A. Bug nằm ở đâu?",
+        "en": "After a deploy, users of tenant B can see tenant A's invoices. Where is the bug?"
+      },
+      "code": {
+        "language": "csharp",
+        "source": "public class AppDbContext(DbContextOptions<AppDbContext> options,\n    ITenantProvider tenant) : DbContext(options)\n{\n  public DbSet<Invoice> Invoices => Set<Invoice>();\n\n  protected override void OnModelCreating(ModelBuilder b)\n  {\n    var tenantId = tenant.TenantId;\n    b.Entity<Invoice>().HasQueryFilter(i => i.TenantId == tenantId);\n  }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Model chỉ được build một lần rồi cache; filter bắt biến cục bộ `tenantId` của context đầu tiên",
+            "en": "The model is built once and cached; the filter captured the first context's local `tenantId`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Global query filter không áp dụng cho `DbSet` được khai báo bằng expression-bodied property như ở trên",
+            "en": "Global query filters do not apply to a `DbSet` declared as an expression-bodied property like this one"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Primary constructor khiến mọi `DbContext` dùng chung một `ITenantProvider` singleton",
+            "en": "The primary constructor makes every `DbContext` share one singleton `ITenantProvider`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`HasQueryFilter` chỉ có hiệu lực với `AsNoTracking()`, còn truy vấn tracking bỏ qua filter",
+            "en": "`HasQueryFilter` only takes effect with `AsNoTracking()`; tracking queries ignore the filter"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`OnModelCreating` chỉ chạy một lần cho mỗi kiểu `DbContext`; model kết quả được cache và dùng lại cho mọi instance sau đó. Biến cục bộ `tenantId` bị đóng băng thành hằng số trong expression của filter, nên mọi request đều lọc theo tenant của request đầu tiên tạo context, một lỗi rò rỉ dữ liệu nghiêm trọng. EF Core chỉ tham số hoá theo từng instance khi filter tham chiếu tới member của chính `DbContext`: khai báo `private Guid TenantId => tenant.TenantId;` và viết `HasQueryFilter(i => i.TenantId == TenantId)`. Ở cấp senior, nên bổ sung thêm lớp bảo vệ: test tự động truy vấn với hai tenant, row-level security ở DB nếu yêu cầu cách ly cao, và review kỹ mọi chỗ dùng `IgnoreQueryFilters()`.",
+        "en": "`OnModelCreating` runs once per `DbContext` type; the resulting model is cached and reused for every later instance. The local `tenantId` gets frozen as a constant in the filter expression, so every request filters by the tenant of whichever request created the first context, a serious data leak. EF Core parameterises per instance only when the filter references a member of the `DbContext` itself: declare `private Guid TenantId => tenant.TenantId;` and write `HasQueryFilter(i => i.TenantId == TenantId)`. At senior level, add more layers of defence: automated tests querying as two tenants, database row-level security when strong isolation is required, and careful review of every `IgnoreQueryFilters()` call."
+      }
+    },
+    {
+      "id": "dotnet.clean_architecture.013",
+      "contentVersion": 1,
+      "trackId": "dotnet",
+      "topicId": "clean_architecture",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn quyết định giữ một modular monolith .NET thay vì tách thành microservices. Làm sao để ranh giới giữa các module không bị xói mòn khi 5 team cùng sửa code trong một solution?",
+        "en": "You decide to keep a .NET modular monolith instead of splitting into microservices. How do you stop module boundaries from eroding when 5 teams change code in the same solution?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Mỗi module một assembly, chỉ public contract; phần còn lại để `internal`",
+          "en": "One assembly per module exposing only contracts; everything else is `internal`"
+        },
+        {
+          "vi": "Dữ liệu riêng: schema/`DbContext` riêng cho từng module, không join chéo bảng",
+          "en": "Own data: a separate schema/`DbContext` per module, no cross-module joins"
+        },
+        {
+          "vi": "Giao tiếp qua interface contract hoặc integration event in-process",
+          "en": "Communicate through contract interfaces or in-process integration events"
+        },
+        {
+          "vi": "Kiểm tra kiến trúc tự động (NetArchTest/ArchUnitNET) trên CI",
+          "en": "Automated architecture tests (NetArchTest/ArchUnitNET) on CI"
+        },
+        {
+          "vi": "CODEOWNERS, ADR và review ranh giới; giữ khả năng tách service sau này",
+          "en": "CODEOWNERS, ADRs and boundary reviews; keep the option to extract services later"
+        }
+      ],
+      "explanation": {
+        "vi": "Ranh giới chỉ tồn tại nếu compiler và CI bảo vệ nó. Mỗi module nên là một project với một project `Contracts` nhỏ chứa interface và DTO public, còn domain và infrastructure để `internal`, nhờ vậy module khác không thể gọi thẳng vào bên trong. Dữ liệu cũng phải tách: mỗi module có schema và `DbContext` riêng, không join hay sửa bảng của module khác; cần dữ liệu thì gọi qua contract hoặc giữ bản sao đọc được cập nhật qua event. Giao tiếp bất đồng bộ dùng integration event (in-process, có thể qua outbox) để giảm coupling thời gian. Thêm test kiến trúc bằng NetArchTest hoặc ArchUnitNET chạy trên CI để chặn tham chiếu sai hướng, kết hợp CODEOWNERS cho từng module và ADR ghi lại quy tắc. Làm đúng như vậy, việc tách một module thành service sau này chủ yếu là thay lời gọi in-process bằng lời gọi mạng.",
+        "en": "Boundaries only exist if the compiler and CI protect them. Each module should be a project with a small `Contracts` project holding public interfaces and DTOs, while the domain and infrastructure stay `internal`, so other modules cannot reach inside. Data must be separated too: each module has its own schema and `DbContext`, with no joins against or writes to another module's tables; needed data comes through contracts or a read copy kept up to date via events. Asynchronous communication uses integration events (in-process, possibly via an outbox) to reduce temporal coupling. Add architecture tests with NetArchTest or ArchUnitNET on CI to block wrong-direction references, together with CODEOWNERS per module and ADRs recording the rules. Done this way, extracting a module into a service later is mostly a matter of replacing in-process calls with network calls."
+      }
     }
   ]
 }

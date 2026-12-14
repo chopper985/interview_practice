@@ -4124,6 +4124,2984 @@
         "vi": "Connection bị giữ suốt thời gian transaction mở, kể cả 2 giây chờ API thanh toán, nên pool cạn dù DB gần như rảnh — request khác xếp hàng chờ connection (`pending`) làm p99 tăng vọt. Cách đúng là thu hẹp transaction: ghi order trạng thái `PENDING` trong một transaction ngắn, gọi API bên ngoài khi không giữ connection, rồi cập nhật kết quả trong transaction thứ hai (kèm idempotency và xử lý trạng thái treo). Tăng pool lên 200 chỉ dời vấn đề và có thể làm PostgreSQL quá tải connection; read replica không giải quyết việc giữ connection; `SERIALIZABLE` còn làm tăng xung đột và retry.",
         "en": "A connection is held for as long as the transaction is open, including the 2-second wait on the payment API, so the pool runs dry while the DB is nearly idle — other requests queue for connections (`pending`) and p99 explodes. The right fix is to narrow the transaction: save the order as `PENDING` in a short transaction, call the external API without holding a connection, then record the result in a second transaction (with idempotency and handling for stuck states). Raising the pool to 200 only moves the problem and can overload PostgreSQL with connections; a read replica does not stop connections being held; `SERIALIZABLE` adds conflicts and retries."
       }
+    },
+    {
+      "id": "spring_boot.core.012",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "core",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "`@SpringBootApplication` trên class main thực chất gộp những annotation nào?",
+        "en": "Which annotations does `@SpringBootApplication` on the main class actually combine?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`@Component`, `@EnableWebMvc` và `@EnableTransactionManagement`",
+            "en": "`@Component`, `@EnableWebMvc` and `@EnableTransactionManagement`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`@SpringBootConfiguration`, `@EnableAutoConfiguration` và `@ComponentScan`",
+            "en": "`@SpringBootConfiguration`, `@EnableAutoConfiguration` and `@ComponentScan`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`@Configuration`, `@EnableCaching`, `@EnableAsync`, `@EnableScheduling` và `@EnableRetry`",
+            "en": "`@Configuration`, `@EnableCaching`, `@EnableAsync`, `@EnableScheduling` and `@EnableRetry`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`@Bean`, `@Import` và `@PropertySource`",
+            "en": "`@Bean`, `@Import` and `@PropertySource`"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`@SpringBootApplication` là meta-annotation gồm `@SpringBootConfiguration` (một dạng `@Configuration`, nên class main được khai báo `@Bean`), `@EnableAutoConfiguration` (bật auto-configuration dựa trên classpath và property) và `@ComponentScan` (quét package của class main và các package con). Cache, async, scheduling hay transaction không tự bật chỉ nhờ annotation này.",
+        "en": "`@SpringBootApplication` is a meta-annotation made of `@SpringBootConfiguration` (a specialised `@Configuration`, so the main class may declare `@Bean`s), `@EnableAutoConfiguration` (turns on auto-configuration based on the classpath and properties) and `@ComponentScan` (scans the main class's package and its sub-packages). It does not by itself enable caching, async, scheduling or transactions."
+      }
+    },
+    {
+      "id": "spring_boot.core.013",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "core",
+      "level": "fresher",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Ứng dụng có cấu trúc package như dưới. Chương trình in ra gì?",
+        "en": "The application has the package layout below. What does it print?"
+      },
+      "code": {
+        "language": "java",
+        "source": "package com.shop;\n\n@SpringBootApplication\npublic class ShopApp {\n  public static void main(String[] args) {\n    var ctx = SpringApplication.run(ShopApp.class, args);\n    System.out.println(ctx.containsBean(\"orderService\"));\n    System.out.println(ctx.containsBean(\"invoiceService\"));\n  }\n}\n\n// com.shop.order.OrderService     -> @Service\n// com.billing.InvoiceService      -> @Service"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "true, true",
+            "en": "true, true"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "false, true",
+            "en": "false, true"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "false, false",
+            "en": "false, false"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "true, false",
+            "en": "true, false"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`@SpringBootApplication` quét component bắt đầu từ package của class main (`com.shop`) và các package con. `com.shop.order.OrderService` nằm trong phạm vi nên được đăng ký với tên mặc định `orderService`; `com.billing.InvoiceService` nằm ngoài nên không thành bean. Muốn quét thêm thì chuyển class vào dưới `com.shop` hoặc khai báo `scanBasePackages`.",
+        "en": "`@SpringBootApplication` scans components starting from the main class's package (`com.shop`) and its sub-packages. `com.shop.order.OrderService` is inside that scope and is registered under the default name `orderService`; `com.billing.InvoiceService` is outside, so it never becomes a bean. Move the class under `com.shop` or set `scanBasePackages` to include it."
+      }
+    },
+    {
+      "id": "spring_boot.core.014",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "core",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một bean được đánh dấu `@Profile(\"dev\")`. Spring xử lý bean này thế nào?",
+        "en": "A bean is annotated with `@Profile(\"dev\")`. How does Spring treat it?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chỉ đăng ký bean khi profile `dev` đang active",
+            "en": "The bean is registered only when the `dev` profile is active"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Luôn tạo bean, nhưng chỉ ghi log khi chạy profile `dev`",
+            "en": "The bean is always created but only logs under the `dev` profile"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Bean được tạo lazy khi lần đầu dùng trong profile `dev`",
+            "en": "The bean is created lazily on first use under `dev`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Annotation chỉ chọn file `application-dev.properties`, không ảnh hưởng bean",
+            "en": "It only selects `application-dev.properties` and never affects beans"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`@Profile` là một điều kiện đăng ký bean: nếu profile `dev` không active (qua `spring.profiles.active=dev`, biến môi trường `SPRING_PROFILES_ACTIVE`...), bean hoàn toàn không tồn tại trong context. Có thể dùng biểu thức như `@Profile(\"!prod\")`. Việc nạp `application-dev.properties` là một cơ chế riêng cũng dựa trên profile active.",
+        "en": "`@Profile` is a registration condition: if the `dev` profile is not active (via `spring.profiles.active=dev`, the `SPRING_PROFILES_ACTIVE` environment variable, etc.), the bean does not exist in the context at all. Expressions such as `@Profile(\"!prod\")` are allowed. Loading `application-dev.properties` is a separate mechanism that also depends on the active profiles."
+      }
+    },
+    {
+      "id": "spring_boot.web.013",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "web",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Với request `GET /products/42?sort=price`, cách khai báo tham số nào lấy đúng `42` và `price`?",
+        "en": "For the request `GET /products/42?sort=price`, which parameter declarations bind `42` and `price` correctly?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`@RequestParam Long id` và `@PathVariable String sort`",
+            "en": "`@RequestParam Long id` and `@PathVariable String sort`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`@RequestBody Long id` và `@RequestBody String sort`",
+            "en": "`@RequestBody Long id` and `@RequestBody String sort`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`@PathVariable Long id` và `@RequestParam String sort`",
+            "en": "`@PathVariable Long id` and `@RequestParam String sort`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`@RequestHeader Long id` và `@RequestParam String sort`",
+            "en": "`@RequestHeader Long id` and `@RequestParam String sort`"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`42` là một phần của đường dẫn, khớp với template `@GetMapping(\"/products/{id}\")`, nên dùng `@PathVariable`. `sort=price` nằm trong query string nên dùng `@RequestParam`. `@RequestBody` đọc body (GET thường không có body), còn `@RequestHeader` đọc HTTP header.",
+        "en": "`42` is part of the path and matches the template `@GetMapping(\"/products/{id}\")`, so it is bound with `@PathVariable`. `sort=price` is in the query string, so it is bound with `@RequestParam`. `@RequestBody` reads the body (a GET usually has none), and `@RequestHeader` reads HTTP headers."
+      }
+    },
+    {
+      "id": "spring_boot.web.014",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "web",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Khác biệt chính giữa `@Controller` và `@RestController` là gì?",
+        "en": "What is the main difference between `@Controller` and `@RestController`?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`@RestController` chỉ hỗ trợ GET và POST, còn `@Controller` hỗ trợ mọi method",
+            "en": "`@RestController` supports only GET and POST; `@Controller` supports all methods"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`@RestController` thêm `@ResponseBody`, nên giá trị trả về được ghi thẳng vào body",
+            "en": "`@RestController` adds `@ResponseBody`, so return values go straight into the body"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`@Controller` không được component scan nên phải khai báo bằng `@Bean`",
+            "en": "`@Controller` is not component-scanned, so it must be declared via `@Bean`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`@RestController` tự bật validation cho mọi tham số",
+            "en": "`@RestController` enables validation for every parameter"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`@RestController` = `@Controller` + `@ResponseBody`. Với `@Controller`, giá trị `String` trả về mặc định được hiểu là tên view (template); với `@RestController`, mọi giá trị trả về được message converter (thường là Jackson) ghi vào response body dưới dạng JSON. Cả hai đều được component scan và hỗ trợ mọi HTTP method; validation vẫn cần `@Valid`/`@Validated`.",
+        "en": "`@RestController` = `@Controller` + `@ResponseBody`. With `@Controller`, a returned `String` is treated as a view (template) name by default; with `@RestController`, every return value is written to the response body by a message converter (usually Jackson as JSON). Both are component-scanned and support all HTTP methods; validation still needs `@Valid`/`@Validated`."
+      }
+    },
+    {
+      "id": "spring_boot.web.015",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "web",
+      "level": "fresher",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Đoạn code sau in ra gì?",
+        "en": "What does the following code print?"
+      },
+      "code": {
+        "language": "java",
+        "source": "ResponseEntity<String> res = ResponseEntity.notFound().build();\n\nSystem.out.println(res.getStatusCode().value() + \" \" + res.hasBody());"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "404 true",
+            "en": "404 true"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "200 false",
+            "en": "200 false"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Ném exception vì body là `null`",
+            "en": "An exception, because the body is `null`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "404 false",
+            "en": "404 false"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`ResponseEntity.notFound()` tạo builder với status `404 NOT_FOUND`, và `build()` tạo response không có body, nên `hasBody()` trả về `false`. Muốn kèm nội dung lỗi thì dùng `ResponseEntity.status(HttpStatus.NOT_FOUND).body(...)` hoặc trả `ProblemDetail`.",
+        "en": "`ResponseEntity.notFound()` creates a builder with status `404 NOT_FOUND`, and `build()` produces a response without a body, so `hasBody()` returns `false`. To include an error payload, use `ResponseEntity.status(HttpStatus.NOT_FOUND).body(...)` or return a `ProblemDetail`."
+      }
+    },
+    {
+      "id": "spring_boot.data.014",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "data",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "`@Id @GeneratedValue(strategy = GenerationType.IDENTITY)` trên field `id` nghĩa là gì?",
+        "en": "What does `@Id @GeneratedValue(strategy = GenerationType.IDENTITY)` on the `id` field mean?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Database tự sinh khoá chính bằng cột identity/auto-increment khi insert",
+            "en": "The database generates the key via an identity/auto-increment column on insert"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Hibernate sinh UUID ngẫu nhiên trong Java trước khi gửi câu insert",
+            "en": "Hibernate generates a random UUID in Java before sending the insert"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Ứng dụng phải tự gán `id` trước khi gọi `save()`, nếu không sẽ lỗi",
+            "en": "The app must set `id` itself before calling `save()`, or it fails"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Mọi bảng dùng chung một sequence toàn cục",
+            "en": "All tables share one global sequence"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`IDENTITY` giao việc sinh khoá cho database (ví dụ `GENERATED ... AS IDENTITY` trên PostgreSQL, `AUTO_INCREMENT` trên MySQL): Hibernate insert dòng rồi đọc lại id vừa sinh. Sinh UUID dùng `GenerationType.UUID`; dùng sequence là `GenerationType.SEQUENCE`. Với `@GeneratedValue` thì ứng dụng không cần tự gán id.",
+        "en": "`IDENTITY` delegates key generation to the database (e.g. `GENERATED ... AS IDENTITY` on PostgreSQL, `AUTO_INCREMENT` on MySQL): Hibernate inserts the row and reads back the generated id. UUIDs come from `GenerationType.UUID`; sequences from `GenerationType.SEQUENCE`. With `@GeneratedValue` the application does not assign the id itself."
+      }
+    },
+    {
+      "id": "spring_boot.data.015",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "data",
+      "level": "fresher",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "`Product` dùng `@GeneratedValue(strategy = GenerationType.IDENTITY)` và đây là entity mới. Đoạn code in ra gì?",
+        "en": "`Product` uses `@GeneratedValue(strategy = GenerationType.IDENTITY)` and this is a new entity. What does the code print?"
+      },
+      "code": {
+        "language": "java",
+        "source": "Product p = new Product(\"Pen\");\nSystem.out.println(p.getId());\n\nProduct saved = productRepository.save(p);\nSystem.out.println(saved.getId() != null);\nSystem.out.println(saved == p);"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "null, true, false",
+            "en": "null, true, false"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "0, true, true",
+            "en": "0, true, true"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "null, true, true",
+            "en": "null, true, true"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "null, false, true",
+            "en": "null, false, true"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Trước khi lưu, `id` kiểu `Long` chưa được gán nên là `null`. Với entity mới (id `null`), `save()` gọi `EntityManager.persist()`; với `IDENTITY`, câu insert chạy ngay để lấy id, nên `getId()` đã có giá trị. `persist` quản lý chính object được truyền vào và `save()` trả về đúng object đó, nên `saved == p` là `true`. Với entity đã tồn tại, `save()` gọi `merge()` và có thể trả về một instance khác.",
+        "en": "Before saving, the `Long` id is unassigned, so it is `null`. For a new entity (null id), `save()` calls `EntityManager.persist()`; with `IDENTITY` the insert runs immediately to obtain the id, so `getId()` is populated. `persist` manages the very object passed in and `save()` returns it, so `saved == p` is `true`. For an existing entity, `save()` calls `merge()` and may return a different instance."
+      }
+    },
+    {
+      "id": "spring_boot.data.016",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "data",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "`userRepository.findById(99L)` trả về gì khi không có dòng nào có id 99?",
+        "en": "What does `userRepository.findById(99L)` return when no row has id 99?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`null`, vì không tìm thấy entity nào trong database",
+            "en": "`null`, because no entity was found in the database"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Một `Optional<User>` rỗng",
+            "en": "An empty `Optional<User>`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Ném `EntityNotFoundException` ngay lập tức",
+            "en": "It throws `EntityNotFoundException` right away"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Một object `User` có mọi field đều là `null`",
+            "en": "A `User` object whose fields are all `null`"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`CrudRepository.findById` trả về `Optional<T>`; khi không có dữ liệu thì là `Optional.empty()`, không bao giờ là `null`. Thường dùng `orElseThrow(() -> new UserNotFoundException(id))` để chuyển thành lỗi 404 ở tầng trên. `EntityNotFoundException` là lỗi bạn gặp khi truy cập proxy từ `getReferenceById` mà dòng không tồn tại.",
+        "en": "`CrudRepository.findById` returns `Optional<T>`; when nothing matches it is `Optional.empty()`, never `null`. A common pattern is `orElseThrow(() -> new UserNotFoundException(id))`, which upper layers map to a 404. `EntityNotFoundException` is what you get when accessing a proxy from `getReferenceById` for a row that does not exist."
+      }
+    },
+    {
+      "id": "spring_boot.security.012",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "security",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Phân biệt authentication và authorization trong Spring Security.",
+        "en": "Distinguish authentication from authorization in Spring Security."
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Authentication mã hoá mật khẩu; authorization giải mã mật khẩu",
+            "en": "Authentication encrypts passwords; authorization decrypts them"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Authentication chỉ dùng cho JWT, còn authorization chỉ dùng cho session phía server",
+            "en": "Authentication is only for JWTs, while authorization is only for server-side sessions"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Hai khái niệm giống nhau, chỉ khác tên gọi trong các phiên bản Spring Security",
+            "en": "They are the same concept, just named differently across Spring Security versions"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Authentication xác định bạn là ai; authorization quyết định bạn được làm gì",
+            "en": "Authentication establishes who you are; authorization decides what you may do"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Authentication là bước xác minh danh tính (username/password, JWT, OAuth2 login...) và tạo ra đối tượng `Authentication` lưu trong `SecurityContext`. Authorization diễn ra sau đó, dựa vào role/authority để cho phép hay từ chối truy cập (`hasRole`, `@PreAuthorize`...). Chưa xác thực thường trả `401`, đã xác thực nhưng không đủ quyền trả `403`.",
+        "en": "Authentication verifies identity (username/password, a JWT, OAuth2 login...) and produces an `Authentication` object stored in the `SecurityContext`. Authorization happens afterwards and uses roles/authorities to allow or deny access (`hasRole`, `@PreAuthorize`...). Unauthenticated requests usually get `401`; authenticated users without permission get `403`."
+      }
+    },
+    {
+      "id": "spring_boot.security.013",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "security",
+      "level": "fresher",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Mô tả một HTTP request đi qua Spring Security như thế nào trước khi tới controller. Khi nào trả về `401` và khi nào `403`?",
+        "en": "Describe how an HTTP request passes through Spring Security before reaching a controller. When does it return `401` and when `403`?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Security là chuỗi servlet filter (`SecurityFilterChain`) chạy trước `DispatcherServlet`",
+          "en": "Security is a chain of servlet filters (`SecurityFilterChain`) running before the `DispatcherServlet`"
+        },
+        {
+          "vi": "Filter xác thực đọc thông tin đăng nhập (form, Basic, Bearer token) và giao cho `AuthenticationManager` kiểm tra",
+          "en": "Authentication filters read credentials (form, Basic, Bearer token) and hand them to the `AuthenticationManager`"
+        },
+        {
+          "vi": "Kết quả `Authentication` được lưu vào `SecurityContextHolder` cho phần còn lại của request",
+          "en": "The resulting `Authentication` is stored in the `SecurityContextHolder` for the rest of the request"
+        },
+        {
+          "vi": "`AuthorizationFilter` so khớp request với các rule như `hasRole`, `permitAll`",
+          "en": "`AuthorizationFilter` checks the request against rules such as `hasRole` and `permitAll`"
+        },
+        {
+          "vi": "Chưa xác thực trả `401`; đã xác thực nhưng thiếu quyền trả `403` (qua `ExceptionTranslationFilter`)",
+          "en": "Unauthenticated gives `401`; authenticated but not permitted gives `403` (via `ExceptionTranslationFilter`)"
+        }
+      ],
+      "explanation": {
+        "vi": "Spring Security gắn vào servlet container bằng một filter (`DelegatingFilterProxy` → `FilterChainProxy`), rồi chọn `SecurityFilterChain` phù hợp với request. Các filter xác thực (ví dụ `UsernamePasswordAuthenticationFilter`, `BearerTokenAuthenticationFilter`) trích xuất thông tin đăng nhập, gọi `AuthenticationManager`/`AuthenticationProvider` để kiểm tra và đặt `Authentication` vào `SecurityContextHolder`. Cuối chuỗi, `AuthorizationFilter` áp dụng các rule trong `authorizeHttpRequests`. Nếu bị từ chối, `ExceptionTranslationFilter` quyết định: người dùng ẩn danh thì gọi entry point (thường trả `401` hoặc chuyển tới trang login), người dùng đã đăng nhập thì gọi access denied handler (`403`). Chỉ khi qua hết chuỗi, request mới tới `DispatcherServlet` và controller.",
+        "en": "Spring Security plugs into the servlet container through a single filter (`DelegatingFilterProxy` → `FilterChainProxy`) and picks the `SecurityFilterChain` matching the request. Authentication filters (e.g. `UsernamePasswordAuthenticationFilter`, `BearerTokenAuthenticationFilter`) extract credentials, call the `AuthenticationManager`/`AuthenticationProvider` to verify them and put the `Authentication` into the `SecurityContextHolder`. At the end of the chain, `AuthorizationFilter` applies the `authorizeHttpRequests` rules. On denial, `ExceptionTranslationFilter` decides: anonymous users go to the entry point (usually `401` or a redirect to the login page), authenticated users go to the access-denied handler (`403`). Only after the whole chain does the request reach the `DispatcherServlet` and the controller."
+      }
+    },
+    {
+      "id": "spring_boot.testing.012",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "testing",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Mặc định (không truyền tham số), `@SpringBootTest` làm gì?",
+        "en": "By default (no attributes), what does `@SpringBootTest` do?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Nạp toàn bộ application context với web environment giả lập, không mở cổng thật",
+            "en": "Loads the full application context with a mock web environment, no real port"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chỉ nạp các controller và `MockMvc`, bỏ qua service và repository",
+            "en": "Loads only controllers and `MockMvc`, skipping services and repositories"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Khởi động server nhúng thật trên cổng ngẫu nhiên cho từng test method",
+            "en": "Starts a real embedded server on a random port for each test method"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chỉ nạp các bean JPA với database nhúng",
+            "en": "Loads only JPA beans against an embedded database"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`@SpringBootTest` tìm class `@SpringBootConfiguration` và dựng application context đầy đủ như khi chạy thật. `webEnvironment` mặc định là `MOCK`: có context web nhưng không khởi động server thật (dùng kèm `@AutoConfigureMockMvc` để gọi qua `MockMvc`). Muốn server thật dùng `webEnvironment = RANDOM_PORT`. Context được cache và dùng lại giữa các test có cùng cấu hình, không tạo lại cho từng method. Chỉ nạp controller là việc của `@WebMvcTest`, chỉ nạp JPA là `@DataJpaTest`.",
+        "en": "`@SpringBootTest` finds the `@SpringBootConfiguration` class and builds the full application context, just like a real run. The default `webEnvironment` is `MOCK`: a web context without a real server (combine with `@AutoConfigureMockMvc` to call it through `MockMvc`). For a real server use `webEnvironment = RANDOM_PORT`. The context is cached and reused across tests with the same configuration, not rebuilt per method. Loading only controllers is what `@WebMvcTest` does; loading only JPA is `@DataJpaTest`."
+      }
+    },
+    {
+      "id": "spring_boot.testing.013",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "testing",
+      "level": "fresher",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Chạy class test JUnit 5 dưới đây. Kết quả in ra là gì?",
+        "en": "You run the JUnit 5 test class below. What is printed?"
+      },
+      "code": {
+        "language": "java",
+        "source": "@TestMethodOrder(MethodOrderer.OrderAnnotation.class)\nclass OrderTest {\n  @BeforeAll\n  static void all() { System.out.print(\"A \"); }\n\n  @BeforeEach\n  void each() { System.out.print(\"E \"); }\n\n  @Test @Order(1)\n  void first() { System.out.print(\"1 \"); }\n\n  @Test @Order(2)\n  void second() { System.out.print(\"2 \"); }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "A E 1 2",
+            "en": "A E 1 2"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "E A 1 E A 2",
+            "en": "E A 1 E A 2"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "A E 1 E 2",
+            "en": "A E 1 E 2"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "A E E 1 2",
+            "en": "A E E 1 2"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`@BeforeAll` (phải là `static` với lifecycle mặc định) chạy đúng một lần trước mọi test của class. `@BeforeEach` chạy trước từng test method. Với `@TestMethodOrder(OrderAnnotation)`, `first` (`@Order(1)`) chạy trước `second`. Vì vậy thứ tự là `A`, rồi `E 1`, rồi `E 2`.",
+        "en": "`@BeforeAll` (which must be `static` under the default lifecycle) runs exactly once before all tests in the class. `@BeforeEach` runs before every test method. With `@TestMethodOrder(OrderAnnotation)`, `first` (`@Order(1)`) runs before `second`. So the order is `A`, then `E 1`, then `E 2`."
+      }
+    },
+    {
+      "id": "spring_boot.config_ops.012",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "config_ops",
+      "level": "fresher",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "`application.properties` có `app.mode=local`, `application-dev.properties` có `app.mode=development`. Ứng dụng chạy với `--spring.profiles.active=dev`. Dòng `println` in ra gì?",
+        "en": "`application.properties` has `app.mode=local` and `application-dev.properties` has `app.mode=development`. The app runs with `--spring.profiles.active=dev`. What does the `println` print?"
+      },
+      "code": {
+        "language": "java",
+        "source": "@Component\nclass ModePrinter {\n  ModePrinter(@Value(\"${app.mode}\") String mode) {\n    System.out.println(mode);\n  }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "local",
+            "en": "local"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "development",
+            "en": "development"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "local,development",
+            "en": "local,development"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Lỗi khởi động vì khai báo trùng `app.mode`",
+            "en": "A startup error because `app.mode` is defined twice"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Khi profile `dev` active, Spring Boot nạp cả `application.properties` lẫn `application-dev.properties`, và file theo profile có độ ưu tiên cao hơn, nên giá trị `development` ghi đè `local`. Khai báo cùng key ở nhiều nguồn là chuyện bình thường, đó chính là cách tách cấu hình theo môi trường.",
+        "en": "With the `dev` profile active, Spring Boot loads both `application.properties` and `application-dev.properties`, and the profile-specific file takes precedence, so `development` overrides `local`. Defining the same key in several sources is normal; that is exactly how per-environment configuration works."
+      }
+    },
+    {
+      "id": "spring_boot.config_ops.013",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "config_ops",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Mật khẩu database của môi trường production nên được cung cấp cho ứng dụng Spring Boot thế nào?",
+        "en": "How should the production database password be supplied to a Spring Boot app?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Ghi vào `application-prod.yml` và commit vào Git cùng mã nguồn",
+            "en": "Write it in `application-prod.yml` and commit it to Git with the code"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Đặt làm giá trị mặc định trong `@Value(\"${db.password:...}\")`",
+            "en": "Use it as the default value in `@Value(\"${db.password:...}\")`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Hardcode trong một class `@Configuration` rồi biên dịch và đóng gói vào file jar",
+            "en": "Hardcode it in a `@Configuration` class that is compiled and packaged into the jar"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Qua biến môi trường như `SPRING_DATASOURCE_PASSWORD` hoặc secret manager",
+            "en": "Via an environment variable such as `SPRING_DATASOURCE_PASSWORD` or a secret manager"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Secret không được nằm trong mã nguồn hay artifact build, vì ai đọc được repo hoặc jar đều lấy được. Spring Boot hỗ trợ relaxed binding: biến môi trường `SPRING_DATASOURCE_PASSWORD` tự map vào `spring.datasource.password`. Trên Kubernetes, giá trị thường đến từ Secret (biến môi trường hoặc file qua `configtree:`), hoặc từ Vault/AWS Secrets Manager. Nhờ vậy cùng một jar chạy được ở mọi môi trường và có thể xoay vòng mật khẩu mà không build lại.",
+        "en": "Secrets must not live in source code or build artifacts, because anyone who can read the repo or the jar can extract them. Spring Boot's relaxed binding maps the environment variable `SPRING_DATASOURCE_PASSWORD` to `spring.datasource.password`. On Kubernetes the value usually comes from a Secret (as an env var or a file via `configtree:`), or from Vault/AWS Secrets Manager. The same jar then runs in every environment, and passwords can be rotated without rebuilding."
+      }
+    },
+    {
+      "id": "spring_boot.config_ops.014",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "config_ops",
+      "level": "fresher",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Cùng một property có thể được khai báo ở nhiều nơi (file `application.properties`, file theo profile, biến môi trường, tham số dòng lệnh). Giải thích cách Spring Boot chọn giá trị cuối cùng và vì sao cơ chế này hữu ích.",
+        "en": "The same property can be declared in several places (`application.properties`, profile-specific files, environment variables, command-line arguments). Explain how Spring Boot picks the final value and why this is useful."
+      },
+      "keyPoints": [
+        {
+          "vi": "Spring Boot gộp nhiều property source theo thứ tự ưu tiên; nguồn ưu tiên cao hơn ghi đè",
+          "en": "Spring Boot merges many property sources in a precedence order; higher-priority sources override"
+        },
+        {
+          "vi": "Tham số dòng lệnh > system property Java > biến môi trường > các file cấu hình",
+          "en": "Command-line args > Java system properties > environment variables > config files"
+        },
+        {
+          "vi": "Trong file: theo profile thắng file mặc định; file ngoài jar thắng file trong jar",
+          "en": "Among files: profile-specific beats default; files outside the jar beat those inside"
+        },
+        {
+          "vi": "Relaxed binding: `SERVER_PORT` map vào `server.port`",
+          "en": "Relaxed binding: `SERVER_PORT` maps to `server.port`"
+        },
+        {
+          "vi": "Một artifact chạy mọi môi trường, chỉ đổi cấu hình bên ngoài",
+          "en": "One artifact runs everywhere; only external config changes"
+        }
+      ],
+      "explanation": {
+        "vi": "Spring Boot dựng `Environment` từ nhiều `PropertySource` và tra cứu theo thứ tự ưu tiên: tham số dòng lệnh (`--server.port=9090`) cao hơn system property (`-Dserver.port`), cao hơn biến môi trường, cao hơn các file cấu hình. Trong nhóm file, `application-{profile}` thắng `application.properties`, và file đặt cạnh jar (hoặc trong `./config`) thắng file đóng gói trong jar. Biến môi trường được map nhờ relaxed binding (`SPRING_DATASOURCE_URL` → `spring.datasource.url`). Lợi ích: giữ giá trị mặc định hợp lý trong jar, rồi ghi đè theo môi trường (dev, staging, prod, container) mà không cần build lại.",
+        "en": "Spring Boot builds the `Environment` from many `PropertySource`s and resolves keys by precedence: command-line arguments (`--server.port=9090`) beat system properties (`-Dserver.port`), which beat environment variables, which beat config files. Among files, `application-{profile}` beats `application.properties`, and a file next to the jar (or in `./config`) beats one packaged inside it. Environment variables map through relaxed binding (`SPRING_DATASOURCE_URL` → `spring.datasource.url`). The benefit: ship sensible defaults inside the jar and override them per environment (dev, staging, prod, containers) without rebuilding."
+      }
+    },
+    {
+      "id": "spring_boot.async.012",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "async",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "`@Scheduled(cron = \"0 */5 * * * *\")` chạy method khi nào?",
+        "en": "When does `@Scheduled(cron = \"0 */5 * * * *\")` run the method?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Mỗi 5 phút, tại giây 0",
+            "en": "Every 5 minutes, at second 0"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Mỗi 5 giây, liên tục suốt cả ngày",
+            "en": "Every 5 seconds, all day long"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Mỗi 5 giờ, vào phút 0 của giờ đó",
+            "en": "Every 5 hours, at minute 0 of that hour"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Một lần mỗi giờ, vào phút thứ 5",
+            "en": "Once an hour, at minute 5"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Cron của Spring có 6 trường, bắt đầu bằng giây: `giây phút giờ ngày tháng thứ`. `0 */5 * * * *` nghĩa là giây 0, phút chia hết cho 5, mọi giờ và mọi ngày, tức là 00:00:00, 00:05:00, 00:10:00... Đây là điểm dễ nhầm với cron Unix 5 trường (không có giây). Múi giờ có thể đặt bằng thuộc tính `zone`.",
+        "en": "Spring cron expressions have 6 fields, starting with seconds: `second minute hour day month weekday`. `0 */5 * * * *` means second 0 of every minute divisible by 5, every hour and day: 00:00:00, 00:05:00, 00:10:00... This is easy to confuse with 5-field Unix cron, which has no seconds. The time zone can be set with the `zone` attribute."
+      }
+    },
+    {
+      "id": "spring_boot.async.013",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "async",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Vì sao service đặt hàng thường gửi message qua Kafka/RabbitMQ cho service gửi email, thay vì gọi HTTP trực tiếp?",
+        "en": "Why does an order service often send a message through Kafka/RabbitMQ to the email service instead of calling it over HTTP?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Message broker luôn nhanh hơn HTTP nên email gửi ngay lập tức",
+            "en": "A broker is always faster than HTTP, so emails go out instantly"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Message broker đảm bảo mỗi message chỉ được xử lý đúng một lần mà không cần làm gì thêm",
+            "en": "A broker guarantees exactly-once processing of every message with no extra work on your side"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Tách rời hai service: đặt hàng không phải chờ, và message vẫn đợi nếu email tạm sập",
+            "en": "It decouples them: orders don't wait, and messages wait if the email service is down"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "HTTP không thể gửi dữ liệu dạng JSON giữa các service khác nhau",
+            "en": "HTTP cannot carry JSON between different services"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Với messaging, service đặt hàng chỉ cần ghi message vào broker rồi trả kết quả cho khách; service email tiêu thụ theo tốc độ của mình. Nếu email service sập, message nằm lại trong queue/topic và được xử lý khi nó chạy lại, thay vì làm hỏng request đặt hàng. Đổi lại hệ thống trở nên bất đồng bộ (eventual consistency) và consumer vẫn phải xử lý trùng lặp, vì phần lớn broker giao \"at-least-once\".",
+        "en": "With messaging, the order service just writes a message to the broker and responds to the customer; the email service consumes at its own pace. If the email service is down, messages stay in the queue/topic and are processed when it comes back, instead of failing the order request. The trade-off is asynchrony (eventual consistency), and consumers must still handle duplicates, because most brokers deliver at-least-once."
+      }
+    },
+    {
+      "id": "spring_boot.performance.011",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "performance",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn bật `@EnableCaching` và dùng `@Cacheable` nhưng không thêm Redis, Caffeine hay provider cache nào. Dữ liệu cache được lưu ở đâu?",
+        "en": "You add `@EnableCaching` and use `@Cacheable` but no Redis, Caffeine or other cache provider. Where are cached values stored?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Không đâu cả: thiếu provider thì `@Cacheable` bị bỏ qua hoàn toàn",
+            "en": "Nowhere: without a provider `@Cacheable` is ignored"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Trong `ConcurrentHashMap` trên heap của từng instance, không có TTL hay cơ chế eviction",
+            "en": "In a `ConcurrentHashMap` on each instance's heap, with no TTL and no eviction"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Trong một bảng `cache` mà Spring tự tạo trong database hiện tại của ứng dụng",
+            "en": "In a `cache` table that Spring creates in the app's current database"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Trong HTTP session của người dùng đang gọi API",
+            "en": "In the HTTP session of the calling user"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Khi không tìm thấy provider nào, Spring Boot cấu hình cache \"simple\": `ConcurrentMapCacheManager`, lưu dữ liệu trong các `ConcurrentHashMap` trên heap. Cache này không có TTL, không giới hạn kích thước và mỗi instance có bản riêng, nên chỉ phù hợp cho dev/test hoặc dữ liệu nhỏ, ít đổi. Production thường dùng Caffeine (cache local có TTL và giới hạn kích thước) hoặc Redis (cache dùng chung giữa các instance).",
+        "en": "When no provider is found, Spring Boot configures the \"simple\" cache: a `ConcurrentMapCacheManager` that keeps data in `ConcurrentHashMap`s on the heap. It has no TTL, no size limit and a separate copy per instance, so it is only suitable for dev/test or small, rarely changing data. Production setups usually use Caffeine (a local cache with TTL and size bounds) or Redis (a cache shared across instances)."
+      }
+    },
+    {
+      "id": "spring_boot.performance.012",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "performance",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Vì sao ứng dụng dùng connection pool (như HikariCP) thay vì mở connection database mới cho mỗi truy vấn?",
+        "en": "Why does an application use a connection pool (such as HikariCP) instead of opening a new database connection per query?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Pool cache kết quả truy vấn nên không cần gọi database lần thứ hai",
+            "en": "The pool caches query results so the database is not queried twice"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Database chỉ cho phép đúng một connection từ mỗi ứng dụng",
+            "en": "The database allows only one connection per application"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Pool tự động thêm index còn thiếu vào các bảng để những câu truy vấn chạy nhanh hơn",
+            "en": "The pool automatically adds missing indexes to tables so that queries run faster"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Mở connection tốn kém (bắt tay TCP, xác thực), nên pool giữ lại và tái sử dụng connection có sẵn",
+            "en": "Opening a connection is costly (TCP handshake, auth); a pool keeps and reuses existing ones"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Tạo connection mới cần bắt tay TCP/TLS, xác thực và khởi tạo session phía database, mất vài đến vài chục mili giây. Pool giữ sẵn một số connection mở, cho mượn khi cần và nhận lại sau khi dùng, nên mỗi truy vấn chỉ tốn thời gian chạy SQL. Pool còn giới hạn số connection tối đa để bảo vệ database. Pool không cache kết quả và không đụng tới schema.",
+        "en": "Opening a connection requires a TCP/TLS handshake, authentication and a database-side session setup, costing several to tens of milliseconds. A pool keeps connections open, lends them out on demand and takes them back afterwards, so each query only pays for running the SQL. The pool also caps the number of connections to protect the database. It does not cache results or touch the schema."
+      }
+    },
+    {
+      "id": "spring_boot.core.015",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "core",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "`POST /orders` luôn ném `NullPointerException` ở dòng `repo.save(...)`, dù `OrderRepository` là một Spring Data repository bình thường. Lỗi nằm ở đâu?",
+        "en": "`POST /orders` always throws a `NullPointerException` at `repo.save(...)`, even though `OrderRepository` is a normal Spring Data repository. Where is the bug?"
+      },
+      "code": {
+        "language": "java",
+        "source": "@RestController\nclass OrderController {\n  @PostMapping(\"/orders\")\n  void create(@RequestBody OrderRequest req) {\n    new OrderService().place(req);\n  }\n}\n\n@Service\nclass OrderService {\n  @Autowired\n  private OrderRepository repo;\n\n  void place(OrderRequest req) {\n    repo.save(new Order(req.sku(), req.qty()));\n  }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Object tạo bằng `new` không do Spring quản lý nên `repo` là `null`; hãy inject `OrderService`",
+            "en": "An object created with `new` is not Spring-managed, so `repo` is `null`; inject `OrderService`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Spring không inject được field `private`; phải đổi `repo` thành `public` để container gán giá trị cho nó",
+            "en": "Private fields cannot be injected by Spring; make `repo` `public` so the container can assign it"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`OrderRepository` thiếu `@Repository` nên Spring Data không tạo bean",
+            "en": "`OrderRepository` lacks `@Repository`, so Spring Data creates no bean"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Method `place` phải là `public` thì `@Autowired` mới có hiệu lực",
+            "en": "`place` must be `public` for `@Autowired` to take effect"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Dependency injection chỉ áp dụng cho bean do container tạo. `new OrderService()` tạo một object thường, Spring không biết tới nó nên field `repo` không bao giờ được gán. Cách sửa: inject `OrderService` vào controller qua constructor và nên dùng constructor injection cho `repo` để dependency rõ ràng và final. Spring inject được field `private`, và interface kế thừa `JpaRepository` không cần `@Repository`.",
+        "en": "Dependency injection only applies to beans the container creates. `new OrderService()` builds a plain object Spring knows nothing about, so `repo` is never set. Fix it by injecting `OrderService` into the controller through its constructor, and prefer constructor injection for `repo` too so dependencies are explicit and final. Spring can inject `private` fields, and interfaces extending `JpaRepository` need no `@Repository`."
+      }
+    },
+    {
+      "id": "spring_boot.core.016",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "core",
+      "level": "junior",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Có ba bean cùng implement `Notifier`. Constructor của `NotifyService` in ra gì?",
+        "en": "Three beans implement `Notifier`. What does the `NotifyService` constructor print?"
+      },
+      "code": {
+        "language": "java",
+        "source": "interface Notifier {}\n\n@Component @Order(2) class EmailNotifier implements Notifier {}\n@Component @Order(1) class SmsNotifier implements Notifier {}\n@Component @Primary  class PushNotifier implements Notifier {}\n\n@Service\nclass NotifyService {\n  NotifyService(List<Notifier> all, Notifier main) {\n    System.out.println(all.stream()\n        .map(n -> n.getClass().getSimpleName()).toList());\n    System.out.println(main.getClass().getSimpleName());\n  }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "[PushNotifier, SmsNotifier, EmailNotifier], PushNotifier",
+            "en": "[PushNotifier, SmsNotifier, EmailNotifier], PushNotifier"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "[SmsNotifier, EmailNotifier, PushNotifier], SmsNotifier",
+            "en": "[SmsNotifier, EmailNotifier, PushNotifier], SmsNotifier"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "[SmsNotifier, EmailNotifier, PushNotifier], PushNotifier",
+            "en": "[SmsNotifier, EmailNotifier, PushNotifier], PushNotifier"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Lỗi khởi động: có 3 bean `Notifier` nên không inject được tham số `Notifier` đơn lẻ",
+            "en": "Startup error: 3 `Notifier` beans exist, so the single `Notifier` injection fails"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Khi inject `List<Notifier>`, Spring đưa vào mọi bean cùng kiểu và sắp xếp theo `@Order`/`Ordered`: `SmsNotifier` (1), `EmailNotifier` (2), còn bean không có `@Order` xếp cuối. `@Primary` không ảnh hưởng thứ tự trong list; nó chỉ dùng để chọn bean khi inject một `Notifier` đơn lẻ, nên `main` là `PushNotifier`. Nếu không có `@Primary` thì tham số thứ hai mới gây lỗi `NoUniqueBeanDefinitionException`.",
+        "en": "When injecting `List<Notifier>`, Spring provides every bean of that type sorted by `@Order`/`Ordered`: `SmsNotifier` (1), `EmailNotifier` (2), and beans without `@Order` go last. `@Primary` does not affect list order; it only picks the bean for a single `Notifier` injection, so `main` is `PushNotifier`. Without `@Primary`, the second parameter would fail with `NoUniqueBeanDefinitionException`."
+      }
+    },
+    {
+      "id": "spring_boot.web.016",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "web",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Gọi `GET /users/7` nhận `500` với log `Required URI template variable 'userId' for method parameter type Long is not present`. Lỗi nằm ở đâu?",
+        "en": "Calling `GET /users/7` returns `500` with the log `Required URI template variable 'userId' for method parameter type Long is not present`. Where is the bug?"
+      },
+      "code": {
+        "language": "java",
+        "source": "@RestController\n@RequestMapping(\"/users\")\nclass UserController {\n  @GetMapping(\"/{id}\")\n  UserDto get(@PathVariable(\"userId\") Long id) {\n    return userService.find(id);\n  }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Kiểu `Long` không chuyển được từ path; phải nhận `String` rồi tự parse sang số trong method",
+            "en": "`Long` cannot be converted from a path segment; accept a `String` and parse it manually instead"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tên `@PathVariable(\"userId\")` không khớp `{id}`; đổi cho trùng nhau",
+            "en": "`@PathVariable(\"userId\")` doesn't match `{id}`; use the same name"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`@RequestMapping` trên class làm mất các biến trong đường dẫn của method",
+            "en": "The class-level `@RequestMapping` hides the method's path variables"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Phải dùng `@RequestParam` thay thế, vì giá trị `7` nằm ở phần cuối của URL",
+            "en": "Use `@RequestParam` instead, because `7` sits at the end of the URL path"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Template khai báo biến `{id}`, nhưng tham số yêu cầu biến tên `userId`, nên Spring ném `MissingPathVariableException`. Đây là lỗi khai báo phía server nên được map thành `500` chứ không phải `400`. Sửa bằng `@PathVariable(\"id\")`, hoặc đổi template thành `/{userId}`, hoặc chỉ viết `@PathVariable Long id` khi tên tham số trùng tên biến (cần compile với `-parameters`, mặc định đã bật trong plugin Spring Boot). Spring tự chuyển `\"7\"` sang `Long`.",
+        "en": "The template declares `{id}`, but the parameter asks for a variable named `userId`, so Spring throws `MissingPathVariableException`. That is a server-side declaration error, so it maps to `500` rather than `400`. Fix it with `@PathVariable(\"id\")`, change the template to `/{userId}`, or just write `@PathVariable Long id` when the parameter name matches (this needs `-parameters`, which the Spring Boot build plugins enable). Spring converts `\"7\"` to `Long` automatically."
+      }
+    },
+    {
+      "id": "spring_boot.web.017",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "web",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "`OrderNotFoundException extends NotFoundException extends RuntimeException`. Một `@RestControllerAdvice` có hai handler: `@ExceptionHandler(NotFoundException.class)` và `@ExceptionHandler(RuntimeException.class)`. Khi ném `OrderNotFoundException`, handler nào chạy?",
+        "en": "`OrderNotFoundException extends NotFoundException extends RuntimeException`. A `@RestControllerAdvice` has two handlers: `@ExceptionHandler(NotFoundException.class)` and `@ExceptionHandler(RuntimeException.class)`. Which one runs when `OrderNotFoundException` is thrown?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Handler khai báo trước trong file chạy, bất kể kiểu exception là gì",
+            "en": "Whichever handler is declared first in the file, regardless of type"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Cả hai handler đều chạy, lần lượt theo thứ tự kế thừa của exception",
+            "en": "Both handlers run, one after another along the exception hierarchy"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Không handler nào chạy vì không có handler cho đúng `OrderNotFoundException`",
+            "en": "Neither runs, since no handler names `OrderNotFoundException` exactly"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Handler `NotFoundException`, vì nó gần kiểu exception nhất",
+            "en": "The `NotFoundException` handler, being the closest match"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Trong cùng một advice, Spring chọn `@ExceptionHandler` có kiểu gần nhất với exception thực tế theo cây kế thừa (`ExceptionDepthComparator`): `NotFoundException` cách 1 bậc, `RuntimeException` cách 2 bậc. Chỉ một handler được gọi. Nhờ vậy có thể có handler chung cho `RuntimeException` và handler cụ thể cho từng nhóm lỗi nghiệp vụ.",
+        "en": "Within one advice, Spring picks the `@ExceptionHandler` whose type is closest to the actual exception in the hierarchy (`ExceptionDepthComparator`): `NotFoundException` is 1 level away, `RuntimeException` is 2. Only one handler is invoked. That is what lets you keep a generic `RuntimeException` handler alongside specific handlers for business errors."
+      }
+    },
+    {
+      "id": "spring_boot.web.018",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "web",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Client gửi `POST /orders` với header `Content-Type: text/plain` tới method có tham số `@RequestBody CreateOrderRequest req`. Response trả về status nào?",
+        "en": "A client sends `POST /orders` with `Content-Type: text/plain` to a method taking `@RequestBody CreateOrderRequest req`. Which status comes back?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`415 Unsupported Media Type`",
+            "en": "`415 Unsupported Media Type`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`400 Bad Request`, vì body không parse được thành object",
+            "en": "`400 Bad Request`, because the body cannot be parsed"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`406 Not Acceptable`",
+            "en": "`406 Not Acceptable`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`200 OK` với `req` là `null`",
+            "en": "`200 OK` with `req` set to `null`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Không có `HttpMessageConverter` nào đọc được `text/plain` thành `CreateOrderRequest` (Jackson chỉ nhận `application/json` và `application/*+json`), nên Spring ném `HttpMediaTypeNotSupportedException` và trả `415`. `400` xảy ra khi đúng content type nhưng JSON sai cú pháp hoặc không validate được; `406` liên quan tới header `Accept` của response.",
+        "en": "No `HttpMessageConverter` can read `text/plain` into `CreateOrderRequest` (Jackson only accepts `application/json` and `application/*+json`), so Spring throws `HttpMediaTypeNotSupportedException` and returns `415`. A `400` happens when the content type is right but the JSON is malformed or fails validation; `406` is about the response's `Accept` header."
+      }
+    },
+    {
+      "id": "spring_boot.data.017",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "data",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Method `@Transactional` trừ tiền tài khoản A (`save`), rồi ném `InsufficientFundsException extends Exception` (checked) trước khi cộng tiền cho B. Mặc định, chuyện gì xảy ra với thao tác trừ tiền?",
+        "en": "A `@Transactional` method debits account A (`save`), then throws `InsufficientFundsException extends Exception` (checked) before crediting B. By default, what happens to the debit?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Bị rollback, vì mọi exception ném ra từ method `@Transactional` đều làm transaction rollback",
+            "en": "It is rolled back, because any exception thrown from a `@Transactional` method rolls back"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Bị rollback chỉ khi exception được bắt bên trong method",
+            "en": "It is rolled back only if the exception is caught inside"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Được commit, vì mặc định chỉ rollback với `RuntimeException` và `Error`",
+            "en": "It is committed; by default only `RuntimeException` and `Error` roll back"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Transaction bị treo cho tới khi connection timeout rồi mới tự rollback",
+            "en": "The transaction hangs until the connection times out, then rolls back"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Theo mặc định, Spring chỉ đánh dấu rollback với unchecked exception (`RuntimeException`, `Error`); checked exception được xem là kết quả nghiệp vụ \"dự kiến\", nên transaction vẫn commit và A bị trừ tiền mà B không được cộng. Sửa bằng `@Transactional(rollbackFor = InsufficientFundsException.class)` (hoặc `Exception.class`), hoặc cho exception kế thừa `RuntimeException`. Tốt hơn nữa là kiểm tra số dư trước khi ghi.",
+        "en": "By default Spring only marks a transaction for rollback on unchecked exceptions (`RuntimeException`, `Error`); checked exceptions count as \"expected\" business outcomes, so the transaction commits and A is debited while B is never credited. Fix it with `@Transactional(rollbackFor = InsufficientFundsException.class)` (or `Exception.class`), or make the exception extend `RuntimeException`. Better still, check the balance before writing anything."
+      }
+    },
+    {
+      "id": "spring_boot.data.018",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "data",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Sau khi lưu, các dòng trong bảng `order_items` đều có `order_id = NULL`. Lỗi nằm ở đâu?",
+        "en": "After saving, every row in `order_items` has `order_id = NULL`. Where is the bug?"
+      },
+      "code": {
+        "language": "java",
+        "source": "@Entity @Table(name = \"orders\")\nclass Order {\n  @Id @GeneratedValue Long id;\n  @OneToMany(mappedBy = \"order\", cascade = CascadeType.ALL)\n  List<OrderItem> items = new ArrayList<>();\n}\n\n@Entity @Table(name = \"order_items\")\nclass OrderItem {\n  @Id @GeneratedValue Long id;\n  @ManyToOne @JoinColumn(name = \"order_id\")\n  Order order;\n}\n\n// in the service\nOrder order = new Order();\norder.items.add(new OrderItem());\norderRepository.save(order);"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thiếu `orphanRemoval = true` nên Hibernate không ghi `order_id`",
+            "en": "Missing `orphanRemoval = true`, so Hibernate skips `order_id`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Phía sở hữu quan hệ là `OrderItem.order`; phải gán `item.order = order` cho từng item",
+            "en": "The owning side is `OrderItem.order`; you must set `item.order = order` for each item"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Phải gọi thêm `orderItemRepository.saveAll(order.items)` sau khi lưu order",
+            "en": "You must also call `orderItemRepository.saveAll(order.items)` after saving"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`@OneToMany` phải là `FetchType.EAGER` thì khoá ngoại mới được ghi",
+            "en": "`@OneToMany` must be `FetchType.EAGER` for the FK to be written"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Với `mappedBy = \"order\"`, phía `Order.items` chỉ là phía nghịch đảo; Hibernate lấy giá trị khoá ngoại từ phía sở hữu `OrderItem.order`. Cascade vẫn insert các item, nhưng `item.order` là `null` nên `order_id` cũng `null`. Cách chuẩn là viết helper `addItem(item) { items.add(item); item.order = this; }` để giữ hai phía đồng bộ. Fetch type và orphan removal không liên quan; cascade đã lo việc lưu item.",
+        "en": "With `mappedBy = \"order\"`, `Order.items` is only the inverse side; Hibernate takes the foreign key from the owning side, `OrderItem.order`. Cascade still inserts the items, but `item.order` is `null`, so `order_id` is `null` too. The standard fix is a helper `addItem(item) { items.add(item); item.order = this; }` that keeps both sides in sync. Fetch type and orphan removal are irrelevant; cascade already saves the items."
+      }
+    },
+    {
+      "id": "spring_boot.data.019",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "data",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Khi tạo `Comment` cho bài viết `postId`, bạn chỉ cần tham chiếu `Post` để gán khoá ngoại. Khác biệt giữa `postRepository.getReferenceById(postId)` và `findById(postId)` là gì?",
+        "en": "When creating a `Comment` for `postId`, you only need a `Post` reference to set the foreign key. How does `postRepository.getReferenceById(postId)` differ from `findById(postId)`?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`getReferenceById` luôn chạy `SELECT` và trả `null` khi không tìm thấy",
+            "en": "`getReferenceById` always runs a `SELECT` and returns `null` if absent"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Hai method giống hệt nhau, `getReferenceById` chỉ là tên mới",
+            "en": "They are identical; `getReferenceById` is just a newer name"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`getReferenceById` chỉ đọc từ cache cấp 2, không bao giờ truy vấn database",
+            "en": "`getReferenceById` reads only from the second-level cache, never querying the database"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`getReferenceById` trả proxy lazy, không `SELECT`; truy cập field mà id không tồn tại sẽ lỗi",
+            "en": "`getReferenceById` returns a lazy proxy without a `SELECT`; it fails on access if the id is missing"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`getReferenceById` gọi `EntityManager.getReference()`: trả về proxy chỉ chứa id, không truy vấn ngay. Gán proxy vào `comment.setPost(...)` là đủ để Hibernate ghi `post_id`, tiết kiệm một câu `SELECT`. Nếu id không tồn tại, lỗi chỉ lộ ra khi truy cập field của proxy (`EntityNotFoundException`) hoặc khi vi phạm khoá ngoại lúc flush. `findById` chạy `SELECT` (hoặc lấy từ persistence context) và trả `Optional`, phù hợp khi cần dữ liệu hoặc cần kiểm tra tồn tại.",
+        "en": "`getReferenceById` calls `EntityManager.getReference()`: it returns a proxy holding just the id without querying. Assigning it via `comment.setPost(...)` is enough for Hibernate to write `post_id`, saving a `SELECT`. If the id does not exist, the error only appears when a proxy field is accessed (`EntityNotFoundException`) or as a foreign-key violation at flush. `findById` runs a `SELECT` (or uses the persistence context) and returns an `Optional`, which is right when you need the data or an existence check."
+      }
+    },
+    {
+      "id": "spring_boot.security.014",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "security",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Người dùng có role `USER` vẫn gọi được `deleteUser`, như thể `@PreAuthorize` không tồn tại. Lỗi nằm ở đâu?",
+        "en": "Users with only the `USER` role can still call `deleteUser`, as if `@PreAuthorize` did not exist. Where is the bug?"
+      },
+      "code": {
+        "language": "java",
+        "source": "@Configuration\n@EnableWebSecurity\nclass SecurityConfig {\n  @Bean\n  SecurityFilterChain chain(HttpSecurity http) throws Exception {\n    http.authorizeHttpRequests(a -> a.anyRequest().authenticated())\n        .oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults()));\n    return http.build();\n  }\n}\n\n@Service\nclass UserAdminService {\n  @PreAuthorize(\"hasRole('ADMIN')\")\n  public void deleteUser(Long id) { /* ... */ }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thiếu `@EnableMethodSecurity` nên `@PreAuthorize` bị bỏ qua",
+            "en": "`@EnableMethodSecurity` is missing, so `@PreAuthorize` is ignored"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`@PreAuthorize` chỉ hoạt động trên method của controller và bị bỏ qua âm thầm ở service",
+            "en": "`@PreAuthorize` only works on controller methods and is silently ignored on services"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Phải viết `hasRole('ROLE_ADMIN')` thay vì `hasRole('ADMIN')`",
+            "en": "You must write `hasRole('ROLE_ADMIN')` instead of `hasRole('ADMIN')`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`anyRequest().authenticated()` ghi đè mọi rule phân quyền cấp method trong service",
+            "en": "`anyRequest().authenticated()` overrides all method-level rules in services"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Security cấp method không tự bật: cần `@EnableMethodSecurity` (Spring Security 6, thay cho `@EnableGlobalMethodSecurity`) trên một class `@Configuration`. Thiếu nó, `@PreAuthorize` chỉ là annotation vô tác dụng. Khi đã bật, annotation hoạt động trên mọi bean được gọi qua proxy, kể cả service. `hasRole('ADMIN')` tự thêm tiền tố `ROLE_`, nên viết như vậy là đúng.",
+        "en": "Method security is not on by default: it needs `@EnableMethodSecurity` (Spring Security 6, replacing `@EnableGlobalMethodSecurity`) on a `@Configuration` class. Without it, `@PreAuthorize` is an inert annotation. Once enabled, it works on any bean called through its proxy, services included. `hasRole('ADMIN')` adds the `ROLE_` prefix itself, so that part is correct."
+      }
+    },
+    {
+      "id": "spring_boot.security.015",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "security",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "So sánh xác thực dựa trên session (cookie `JSESSIONID`) và xác thực bằng JWT cho một Spring Boot app. Mỗi cách có ưu, nhược điểm gì và khi nào nên dùng?",
+        "en": "Compare session-based authentication (a `JSESSIONID` cookie) with JWT-based authentication in a Spring Boot app. What are the pros and cons of each, and when do you use which?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Session: server giữ trạng thái đăng nhập, client chỉ giữ session id trong cookie",
+          "en": "Sessions: the server keeps login state; the client only holds a session id cookie"
+        },
+        {
+          "vi": "Session dễ thu hồi (logout, khoá tài khoản) nhưng cần sticky session hoặc session store chung như Redis",
+          "en": "Sessions are easy to revoke (logout, lockout) but need sticky sessions or a shared store such as Redis"
+        },
+        {
+          "vi": "JWT: token tự chứa thông tin, được ký; server kiểm chữ ký, không cần lưu trạng thái",
+          "en": "JWTs are self-contained and signed; the server verifies the signature without storing state"
+        },
+        {
+          "vi": "JWT khó thu hồi trước khi hết hạn: dùng access token ngắn hạn kèm refresh token",
+          "en": "JWTs are hard to revoke before expiry: use short-lived access tokens plus refresh tokens"
+        },
+        {
+          "vi": "Web app cùng domain hợp với session (nhớ CSRF); API cho mobile/nhiều service hợp với JWT",
+          "en": "Same-domain web apps fit sessions (mind CSRF); APIs for mobile/many services fit JWTs"
+        }
+      ],
+      "explanation": {
+        "vi": "Với session, sau khi đăng nhập server lưu `SecurityContext` vào `HttpSession` và trả cookie `JSESSIONID`; mỗi request tra session để biết người dùng. Ưu điểm là thu hồi tức thì và token không lộ thông tin; nhược điểm là server có trạng thái, khi chạy nhiều instance phải dùng Spring Session (Redis/JDBC) hoặc sticky session, và cookie tự gửi kèm nên phải bật CSRF. Với JWT, Authorization Server ký token chứa `sub`, scope, `exp`; resource server chỉ cần kiểm chữ ký và thời hạn, dễ scale và dùng chung giữa nhiều service. Nhược điểm: không thu hồi được ngay (cần TTL ngắn, refresh token xoay vòng, hoặc denylist), payload chỉ được encode chứ không mã hoá, và lưu token phía client phải cẩn thận với XSS. Chọn theo bối cảnh: web app server-rendered cùng domain dùng session; API phục vụ mobile, SPA khác domain hoặc nhiều microservice dùng JWT.",
+        "en": "With sessions, after login the server stores the `SecurityContext` in the `HttpSession` and returns a `JSESSIONID` cookie; each request looks up the session to identify the user. Pros: instant revocation and nothing sensitive leaves the server. Cons: the server is stateful, so multiple instances need Spring Session (Redis/JDBC) or sticky sessions, and because browsers send cookies automatically, CSRF protection is required. With JWTs, an Authorization Server signs a token carrying `sub`, scopes and `exp`; resource servers only verify the signature and expiry, which scales well and works across services. Cons: no instant revocation (you need short TTLs, rotating refresh tokens or a denylist), the payload is encoded rather than encrypted, and client-side storage must be careful about XSS. Pick by context: same-domain server-rendered web apps use sessions; APIs for mobile apps, cross-domain SPAs or many microservices use JWTs."
+      }
+    },
+    {
+      "id": "spring_boot.security.016",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "security",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "API là OAuth2 resource server (JWT). Trong controller, cách gọn và đúng nhất để lấy claim `sub` của người dùng hiện tại là gì?",
+        "en": "The API is an OAuth2 resource server (JWT). In a controller, what is the cleanest correct way to read the current user's `sub` claim?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đọc `@RequestHeader(\"Authorization\")` rồi tự decode Base64 phần payload",
+            "en": "Read `@RequestHeader(\"Authorization\")` and Base64-decode the payload yourself"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Inject field `@Autowired Authentication auth` vào controller singleton",
+            "en": "Inject a field `@Autowired Authentication auth` into the singleton controller"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Nhận `@AuthenticationPrincipal Jwt jwt` rồi gọi `jwt.getSubject()`",
+            "en": "Take `@AuthenticationPrincipal Jwt jwt`; call `jwt.getSubject()`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Dùng `@SessionAttribute(\"user\")` vì Spring Security lưu user trong session",
+            "en": "Use `@SessionAttribute(\"user\")`, since Spring Security keeps the user in the session"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Sau khi `BearerTokenAuthenticationFilter` kiểm chữ ký, `SecurityContext` chứa một `JwtAuthenticationToken` có principal là `Jwt`. `@AuthenticationPrincipal Jwt jwt` lấy đúng object đã được xác thực đó. Tự decode header là bỏ qua bước kiểm chữ ký và lặp code; `Authentication` thay đổi theo từng request nên không thể inject làm field của bean singleton; API stateless không dùng session.",
+        "en": "After `BearerTokenAuthenticationFilter` verifies the signature, the `SecurityContext` holds a `JwtAuthenticationToken` whose principal is a `Jwt`. `@AuthenticationPrincipal Jwt jwt` gives you that already-verified object. Decoding the header yourself skips signature checks and duplicates logic; `Authentication` changes per request, so it cannot be a field of a singleton bean; and a stateless API does not use the session."
+      }
+    },
+    {
+      "id": "spring_boot.testing.014",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "testing",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "`AdminController` không có dependency nào. Test dưới đây fail với `Status expected:<200> but was:<401>`. Vì sao và sửa thế nào?",
+        "en": "`AdminController` has no dependencies. The test below fails with `Status expected:<200> but was:<401>`. Why, and how do you fix it?"
+      },
+      "code": {
+        "language": "java",
+        "source": "@WebMvcTest(AdminController.class)\nclass AdminControllerTest {\n  @Autowired\n  MockMvc mvc;\n\n  @Test\n  void listsUsers() throws Exception {\n    mvc.perform(get(\"/admin/users\"))\n       .andExpect(status().isOk());\n  }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`@WebMvcTest` không nạp controller; phải đổi sang `@SpringBootTest`",
+            "en": "`@WebMvcTest` does not load controllers; switch to `@SpringBootTest`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Spring Security vẫn bật trong slice test; thêm `@WithMockUser(roles = \"ADMIN\")` cho test đó",
+            "en": "Spring Security is still active in the slice; add `@WithMockUser(roles = \"ADMIN\")` to the test"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`MockMvc` phải được tạo bằng tay qua `MockMvcBuilders.standaloneSetup` thì mới chạy",
+            "en": "`MockMvc` must be built by hand with `MockMvcBuilders.standaloneSetup` before it works"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Thiếu `@Transactional` trên test nên request bị từ chối",
+            "en": "The test lacks `@Transactional`, so the request is rejected"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`@WebMvcTest` có nạp auto-configuration của Spring Security, nên request không kèm người dùng bị chặn với `401`. Dùng `@WithMockUser(roles = \"ADMIN\")` (từ `spring-security-test`) để chạy test với một user giả lập, hoặc `.with(jwt())` / `.with(user(\"admin\").roles(\"ADMIN\"))` trên từng request. Cũng nên có test cho trường hợp không đăng nhập (`401`) và thiếu quyền (`403`). Tắt security bằng `excludeAutoConfiguration` thì test pass nhưng không còn kiểm tra rule phân quyền.",
+        "en": "`@WebMvcTest` includes Spring Security's auto-configuration, so a request without a user is rejected with `401`. Use `@WithMockUser(roles = \"ADMIN\")` (from `spring-security-test`) to run the test as a mock user, or `.with(jwt())` / `.with(user(\"admin\").roles(\"ADMIN\"))` per request. It is also worth testing the anonymous (`401`) and forbidden (`403`) cases. Excluding security via `excludeAutoConfiguration` makes the test pass but stops checking your authorization rules."
+      }
+    },
+    {
+      "id": "spring_boot.testing.015",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "testing",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn muốn viết unit test thật nhanh cho `PriceService` (phụ thuộc `TaxClient`), không cần Spring context. Cách thiết lập nào phù hợp?",
+        "en": "You want a fast unit test for `PriceService` (which depends on `TaxClient`) without any Spring context. Which setup fits?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`@SpringBootTest` với `@MockitoBean TaxClient` và `@Autowired PriceService`",
+            "en": "`@SpringBootTest` with `@MockitoBean TaxClient` and `@Autowired PriceService`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`@WebMvcTest(PriceService.class)` với `@MockitoBean TaxClient`",
+            "en": "`@WebMvcTest(PriceService.class)` with `@MockitoBean TaxClient`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`@DataJpaTest` rồi gọi trực tiếp `new PriceService(null)` trong test",
+            "en": "`@DataJpaTest`, then call `new PriceService(null)` directly in the test"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`@ExtendWith(MockitoExtension.class)` với `@Mock TaxClient` và `@InjectMocks PriceService`",
+            "en": "`@ExtendWith(MockitoExtension.class)` with `@Mock TaxClient` and `@InjectMocks PriceService`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Unit test logic nghiệp vụ không cần container: `MockitoExtension` tạo mock cho `@Mock` và tiêm vào `@InjectMocks` (hoặc tự gọi `new PriceService(taxClient)`), chạy trong vài mili giây. `@SpringBootTest` dựng cả context nên chậm hơn nhiều; `@WebMvcTest` chỉ dành cho tầng web và không nạp service; `@DataJpaTest` dành cho repository.",
+        "en": "Unit-testing business logic needs no container: `MockitoExtension` creates `@Mock`s and injects them into `@InjectMocks` (or just call `new PriceService(taxClient)`), running in milliseconds. `@SpringBootTest` builds the whole context and is far slower; `@WebMvcTest` targets the web layer and does not load services; `@DataJpaTest` is for repositories."
+      }
+    },
+    {
+      "id": "spring_boot.testing.016",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "testing",
+      "level": "junior",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "`WelcomeService.welcome(name)` gọi `sender.send(\"Hi \" + name)`. Đoạn test sau in ra gì?",
+        "en": "`WelcomeService.welcome(name)` calls `sender.send(\"Hi \" + name)`. What does this test code print?"
+      },
+      "code": {
+        "language": "java",
+        "source": "EmailSender sender = mock(EmailSender.class);\nWelcomeService service = new WelcomeService(sender);\n\nservice.welcome(\"An\");\nservice.welcome(\"Binh\");\n\nArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);\nverify(sender, times(2)).send(captor.capture());\n\nSystem.out.println(captor.getValue() + \" | \" + captor.getAllValues().size());"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Hi Binh | 2",
+            "en": "Hi Binh | 2"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Hi An | 2",
+            "en": "Hi An | 2"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Hi Binh | 1",
+            "en": "Hi Binh | 1"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "[Hi An, Hi Binh] | 2",
+            "en": "[Hi An, Hi Binh] | 2"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`verify(..., times(2))` khớp với cả hai lần gọi, nên captor ghi lại cả hai đối số. `getValue()` trả về giá trị bắt được cuối cùng (`Hi Binh`), còn `getAllValues()` trả về toàn bộ danh sách `[Hi An, Hi Binh]` có kích thước 2. Khi cần kiểm tra từng lần gọi, dùng `getAllValues()` thay vì `getValue()`.",
+        "en": "`verify(..., times(2))` matches both calls, so the captor records both arguments. `getValue()` returns the last captured value (`Hi Binh`), while `getAllValues()` returns the whole list `[Hi An, Hi Binh]`, of size 2. To assert on each call, use `getAllValues()` rather than `getValue()`."
+      }
+    },
+    {
+      "id": "spring_boot.config_ops.015",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "config_ops",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "`application.properties` có `app.base-url=https://api.partner.com`, nhưng `endpoint` của `ApiClient` luôn là `null/v1`. Lỗi nằm ở đâu?",
+        "en": "`application.properties` has `app.base-url=https://api.partner.com`, yet `ApiClient`'s `endpoint` is always `null/v1`. Where is the bug?"
+      },
+      "code": {
+        "language": "java",
+        "source": "@Component\nclass ApiClient {\n  @Value(\"${app.base-url}\")\n  private String baseUrl;\n\n  private final URI endpoint;\n\n  ApiClient() {\n    this.endpoint = URI.create(baseUrl + \"/v1\");\n  }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Key có dấu gạch ngang `base-url` không đọc được bằng `@Value`",
+            "en": "Keys with a dash such as `base-url` cannot be read by `@Value`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`@Value` chỉ hoạt động trong class đánh dấu `@Configuration`",
+            "en": "`@Value` only works inside classes annotated with `@Configuration`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Field được inject sau khi constructor chạy; hãy nhận `@Value` qua tham số constructor",
+            "en": "Fields are injected after the constructor runs; take the `@Value` as a constructor parameter"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Class này thiếu `@PropertySource(\"classpath:application.properties\")` nên file cấu hình không được đọc",
+            "en": "The class is missing `@PropertySource(\"classpath:application.properties\")`, so the file is never read"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Spring phải tạo object (gọi constructor) trước rồi mới inject field. Lúc constructor chạy, `baseUrl` vẫn là `null`, nên `endpoint` thành `null/v1`. Sửa bằng constructor injection: `ApiClient(@Value(\"${app.base-url}\") String baseUrl)`, hoặc tốt hơn là gom vào `@ConfigurationProperties`. `@Value` đọc được key có dấu gạch ngang, hoạt động trong mọi bean, và `application.properties` được nạp sẵn.",
+        "en": "Spring must create the object (call the constructor) before it can inject fields. While the constructor runs, `baseUrl` is still `null`, so `endpoint` becomes `null/v1`. Fix it with constructor injection — `ApiClient(@Value(\"${app.base-url}\") String baseUrl)` — or, better, a `@ConfigurationProperties` class. `@Value` handles dashed keys, works in any bean, and `application.properties` is loaded automatically."
+      }
+    },
+    {
+      "id": "spring_boot.config_ops.016",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "config_ops",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Đang có sự cố trên production, bạn muốn bật log `DEBUG` cho package `com.shop.payment` ngay lập tức mà không restart. Endpoint `loggers` của Actuator đã được expose. Bạn làm gì?",
+        "en": "During a production incident you want `DEBUG` logs for `com.shop.payment` right away, without a restart. Actuator's `loggers` endpoint is exposed. What do you do?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Sửa `application.properties` trong file jar đang chạy, Spring sẽ phát hiện thay đổi và tự nạp lại",
+            "en": "Edit `application.properties` inside the running jar; Spring detects the change and reloads it"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`POST /actuator/loggers/com.shop.payment` với body `{\"configuredLevel\":\"DEBUG\"}`",
+            "en": "`POST /actuator/loggers/com.shop.payment` with body `{\"configuredLevel\":\"DEBUG\"}`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`GET /actuator/env?logging.level.com.shop.payment=DEBUG`",
+            "en": "`GET /actuator/env?logging.level.com.shop.payment=DEBUG`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Gọi `POST /actuator/refresh`, endpoint này luôn có sẵn trong Spring Boot",
+            "en": "Call `POST /actuator/refresh`, which is always available in Spring Boot"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Endpoint `loggers` cho phép xem (`GET`) và đổi (`POST`) level của từng logger lúc runtime; gửi `{\"configuredLevel\": null}` để trả về mức cũ. Thay đổi chỉ áp dụng cho instance nhận request và mất khi restart, nên với nhiều pod cần gọi từng pod. Endpoint này phải được bảo vệ vì nó thay đổi hành vi hệ thống. Spring Boot không tự nạp lại file cấu hình trong jar, và `/actuator/refresh` thuộc Spring Cloud chứ không có sẵn.",
+        "en": "The `loggers` endpoint lets you read (`GET`) and change (`POST`) each logger's level at runtime; send `{\"configuredLevel\": null}` to reset it. The change only applies to the instance that received the request and is lost on restart, so with several pods you call each one. Secure the endpoint, since it changes system behaviour. Spring Boot does not reload config files inside the jar, and `/actuator/refresh` comes from Spring Cloud, not Boot itself."
+      }
+    },
+    {
+      "id": "spring_boot.async.014",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "async",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "`@EnableAsync` đã bật và `ReportService` được gọi từ một bean khác, nhưng `controller` luôn nhận `null` thay vì đường dẫn file. Lỗi nằm ở đâu?",
+        "en": "`@EnableAsync` is on and `ReportService` is called from another bean, but the controller always receives `null` instead of the file path. Where is the bug?"
+      },
+      "code": {
+        "language": "java",
+        "source": "@Service\nclass ReportService {\n  @Async\n  public String generate(Long reportId) {\n    // takes ~30 seconds\n    return storage.save(build(reportId));\n  }\n}\n\n// in the controller\nString path = reportService.generate(42L);\nreturn ResponseEntity.ok(path);"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Phải thêm `@Transactional` nữa, nếu không kết quả của method `@Async` sẽ không bao giờ được trả về cho nơi gọi",
+            "en": "You must add `@Transactional` as well, otherwise an `@Async` method's result never reaches the caller"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`@Async` chỉ chạy được khi method hoàn toàn không có tham số nào",
+            "en": "`@Async` only works on methods that take no parameters at all"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Controller phải gọi `generate` hai lần mới lấy được kết quả thật",
+            "en": "The controller must call `generate` twice to get the actual result"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`@Async` cần trả `void`/`Future`; `String` sẽ thành `null`",
+            "en": "`@Async` needs `void`/`Future`; a `String` comes back `null`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Proxy `@Async` gửi việc sang thread khác và trả về ngay. Nó chỉ có thể trả kết quả qua `Future`/`CompletableFuture`; với kiểu trả về khác `void`, proxy trả `null`. Sửa thành `CompletableFuture<String>` và `return CompletableFuture.completedFuture(path)`. Nhưng chờ kết quả ngay trong controller thì mất lợi ích bất đồng bộ; với việc 30 giây, nên trả `202 Accepted` kèm job id rồi cho client hỏi trạng thái sau.",
+        "en": "The `@Async` proxy hands the work to another thread and returns immediately. It can only hand back a result through a `Future`/`CompletableFuture`; for any other non-`void` return type the proxy returns `null`. Change it to `CompletableFuture<String>` with `return CompletableFuture.completedFuture(path)`. Blocking on that in the controller defeats the purpose, though; for a 30-second job, return `202 Accepted` with a job id and let the client poll the status."
+      }
+    },
+    {
+      "id": "spring_boot.async.015",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "async",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Service `billing` chạy 3 instance, cùng dùng `@KafkaListener(topics = \"orders\", groupId = \"billing\")`; topic `orders` có 6 partition. Một message trên topic được xử lý thế nào?",
+        "en": "The `billing` service runs 3 instances, all using `@KafkaListener(topics = \"orders\", groupId = \"billing\")`; the `orders` topic has 6 partitions. How is one message processed?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chỉ một instance xử lý, vì mỗi partition được giao cho một consumer trong group",
+            "en": "Only one instance handles it, as each partition goes to one consumer in the group"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Cả 3 instance cùng xử lý, vì đều subscribe topic `orders`",
+            "en": "All 3 instances handle it, since they all subscribe to `orders`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Instance nào nhận trước sẽ khoá message, các instance còn lại chờ tới lượt sau đó",
+            "en": "Whichever instance gets it first locks it, and the others wait their turn"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Kafka gửi message lần lượt cho từng instance theo vòng tròn",
+            "en": "Kafka sends the message to each instance in turn, round-robin"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Trong một consumer group, Kafka chia các partition cho các consumer (ở đây mỗi instance khoảng 2 partition), và mỗi partition chỉ được một consumer của group đọc tại một thời điểm. Vì vậy mỗi message được group `billing` xử lý một lần (chưa tính retry/rebalance). Một service khác dùng `groupId` khác sẽ nhận bản sao riêng. Số consumer hiệu quả tối đa bằng số partition; consumer dư sẽ ngồi không.",
+        "en": "Within a consumer group, Kafka divides the partitions among the consumers (about 2 per instance here), and each partition is read by only one consumer of the group at a time. So each message is processed once by the `billing` group (ignoring retries/rebalances). Another service with a different `groupId` gets its own copy. Useful parallelism is capped at the partition count; extra consumers sit idle."
+      }
+    },
+    {
+      "id": "spring_boot.performance.013",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "performance",
+      "level": "junior",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "`@EnableCaching` đã bật, cache `prices` ban đầu rỗng. Một bean khác gọi `priceService.total(1)` rồi `priceService.price(1)`. Có bao nhiêu dòng `load 1` được in?",
+        "en": "`@EnableCaching` is on and the `prices` cache starts empty. Another bean calls `priceService.total(1)` and then `priceService.price(1)`. How many `load 1` lines are printed?"
+      },
+      "code": {
+        "language": "java",
+        "source": "@Service\nclass PriceService {\n  @Cacheable(\"prices\")\n  public long price(long id) {\n    System.out.println(\"load \" + id);\n    return 100;\n  }\n\n  public long total(long id) {\n    return price(id) + price(id);\n  }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chỉ 1 dòng duy nhất",
+            "en": "Just 1 line"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "2 dòng (cả hai từ `total`)",
+            "en": "2 lines (both from `total`)"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "3 dòng",
+            "en": "3 lines"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "0",
+            "en": "0"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`@Cacheable` hoạt động qua proxy. Trong `total`, lời gọi `price(id)` là `this.price(...)`, đi thẳng vào object thật, bỏ qua proxy, nên cả hai lần đều chạy method và không ghi gì vào cache: in 2 dòng. Sau đó `priceService.price(1)` từ bean khác đi qua proxy, cache vẫn trống nên method chạy lần thứ ba rồi mới lưu kết quả. Sửa bằng cách tách phần cache ra bean khác hoặc gọi qua proxy.",
+        "en": "`@Cacheable` works through a proxy. Inside `total`, `price(id)` is `this.price(...)`, which goes straight to the real object and bypasses the proxy, so both calls run the method and nothing is cached: 2 lines. Then `priceService.price(1)` from another bean goes through the proxy; the cache is still empty, so the method runs a third time and only then stores the result. Fix it by moving the cached method to another bean or calling it through the proxy."
+      }
+    },
+    {
+      "id": "spring_boot.performance.014",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "performance",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "API danh sách đơn hàng chạy chậm ở môi trường dev. Bạn kiểm tra Hibernate đang chạy những câu SQL nào, bao nhiêu câu mỗi request, và sửa các lỗi phổ biến ra sao?",
+        "en": "An order-list API is slow in the dev environment. How do you see which SQL statements Hibernate runs and how many per request, and how do you fix the common problems?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Bật log SQL: `logging.level.org.hibernate.SQL=DEBUG`, tham số qua `org.hibernate.orm.jdbc.bind=TRACE`",
+          "en": "Log SQL with `logging.level.org.hibernate.SQL=DEBUG`, parameters via `org.hibernate.orm.jdbc.bind=TRACE`"
+        },
+        {
+          "vi": "Bật `hibernate.generate_statistics` hoặc dùng datasource-proxy/p6spy để đếm query mỗi request",
+          "en": "Enable `hibernate.generate_statistics` or use datasource-proxy/p6spy to count queries per request"
+        },
+        {
+          "vi": "Thấy N+1 thì dùng `join fetch`, `@EntityGraph` hoặc batch fetching",
+          "en": "For N+1, use `join fetch`, `@EntityGraph` or batch fetching"
+        },
+        {
+          "vi": "Chỉ lấy cột cần thiết bằng DTO projection và luôn phân trang",
+          "en": "Fetch only needed columns with DTO projections and always paginate"
+        },
+        {
+          "vi": "Chạy `EXPLAIN ANALYZE` câu chậm và thêm index phù hợp",
+          "en": "Run `EXPLAIN ANALYZE` on slow statements and add the right indexes"
+        }
+      ],
+      "explanation": {
+        "vi": "Bước đầu là nhìn thấy SQL thật: `spring.jpa.show-sql` chỉ in ra stdout, nên dùng logger `org.hibernate.SQL` ở mức `DEBUG` và `org.hibernate.orm.jdbc.bind` ở mức `TRACE` (Hibernate 6) để thấy tham số. `spring.jpa.properties.hibernate.generate_statistics=true` in số query và thời gian mỗi session; datasource-proxy hoặc p6spy giúp đếm query theo request và có thể dùng trong test để chặn hồi quy. Nếu một request chạy 1 + N câu, đó là N+1: sửa bằng `join fetch`, `@EntityGraph` hoặc `hibernate.default_batch_fetch_size`. Với màn hình danh sách, DTO projection tránh nạp cả entity và quan hệ không cần, còn phân trang giới hạn số dòng. Câu nào vẫn chậm thì xem execution plan bằng `EXPLAIN ANALYZE` để thêm index đúng cột lọc/sắp xếp.",
+        "en": "First make the real SQL visible: `spring.jpa.show-sql` only prints to stdout, so use the `org.hibernate.SQL` logger at `DEBUG` and `org.hibernate.orm.jdbc.bind` at `TRACE` (Hibernate 6) to see parameters. `spring.jpa.properties.hibernate.generate_statistics=true` reports query counts and timings per session; datasource-proxy or p6spy count queries per request and can be used in tests to catch regressions. If a request runs 1 + N statements, that is N+1: fix it with `join fetch`, `@EntityGraph` or `hibernate.default_batch_fetch_size`. For list screens, DTO projections avoid loading whole entities and unneeded relations, and pagination bounds the row count. If a statement is still slow, read its plan with `EXPLAIN ANALYZE` and index the filter/sort columns."
+      }
+    },
+    {
+      "id": "spring_boot.core.017",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "core",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Nhiều service trong công ty lặp lại cùng một đoạn cấu hình (client gọi service nội bộ, header tracing, error format). Giải thích auto-configuration của Spring Boot hoạt động thế nào và cách bạn viết một starter nội bộ cho phần dùng chung này.",
+        "en": "Many services in your company repeat the same configuration (internal service clients, tracing headers, error format). Explain how Spring Boot auto-configuration works and how you would build an internal starter for this shared code."
+      },
+      "keyPoints": [
+        {
+          "vi": "Auto-config là class `@AutoConfiguration` khai báo trong `META-INF/spring/...AutoConfiguration.imports`",
+          "en": "Auto-configs are `@AutoConfiguration` classes listed in `META-INF/spring/...AutoConfiguration.imports`"
+        },
+        {
+          "vi": "Bean được bảo vệ bằng `@ConditionalOnClass`, `@ConditionalOnProperty`, `@ConditionalOnMissingBean`",
+          "en": "Beans are guarded by `@ConditionalOnClass`, `@ConditionalOnProperty`, `@ConditionalOnMissingBean`"
+        },
+        {
+          "vi": "`@ConditionalOnMissingBean` cho phép service tự định nghĩa bean để ghi đè mặc định",
+          "en": "`@ConditionalOnMissingBean` lets a service define its own bean to override the default"
+        },
+        {
+          "vi": "Cấu hình qua `@ConfigurationProperties` có prefix riêng và metadata cho IDE",
+          "en": "Configure through `@ConfigurationProperties` with its own prefix and IDE metadata"
+        },
+        {
+          "vi": "Test bằng `ApplicationContextRunner`; debug bằng `--debug` hoặc endpoint `conditions`",
+          "en": "Test with `ApplicationContextRunner`; debug with `--debug` or the `conditions` endpoint"
+        }
+      ],
+      "explanation": {
+        "vi": "Khi khởi động, `@EnableAutoConfiguration` đọc danh sách class trong `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` (Boot 3 không còn dùng `spring.factories` cho mục này). Mỗi class `@AutoConfiguration` chỉ đóng góp bean khi các điều kiện thoả mãn: có class trên classpath, property được bật, và chưa có bean cùng loại do người dùng khai báo. Một starter nội bộ thường gồm module autoconfigure (các class trên, có thể dùng `@AutoConfiguration(after = ...)` để sắp thứ tự) và module starter chỉ kéo dependency. Giá trị tuỳ chỉnh đi qua `@ConfigurationProperties(\"acme.http\")`, thêm `spring-boot-configuration-processor` để IDE gợi ý. `ApplicationContextRunner` giúp test từng tổ hợp điều kiện mà không cần chạy app; khi bean không xuất hiện như mong đợi, condition evaluation report (`--debug` hoặc `/actuator/conditions`) cho biết điều kiện nào không khớp. Cần version hoá starter cẩn thận vì mọi service đều phụ thuộc vào nó.",
+        "en": "At startup, `@EnableAutoConfiguration` reads the class list in `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` (Boot 3 no longer uses `spring.factories` for this). Each `@AutoConfiguration` class contributes beans only when its conditions hold: a class is on the classpath, a property is enabled, and the user has not defined a bean of that type. An internal starter usually has an autoconfigure module (those classes, ordered with `@AutoConfiguration(after = ...)` when needed) and a starter module that only pulls dependencies. Settings go through `@ConfigurationProperties(\"acme.http\")`, with `spring-boot-configuration-processor` for IDE hints. `ApplicationContextRunner` tests each combination of conditions without starting an app; when a bean does not appear as expected, the condition evaluation report (`--debug` or `/actuator/conditions`) shows which condition failed. Version the starter carefully, since every service depends on it."
+      }
+    },
+    {
+      "id": "spring_boot.core.018",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "core",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Để giảm thời gian khởi động, team bật `spring.main.lazy-initialization=true` cho toàn bộ ứng dụng. Nhược điểm quan trọng nhất là gì?",
+        "en": "To cut startup time, the team sets `spring.main.lazy-initialization=true` for the whole app. What is the most important downside?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Các bean singleton sẽ bị tạo lại ở mỗi request gửi tới nên ứng dụng tốn bộ nhớ hơn rất nhiều",
+            "en": "Singleton beans get recreated on every incoming request, so the app's memory use grows sharply"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Lỗi cấu hình bean chỉ lộ ra khi có request đầu tiên dùng tới, và request đó chậm hơn",
+            "en": "Bean config errors only surface on the first request that needs them, which is slower"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Auto-configuration bị tắt hoàn toàn khi bật lazy initialization",
+            "en": "Auto-configuration is switched off entirely under lazy initialization"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Không thể dùng constructor injection nữa, phải chuyển sang field injection",
+            "en": "Constructor injection stops working, so you must switch to field injection"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Với lazy initialization, bean chỉ được tạo khi lần đầu được cần tới. Startup nhanh hơn, nhưng lỗi như thiếu property hay sai cấu hình không còn làm app fail ngay lúc khởi động (fail-fast), mà nổ ra khi có traffic thật, có thể sau khi readiness đã báo sẵn sàng. Request đầu tiên cũng gánh chi phí khởi tạo (latency spike), và lỗi bộ nhớ có thể đến muộn. Bean vẫn là singleton; auto-configuration và constructor injection vẫn hoạt động. Có thể loại trừ bean quan trọng bằng `@Lazy(false)`; với nhu cầu startup thật nhanh, nên cân nhắc CDS hoặc GraalVM native image.",
+        "en": "With lazy initialization, beans are created only when first needed. Startup is faster, but errors such as missing properties or bad config no longer fail the app at startup (fail-fast); they blow up under real traffic, possibly after readiness has reported ready. The first requests also pay the initialisation cost (latency spikes), and memory problems can show up late. Beans are still singletons; auto-configuration and constructor injection still work. Critical beans can opt out with `@Lazy(false)`; for truly fast startup, look at CDS or GraalVM native images instead."
+      }
+    },
+    {
+      "id": "spring_boot.web.019",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "web",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Endpoint tải file báo cáo (200–500 MB) đọc toàn bộ file vào `byte[]` rồi trả về, khiến pod thỉnh thoảng bị `OutOfMemoryError` khi vài người tải cùng lúc. Cách sửa phù hợp nhất?",
+        "en": "A report-download endpoint (200–500 MB files) reads the whole file into a `byte[]` and returns it, and the pod sometimes hits `OutOfMemoryError` when a few users download at once. What is the best fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Tăng `-Xmx` lên gấp đôi và giới hạn chỉ hai người được tải cùng lúc",
+            "en": "Double `-Xmx` and allow only two concurrent downloads"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Nén file thành Base64 rồi trả về trong một field JSON cho client tự giải mã",
+            "en": "Encode the file as Base64 inside a JSON field for the client to decode"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Bật `spring.threads.virtual.enabled` để mỗi lượt tải chạy trên một virtual thread nhẹ riêng biệt",
+            "en": "Enable `spring.threads.virtual.enabled` so each download runs on its own lightweight virtual thread"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Stream dữ liệu: trả `Resource` hoặc `StreamingResponseBody`, không nạp hết vào heap",
+            "en": "Stream it: return a `Resource` or `StreamingResponseBody`, never loading it all into heap"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Trả `byte[]` buộc cả file nằm trong heap cho mỗi request; vài lượt tải song song là đủ làm cạn bộ nhớ. Trả `FileSystemResource`/`InputStreamResource` (hoặc `StreamingResponseBody` khi tự sinh nội dung) cho phép Spring copy dữ liệu theo từng khối ra output stream, bộ nhớ dùng gần như cố định. Kèm `Content-Disposition`, `Content-Length` và hỗ trợ range request nếu cần. Với file rất lớn, phương án tốt hơn nữa là trả presigned URL của object storage (S3, GCS) để client tải thẳng. Tăng heap chỉ dời giới hạn; Base64 còn làm dữ liệu to thêm 33%; virtual thread không giảm bộ nhớ dữ liệu.",
+        "en": "Returning `byte[]` keeps the whole file in heap per request; a few parallel downloads exhaust memory. Returning a `FileSystemResource`/`InputStreamResource` (or `StreamingResponseBody` when you generate content) lets Spring copy data chunk by chunk to the output stream with roughly constant memory. Add `Content-Disposition`, `Content-Length` and range support if needed. For very large files, better still is a presigned object-storage URL (S3, GCS) so clients download directly. Raising the heap only moves the limit; Base64 inflates data by 33%; virtual threads do not shrink the data held in memory."
+      }
+    },
+    {
+      "id": "spring_boot.web.020",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "web",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Người dùng thiếu quyền gọi `DELETE /orders/{id}` nhận `500` thay vì `403`. Method service có `@PreAuthorize(\"hasRole('ADMIN')\")` và `@EnableMethodSecurity` đã bật. Lỗi nằm ở đâu?",
+        "en": "Users without permission calling `DELETE /orders/{id}` get `500` instead of `403`. The service method has `@PreAuthorize(\"hasRole('ADMIN')\")` and `@EnableMethodSecurity` is on. Where is the bug?"
+      },
+      "code": {
+        "language": "java",
+        "source": "@RestControllerAdvice\nclass GlobalErrors {\n  @ExceptionHandler(OrderNotFoundException.class)\n  ProblemDetail notFound(OrderNotFoundException e) {\n    return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());\n  }\n\n  @ExceptionHandler(Exception.class)\n  ProblemDetail fallback(Exception e) {\n    log.error(\"Unexpected\", e);\n    return ProblemDetail.forStatus(HttpStatus.INTERNAL_SERVER_ERROR);\n  }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Handler `Exception` nuốt mất `AccessDeniedException` trước khi Security xử lý",
+            "en": "The `Exception` handler swallows `AccessDeniedException` before Security sees it"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`@PreAuthorize` không hoạt động trên method service có tham số `@PathVariable` truyền xuống",
+            "en": "`@PreAuthorize` does not work on service methods that receive a `@PathVariable` argument"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`ProblemDetail` không được phép dùng trong `@RestControllerAdvice`",
+            "en": "`ProblemDetail` is not allowed inside a `@RestControllerAdvice`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Phải khai báo `@ResponseStatus(FORBIDDEN)` trên service",
+            "en": "You must declare `@ResponseStatus(FORBIDDEN)` on the service"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Method security ném `AccessDeniedException` (Spring Security 6.3+ là `AuthorizationDeniedException`, một subclass) bên trong lời gọi controller. Exception đi qua `DispatcherServlet` trước, và `@ExceptionHandler(Exception.class)` bắt mất nó, trả `500`, nên `ExceptionTranslationFilter` không bao giờ thấy để trả `403`. Sửa bằng một handler riêng cho `AccessDeniedException` (trả `403`) hoặc ném lại nó (cùng `AuthenticationException`) từ handler chung. Handler catch-all nên được viết cẩn thận để không nuốt exception mà framework cần xử lý.",
+        "en": "Method security throws `AccessDeniedException` (in Spring Security 6.3+, the subclass `AuthorizationDeniedException`) inside the controller call. The exception reaches the `DispatcherServlet` first, and `@ExceptionHandler(Exception.class)` swallows it and returns `500`, so `ExceptionTranslationFilter` never sees it to return `403`. Fix it with a dedicated `AccessDeniedException` handler (returning `403`) or by rethrowing it (and `AuthenticationException`) from the generic handler. Catch-all handlers must be written carefully so they don't swallow exceptions the framework needs."
+      }
+    },
+    {
+      "id": "spring_boot.data.020",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "data",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Job import gọi `saveAll()` cho 200.000 entity dùng `GenerationType.IDENTITY` trên PostgreSQL và mất hơn 10 phút; log cho thấy từng câu `INSERT` được gửi riêng lẻ. Thay đổi nào giúp nhiều nhất?",
+        "en": "An import job calls `saveAll()` on 200,000 entities using `GenerationType.IDENTITY` on PostgreSQL and takes over 10 minutes; logs show each `INSERT` sent individually. Which change helps most?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Gọi `save()` trong vòng lặp thay vì `saveAll()` để giảm áp lực cho persistence context",
+            "en": "Call `save()` in a loop instead of `saveAll()` to relieve the persistence context"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tăng `maximum-pool-size` để các câu insert chạy song song",
+            "en": "Raise `maximum-pool-size` so the inserts run in parallel"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Dùng id `SEQUENCE` và đặt `hibernate.jdbc.batch_size`",
+            "en": "Use `SEQUENCE` ids and set `hibernate.jdbc.batch_size`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Thêm `@Transactional(readOnly = true)` cho method import",
+            "en": "Add `@Transactional(readOnly = true)` to the import method"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Với `IDENTITY`, Hibernate phải chạy từng `INSERT` ngay để lấy id do database sinh, nên JDBC batching bị tắt cho insert. Dùng `SEQUENCE` với `allocationSize` (ví dụ 50) cho phép Hibernate lấy trước một khoảng id, gom insert thành batch (`hibernate.jdbc.batch_size=50`, `order_inserts=true`); trên PostgreSQL thêm `reWriteBatchedInserts=true` cho driver. Nên flush/clear persistence context theo từng lô để không giữ 200.000 entity trong bộ nhớ, hoặc dùng `JdbcTemplate.batchUpdate`/`COPY` cho khối lượng rất lớn. `saveAll` chỉ là vòng lặp `save`; một transaction chỉ dùng một connection; `readOnly` sẽ làm hỏng việc ghi.",
+        "en": "With `IDENTITY`, Hibernate must run each `INSERT` immediately to get the database-generated id, so JDBC batching is disabled for inserts. A `SEQUENCE` with an `allocationSize` (e.g. 50) lets Hibernate reserve a block of ids and batch inserts (`hibernate.jdbc.batch_size=50`, `order_inserts=true`); on PostgreSQL also add the driver's `reWriteBatchedInserts=true`. Flush/clear the persistence context per chunk so 200,000 entities are not held in memory, or use `JdbcTemplate.batchUpdate`/`COPY` for very large volumes. `saveAll` is just a loop over `save`; one transaction uses one connection; `readOnly` would break the writes."
+      }
+    },
+    {
+      "id": "spring_boot.data.021",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "data",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Spring Boot in cảnh báo `spring.jpa.open-in-view is enabled by default`. Open Session in View (OSIV) là gì, vì sao nó gây vấn đề và bạn tắt nó an toàn thế nào?",
+        "en": "Spring Boot warns that `spring.jpa.open-in-view is enabled by default`. What is Open Session in View (OSIV), why is it a problem, and how do you turn it off safely?"
+      },
+      "keyPoints": [
+        {
+          "vi": "OSIV giữ `EntityManager` mở suốt request, kể cả khi render view hay serialize JSON",
+          "en": "OSIV keeps the `EntityManager` open for the whole request, including view rendering or JSON serialization"
+        },
+        {
+          "vi": "Lazy loading ngoài service chạy SQL ngầm, dễ gây N+1 khó phát hiện",
+          "en": "Lazy loading outside services runs hidden SQL and easily causes N+1"
+        },
+        {
+          "vi": "Connection có thể bị giữ lâu hơn cần thiết, làm cạn pool khi tải cao",
+          "en": "Connections can be held longer than needed, draining the pool under load"
+        },
+        {
+          "vi": "Tắt bằng `spring.jpa.open-in-view=false`, nạp đủ dữ liệu trong service (fetch join, `@EntityGraph`)",
+          "en": "Disable with `spring.jpa.open-in-view=false` and load what you need in services (fetch join, `@EntityGraph`)"
+        },
+        {
+          "vi": "Trả DTO từ service và bật trước trên staging, theo dõi `LazyInitializationException`",
+          "en": "Return DTOs from services and roll out on staging first, watching for `LazyInitializationException`"
+        }
+      ],
+      "explanation": {
+        "vi": "Spring Boot mặc định đăng ký `OpenEntityManagerInViewInterceptor`, mở `EntityManager` từ đầu tới cuối request. Nhờ vậy controller hay Jackson có thể chạm vào quan hệ lazy mà không gặp `LazyInitializationException`, nhưng cái giá là truy vấn bị phát sinh ở tầng web ngoài tầm kiểm soát của service (N+1 khi serialize danh sách), và một khi đã lấy connection thì nó có thể bị giữ tới hết request, kể cả lúc gọi API ngoài hay ghi response chậm. Tắt bằng `spring.jpa.open-in-view=false` để ranh giới transaction rõ ràng: service nạp đủ dữ liệu bằng fetch join, `@EntityGraph` hoặc projection, rồi map sang DTO trước khi trả về. Với codebase cũ, nên chạy test tích hợp và staging để tìm các chỗ gặp `LazyInitializationException` rồi sửa từng chỗ.",
+        "en": "By default Spring Boot registers `OpenEntityManagerInViewInterceptor`, which opens an `EntityManager` for the whole request. Controllers and Jackson can then touch lazy associations without a `LazyInitializationException`, but the price is queries fired from the web layer outside the service's control (N+1 while serializing lists), and once a connection is acquired it can be held until the request ends, including during external calls or slow response writes. Set `spring.jpa.open-in-view=false` to make transaction boundaries explicit: services load what they need via fetch joins, `@EntityGraph` or projections and map to DTOs before returning. In an existing codebase, run integration tests and staging to find every `LazyInitializationException` and fix them one by one."
+      }
+    },
+    {
+      "id": "spring_boot.security.017",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "security",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Ứng dụng có hai `SecurityFilterChain` và không khởi động được, báo `A filter chain that matches any request [...] has already been configured, which means that this filter chain [...] will never get invoked`. Lỗi nằm ở đâu?",
+        "en": "The app has two `SecurityFilterChain`s and fails to start with `A filter chain that matches any request [...] has already been configured, which means that this filter chain [...] will never get invoked`. Where is the bug?"
+      },
+      "code": {
+        "language": "java",
+        "source": "@Bean @Order(1)\nSecurityFilterChain api(HttpSecurity http) throws Exception {\n  http.authorizeHttpRequests(a -> a.anyRequest().authenticated())\n      .oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults()));\n  return http.build();\n}\n\n@Bean @Order(2)\nSecurityFilterChain actuator(HttpSecurity http) throws Exception {\n  http.securityMatcher(\"/actuator/**\")\n      .authorizeHttpRequests(a -> a.anyRequest().hasRole(\"OPS\"))\n      .httpBasic(Customizer.withDefaults());\n  return http.build();\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Một ứng dụng chỉ được khai báo đúng một bean `SecurityFilterChain`",
+            "en": "An app may declare only one `SecurityFilterChain` bean in total"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chain `api` không có `securityMatcher` nên khớp mọi request và lại chạy trước",
+            "en": "The `api` chain has no `securityMatcher`, so it matches everything and runs first"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`httpBasic` và `oauth2ResourceServer` không thể cùng tồn tại trong một app",
+            "en": "`httpBasic` and `oauth2ResourceServer` cannot coexist in one app"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`@Order` trên method `@Bean` bị bỏ qua, phải đặt trên class",
+            "en": "`@Order` on a `@Bean` method is ignored; it must be on the class"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`FilterChainProxy` chọn chain đầu tiên khớp request theo `@Order`. Chain `api` không khai báo `securityMatcher` nên khớp mọi request; đặt nó trước thì chain actuator không bao giờ được dùng, và Spring Security phát hiện cấu hình này lúc khởi động. Sửa bằng `securityMatcher(\"/api/**\")` cho chain `api`, hoặc đổi thứ tự để chain cụ thể (`/actuator/**`) chạy trước và chain \"bắt tất cả\" đứng cuối. Có thể có nhiều chain, mỗi chain với cơ chế xác thực riêng.",
+        "en": "`FilterChainProxy` picks the first chain, by `@Order`, that matches the request. The `api` chain declares no `securityMatcher`, so it matches every request; placing it first means the actuator chain can never be used, and Spring Security detects this at startup. Fix it with `securityMatcher(\"/api/**\")` on the `api` chain, or reorder so the specific chain (`/actuator/**`) runs first and the catch-all chain comes last. Multiple chains are fine, each with its own authentication mechanism."
+      }
+    },
+    {
+      "id": "spring_boot.security.018",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "security",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "API dùng JWT stateless với access token sống 24 giờ. Yêu cầu mới: khi người dùng đổi mật khẩu hoặc bị khoá, mọi phiên phải mất hiệu lực trong vài phút. Hướng thiết kế hợp lý nhất?",
+        "en": "The API uses stateless JWTs with 24-hour access tokens. New requirement: when a user changes password or is locked, all sessions must become invalid within minutes. What is the most sensible design?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Giữ TTL 24 giờ nhưng đổi secret ký token mỗi khi có người dùng đổi mật khẩu",
+            "en": "Keep the 24-hour TTL but rotate the signing key whenever any user changes a password"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Lưu toàn bộ token đã phát vào database và tra cứu ở mọi request",
+            "en": "Store every issued token in the database and look it up on every request"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Xoá cookie phía client là đủ vì token đã bị xoá khỏi trình duyệt",
+            "en": "Clearing the client cookie is enough since the token leaves the browser"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Access token ngắn (5–15 phút) với refresh token xoay vòng, thu hồi refresh token khi cần",
+            "en": "Short access tokens (5–15 min) with rotating refresh tokens that you revoke when needed"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "JWT không thể thu hồi giữa chừng nếu chỉ kiểm chữ ký, nên cách cân bằng là rút ngắn thời gian sống của access token và dùng refresh token (lưu phía server, xoay vòng mỗi lần dùng) để duy trì phiên. Khi đổi mật khẩu hoặc khoá tài khoản, thu hồi mọi refresh token của user; access token còn lại tự hết hạn sau vài phút. Nếu cần chặn ngay, thêm denylist theo `jti` hoặc \"token version\" của user trong cache cho các API nhạy cảm. Đổi khoá ký làm mọi người dùng bị đăng xuất; tra database ở mọi request biến JWT thành session đắt hơn; xoá phía client không vô hiệu hoá token đã bị lộ.",
+        "en": "A JWT cannot be revoked mid-life if you only verify its signature, so the balanced approach is short-lived access tokens plus refresh tokens (stored server-side and rotated on each use) to keep sessions alive. On password change or lockout, revoke all of the user's refresh tokens; any remaining access token expires within minutes. Where you need instant blocking, add a `jti` denylist or a per-user \"token version\" in a cache for sensitive APIs. Rotating the signing key logs out every user; a DB lookup per request turns JWTs into costlier sessions; clearing the client does nothing about a leaked token."
+      }
+    },
+    {
+      "id": "spring_boot.testing.017",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "testing",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bộ integration test có 40 class, mỗi class khai báo container PostgreSQL `@Container` riêng nên mỗi class tốn thêm ~5 giây khởi động container và context mới. Cải tiến nào hiệu quả nhất?",
+        "en": "The integration suite has 40 classes, each declaring its own PostgreSQL `@Container`, so every class pays ~5 s for a new container and a new context. Which improvement is most effective?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Dùng chung một container (static/`@ServiceConnection`) để tái sử dụng context đã cache",
+            "en": "Share one container (static/`@ServiceConnection`) so the cached context is reused"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chuyển toàn bộ test sang H2 in-memory vì H2 tương thích hoàn toàn với PostgreSQL",
+            "en": "Move every test to in-memory H2, since it is fully PostgreSQL-compatible"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thêm `@DirtiesContext` cho mọi class để tránh test ảnh hưởng nhau",
+            "en": "Add `@DirtiesContext` to every class so tests do not affect each other"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Gộp toàn bộ 40 class thành một class test khổng lồ duy nhất",
+            "en": "Merge all 40 classes into one giant test class"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Mỗi container riêng tạo URL kết nối khác nhau, khiến cấu hình context khác nhau và Spring không cache được context, nên vừa tốn thời gian khởi động container vừa dựng lại context. Khai báo container một lần (field `static` trong base class, hoặc bean `@ServiceConnection` trong một `@TestConfiguration` được `@Import` chung) giúp mọi class dùng cùng container và cùng context đã cache. Dọn dữ liệu giữa các test bằng transaction rollback hoặc truncate. H2 khác PostgreSQL ở nhiều điểm (SQL dialect, JSONB, lock); `@DirtiesContext` còn làm chậm thêm; gộp class chỉ làm test khó bảo trì.",
+        "en": "Each separate container yields a different connection URL, hence a different context configuration that Spring cannot cache, so you pay for both container startup and a context rebuild. Declaring the container once (a `static` field in a base class, or a `@ServiceConnection` bean in a shared, `@Import`ed `@TestConfiguration`) lets every class reuse the same container and the same cached context. Clean data between tests with transaction rollback or truncation. H2 differs from PostgreSQL in many ways (dialect, JSONB, locking); `@DirtiesContext` makes things slower; merging classes only hurts maintainability."
+      }
+    },
+    {
+      "id": "spring_boot.testing.018",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "testing",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Test dưới đây pass, nhưng trên production `GET /orders/{id}` ném `LazyInitializationException` (OSIV đã tắt). Vì sao test không bắt được lỗi?",
+        "en": "The test below passes, but in production `GET /orders/{id}` throws `LazyInitializationException` (OSIV is disabled). Why does the test miss the bug?"
+      },
+      "code": {
+        "language": "java",
+        "source": "@SpringBootTest\n@Transactional\nclass OrderQueryServiceTest {\n  @Autowired OrderQueryService service;\n\n  @Test\n  void returnsItems() {\n    OrderDto dto = service.findOrder(orderId);   // returns entity-backed DTO\n    assertThat(dto.items()).hasSize(2);          // touches lazy collection\n  }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`@SpringBootTest` âm thầm chuyển mọi quan hệ sang `EAGER` trong suốt thời gian chạy test",
+            "en": "`@SpringBootTest` silently switches every association to `EAGER` while the tests run"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "AssertJ `hasSize` không thực sự truy cập collection",
+            "en": "AssertJ `hasSize` never actually touches the collection"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`@Transactional` của test giữ persistence context mở nên lazy loading vẫn chạy",
+            "en": "The test's `@Transactional` keeps the persistence context open for lazy loading"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Test dùng H2 nên Hibernate không hỗ trợ lazy loading",
+            "en": "The test uses H2, where Hibernate has no lazy loading"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Transaction của test bao trùm cả lời gọi service lẫn các dòng assert, nên `EntityManager` vẫn mở khi `dto.items()` chạm tới collection lazy, và Hibernate nạp được dữ liệu. Ở production, transaction kết thúc khi service trả về, nên cùng thao tác đó ném `LazyInitializationException`. Bỏ `@Transactional` khỏi test (dọn dữ liệu bằng cách khác) hoặc gọi qua HTTP/`MockMvc` để mô phỏng đúng ranh giới transaction; và sửa service để nạp sẵn items (fetch join, `@EntityGraph`) rồi map thành DTO thuần.",
+        "en": "The test's transaction wraps both the service call and the assertions, so the `EntityManager` is still open when `dto.items()` touches the lazy collection, and Hibernate loads it. In production the transaction ends when the service returns, so the same access throws `LazyInitializationException`. Drop `@Transactional` from the test (clean data another way) or go through HTTP/`MockMvc` to reproduce real transaction boundaries; and fix the service to load items up front (fetch join, `@EntityGraph`) and map them to a plain DTO."
+      }
+    },
+    {
+      "id": "spring_boot.config_ops.017",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "config_ops",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Mỗi lần deploy rolling update trên Kubernetes, một số request đang xử lý bị lỗi `502`/connection reset. Bạn cấu hình Spring Boot và Kubernetes thế nào để tắt ứng dụng một cách êm (graceful shutdown)?",
+        "en": "On every rolling update on Kubernetes, some in-flight requests fail with `502`/connection reset. How do you configure Spring Boot and Kubernetes for graceful shutdown?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`server.shutdown=graceful` (mặc định từ Boot 3.4): ngừng nhận request mới, chờ request đang chạy",
+          "en": "`server.shutdown=graceful` (default since Boot 3.4): stop accepting new requests, let in-flight ones finish"
+        },
+        {
+          "vi": "Đặt `spring.lifecycle.timeout-per-shutdown-phase` phù hợp và nhỏ hơn `terminationGracePeriodSeconds`",
+          "en": "Set `spring.lifecycle.timeout-per-shutdown-phase` sensibly, below `terminationGracePeriodSeconds`"
+        },
+        {
+          "vi": "Thêm `preStop` sleep vài giây để endpoint bị gỡ khỏi Service/load balancer trước khi SIGTERM",
+          "en": "Add a few-second `preStop` sleep so the endpoint leaves the Service/load balancer before SIGTERM"
+        },
+        {
+          "vi": "Readiness probe chuyển `OUT_OF_SERVICE` khi bắt đầu tắt để không nhận traffic mới",
+          "en": "Readiness turns `OUT_OF_SERVICE` when shutdown begins so no new traffic arrives"
+        },
+        {
+          "vi": "Consumer message và job nền cũng phải dừng gọn: commit offset, không nhận việc mới",
+          "en": "Message consumers and background jobs must also stop cleanly: commit offsets, take no new work"
+        }
+      ],
+      "explanation": {
+        "vi": "Khi pod bị xoá, Kubernetes gửi SIGTERM và đồng thời gỡ pod khỏi endpoint của Service; hai việc này chạy song song nên trong vài giây đầu vẫn có traffic tới. Một lệnh `preStop` sleep ngắn (5–10 giây) giúp load balancer kịp cập nhật. Khi nhận SIGTERM, Spring Boot với `server.shutdown=graceful` (mặc định từ 3.4; bản cũ hơn phải tự bật) ngừng nhận kết nối mới và chờ request đang chạy trong khoảng `spring.lifecycle.timeout-per-shutdown-phase` (mặc định 30 giây); readiness tự chuyển sang `OUT_OF_SERVICE`. Tổng thời gian `preStop` + shutdown phải nhỏ hơn `terminationGracePeriodSeconds`, nếu không pod bị SIGKILL. Đừng quên listener Kafka/RabbitMQ, `@Scheduled` và executor `@Async` cũng cần dừng nhận việc mới, hoàn tất hoặc trả lại việc đang làm và commit offset.",
+        "en": "When a pod is deleted, Kubernetes sends SIGTERM and, in parallel, removes the pod from the Service endpoints, so traffic can still arrive for a few seconds. A short `preStop` sleep (5–10 s) gives load balancers time to update. On SIGTERM, Spring Boot with `server.shutdown=graceful` (the default since 3.4; older versions need it set) stops accepting new connections and waits for in-flight requests up to `spring.lifecycle.timeout-per-shutdown-phase` (30 s by default); readiness switches to `OUT_OF_SERVICE`. `preStop` plus shutdown time must stay below `terminationGracePeriodSeconds`, or the pod is SIGKILLed. Kafka/RabbitMQ listeners, `@Scheduled` jobs and `@Async` executors also need to stop taking new work, finish or hand back what they hold, and commit offsets."
+      }
+    },
+    {
+      "id": "spring_boot.async.016",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "async",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một `@KafkaListener` thỉnh thoảng gặp lỗi: có lúc do database tạm thời quá tải, có lúc do message sai định dạng. Bạn thiết kế xử lý lỗi cho consumer này thế nào để không mất message và không làm tắc partition?",
+        "en": "A `@KafkaListener` fails occasionally: sometimes the database is briefly overloaded, sometimes a message is malformed. How do you design error handling so messages are not lost and the partition does not get stuck?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Phân biệt lỗi tạm thời (retry có backoff) và lỗi vĩnh viễn (không retry)",
+          "en": "Separate transient errors (retry with backoff) from permanent ones (no retry)"
+        },
+        {
+          "vi": "`DefaultErrorHandler` với `BackOff`, khai báo exception không retry bằng `addNotRetryableExceptions`",
+          "en": "`DefaultErrorHandler` with a `BackOff`, marking non-retryable exceptions via `addNotRetryableExceptions`"
+        },
+        {
+          "vi": "Hết lượt retry thì đẩy sang dead-letter topic bằng `DeadLetterPublishingRecoverer`",
+          "en": "After retries, send to a dead-letter topic with `DeadLetterPublishingRecoverer`"
+        },
+        {
+          "vi": "Dùng `ErrorHandlingDeserializer` để message hỏng không làm consumer lặp lỗi mãi",
+          "en": "Use `ErrorHandlingDeserializer` so a poison message does not loop the consumer forever"
+        },
+        {
+          "vi": "Theo dõi DLT, có công cụ replay, và xử lý idempotent vì retry gây trùng lặp",
+          "en": "Monitor the DLT, have a replay tool, and process idempotently since retries cause duplicates"
+        }
+      ],
+      "explanation": {
+        "vi": "Với Spring Kafka, cấu hình một `DefaultErrorHandler` với `ExponentialBackOff` giới hạn số lần retry cho lỗi tạm thời (timeout DB, 503 từ service khác). Lỗi chắc chắn không tự hết (validation, dữ liệu sai) nên khai báo non-retryable để chuyển thẳng sang bước phục hồi. `DeadLetterPublishingRecoverer` ghi message lỗi kèm header nguyên nhân sang topic `.DLT`, sau đó offset được commit để partition tiếp tục chạy. Lỗi deserialize xảy ra trước khi listener được gọi, nên cần bọc deserializer bằng `ErrorHandlingDeserializer` để biến nó thành lỗi có thể xử lý. Retry dài có thể chặn partition và gây rebalance (`max.poll.interval.ms`); khi đó cân nhắc non-blocking retry với `@RetryableTopic`, chấp nhận mất thứ tự. Cuối cùng: cảnh báo khi DLT có message, công cụ replay sau khi sửa lỗi, và listener idempotent vì retry/replay tạo trùng lặp.",
+        "en": "In Spring Kafka, configure a `DefaultErrorHandler` with an `ExponentialBackOff` that bounds retries for transient errors (DB timeouts, a 503 from another service). Errors that will never fix themselves (validation, bad data) are marked non-retryable so they go straight to recovery. `DeadLetterPublishingRecoverer` writes the failed record, with cause headers, to a `.DLT` topic, and then the offset is committed so the partition moves on. Deserialization errors happen before the listener is called, so wrap the deserializer in `ErrorHandlingDeserializer` to turn them into handleable failures. Long blocking retries stall the partition and can trigger rebalances (`max.poll.interval.ms`); in that case consider non-blocking retries with `@RetryableTopic`, accepting the loss of ordering. Finally: alert when the DLT receives messages, provide a replay tool once the bug is fixed, and make the listener idempotent because retries and replays create duplicates."
+      }
+    },
+    {
+      "id": "spring_boot.async.017",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "async",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Job export chạy qua `@Async(\"exportExecutor\")`. Khi cao điểm, metric chỉ thấy 2 thread hoạt động dù `maxPoolSize` là 50, hàng đợi phình to và heap tăng dần. Lỗi nằm ở đâu?",
+        "en": "Export jobs run via `@Async(\"exportExecutor\")`. At peak, metrics show only 2 active threads even though `maxPoolSize` is 50, while the queue balloons and heap keeps growing. Where is the bug?"
+      },
+      "code": {
+        "language": "java",
+        "source": "@Bean\nThreadPoolTaskExecutor exportExecutor() {\n  ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();\n  executor.setCorePoolSize(2);\n  executor.setMaxPoolSize(50);\n  executor.setThreadNamePrefix(\"export-\");\n  executor.initialize();\n  return executor;\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`setThreadNamePrefix` khiến thread bị dùng lại sai cách nên pool không thể mở rộng",
+            "en": "`setThreadNamePrefix` makes threads get reused incorrectly, so the pool can never grow"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Queue mặc định không giới hạn nên pool không bao giờ vượt quá 2 thread core; cần đặt queue capacity",
+            "en": "The default queue is unbounded, so the pool never grows beyond the 2 core threads; set a queue capacity"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Không được gọi `initialize()` trong method `@Bean`",
+            "en": "You must not call `initialize()` inside a `@Bean` method"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`@Async` luôn bỏ qua executor tự định nghĩa và dùng executor mặc định",
+            "en": "`@Async` always ignores custom executors and uses the default one"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`ThreadPoolExecutor` chỉ tạo thêm thread vượt `corePoolSize` khi queue đã đầy. `ThreadPoolTaskExecutor` mặc định `queueCapacity = Integer.MAX_VALUE`, nên queue không bao giờ đầy: pool đứng ở 2 thread, mọi task còn lại xếp hàng trong bộ nhớ. Sửa bằng `setQueueCapacity(...)` hữu hạn (ví dụ 100), chọn `RejectedExecutionHandler` hợp lý (như `CallerRunsPolicy` hoặc trả lỗi 503) và theo dõi kích thước queue. Gọi `initialize()` không sai (Spring cũng tự gọi), và `@Async(\"exportExecutor\")` dùng đúng bean được chỉ định.",
+        "en": "`ThreadPoolExecutor` only adds threads beyond `corePoolSize` once the queue is full. `ThreadPoolTaskExecutor` defaults to `queueCapacity = Integer.MAX_VALUE`, so the queue never fills: the pool stays at 2 threads and every other task waits in memory. Fix it with a bounded `setQueueCapacity(...)` (e.g. 100), a sensible `RejectedExecutionHandler` (such as `CallerRunsPolicy` or failing with 503) and a metric on queue size. Calling `initialize()` is fine (Spring would call it anyway), and `@Async(\"exportExecutor\")` uses the named bean."
+      }
+    },
+    {
+      "id": "spring_boot.performance.015",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "performance",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Service chạy 3 pod, mỗi pod cache thông tin sản phẩm bằng Caffeine (TTL 1 giờ). Sau khi admin sửa giá, khách thấy giá cũ hoặc mới tuỳ pod nhận request. Cách xử lý cân bằng nhất?",
+        "en": "The service runs 3 pods, each caching product data in Caffeine (1-hour TTL). After an admin edits a price, customers see the old or new price depending on the pod. What is the most balanced fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Tắt cache hoàn toàn, vì không kiểu cache nào có thể hoạt động đúng khi chạy nhiều pod cùng lúc",
+            "en": "Turn caching off entirely, since no kind of cache can ever work correctly with multiple pods"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Bật sticky session để mỗi khách luôn vào cùng một pod",
+            "en": "Enable sticky sessions so each customer always hits the same pod"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Tăng TTL lên 24 giờ để các pod ít khi cùng lúc hết hạn cache hơn",
+            "en": "Raise the TTL to 24 hours so pods expire their caches less often"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Phát sự kiện invalidate tới mọi pod (như Redis pub/sub) hoặc dùng Redis dùng chung",
+            "en": "Broadcast invalidations to every pod (e.g. Redis pub/sub) or use a shared Redis cache"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`@CacheEvict` chỉ xoá cache trên pod xử lý request cập nhật; hai pod còn lại giữ giá cũ tới khi hết TTL. Có hai hướng: giữ cache local (nhanh, không thêm hop mạng) nhưng phát thông điệp invalidate qua Redis pub/sub hoặc Kafka để mọi pod xoá key, kèm TTL ngắn làm lưới an toàn; hoặc chuyển sang cache dùng chung như Redis (nhất quán hơn, đổi lại thêm độ trễ mạng và một thành phần phải vận hành). Với dữ liệu nhạy cảm như giá lúc thanh toán, nên đọc trực tiếp từ nguồn. Sticky session vẫn để khách khác thấy giá cũ, còn tăng TTL làm dữ liệu cũ tồn tại lâu hơn.",
+        "en": "`@CacheEvict` only clears the cache on the pod that handled the update; the other two keep the old price until the TTL expires. Two options: keep the local cache (fast, no network hop) but broadcast invalidation messages via Redis pub/sub or Kafka so every pod drops the key, with a short TTL as a safety net; or move to a shared cache such as Redis (more consistent, at the cost of network latency and one more component to run). For sensitive data such as the price at checkout, read from the source of truth. Sticky sessions still leave other customers on stale data, and a longer TTL keeps stale data around longer."
+      }
+    },
+    {
+      "id": "spring_boot.performance.016",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "performance",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Service chạy 12 pod, mỗi pod dùng HikariCP mặc định, kết nối tới một PostgreSQL có `max_connections = 100`. Khi autoscale lên 20 pod, database bắt đầu từ chối kết nối. Bạn chọn kích thước pool thế nào?",
+        "en": "A service runs 12 pods, each with default HikariCP settings, against PostgreSQL with `max_connections = 100`. When autoscaling reaches 20 pods, the database starts refusing connections. How do you size the pool?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Tổng connection = số pod tối đa × `maximum-pool-size` phải nhỏ hơn `max_connections` trừ phần dự phòng",
+          "en": "Total connections = max pods × `maximum-pool-size` must stay below `max_connections` minus headroom"
+        },
+        {
+          "vi": "Pool nhỏ thường nhanh hơn: DB chỉ chạy song song hiệu quả cỡ vài lần số core",
+          "en": "Smaller pools are often faster: a DB only runs effectively at a few times its core count"
+        },
+        {
+          "vi": "Đo bằng metric Hikari (`active`, `pending`, thời gian chờ) thay vì đoán",
+          "en": "Measure with Hikari metrics (`active`, `pending`, acquire time) instead of guessing"
+        },
+        {
+          "vi": "Giữ transaction ngắn, không gọi I/O ngoài khi đang giữ connection",
+          "en": "Keep transactions short and avoid external I/O while holding a connection"
+        },
+        {
+          "vi": "Nhiều instance thì đặt PgBouncer/proxy phía trước và giới hạn autoscale theo DB",
+          "en": "With many instances, put PgBouncer/a proxy in front and cap autoscaling by DB capacity"
+        }
+      ],
+      "explanation": {
+        "vi": "Hikari mặc định 10 connection mỗi pod: 12 pod là 120, đã vượt 100, còn 20 pod là 200. Mỗi connection PostgreSQL là một process tốn bộ nhớ, và database chỉ xử lý song song hiệu quả cỡ `core × 2` (cộng thêm cho I/O), nên nhiều connection hơn chỉ làm tăng tranh chấp. Hãy tính ngược từ database: chừa connection cho migration, admin và replica, chia phần còn lại cho số pod tối đa, thường được pool nhỏ (ví dụ 4–5 mỗi pod). Sau đó xác nhận bằng metric `hikaricp.connections.active/pending` và thời gian acquire khi load test. Giảm thời gian giữ connection (transaction ngắn, không gọi API ngoài trong transaction) hiệu quả hơn tăng pool. Khi số instance lớn hoặc dao động, dùng PgBouncer ở transaction mode (chú ý prepared statement) và đặt trần autoscale phù hợp với sức chứa của DB.",
+        "en": "Hikari defaults to 10 connections per pod: 12 pods is 120, already above 100, and 20 pods is 200. Each PostgreSQL connection is a memory-hungry process, and the database only runs about `cores × 2` (plus some for I/O) truly in parallel, so more connections just add contention. Work backwards from the database: reserve connections for migrations, admins and replicas, divide the rest by the maximum pod count, and you usually end up with small pools (e.g. 4–5 per pod). Then confirm with `hikaricp.connections.active/pending` and acquire-time metrics under load. Cutting how long connections are held (short transactions, no external calls inside them) beats a bigger pool. With many or fluctuating instances, use PgBouncer in transaction mode (mind prepared statements) and cap autoscaling to what the DB can handle."
+      }
+    },
+    {
+      "id": "spring_boot.core.019",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "core",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Monolith Spring Boot của bạn đã 6 năm tuổi, 3 team cùng sửa và hay giẫm chân nhau khi release. Lãnh đạo muốn \"chuyển sang microservices\". Bạn đánh giá và đề xuất lộ trình thế nào?",
+        "en": "Your 6-year-old Spring Boot monolith is changed by 3 teams who keep stepping on each other at release time. Leadership wants to \"move to microservices\". How do you assess this and what roadmap do you propose?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Xác định vấn đề thật (coupling, release chung, scale) trước khi chọn kiến trúc",
+          "en": "Pin down the real problem (coupling, shared releases, scaling) before choosing an architecture"
+        },
+        {
+          "vi": "Modular monolith trước: chia module theo bounded context, kiểm tra ranh giới bằng Spring Modulith/ArchUnit",
+          "en": "Modular monolith first: modules by bounded context, boundaries enforced with Spring Modulith/ArchUnit"
+        },
+        {
+          "vi": "Mỗi module sở hữu dữ liệu riêng, giao tiếp qua API/event thay vì join chéo bảng",
+          "en": "Each module owns its data and talks via APIs/events instead of cross-table joins"
+        },
+        {
+          "vi": "Tách service theo strangler fig, bắt đầu từ module ít phụ thuộc và có lý do rõ (scale, release riêng)",
+          "en": "Extract services strangler-fig style, starting with loosely coupled modules that have a clear reason (scale, independent release)"
+        },
+        {
+          "vi": "Tính chi phí vận hành phân tán: tracing, CI/CD, contract test, nhất quán dữ liệu, on-call",
+          "en": "Account for distributed ops costs: tracing, CI/CD, contract tests, data consistency, on-call"
+        }
+      ],
+      "explanation": {
+        "vi": "Microservices giải quyết bài toán tổ chức (team release độc lập) và scale không đồng đều, nhưng đổi lại là mạng không tin cậy, nhất quán dữ liệu khó, và chi phí vận hành lớn. Trước tiên đo vấn đề: xung đột ở code, ở database, hay ở quy trình release? Thường bước đầu hiệu quả nhất là modular monolith: chia package theo bounded context, chỉ lộ API công khai của module, cấm truy cập chéo bằng Spring Modulith hoặc ArchUnit trong CI, tách schema/bảng theo module và dùng event nội bộ (`ApplicationEvent`, Modulith event publication registry) thay cho gọi trực tiếp. Khi ranh giới đã ổn định, module nào có lý do rõ ràng (tải khác biệt, nhịp release riêng, team riêng) mới được tách thành service theo kiểu strangler fig, chuyển dữ liệu từng bước. Song song phải chuẩn bị nền tảng: tracing phân tán, pipeline cho từng service, contract test, outbox cho event, và quy trình on-call. Lộ trình được đo bằng tần suất deploy và số sự cố do release, không phải số service.",
+        "en": "Microservices solve an organisational problem (independent team releases) and uneven scaling, but cost you unreliable networks, hard data consistency and heavy operations. First measure the pain: is the conflict in code, in the database, or in the release process? Often the most effective first step is a modular monolith: packages per bounded context, only each module's public API exposed, cross-module access banned by Spring Modulith or ArchUnit in CI, tables/schemas split per module, and internal events (`ApplicationEvent`, Modulith's event publication registry) instead of direct calls. Once boundaries are stable, extract only modules with a clear reason (different load, own release cadence, own team) into services, strangler-fig style, migrating data gradually. In parallel, build the platform: distributed tracing, per-service pipelines, contract tests, an outbox for events and an on-call process. Measure the roadmap by deploy frequency and release-caused incidents, not by the number of services."
+      }
+    },
+    {
+      "id": "spring_boot.web.021",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "web",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "API công khai đang được app mobile sử dụng (không ép người dùng cập nhật được) cần một thay đổi phá vỡ: đổi cấu trúc response của `GET /orders`. Bạn xử lý việc versioning và loại bỏ phiên bản cũ thế nào?",
+        "en": "A public API used by mobile apps (you cannot force users to update) needs a breaking change: the response shape of `GET /orders` changes. How do you handle versioning and retiring the old version?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Ưu tiên thay đổi tương thích ngược (thêm field) trước khi tạo version mới",
+          "en": "Prefer backward-compatible changes (adding fields) before creating a new version"
+        },
+        {
+          "vi": "Chọn một cách versioning thống nhất (path `/v2`, header hoặc media type) và áp dụng toàn API",
+          "en": "Pick one versioning scheme (path `/v2`, header or media type) and apply it consistently"
+        },
+        {
+          "vi": "Hai version dùng chung service/domain, chỉ khác tầng DTO/mapping để tránh nhân đôi logic",
+          "en": "Both versions share the service/domain layer and differ only in DTOs/mapping to avoid duplicated logic"
+        },
+        {
+          "vi": "Đo lượng traffic từng version theo phiên bản app trước khi gỡ bỏ",
+          "en": "Measure traffic per version and app release before removing anything"
+        },
+        {
+          "vi": "Thông báo deprecation (header `Deprecation`/`Sunset`), lịch gỡ rõ ràng, app bắt buộc cập nhật khi cần",
+          "en": "Announce deprecation (`Deprecation`/`Sunset` headers), a clear removal date, and forced app upgrades if needed"
+        }
+      ],
+      "explanation": {
+        "vi": "Trước hết, xem có thể tránh breaking change không: thêm field mới và giữ field cũ thường đủ, vì client bỏ qua field lạ. Nếu buộc phải phá vỡ, chọn một chiến lược versioning cho toàn bộ API: URL (`/v2/orders`) dễ nhìn, dễ route và cache; header hoặc media type giữ URL gọn nhưng khó debug hơn (Spring Framework 7 / Boot 4 có hỗ trợ API versioning sẵn). Triển khai hai controller hoặc hai mapper trên cùng service để logic nghiệp vụ không bị nhân đôi, và có contract test cho cả hai version. Gắn metric theo version và theo phiên bản app để biết ai còn dùng bản cũ. Khi lên kế hoạch gỡ: gửi header `Deprecation` và `Sunset`, ghi trong changelog, phối hợp với team mobile để app mới dùng v2, dùng cơ chế force update cho phiên bản quá cũ, rồi chỉ gỡ khi traffic gần bằng 0 hoặc đã quá hạn cam kết.",
+        "en": "First, see whether the break can be avoided: adding new fields while keeping the old ones is often enough, since clients ignore unknown fields. If a break is unavoidable, choose one versioning strategy for the whole API: URLs (`/v2/orders`) are visible and easy to route and cache; headers or media types keep URLs clean but are harder to debug (Spring Framework 7 / Boot 4 adds built-in API versioning). Implement two controllers or two mappers over the same service so business logic is not duplicated, with contract tests for both versions. Tag metrics by API version and app release to see who still uses the old one. When retiring it: send `Deprecation` and `Sunset` headers, document it in the changelog, coordinate with the mobile team so new releases use v2, use forced updates for very old app versions, and remove the old version only when traffic is near zero or the committed deadline has passed."
+      }
+    },
+    {
+      "id": "spring_boot.data.022",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "data",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Các truy vấn báo cáo nặng làm chậm database chính phục vụ đặt hàng. Team đề xuất thêm read replica và cho các truy vấn đọc chạy trên đó. Bạn triển khai thế nào trong Spring Boot và cần lưu ý những rủi ro gì?",
+        "en": "Heavy reporting queries are slowing the primary database that serves orders. The team proposes adding a read replica and running reads against it. How do you implement this in Spring Boot, and what risks do you watch for?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Định tuyến theo transaction: `AbstractRoutingDataSource` chọn replica khi `@Transactional(readOnly = true)`",
+          "en": "Route per transaction: `AbstractRoutingDataSource` picks the replica when `@Transactional(readOnly = true)`"
+        },
+        {
+          "vi": "Bọc bằng `LazyConnectionDataSourceProxy` để quyết định nguồn sau khi biết transaction là read-only",
+          "en": "Wrap it in `LazyConnectionDataSourceProxy` so routing happens after the read-only flag is known"
+        },
+        {
+          "vi": "Replication lag: luồng read-your-writes (vừa ghi xong đọc lại) phải đọc từ primary",
+          "en": "Replication lag: read-your-writes flows (read right after writing) must hit the primary"
+        },
+        {
+          "vi": "Mỗi nguồn có pool riêng, theo dõi lag và có fallback khi replica hỏng",
+          "en": "Separate pools per data source, lag monitoring and a fallback when the replica fails"
+        },
+        {
+          "vi": "Báo cáo rất nặng nên tách hẳn sang kho phân tích/CDC thay vì replica OLTP",
+          "en": "Very heavy reporting belongs in a separate analytics store/CDC rather than an OLTP replica"
+        }
+      ],
+      "explanation": {
+        "vi": "Cách phổ biến là khai báo hai `DataSource` (primary và replica, mỗi cái một Hikari pool) và một `AbstractRoutingDataSource` chọn key dựa trên `TransactionSynchronizationManager.isCurrentTransactionReadOnly()`. Vì JPA lấy connection ngay khi transaction bắt đầu, cần bọc routing datasource bằng `LazyConnectionDataSourceProxy` để connection chỉ được lấy khi chạy câu SQL đầu tiên, lúc cờ read-only đã được đặt. Rủi ro lớn nhất là replication lag: người dùng vừa đặt hàng rồi mở danh sách có thể không thấy đơn mới, nên các luồng cần read-your-writes phải đi primary. Cần theo dõi độ trễ replica, định nghĩa ngưỡng chuyển về primary, và kiểm tra rằng không có câu ghi nào lọt vào replica (sẽ lỗi vì replica read-only). Nếu báo cáo quét bảng lớn trong thời gian dài, chúng còn có thể gây xung đột replication trên replica; khi đó nên đưa dữ liệu sang kho phân tích (CDC với Debezium sang data warehouse) thay vì kéo dài vấn đề.",
+        "en": "The common approach is two `DataSource`s (primary and replica, each with its own Hikari pool) behind an `AbstractRoutingDataSource` that picks a key from `TransactionSynchronizationManager.isCurrentTransactionReadOnly()`. Because JPA grabs a connection as soon as the transaction begins, wrap the routing data source in `LazyConnectionDataSourceProxy` so the connection is fetched only at the first SQL statement, after the read-only flag is set. The biggest risk is replication lag: a user who just placed an order may not see it in their list, so read-your-writes flows must use the primary. Monitor replica lag, define a threshold for falling back to the primary, and make sure no writes leak to the replica (they fail, since it is read-only). Long-running reports scanning big tables can also cause replication conflicts on the replica; at that point move the data to an analytics store (CDC with Debezium into a warehouse) instead of stretching the OLTP setup."
+      }
+    },
+    {
+      "id": "spring_boot.data.023",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "data",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Sau một đợt khuyến mãi, log production đầy lỗi `deadlock detected` từ PostgreSQL. Các transaction chuyển điểm thưởng giữa hai tài khoản, mỗi transaction `SELECT ... FOR UPDATE` tài khoản gửi trước rồi tới tài khoản nhận. Cách khắc phục gốc rễ là gì?",
+        "en": "After a promotion, production logs are full of PostgreSQL `deadlock detected` errors. Transactions move reward points between two accounts, each doing `SELECT ... FOR UPDATE` on the sender first, then the receiver. What is the root-cause fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Luôn khoá các tài khoản theo một thứ tự cố định (ví dụ id tăng dần) và retry transaction khi gặp deadlock",
+            "en": "Always lock the accounts in a consistent order (e.g. ascending id) and retry the transaction on deadlock"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tăng `lock_timeout` để transaction chờ lâu hơn thay vì bị huỷ",
+            "en": "Raise `lock_timeout` so transactions wait longer instead of aborting"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đổi isolation sang `SERIALIZABLE` để database tự sắp xếp các transaction một cách an toàn",
+            "en": "Switch to `SERIALIZABLE` isolation so the database orders transactions safely"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Bỏ `FOR UPDATE`, chỉ dùng `save()` của JPA để Hibernate tự xử lý cạnh tranh giữa các luồng",
+            "en": "Drop `FOR UPDATE` and rely on JPA `save()` so Hibernate handles the contention between threads"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Deadlock xảy ra khi A→B và B→A chạy đồng thời: transaction thứ nhất giữ khoá A chờ B, transaction thứ hai giữ khoá B chờ A. Khoá theo một thứ tự toàn cục (sắp xếp id rồi `FOR UPDATE` lần lượt, hoặc một câu `SELECT ... WHERE id IN (...) ORDER BY id FOR UPDATE`) loại bỏ vòng chờ. Vẫn nên retry có giới hạn cho lỗi deadlock/serialization vì chúng không thể tránh hoàn toàn. Tăng timeout chỉ làm chờ lâu hơn; `SERIALIZABLE` đổi deadlock thành lỗi serialization và cũng cần retry; bỏ khoá mà không có optimistic locking sẽ gây lost update.",
+        "en": "A deadlock occurs when A→B and B→A run concurrently: the first transaction holds A's lock and waits for B, the second holds B and waits for A. Locking in a global order (sort the ids, then `FOR UPDATE` in sequence, or one `SELECT ... WHERE id IN (...) ORDER BY id FOR UPDATE`) removes the wait cycle. Keep a bounded retry for deadlock/serialization failures anyway, since they cannot be eliminated entirely. A longer timeout just means longer waits; `SERIALIZABLE` turns deadlocks into serialization failures that also need retries; dropping the lock without optimistic locking causes lost updates."
+      }
+    },
+    {
+      "id": "spring_boot.security.019",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "security",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn xây SaaS multi-tenant trên Spring Boot, các tenant dùng chung một database PostgreSQL. Làm sao đảm bảo dữ liệu tenant này không bao giờ lộ sang tenant khác, kể cả khi một developer quên thêm điều kiện lọc?",
+        "en": "You are building a multi-tenant SaaS on Spring Boot, with tenants sharing one PostgreSQL database. How do you make sure one tenant's data never leaks to another, even if a developer forgets a filter condition?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Lấy tenant từ token đã xác thực (claim), không tin header hay tham số do client gửi",
+          "en": "Take the tenant from the verified token (a claim), never from client-supplied headers or params"
+        },
+        {
+          "vi": "Lưu tenant vào context theo request và dọn sạch sau request, kể cả trên thread async",
+          "en": "Store the tenant in request-scoped context and clear it afterwards, including on async threads"
+        },
+        {
+          "vi": "Lọc tự động ở tầng ORM: Hibernate `@TenantId` hoặc filter, không dựa vào `where` viết tay",
+          "en": "Filter automatically in the ORM: Hibernate `@TenantId` or filters, not hand-written `where` clauses"
+        },
+        {
+          "vi": "Thêm lớp phòng thủ ở database: Row-Level Security với biến session `app.tenant_id`",
+          "en": "Add a database defence layer: Row-Level Security keyed on a session variable `app.tenant_id`"
+        },
+        {
+          "vi": "Kiểm thử chéo tenant tự động, gắn tenant vào log/metric, và có cách ly mạnh hơn cho tenant lớn",
+          "en": "Automated cross-tenant tests, tenant-tagged logs/metrics, and stronger isolation for big tenants"
+        }
+      ],
+      "explanation": {
+        "vi": "Nguồn tenant phải đáng tin: lấy từ claim trong JWT đã được kiểm chữ ký, không lấy từ header `X-Tenant` do client tự gửi. Đặt tenant vào một context theo request (`ThreadLocal`/`ScopedValue`) trong filter, luôn dọn ở `finally`, và truyền sang thread khác qua `TaskDecorator` hoặc context propagation. Ở tầng dữ liệu, Hibernate 6 có `@TenantId` kèm `CurrentTenantIdentifierResolver` để tự thêm điều kiện tenant vào mọi truy vấn và tự gán khi insert; native query thì phải kiểm tra riêng. Lớp thứ hai là PostgreSQL Row-Level Security: policy so cột `tenant_id` với `current_setting('app.tenant_id')`, được đặt mỗi khi mượn connection, nên kể cả câu SQL viết sai cũng không đọc được dữ liệu tenant khác (lưu ý role của app không được bypass RLS). Cuối cùng: test tự động tạo hai tenant và khẳng định không truy cập chéo được, cache key phải chứa tenant, log và metric gắn tenant id, và cân nhắc schema hoặc database riêng cho tenant lớn hoặc có yêu cầu pháp lý.",
+        "en": "The tenant source must be trustworthy: take it from a claim in a signature-verified JWT, not from an `X-Tenant` header the client sends. Put it in a request-scoped context (`ThreadLocal`/`ScopedValue`) in a filter, always clear it in `finally`, and propagate it to other threads via a `TaskDecorator` or context propagation. In the data layer, Hibernate 6's `@TenantId` with a `CurrentTenantIdentifierResolver` adds the tenant condition to every query and sets it on insert; native queries need separate review. The second layer is PostgreSQL Row-Level Security: a policy compares `tenant_id` with `current_setting('app.tenant_id')`, set whenever a connection is borrowed, so even a badly written SQL statement cannot read another tenant's rows (make sure the app's role cannot bypass RLS). Finally: automated tests that create two tenants and assert no cross access, cache keys that include the tenant, tenant ids on logs and metrics, and separate schemas or databases for large or regulated tenants."
+      }
+    },
+    {
+      "id": "spring_boot.testing.019",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "testing",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Công ty có 25 Spring Boot service do 6 team phát triển. Sự cố production thường do một team đổi API (field, status code) làm hỏng service khác, dù test của từng service đều xanh. Bạn đề xuất chiến lược kiểm thử nào?",
+        "en": "Your company has 25 Spring Boot services owned by 6 teams. Production incidents often come from one team changing an API (a field, a status code) and breaking another service, even though each service's tests are green. What testing strategy do you propose?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Contract test hướng consumer (Pact hoặc Spring Cloud Contract) chạy trong CI của cả provider",
+          "en": "Consumer-driven contract tests (Pact or Spring Cloud Contract) running in the provider's CI"
+        },
+        {
+          "vi": "Chặn deploy khi contract bị vi phạm (ví dụ Pact \"can-i-deploy\"), không chỉ cảnh báo",
+          "en": "Block deploys on contract violations (e.g. Pact \"can-i-deploy\"), not just warn"
+        },
+        {
+          "vi": "Giữ kim tự tháp test: nhiều unit/slice test, integration với Testcontainers, ít E2E",
+          "en": "Keep the test pyramid: many unit/slice tests, Testcontainers integration tests, few E2E"
+        },
+        {
+          "vi": "Quy ước thay đổi API tương thích ngược và versioning, kiểm tra bằng diff OpenAPI trong CI",
+          "en": "Agree on backward-compatible API evolution and versioning, checked by OpenAPI diffs in CI"
+        },
+        {
+          "vi": "Bổ sung lưới an toàn production: canary, smoke test sau deploy, theo dõi lỗi theo service gọi",
+          "en": "Add production safety nets: canaries, post-deploy smoke tests, error tracking per calling service"
+        }
+      ],
+      "explanation": {
+        "vi": "Test xanh của từng service chỉ chứng minh service đúng với giả định của chính nó; mock ở phía consumer có thể đã lệch so với provider thật. Contract test hướng consumer biến kỳ vọng của consumer thành artifact (pact hoặc contract) mà provider phải kiểm tra trong CI, nên thay đổi phá vỡ bị phát hiện trước khi merge. Với Pact Broker, bước \"can-i-deploy\" chặn deploy khi phiên bản sắp release không tương thích với consumer đang chạy. Contract test không thay cho kim tự tháp: unit và slice test cho logic, integration test với Testcontainers cho DB/broker thật, và chỉ vài E2E cho luồng quan trọng nhất vì chúng chậm và dễ chập chờn. Kèm theo đó là quy ước API (chỉ thêm, không xoá/đổi nghĩa; versioning khi buộc phải phá vỡ) được kiểm tra bằng diff OpenAPI tự động. Cuối cùng, canary và smoke test sau deploy bắt nốt những gì CI bỏ sót.",
+        "en": "Each service's green tests only prove it matches its own assumptions; consumer-side mocks may have drifted from the real provider. Consumer-driven contract tests turn each consumer's expectations into an artifact (a pact or contract) the provider must verify in CI, so breaking changes are caught before merge. With a Pact Broker, the \"can-i-deploy\" step blocks releasing a version incompatible with consumers in production. Contract tests do not replace the pyramid: unit and slice tests for logic, Testcontainers integration tests for real DBs/brokers, and only a few E2E tests for the most critical flows, since they are slow and flaky. Add API rules (additive only, no removals or changed meanings; version when a break is unavoidable) enforced by automated OpenAPI diffs. Finally, canaries and post-deploy smoke tests catch what CI misses."
+      }
+    },
+    {
+      "id": "spring_boot.config_ops.018",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "config_ops",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một service Spring Boot trên Kubernetes bị `OOMKilled` vài lần mỗi ngày dù `-Xmx` chỉ bằng 60% memory limit của container. Bạn điều tra và xử lý thế nào?",
+        "en": "A Spring Boot service on Kubernetes gets `OOMKilled` several times a day, even though `-Xmx` is only 60% of the container memory limit. How do you investigate and fix it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`OOMKilled` là kernel giết vì tổng bộ nhớ process vượt limit, không phải `OutOfMemoryError` của heap",
+          "en": "`OOMKilled` means the kernel killed the process for exceeding the limit, not a heap `OutOfMemoryError`"
+        },
+        {
+          "vi": "Bộ nhớ ngoài heap: metaspace, thread stack, direct buffer (Netty), code cache, malloc native",
+          "en": "Off-heap memory: metaspace, thread stacks, direct buffers (Netty), code cache, native malloc"
+        },
+        {
+          "vi": "Đo bằng Native Memory Tracking và metric `jvm.memory.*`/`jvm.buffer.*`, so với RSS của container",
+          "en": "Measure with Native Memory Tracking and `jvm.memory.*`/`jvm.buffer.*` metrics, compared to container RSS"
+        },
+        {
+          "vi": "Heap leak: lấy heap dump (`HeapDumpOnOutOfMemoryError`, endpoint `heapdump` được bảo vệ) và phân tích bằng MAT",
+          "en": "For heap leaks: take a heap dump (`HeapDumpOnOutOfMemoryError`, a secured `heapdump` endpoint) and analyse it in MAT"
+        },
+        {
+          "vi": "Đặt giới hạn rõ ràng: `MaxRAMPercentage`, `MaxMetaspaceSize`, `MaxDirectMemorySize`, số thread",
+          "en": "Set explicit caps: `MaxRAMPercentage`, `MaxMetaspaceSize`, `MaxDirectMemorySize`, thread counts"
+        }
+      ],
+      "explanation": {
+        "vi": "Nếu container bị `OOMKilled` mà không có `OutOfMemoryError` trong log, thủ phạm thường không phải heap mà là tổng bộ nhớ process (RSS) vượt limit. JVM còn dùng metaspace, code cache, stack của mỗi thread (khoảng 1 MB; hàng trăm thread Tomcat/executor là đáng kể), direct buffer của Netty/NIO, và bộ nhớ native từ glibc malloc arena hoặc thư viện native. Bật `-XX:NativeMemoryTracking=summary` rồi dùng `jcmd <pid> VM.native_memory` để thấy từng vùng, kết hợp metric Micrometer `jvm.memory.used`, `jvm.buffer.memory.used`, `jvm.threads.live` trên dashboard để thấy vùng nào tăng theo thời gian. Nếu heap thật sự rò rỉ, bật `-XX:+HeapDumpOnOutOfMemoryError` hoặc lấy dump qua endpoint `heapdump` (chỉ mở nội bộ vì dump chứa dữ liệu nhạy cảm) rồi phân tích dominator tree bằng Eclipse MAT. Khắc phục: dùng `-XX:MaxRAMPercentage` thay vì `-Xmx` cứng, giới hạn metaspace, direct memory và số thread, cân nhắc `MALLOC_ARENA_MAX`, rồi xác nhận bằng load test với memory limit giống production.",
+        "en": "If the container is `OOMKilled` without an `OutOfMemoryError` in the logs, the culprit is usually not the heap but total process memory (RSS) exceeding the limit. The JVM also uses metaspace, code cache, a stack per thread (about 1 MB; hundreds of Tomcat/executor threads add up), Netty/NIO direct buffers, and native memory from glibc malloc arenas or native libraries. Enable `-XX:NativeMemoryTracking=summary` and run `jcmd <pid> VM.native_memory` to see each region, alongside Micrometer metrics `jvm.memory.used`, `jvm.buffer.memory.used` and `jvm.threads.live` on a dashboard to spot which one grows. For a genuine heap leak, enable `-XX:+HeapDumpOnOutOfMemoryError` or grab a dump through the `heapdump` endpoint (internal only, since dumps contain sensitive data) and analyse the dominator tree in Eclipse MAT. Fixes: use `-XX:MaxRAMPercentage` instead of a hard `-Xmx`, cap metaspace, direct memory and thread counts, consider `MALLOC_ARENA_MAX`, then confirm with a load test under the production memory limit."
+      }
+    },
+    {
+      "id": "spring_boot.config_ops.019",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "config_ops",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Pentest phát hiện `https://api.example.com/actuator/heapdump` và `/actuator/env` truy cập được từ Internet mà không cần đăng nhập. Sau khi xoay vòng toàn bộ secret, cách khắc phục lâu dài phù hợp nhất là gì?",
+        "en": "A pentest finds `https://api.example.com/actuator/heapdump` and `/actuator/env` reachable from the Internet without login. After rotating every secret, what is the most appropriate long-term fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đổi `management.endpoints.web.base-path` thành một đường dẫn ngẫu nhiên khó đoán",
+            "en": "Change `management.endpoints.web.base-path` to a random, hard-to-guess path"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Gỡ hẳn Actuator khỏi mọi service để loại bỏ rủi ro",
+            "en": "Remove Actuator from every service to eliminate the risk"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đưa Actuator sang cổng management nội bộ, chỉ expose thứ cần thiết và bắt buộc xác thực",
+            "en": "Put Actuator on an internal management port, expose only what is needed, and require auth"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chặn riêng `/actuator/heapdump` ở WAF và để nguyên các endpoint còn lại cho tiện việc debug",
+            "en": "Block only `/actuator/heapdump` at the WAF and leave the other endpoints open for easier debugging"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Heap dump chứa mọi thứ trong bộ nhớ: mật khẩu DB, token, dữ liệu người dùng; `/env` có thể lộ cấu hình (Boot 3 mặc định che giá trị, nhưng cấu hình `show-values` có thể đã bị đổi). Cách làm đúng là phòng thủ nhiều lớp: chạy management trên cổng riêng chỉ mở trong mạng nội bộ (không qua ingress công khai), chỉ expose các endpoint thật sự cần (`health`, `info`, `prometheus`), yêu cầu xác thực và role cho endpoint nhạy cảm, và thêm kiểm tra cấu hình vào CI/pentest định kỳ. Giấu đường dẫn chỉ là security by obscurity; gỡ Actuator làm mất health check và metric cần cho vận hành; chặn một endpoint ở WAF vẫn để lộ các endpoint khác.",
+        "en": "A heap dump contains everything in memory: DB passwords, tokens, user data; `/env` can expose configuration (Boot 3 masks values by default, but `show-values` may have been changed). The right fix is defence in depth: run management on a separate port reachable only from the internal network (not through the public ingress), expose only what is needed (`health`, `info`, `prometheus`), require authentication and a role for sensitive endpoints, and add configuration checks to CI and regular pentests. Hiding the path is security by obscurity; removing Actuator loses the health checks and metrics operations depend on; blocking one endpoint at the WAF still leaves the rest exposed."
+      }
+    },
+    {
+      "id": "spring_boot.async.018",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "async",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Trong mùa sale, consumer lag của topic `orders` (12 partition) tăng lên hàng triệu message và đơn hàng được xử lý trễ hàng giờ. Service consumer là Spring Boot chạy 4 pod. Bạn chẩn đoán và mở rộng khả năng xử lý thế nào mà vẫn giữ đúng thứ tự theo đơn hàng?",
+        "en": "During a sale, consumer lag on the `orders` topic (12 partitions) reaches millions of messages and orders are processed hours late. The consumer is a Spring Boot service with 4 pods. How do you diagnose and scale throughput while keeping per-order ordering?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Tìm nút thắt trước: thời gian xử lý mỗi message, DB/API phía sau, rebalance liên tục",
+          "en": "Find the bottleneck first: per-message processing time, downstream DB/APIs, repeated rebalances"
+        },
+        {
+          "vi": "Song song tối đa bằng số partition: tăng pod hoặc `concurrency` tới 12 consumer",
+          "en": "Parallelism is capped by partitions: scale pods or `concurrency` up to 12 consumers"
+        },
+        {
+          "vi": "Thứ tự chỉ được đảm bảo trong một partition: key theo `orderId` để sự kiện cùng đơn vào cùng partition",
+          "en": "Ordering is only per partition: key by `orderId` so one order's events share a partition"
+        },
+        {
+          "vi": "Tăng hiệu suất mỗi consumer: batch listener, ghi DB theo lô, tránh gọi đồng bộ chậm",
+          "en": "Make each consumer faster: batch listeners, batched DB writes, avoid slow synchronous calls"
+        },
+        {
+          "vi": "Tăng partition cần kế hoạch vì đổi ánh xạ key; autoscale theo lag (KEDA) và cảnh báo sớm",
+          "en": "Adding partitions needs planning since key mapping changes; autoscale on lag (KEDA) and alert early"
+        }
+      ],
+      "explanation": {
+        "vi": "Đầu tiên đo xem consumer chậm ở đâu: metric Spring Kafka/Micrometer cho thời gian xử lý listener, metric `records-lag`, log rebalance (nếu xử lý một batch vượt `max.poll.interval.ms`, consumer bị đá khỏi group và các partition bị rebalance liên tục, làm thông lượng sụt mạnh). Trong một group, mỗi partition chỉ có một consumer, nên 12 partition cho phép tối đa 12 luồng song song; với 4 pod có thể tăng `concurrency` lên 3 hoặc scale lên 12 pod, nhưng chỉ có ích nếu nút thắt không nằm ở database phía sau. Thứ tự chỉ được đảm bảo trong partition, nên producer phải dùng `orderId` làm key. Tăng hiệu suất mỗi consumer bằng batch listener và ghi DB theo lô, giảm `max.poll.records` nếu xử lý lâu, đưa các lời gọi chậm sang xử lý song song theo key. Tăng số partition làm thay đổi ánh xạ key → partition nên sự kiện của một đơn có thể nằm ở hai partition trong giai đoạn chuyển tiếp; cần lên kế hoạch (tăng trước mùa sale, khi lưu lượng thấp). Về lâu dài: autoscale theo lag bằng KEDA, cảnh báo khi lag vượt ngưỡng, và load test trước sự kiện lớn.",
+        "en": "First measure where the consumer is slow: Spring Kafka/Micrometer listener timings, the `records-lag` metric, and rebalance logs (if processing a batch exceeds `max.poll.interval.ms`, the consumer is kicked out and partitions rebalance repeatedly, crushing throughput). In a group each partition has one consumer, so 12 partitions allow at most 12 parallel streams; with 4 pods you can set `concurrency` to 3 or scale to 12 pods, but that only helps if the bottleneck is not the downstream database. Ordering is guaranteed only within a partition, so producers must key by `orderId`. Make each consumer faster with batch listeners and batched DB writes, lower `max.poll.records` if processing is slow, and parallelise slow calls per key. Adding partitions changes the key → partition mapping, so one order's events may sit in two partitions during the transition; plan it (before the sale, at low traffic). Longer term: autoscale on lag with KEDA, alert when lag crosses a threshold, and load test before big events."
+      }
+    },
+    {
+      "id": "spring_boot.performance.017",
+      "contentVersion": 1,
+      "trackId": "spring_boot",
+      "topicId": "performance",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Còn 6 tuần tới Black Friday, dự báo traffic gấp 10 lần bình thường. Hệ thống gồm vài Spring Boot service, PostgreSQL, Redis và Kafka. Bạn lập kế hoạch chuẩn bị năng lực thế nào?",
+        "en": "Black Friday is 6 weeks away and traffic is forecast at 10x normal. The system has several Spring Boot services, PostgreSQL, Redis and Kafka. How do you plan capacity preparation?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Xác định luồng quan trọng (xem hàng, giỏ, thanh toán) và SLO cho từng luồng",
+          "en": "Identify the critical flows (browse, cart, checkout) and set SLOs for each"
+        },
+        {
+          "vi": "Load test với kịch bản thực tế (Gatling/k6) trên môi trường giống production để tìm nút thắt",
+          "en": "Load test realistic scenarios (Gatling/k6) on a production-like environment to find bottlenecks"
+        },
+        {
+          "vi": "Xử lý nút thắt: cache, index/query, pool, tách công việc nặng sang xử lý bất đồng bộ",
+          "en": "Fix bottlenecks: caching, indexes/queries, pools, moving heavy work to async processing"
+        },
+        {
+          "vi": "Bảo vệ hệ thống: rate limit, timeout, circuit breaker, bulkhead và tắt tính năng phụ khi quá tải",
+          "en": "Protect the system: rate limits, timeouts, circuit breakers, bulkheads and shedding non-critical features"
+        },
+        {
+          "vi": "Scale trước (pre-scale), freeze code, runbook và diễn tập sự cố, dashboard và on-call sẵn sàng",
+          "en": "Pre-scale, freeze code, write runbooks and rehearse incidents, with dashboards and on-call ready"
+        }
+      ],
+      "explanation": {
+        "vi": "Bắt đầu từ nghiệp vụ: luồng nào phải sống bằng mọi giá (thanh toán), luồng nào có thể xuống cấp (gợi ý sản phẩm, review), và SLO cụ thể cho latency/error rate. Dựng kịch bản load test bằng Gatling hoặc k6 theo tỉ lệ traffic thật, chạy tăng dần tới 10–15 lần trên môi trường có cấu hình giống production, quan sát bằng metric Micrometer, trace và metric database để tìm điểm gãy đầu tiên (thường là DB connection, truy vấn thiếu index, API đối tác, hoặc lock nóng như tồn kho). Sửa theo thứ tự tác động: cache dữ liệu đọc nhiều, tối ưu query, kích thước pool hợp lý, đưa việc nặng (email, hoá đơn) sang Kafka. Thêm cơ chế tự vệ: rate limit ở gateway, timeout và circuit breaker (Resilience4j) cho mọi lời gọi ra ngoài, bulkhead tách luồng thanh toán, feature flag để tắt tính năng phụ khi quá tải. Trước sự kiện: pre-scale pod và database (autoscaling phản ứng chậm hơn traffic đột biến), code freeze, runbook cho từng tình huống, game day diễn tập, dashboard và lịch on-call rõ ràng. Sau sự kiện, rút kinh nghiệm bằng số liệu.",
+        "en": "Start from the business: which flows must survive at all costs (checkout), which may degrade (recommendations, reviews), and concrete latency/error-rate SLOs. Build Gatling or k6 scenarios that mirror the real traffic mix, ramp to 10–15x on a production-like environment, and watch Micrometer metrics, traces and database metrics for the first breaking point (often DB connections, unindexed queries, partner APIs, or hot locks such as stock rows). Fix in order of impact: cache read-heavy data, tune queries, size pools sensibly, move heavy work (emails, invoices) to Kafka. Add self-protection: rate limiting at the gateway, timeouts and circuit breakers (Resilience4j) on every outbound call, bulkheads isolating checkout, and feature flags to shed non-critical features under load. Before the event: pre-scale pods and the database (autoscaling reacts slower than traffic spikes), freeze code, write runbooks for each scenario, run a game day, and have dashboards and an on-call rota ready. Afterwards, run a data-driven retrospective."
+      }
     }
   ]
 }

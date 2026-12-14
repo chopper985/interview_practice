@@ -2202,6 +2202,752 @@
         "vi": "Vấn đề là read-your-writes chứ không phải độ trễ tổng thể: chỉ chính người vừa ghi cần thấy ngay thay đổi của họ. Trả về ID/version từ command cho phép UI hiển thị lạc quan hoặc query chờ có giới hạn tới khi read model bắt kịp, giữ được lợi ích của CQRS. Cập nhật đồng bộ toàn hệ thống hay bỏ read model là đập bỏ kiến trúc vì một trường hợp, còn giảm độ trễ không bao giờ đảm bảo được. Nên thêm idempotency key cho command tạo bài để lần bấm lặp không tạo bản trùng.",
         "en": "The issue is read-your-writes, not overall latency: only the user who just wrote needs to see their change immediately. Returning an ID/version from the command lets the UI show it optimistically or lets the query wait, with a bound, until the read model catches up, keeping CQRS's benefits. Making everything synchronous or dropping the read model tears down the architecture for one case, and lowering latency never guarantees anything. Also add an idempotency key to the create command so a repeated click doesn't create a duplicate."
       }
+    },
+    {
+      "id": "message_queue.concepts.014",
+      "contentVersion": 1,
+      "trackId": "message_queue",
+      "topicId": "concepts",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Sự kiện `UserRegistered` phải đến đầy đủ cả service email lẫn service analytics, và mỗi service chạy 3 instance. Cách tổ chức nào đúng?",
+        "en": "The `UserRegistered` event must reach both the email service and the analytics service in full, and each service runs 3 instances. Which setup is right?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Cả 6 instance cùng đọc chung một queue, broker tự biết gửi cho đúng service",
+            "en": "All 6 instances read one shared queue, and the broker routes to the right service"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Producer gửi trực tiếp tới từng instance qua HTTP",
+            "en": "The producer sends to each instance directly over HTTP"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Mỗi service một subscription riêng, các instance trong service chia việc",
+            "en": "Each service gets its own subscription; its instances share the work"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Mỗi instance một subscription riêng, để cả 6 instance đều nhận mọi event",
+            "en": "Each instance gets its own subscription so all 6 receive every event"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Đây là kết hợp pub/sub giữa các service và competing consumers bên trong mỗi service. Mỗi service có subscription riêng (queue riêng bind vào exchange trong RabbitMQ, hoặc consumer group riêng trong Kafka) nên đều nhận bản sao của mọi event. Bên trong một service, 3 instance chia nhau xử lý nên mỗi event chỉ được xử lý một lần cho service đó. Dùng chung một queue thì hai service tranh nhau message và mỗi service chỉ thấy một phần.",
+        "en": "This combines pub/sub between services with competing consumers inside each service. Each service gets its own subscription (its own queue bound to the exchange in RabbitMQ, or its own consumer group in Kafka), so each receives a copy of every event. Within a service, the 3 instances share the work, so each event is handled once per service. With one shared queue the two services would compete for messages and each would see only part of them."
+      }
+    },
+    {
+      "id": "message_queue.concepts.015",
+      "contentVersion": 1,
+      "trackId": "message_queue",
+      "topicId": "concepts",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Nhận định nào mô tả đúng đảm bảo giao nhận at-most-once?",
+        "en": "Which statement correctly describes at-most-once delivery?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Message có thể bị mất nhưng không bao giờ bị giao trùng",
+            "en": "A message may be lost, but it is never delivered twice"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Message không bao giờ mất và không bao giờ trùng, broker tự lo hết",
+            "en": "A message is never lost and never duplicated; the broker handles it all"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Message không bao giờ mất nhưng có thể bị giao nhiều lần",
+            "en": "A message is never lost but may be delivered more than once"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Mỗi consumer chỉ được đọc tối đa một message mỗi giây",
+            "en": "Each consumer may read at most one message per second"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "At-most-once nghĩa là mỗi message được giao 0 hoặc 1 lần: hệ thống không bao giờ giao lại, nên nếu consumer chết giữa chừng hoặc mạng lỗi thì message bị mất. Nó thường đạt được bằng cách ack/commit ngay khi nhận, trước khi xử lý. Đổi lại throughput cao và không cần idempotency, nên hợp với metrics, log hay dữ liệu cảm biến mà mất vài điểm không sao. At-least-once thì ngược lại: không mất nhưng có thể trùng.",
+        "en": "At-most-once means each message is delivered 0 or 1 times: nothing is ever redelivered, so if the consumer dies mid-way or the network fails, the message is lost. It is usually achieved by acking/committing on receipt, before processing. In return you get high throughput and no idempotency concerns, which suits metrics, logs or sensor data where losing a few points is fine. At-least-once is the opposite: nothing is lost, but duplicates can occur."
+      }
+    },
+    {
+      "id": "message_queue.rabbitmq.013",
+      "contentVersion": 1,
+      "trackId": "message_queue",
+      "topicId": "rabbitmq",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Publisher gửi message vào exchange `orders` với routing key không khớp binding nào; không bật cờ `mandatory` và không cấu hình alternate exchange. Message đó đi đâu?",
+        "en": "A publisher sends a message to the `orders` exchange with a routing key that matches no binding; the `mandatory` flag is off and no alternate exchange is configured. Where does the message go?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Được giữ trong exchange cho tới khi có queue bind với key phù hợp",
+            "en": "It is kept in the exchange until a queue binds with a matching key"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tự động chuyển vào dead letter queue mặc định của vhost",
+            "en": "It goes to the vhost's default dead letter queue automatically"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Được gửi tới mọi queue đang bind với `orders`, giống như fanout",
+            "en": "It is delivered to every queue bound to `orders`, as with fanout"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Bị lặng lẽ bỏ đi, publisher không nhận lỗi",
+            "en": "RabbitMQ silently drops it; no error is returned"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Exchange chỉ định tuyến chứ không lưu message. Nếu không có queue nào khớp, RabbitMQ lặng lẽ bỏ message và publisher vẫn nhận được confirm như bình thường. Để phát hiện, bật cờ `mandatory` để broker trả message về (sự kiện `basic.return`), hoặc cấu hình alternate exchange để gom các message không định tuyến được. Lỗi này thường xảy ra khi gõ sai routing key hoặc quên bind queue trước khi publish.",
+        "en": "An exchange only routes; it doesn't store messages. If no queue matches, RabbitMQ silently drops the message, and the publisher still gets a normal confirm. To catch it, set the `mandatory` flag so the broker returns the message (`basic.return`), or configure an alternate exchange that collects unroutable messages. This typically happens after a routing-key typo or when a queue wasn't bound before publishing."
+      }
+    },
+    {
+      "id": "message_queue.rabbitmq.014",
+      "contentVersion": 1,
+      "trackId": "message_queue",
+      "topicId": "rabbitmq",
+      "level": "fresher",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Hai queue đang rỗng và chưa có consumer. Sau khi đoạn code amqplib dưới đây chạy xong, mỗi queue chứa bao nhiêu message?",
+        "en": "Both queues are empty and have no consumers. After the amqplib code below runs, how many messages does each queue hold?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "await ch.assertExchange('logs', 'direct');\nawait ch.assertQueue('q1');\nawait ch.assertQueue('q2');\nawait ch.bindQueue('q1', 'logs', 'error');\nawait ch.bindQueue('q2', 'logs', 'error');\nawait ch.bindQueue('q2', 'logs', 'info');\n\nch.publish('logs', 'error', Buffer.from('disk full'));\nch.publish('logs', 'info', Buffer.from('user login'));\nch.publish('logs', 'warning', Buffer.from('slow query'));"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`q1`: 1, `q2`: 1",
+            "en": "`q1`: 1, `q2`: 1"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`q1`: 1, `q2`: 2",
+            "en": "`q1`: 1, `q2`: 2"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`q1`: 2, `q2`: 3",
+            "en": "`q1`: 2, `q2`: 3"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`q1`: 0, `q2`: 3",
+            "en": "`q1`: 0, `q2`: 3"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Exchange `direct` gửi message tới mọi queue có binding key trùng khớp chính xác với routing key. `error` khớp với cả `q1` và `q2`, nên mỗi queue nhận một bản; `info` chỉ khớp `q2`; còn `warning` không khớp binding nào nên bị bỏ. Kết quả: `q1` có 1, `q2` có 2. Một queue có thể bind nhiều key, và nhiều queue có thể bind cùng một key để cùng nhận bản sao.",
+        "en": "A `direct` exchange delivers a message to every queue whose binding key exactly matches the routing key. `error` matches both `q1` and `q2`, so each gets a copy; `info` matches only `q2`; and `warning` matches no binding, so it is dropped. Result: `q1` holds 1 and `q2` holds 2. One queue can bind several keys, and several queues can bind the same key to each get a copy."
+      }
+    },
+    {
+      "id": "message_queue.kafka.014",
+      "contentVersion": 1,
+      "trackId": "message_queue",
+      "topicId": "kafka",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong Kafka, offset là gì?",
+        "en": "In Kafka, what is an offset?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "ID duy nhất toàn cục của message trên mọi topic",
+            "en": "A globally unique message ID across all topics"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Số thứ tự tăng dần của mỗi record bên trong một partition cụ thể",
+            "en": "The monotonically increasing position of a record within a single partition"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Số lần message đã được giao lại cho consumer",
+            "en": "How many times a message has been redelivered"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Độ trễ (mili giây) từ lúc producer gửi tới khi consumer nhận",
+            "en": "The producer-to-consumer delay of a message, in milliseconds"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Offset là số thứ tự tăng dần mà Kafka gán cho từng record trong một partition, nên nó chỉ có nghĩa trong phạm vi partition đó: hai partition đều có record ở offset 0. Mỗi consumer group commit offset của mình (lưu trong topic nội bộ `__consumer_offsets`) để biết sẽ đọc tiếp từ đâu sau khi restart hay rebalance. Vì message không bị xoá khi đọc, các group khác nhau có thể ở những offset khác nhau trên cùng partition.",
+        "en": "An offset is the increasing sequence number Kafka assigns to each record within a partition, so it is only meaningful inside that partition: two partitions both have a record at offset 0. Each consumer group commits its own offsets (stored in the internal `__consumer_offsets` topic) to know where to resume after a restart or rebalance. Since reading doesn't delete messages, different groups can sit at different offsets on the same partition."
+      }
+    },
+    {
+      "id": "message_queue.kafka.015",
+      "contentVersion": 1,
+      "trackId": "message_queue",
+      "topicId": "kafka",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Topic `payments` được tạo với replication factor 3. Điều đó nghĩa là gì?",
+        "en": "The `payments` topic is created with a replication factor of 3. What does that mean?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Topic được chia thành 3 partition để xử lý song song",
+            "en": "The topic is split into 3 partitions for parallel processing"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Mỗi message được giao 3 lần cho consumer để chắc chắn không mất",
+            "en": "Each message is delivered 3 times to the consumer to make sure none is lost"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Tối đa 3 consumer group được đọc topic",
+            "en": "At most 3 consumer groups can read the topic"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Mỗi partition có 3 bản sao nằm trên 3 broker khác nhau",
+            "en": "Each partition has 3 copies on 3 different brokers"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Replication factor là số bản sao của mỗi partition, đặt trên các broker khác nhau. Một bản là leader nhận ghi và mặc định phục vụ đọc, các bản còn lại là follower sao chép từ leader; khi broker chứa leader chết, một follower đồng bộ (thuộc ISR) được chọn làm leader mới. Nó không liên quan đến số partition (độ song song) hay số lần message được giao. Replication factor không thể lớn hơn số broker trong cluster.",
+        "en": "The replication factor is the number of copies of each partition, placed on different brokers. One copy is the leader that takes writes and by default serves reads; the others are followers replicating from it, and if the leader's broker dies, an in-sync follower (in the ISR) becomes the new leader. It has nothing to do with the partition count (parallelism) or how many times messages are delivered. The replication factor can't exceed the number of brokers."
+      }
+    },
+    {
+      "id": "message_queue.patterns.013",
+      "contentVersion": 1,
+      "trackId": "message_queue",
+      "topicId": "patterns",
+      "level": "fresher",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Phân biệt command message (ví dụ `SendEmail`) và event message (ví dụ `OrderPlaced`). Mỗi loại dùng khi nào?",
+        "en": "Distinguish a command message (e.g. `SendEmail`) from an event message (e.g. `OrderPlaced`). When do you use each?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Command yêu cầu làm một việc, tên dạng mệnh lệnh (`SendEmail`), thường có đúng một bên xử lý",
+          "en": "A command asks for something to be done, is named imperatively (`SendEmail`) and usually has exactly one handler"
+        },
+        {
+          "vi": "Event thông báo việc đã xảy ra, tên ở thì quá khứ (`OrderPlaced`), có thể có 0 hoặc nhiều subscriber",
+          "en": "An event announces something that already happened, is named in the past tense (`OrderPlaced`) and can have zero or many subscribers"
+        },
+        {
+          "vi": "Bên gửi command phụ thuộc vào bên nhận; bên phát event không cần biết ai lắng nghe nên coupling thấp hơn",
+          "en": "The sender of a command depends on its receiver; an event publisher doesn't know who listens, so coupling is lower"
+        },
+        {
+          "vi": "Command có thể bị từ chối; event là sự thật đã xảy ra nên consumer chỉ phản ứng chứ không từ chối",
+          "en": "A command can be rejected; an event is a fact, so consumers react to it rather than reject it"
+        },
+        {
+          "vi": "Thường đưa command qua queue point-to-point và event qua pub/sub (exchange fanout/topic, topic Kafka)",
+          "en": "Commands usually go through point-to-point queues and events through pub/sub (fanout/topic exchanges, Kafka topics)"
+        }
+      ],
+      "explanation": {
+        "vi": "Command là lời yêu cầu một service cụ thể làm việc gì đó: tên ở dạng mệnh lệnh, có đúng một bên xử lý, có thể bị từ chối, và bên gửi biết rõ bên nhận. Event là thông báo một sự thật đã xảy ra: tên ở thì quá khứ, bên phát không biết và không quan tâm ai nghe, có thể có nhiều subscriber hoặc không có ai. Vì vậy command hợp với queue point-to-point, event hợp với pub/sub. Trộn lẫn hai loại, ví dụ đặt tên event như `UpdateInventory`, sẽ tạo coupling ngầm giữa các service.",
+        "en": "A command asks a specific service to do something: it is named imperatively, has exactly one handler, can be rejected, and the sender knows the receiver. An event announces a fact that has happened: it is named in the past tense, and the publisher neither knows nor cares who listens, so it may have many subscribers or none. That is why commands fit point-to-point queues and events fit pub/sub. Mixing them up, e.g. naming an event `UpdateInventory`, creates hidden coupling between services."
+      }
+    },
+    {
+      "id": "message_queue.patterns.014",
+      "contentVersion": 1,
+      "trackId": "message_queue",
+      "topicId": "patterns",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Sau khi đặt hàng, đơn mới xuất hiện ngay trong trang \"Đơn của tôi\", nhưng phải 1–2 giây sau mới tìm thấy trong ô tìm kiếm (index được cập nhật qua event). Hiện tượng này là gì?",
+        "en": "After an order is placed, it appears immediately on the \"My orders\" page, but only shows up in search 1–2 seconds later (the index is updated from events). What is this?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Eventual consistency, khớp sau độ trễ ngắn",
+            "en": "Eventual consistency after a short delay"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Message bị mất và broker phải gửi lại sau 1–2 giây",
+            "en": "The message was lost and the broker resent it 1–2 seconds later"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Deadlock giữa service order và service search",
+            "en": "A deadlock between the order and search services"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Lỗi split-brain khiến broker có hai leader ghi cùng lúc trong vài giây",
+            "en": "A split-brain fault where the broker had two leaders writing for a few seconds"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Đây là eventual consistency: service search cập nhật bất đồng bộ từ event, nên trong một khoảng ngắn dữ liệu giữa các service chưa khớp nhau, rồi sẽ khớp khi event được xử lý xong. Đây là hành vi bình thường của kiến trúc event-driven, không phải lỗi mất message. Việc của team là giữ độ trễ nhỏ, theo dõi lag của consumer, và thiết kế UI hoặc luồng nghiệp vụ chấp nhận được độ trễ đó.",
+        "en": "This is eventual consistency: the search service updates asynchronously from events, so for a short while the services disagree, and they converge once the event is processed. It is normal behaviour for an event-driven architecture, not message loss. The team's job is to keep the delay small, monitor consumer lag, and design the UI or business flow to tolerate that delay."
+      }
+    },
+    {
+      "id": "message_queue.concepts.016",
+      "contentVersion": 1,
+      "trackId": "message_queue",
+      "topicId": "concepts",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Worker đọc job từ Amazon SQS; mỗi job mất khoảng 2 phút nhưng visibility timeout của queue là 30 giây. Điều gì xảy ra?",
+        "en": "A worker reads jobs from Amazon SQS; each job takes about 2 minutes, but the queue's visibility timeout is 30 seconds. What happens?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "SQS tự chờ đến khi worker xử lý xong mới cho worker khác nhận",
+            "en": "SQS waits until the worker finishes before letting anyone else receive it"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Message bị xoá sau 30 giây, job đang chạy bị huỷ giữa chừng",
+            "en": "The message is deleted after 30 seconds and the running job is cancelled"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Message hiện lại sau 30 giây và worker khác xử lý lại",
+            "en": "The message reappears after 30 s and another worker processes it again"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Message bị chuyển ngay vào DLQ",
+            "en": "The message goes straight to the DLQ"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Khi worker nhận message, SQS chỉ tạm ẩn nó trong khoảng visibility timeout. Nếu worker chưa xoá message trước khi hết 30 giây, message hiện lại và worker khác nhận nó, nên một job bị xử lý song song nhiều lần. Cách sửa là đặt visibility timeout lớn hơn thời gian xử lý tối đa, hoặc gia hạn định kỳ bằng `ChangeMessageVisibility` khi job còn chạy; dù vậy consumer vẫn nên idempotent vì SQS standard là at-least-once.",
+        "en": "When a worker receives a message, SQS only hides it for the visibility timeout. If the worker hasn't deleted it within 30 seconds, the message becomes visible again and another worker picks it up, so one job runs several times in parallel. The fix is a visibility timeout longer than the maximum processing time, or extending it periodically with `ChangeMessageVisibility` while the job runs; consumers should still be idempotent, since standard SQS is at-least-once."
+      }
+    },
+    {
+      "id": "message_queue.concepts.017",
+      "contentVersion": 1,
+      "trackId": "message_queue",
+      "topicId": "concepts",
+      "level": "junior",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Đoạn code mô phỏng consumer có retry tối đa 3 lần rồi chuyển message lỗi sang DLQ. Nó in ra gì?",
+        "en": "The code simulates a consumer that retries up to 3 times before moving a failing message to a DLQ. What does it print?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "const queue = ['A', 'B', 'C'];\nconst attempts = {};\nconst dlq = [];\n\nwhile (queue.length) {\n  const msg = queue.shift();\n  attempts[msg] = (attempts[msg] ?? 0) + 1;\n  try {\n    if (msg === 'B') throw new Error('bad payload');\n    console.log('ok', msg);\n  } catch {\n    if (attempts[msg] < 3) queue.push(msg);\n    else dlq.push(msg);\n  }\n}\n\nconsole.log(dlq, attempts.B);"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`ok A`, `ok C`, `[ 'B' ] 2`",
+            "en": "`ok A`, `ok C`, `[ 'B' ] 2`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`ok A`, `ok C`, `[ 'B' ] 3`",
+            "en": "`ok A`, `ok C`, `[ 'B' ] 3`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`ok A`, `[ 'B' ] 3`, `ok C`",
+            "en": "`ok A`, `[ 'B' ] 3`, `ok C`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`ok A`, `ok C`, `[ 'B' ] 4`",
+            "en": "`ok A`, `ok C`, `[ 'B' ] 4`"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`A` và `C` xử lý thành công ở lần đầu. `B` lỗi ở lần 1 và được đẩy về cuối hàng đợi nên không chặn `C`; sau đó lỗi tiếp ở lần 2, rồi đến lần 3 thì `attempts.B` bằng 3, không còn nhỏ hơn 3 nên `B` vào DLQ. Vì vậy output là `ok A`, `ok C`, rồi `[ 'B' ] 3`. Giới hạn số lần thử giúp một message hỏng không bị retry mãi, còn đưa về cuối hàng đợi giúp các message khác vẫn được xử lý.",
+        "en": "`A` and `C` succeed on the first try. `B` fails on attempt 1 and is pushed to the back of the queue, so it doesn't block `C`; it fails again on attempt 2, and on attempt 3 `attempts.B` is 3, no longer below 3, so `B` goes to the DLQ. The output is therefore `ok A`, `ok C`, then `[ 'B' ] 3`. Capping attempts stops a broken message from being retried forever, and requeueing at the back keeps other messages flowing."
+      }
+    },
+    {
+      "id": "message_queue.rabbitmq.015",
+      "contentVersion": 1,
+      "trackId": "message_queue",
+      "topicId": "rabbitmq",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Sau khi deploy bản v2, consumer chết ngay lúc khởi động với lỗi bên dưới. Nguyên nhân là gì?",
+        "en": "After deploying v2, the consumer crashes on startup with the error below. What is the cause?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "// v1, already running in production:\n// await ch.assertQueue('emails', { durable: false });\n\n// v2, just deployed:\nawait ch.assertQueue('emails', { durable: true });\n\n// Error: Channel closed by server: 406 (PRECONDITION-FAILED)\n// inequivalent arg 'durable' for queue 'emails' in vhost '/'"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Queue đã tồn tại dạng non-durable và không thể khai báo lại với thuộc tính khác",
+            "en": "The queue already exists as non-durable and can't be redeclared with other properties"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "amqplib không hỗ trợ `durable: true`, chỉ quorum queue mới bền",
+            "en": "amqplib doesn't support `durable: true`; only quorum queues are durable"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Phải gọi `assertExchange` trước `assertQueue`",
+            "en": "`assertExchange` must be called before `assertQueue`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Cờ `durable` chỉ dành cho exchange; queue phải dùng `persistent: true`",
+            "en": "The `durable` flag is for exchanges only; queues need `persistent: true`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Khai báo queue là idempotent chỉ khi các thuộc tính giống hệt: `emails` đã tồn tại dạng non-durable, nên khai báo lại với `durable: true` bị broker từ chối bằng `406 PRECONDITION_FAILED` và channel bị đóng. Các thuộc tính như `durable`, `exclusive` hay argument `x-*` không đổi được trên queue đã có; cách làm là tạo queue mới (ví dụ `emails.v2`), chuyển binding và consumer sang, xả hết queue cũ rồi xoá nó. `assertExchange` hay prefetch không liên quan đến lỗi này.",
+        "en": "Declaring a queue is idempotent only when its properties are identical: `emails` already exists as non-durable, so redeclaring it with `durable: true` is rejected with `406 PRECONDITION_FAILED` and the channel is closed. Properties like `durable`, `exclusive` or `x-*` arguments can't be changed on an existing queue; instead create a new queue (e.g. `emails.v2`), move bindings and consumers over, drain the old queue, then delete it. `assertExchange` and prefetch have nothing to do with this error."
+      }
+    },
+    {
+      "id": "message_queue.rabbitmq.016",
+      "contentVersion": 1,
+      "trackId": "message_queue",
+      "topicId": "rabbitmq",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Service publish vào queue durable với `persistent: true` rồi trả 200 cho client ngay. Khi broker bị kill, vài message vừa publish ngay trước đó bị mất. Phía publisher còn thiếu gì?",
+        "en": "A service publishes to a durable queue with `persistent: true` and immediately returns 200 to the client. When the broker is killed, a few messages published just before are lost. What is the publisher missing?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Consumer phải ack thủ công thay vì auto-ack",
+            "en": "The consumer must use manual acks instead of auto-ack"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Đặt `prefetch(1)` để broker ghi từng message xuống đĩa",
+            "en": "Set `prefetch(1)` so the broker writes messages to disk one by one"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đổi sang exchange `fanout` vì exchange `direct` không bao giờ lưu message xuống đĩa",
+            "en": "Switch to a `fanout` exchange, since `direct` exchanges never persist messages"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Publisher confirms, chỉ coi là đã gửi khi broker xác nhận",
+            "en": "Publisher confirms, so only broker-acked messages count as sent"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`channel.publish` chỉ ghi message vào buffer của socket; không có gì đảm bảo broker đã nhận và ghi xuống đĩa. Publisher confirms (`createConfirmChannel` trong amqplib, chờ callback hoặc `waitForConfirms`) cho phép publisher chỉ coi message là đã gửi khi broker xác nhận, và gửi lại nếu bị nack hoặc timeout. Ack thủ công là cơ chế phía consumer, prefetch giới hạn số message chưa ack, còn loại exchange không quyết định việc lưu xuống đĩa.",
+        "en": "`channel.publish` only writes the message to the socket buffer; nothing guarantees the broker received it and wrote it to disk. Publisher confirms (`createConfirmChannel` in amqplib, waiting for the callback or `waitForConfirms`) let the publisher treat a message as sent only once the broker acknowledges it, and resend on a nack or timeout. Manual acks are a consumer-side mechanism, prefetch limits unacked deliveries, and the exchange type has no say in persistence."
+      }
+    },
+    {
+      "id": "message_queue.kafka.016",
+      "contentVersion": 1,
+      "trackId": "message_queue",
+      "topicId": "kafka",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn tạo consumer group mới `reporting` cho topic `orders` đang giữ dữ liệu 7 ngày. Consumer chạy bình thường nhưng chỉ nhận message mới phát sinh, không đọc dữ liệu cũ. Vì sao?",
+        "en": "You create a new consumer group `reporting` for the `orders` topic, which holds 7 days of data. The consumer runs fine but only receives new messages and never reads the old data. Why?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Kafka xoá message cũ ngay khi một group khác đã commit",
+            "en": "Kafka deletes old messages once another group has committed them"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Mỗi topic chỉ cho một consumer group đọc dữ liệu cũ",
+            "en": "Only one consumer group per topic may read historical data"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Group mới chưa có offset nên dùng `auto.offset.reset=latest`",
+            "en": "With no offset, the new group uses `auto.offset.reset=latest`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Consumer phải được gán thủ công vào partition 0 thì mới đọc được dữ liệu cũ của topic",
+            "en": "The consumer must be manually assigned to partition 0 to read the topic's old data"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Một group mới chưa có offset đã commit, nên consumer dùng `auto.offset.reset` để quyết định điểm bắt đầu, và giá trị mặc định là `latest` (chỉ đọc message đến sau). Đặt `auto.offset.reset=earliest` (trong KafkaJS là `fromBeginning: true` khi subscribe) để đọc từ đầu. Lưu ý thiết lập này chỉ áp dụng khi group chưa có offset hoặc offset đã hết hạn; group đã commit thì phải reset offset bằng `kafka-consumer-groups --reset-offsets`.",
+        "en": "A new group has no committed offsets, so the consumer uses `auto.offset.reset` to choose where to start, and the default is `latest` (only messages arriving afterwards). Set `auto.offset.reset=earliest` (`fromBeginning: true` on subscribe in KafkaJS) to read from the beginning. Note that it only applies when the group has no offset or its offset has expired; for a group that already committed, reset offsets with `kafka-consumer-groups --reset-offsets`."
+      }
+    },
+    {
+      "id": "message_queue.kafka.017",
+      "contentVersion": 1,
+      "trackId": "message_queue",
+      "topicId": "kafka",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Topic `events` được tạo tự động ở lần produce đầu tiên. Bạn scale consumer group lên 5 instance nhưng chỉ một instance nhận message, 4 instance còn lại ngồi không. Nguyên nhân khả dĩ nhất?",
+        "en": "The `events` topic was auto-created on the first produce. You scale the consumer group to 5 instances, but only one receives messages and the other 4 sit idle. What is the most likely cause?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Topic tự tạo chỉ có 1 partition (`num.partitions` mặc định)",
+            "en": "The auto-created topic has 1 partition (`num.partitions` default)"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Producer gửi không có key nên mọi message dồn về consumer khởi động đầu tiên",
+            "en": "The producer sends without keys, so every message goes to the first consumer that started"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Consumer group chỉ cho một instance hoạt động cùng lúc",
+            "en": "A consumer group allows only one active instance at a time"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Kafka chỉ chia tải cho các consumer khi lag vượt 1.000 message",
+            "en": "Kafka only spreads load across consumers once lag exceeds 1,000 messages"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Topic tạo tự động lấy số partition từ cấu hình broker `num.partitions`, mặc định là 1. Trong một consumer group, mỗi partition chỉ được gán cho một consumer, nên với 1 partition chỉ một instance làm việc dù bạn chạy bao nhiêu instance. Hãy tạo topic chủ động với số partition phù hợp (và thường tắt `auto.create.topics.enable` trên production); có thể tăng partition sau, nhưng việc đó làm đổi ánh xạ key sang partition.",
+        "en": "An auto-created topic takes its partition count from the broker setting `num.partitions`, which defaults to 1. Within a consumer group each partition is assigned to only one consumer, so with 1 partition only one instance works no matter how many you run. Create topics explicitly with a suitable partition count (and usually disable `auto.create.topics.enable` in production); you can add partitions later, but that changes the key-to-partition mapping."
+      }
+    },
+    {
+      "id": "message_queue.patterns.015",
+      "contentVersion": 1,
+      "trackId": "message_queue",
+      "topicId": "patterns",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Service order phát `OrderPlaced` chỉ chứa `orderId`. Năm consumer nhận event rồi đều gọi ngược `GET /orders/{id}` để lấy chi tiết, khiến order API quá tải mỗi đợt sale. Hướng xử lý hợp lý nhất là gì?",
+        "en": "The order service publishes `OrderPlaced` containing only `orderId`. Five consumers receive it and each calls back `GET /orders/{id}` for details, overloading the order API during every sale. What is the most sensible approach?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Bỏ event, để các consumer poll `GET /orders` mỗi giây",
+            "en": "Drop the event and have consumers poll `GET /orders` every second"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Đưa dữ liệu consumer cần (trạng thái, tổng tiền, items) vào event",
+            "en": "Put the data consumers need (status, total, items) in the event"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Tăng retention của topic để consumer đọc chậm lại",
+            "en": "Increase the topic's retention so consumers read more slowly"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Phát mỗi event hai lần để consumer có thể bỏ qua lần gọi API thứ hai",
+            "en": "Publish every event twice so consumers can skip the second API call"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Event chỉ chứa id (event notification) buộc mọi consumer gọi ngược lại producer, tạo lại coupling đồng bộ mà message queue lẽ ra phải gỡ bỏ, và dữ liệu đọc về có thể đã khác lúc event xảy ra. Đưa dữ liệu consumer cần vào payload (event-carried state transfer) giúp consumer tự xử lý được. Đổi lại event to hơn và payload trở thành hợp đồng phải version cẩn thận. Poll API hay gửi event hai lần chỉ làm tình hình tệ hơn.",
+        "en": "An id-only event (event notification) forces every consumer to call the producer back, recreating the synchronous coupling the queue was meant to remove, and the data read back may already differ from when the event happened. Putting the data consumers need into the payload (event-carried state transfer) lets them work on their own. The trade-off is bigger events and a payload that becomes a contract you must version carefully. Polling the API or publishing events twice only makes things worse."
+      }
+    },
+    {
+      "id": "message_queue.patterns.016",
+      "contentVersion": 1,
+      "trackId": "message_queue",
+      "topicId": "patterns",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Khi thiết kế message cho một event như `OrderPlaced`, ngoài dữ liệu nghiệp vụ bạn còn đưa những trường nào vào, và vì sao?",
+        "en": "When designing the message for an event such as `OrderPlaced`, which fields do you include besides the business data, and why?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`eventId` duy nhất để consumer khử trùng lặp khi message bị giao lại",
+          "en": "A unique `eventId` so consumers can deduplicate redelivered messages"
+        },
+        {
+          "vi": "`type` và `version` của schema để consumer biết cách parse và schema tiến hoá an toàn",
+          "en": "`type` and a schema `version` so consumers know how to parse it and the schema can evolve safely"
+        },
+        {
+          "vi": "`occurredAt` là thời điểm nghiệp vụ (không phải lúc gửi), giúp xử lý event đến trễ hoặc lệch thứ tự",
+          "en": "`occurredAt` as the business time (not the send time), to handle late or out-of-order events"
+        },
+        {
+          "vi": "`correlationId`/trace id và `source` để truy vết một luồng qua nhiều service",
+          "en": "A `correlationId`/trace id and `source` to trace a flow across services"
+        },
+        {
+          "vi": "Key nghiệp vụ như `orderId`, dùng làm message key để giữ thứ tự theo từng đối tượng",
+          "en": "The business key, such as `orderId`, used as the message key to keep per-entity ordering"
+        }
+      ],
+      "explanation": {
+        "vi": "Một event tốt có phần \"phong bì\" metadata ổn định bên cạnh payload nghiệp vụ. `eventId` cho phép consumer khử trùng lặp khi bị giao lại; `type` và `version` cho biết cách parse và giúp tiến hoá schema mà không làm vỡ consumer cũ; `occurredAt` là thời điểm nghiệp vụ, hữu ích khi xử lý event đến trễ hoặc lệch thứ tự; `correlationId`/trace id và `source` giúp truy vết một luồng qua nhiều service. Key nghiệp vụ như `orderId` nên dùng làm message key để giữ thứ tự theo từng đơn.",
+        "en": "A good event has a stable metadata \"envelope\" next to the business payload. `eventId` lets consumers deduplicate redeliveries; `type` and `version` say how to parse it and let the schema evolve without breaking older consumers; `occurredAt` is the business time, useful when events arrive late or out of order; a `correlationId`/trace id and `source` help trace a flow across services. The business key, such as `orderId`, should be the message key to keep per-order ordering."
+      }
     }
   ]
 }

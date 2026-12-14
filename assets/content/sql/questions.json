@@ -5676,6 +5676,1097 @@
         "vi": "Khóa có TTL không biết client còn đang làm việc hay không: sau 10 giây khóa hết hạn, instance thứ hai giành được, rồi instance đầu tỉnh dậy và vẫn tin mình giữ khóa nên ghi đè. Tăng TTL chỉ thu hẹp cửa sổ chứ không xóa được, vì pause, mạng chậm hay lệch đồng hồ đều có thể dài hơn bất kỳ TTL nào. Fencing token là số tăng dần cấp mỗi lần lấy khóa; tầng lưu trữ từ chối lần ghi mang token cũ hơn token đã thấy. Với yêu cầu tính đúng đắn nghiêm ngặt, nên dựa vào ràng buộc của chính DB (khóa dòng, optimistic version) hơn là khóa Redis.",
         "en": "A TTL lock cannot tell whether the client is still working: after 10 seconds it expires, the second instance acquires it, then the first wakes up still believing it holds the lock and overwrites. Raising the TTL only narrows the window, since pauses, slow networks or clock skew can exceed any TTL. A fencing token is an increasing number issued on each acquisition; storage rejects writes carrying a token older than one it has already seen. When strict correctness matters, rely on the DB's own guarantees (row locks, optimistic versions) rather than a Redis lock."
       }
+    },
+    {
+      "id": "sql.queries.017",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "queries",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "API danh sách đơn hàng phân trang bằng truy vấn dưới đây. Nhiều đơn được import cùng lúc nên có `created_at` giống hệt nhau, và người dùng báo có đơn xuất hiện ở hai trang trong khi đơn khác không bao giờ thấy. Nguyên nhân và cách sửa?",
+        "en": "An order list API paginates with the query below. Many orders were imported at once and share exactly the same `created_at`, and users report some orders appearing on two pages while others never show up. What is the cause and the fix?"
+      },
+      "code": {
+        "language": "sql",
+        "source": "SELECT id, customer_id, total, created_at\nFROM orders\nWHERE customer_id = $1\nORDER BY created_at DESC\nLIMIT 50 OFFSET $2;"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thứ tự giữa các dòng trùng `created_at` không xác định và có thể đổi giữa các lần chạy; thêm khoá phụ duy nhất `id` vào `ORDER BY`",
+            "en": "The order of rows with equal `created_at` is undefined and can change between runs; add the unique `id` as a tie-breaker in `ORDER BY`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`OFFSET` bỏ qua dòng theo thứ tự vật lý trên đĩa chứ không theo `ORDER BY`",
+            "en": "`OFFSET` skips rows in physical disk order rather than in `ORDER BY` order"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thiếu index trên `created_at`, nên database được phép trả kết quả gần đúng để tiết kiệm thời gian khi bảng lớn",
+            "en": "There is no index on `created_at`, so the database may return approximate results to save time on large tables"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`LIMIT` được áp dụng trước `ORDER BY`, nên mỗi trang lấy 50 dòng bất kỳ theo thứ tự đọc từ đĩa rồi mới sắp xếp lại trong trang",
+            "en": "`LIMIT` is applied before `ORDER BY`, so each page grabs 50 arbitrary rows in disk read order and only sorts them within the page"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "SQL chỉ đảm bảo thứ tự theo đúng các khoá trong `ORDER BY`; giữa các dòng có cùng `created_at`, thứ tự là tuỳ ý và có thể khác nhau giữa hai lần chạy (do top-N sort, parallel scan hay plan khác). Vì mỗi trang là một truy vấn riêng, nhóm dòng trùng có thể bị xáo lại, gây lặp hoặc sót qua ranh giới trang. Cách sửa là làm thứ tự xác định bằng khoá phụ duy nhất (`ORDER BY created_at DESC, id DESC`); tốt hơn nữa là keyset pagination `WHERE (created_at, id) < ($last_created, $last_id)` trên PostgreSQL với index `(customer_id, created_at DESC, id DESC)`.",
+        "en": "SQL only guarantees order by the exact keys in `ORDER BY`; among rows with the same `created_at`, the order is arbitrary and may differ between runs (top-N sort, parallel scans or a different plan). Since each page is a separate query, the tied group can be reshuffled, causing duplicates or gaps across page boundaries. The fix is a deterministic order with a unique tie-breaker (`ORDER BY created_at DESC, id DESC`); even better is keyset pagination `WHERE (created_at, id) < ($last_created, $last_id)` on PostgreSQL with an index on `(customer_id, created_at DESC, id DESC)`."
+      }
+    },
+    {
+      "id": "sql.joins.017",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "joins",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Hai truy vấn con dưới đây đều nhằm đếm số user không bị cấm. Giá trị `not_in` và `anti_join` lần lượt là gì?",
+        "en": "Both subqueries below aim to count users who are not banned. What are the values of `not_in` and `anti_join`, respectively?"
+      },
+      "code": {
+        "language": "sql",
+        "source": "CREATE TABLE users (id INT, name TEXT);\nCREATE TABLE banned (user_id INT);\nINSERT INTO users VALUES (1, 'An'), (2, 'Binh'), (3, 'Chi');\nINSERT INTO banned VALUES (2), (NULL);\n\nSELECT\n  (SELECT COUNT(*) FROM users\n   WHERE id NOT IN (SELECT user_id FROM banned)) AS not_in,\n  (SELECT COUNT(*) FROM users u\n   LEFT JOIN banned b ON b.user_id = u.id\n   WHERE b.user_id IS NULL) AS anti_join;"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`2` và `2`",
+            "en": "`2` and `2`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`0` và `2`",
+            "en": "`0` and `2`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Lỗi, vì `NOT IN` không chấp nhận subquery trả về `NULL`",
+            "en": "An error, because `NOT IN` rejects a subquery returning `NULL`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`1` và `2`, vì `NULL` được tính như một user bị cấm",
+            "en": "`1` and `2`, since `NULL` counts as one banned user"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`id NOT IN (2, NULL)` tương đương `id <> 2 AND id <> NULL`; vế `id <> NULL` luôn là UNKNOWN, nên với id 1 và 3 điều kiện là UNKNOWN và dòng bị loại, còn id 2 là FALSE. Kết quả `not_in = 0`. Anti-join bằng `LEFT JOIN ... WHERE b.user_id IS NULL` (hoặc `NOT EXISTS`) không bị ảnh hưởng bởi `NULL` nên trả về An và Chi, tức `2`. Quy tắc thực tế: không dùng `NOT IN` với subquery trên cột có thể `NULL`; dùng `NOT EXISTS`, vốn còn được planner chuyển thành anti-join hiệu quả trên PostgreSQL và MySQL 8.",
+        "en": "`id NOT IN (2, NULL)` means `id <> 2 AND id <> NULL`; `id <> NULL` is always UNKNOWN, so for ids 1 and 3 the condition is UNKNOWN and the row is dropped, while id 2 is FALSE. So `not_in = 0`. The anti-join with `LEFT JOIN ... WHERE b.user_id IS NULL` (or `NOT EXISTS`) is not affected by `NULL` and returns An and Chi, i.e. `2`. Practical rule: never use `NOT IN` with a subquery over a nullable column; use `NOT EXISTS`, which planners on PostgreSQL and MySQL 8 also turn into an efficient anti-join."
+      }
+    },
+    {
+      "id": "sql.joins.018",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "joins",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Khi đọc `EXPLAIN` trên PostgreSQL, bạn gặp ba thuật toán join: Nested Loop, Hash Join và Merge Join. Mỗi loại hoạt động thế nào, khi nào planner chọn nó, và dấu hiệu nào cho thấy planner đang chọn sai?",
+        "en": "Reading `EXPLAIN` on PostgreSQL, you see three join algorithms: Nested Loop, Hash Join and Merge Join. How does each work, when does the planner pick it, and what signals that the planner chose wrongly?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Nested Loop: với mỗi dòng bên ngoài, tra phía bên trong (thường qua index); rất nhanh khi bên ngoài ít dòng và bên trong có index trên cột join",
+          "en": "Nested Loop: for each outer row, look up the inner side (usually via an index); very fast when the outer side is small and the inner side has an index on the join column"
+        },
+        {
+          "vi": "Hash Join: dựng bảng băm từ phía nhỏ hơn rồi quét phía kia; hợp với tập lớn và điều kiện bằng (`=`), cần đủ `work_mem` nếu không sẽ chia batch ra đĩa",
+          "en": "Hash Join: build a hash table from the smaller side and scan the other; suits large sets and equality conditions (`=`), and needs enough `work_mem` or it spills batches to disk"
+        },
+        {
+          "vi": "Merge Join: hai đầu vào đã sắp theo khoá join (từ index hoặc sort) rồi trộn; hiệu quả với tập lớn đã có thứ tự sẵn",
+          "en": "Merge Join: both inputs sorted by the join key (from an index or a sort) are merged; efficient for large inputs that are already ordered"
+        },
+        {
+          "vi": "Planner chọn dựa trên ước lượng số dòng; Nested Loop với `rows` ước lượng nhỏ nhưng thực tế hàng trăm nghìn và `loops` rất lớn là dấu hiệu thống kê sai",
+          "en": "The planner chooses from row estimates; a Nested Loop with a small estimated `rows` but hundreds of thousands in reality and a huge `loops` count signals bad statistics"
+        },
+        {
+          "vi": "Xử lý bằng `ANALYZE`, extended statistics, thêm index phù hợp hoặc viết lại truy vấn; `enable_nestloop = off` chỉ để chẩn đoán, không dùng trên production",
+          "en": "Fix it with `ANALYZE`, extended statistics, a suitable index or a rewritten query; `enable_nestloop = off` is for diagnosis only, not for production"
+        }
+      ],
+      "explanation": {
+        "vi": "Không có thuật toán join nào luôn tốt nhất; mỗi loại phù hợp với một kích thước dữ liệu và kiểu truy cập, và planner chọn theo ước lượng chi phí. Vì vậy phần lớn plan tệ bắt nguồn từ ước lượng số dòng sai hoặc thiếu index, chứ không phải từ bản thân thuật toán. MySQL 8 (từ 8.0.18) cũng có hash join bên cạnh nested loop, nên cách đọc plan tương tự.",
+        "en": "No join algorithm is always best; each fits a data size and access pattern, and the planner picks by estimated cost. So most bad plans come from wrong row estimates or missing indexes, not from the algorithms themselves. MySQL 8 (since 8.0.18) also has hash joins alongside nested loops, so plans are read similarly."
+      }
+    },
+    {
+      "id": "sql.aggregation.018",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "aggregation",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Trang bài viết hiển thị số lượt thích. Hiện mỗi lần tải trang chạy `SELECT COUNT(*) FROM likes WHERE post_id = ?`, và với bài viral có vài triệu like thì truy vấn này chậm. So sánh việc đếm trực tiếp với cột đếm `posts.like_count`, và bạn triển khai cột đếm thế nào để không gây tranh chấp?",
+        "en": "A post page shows the number of likes. Each page load runs `SELECT COUNT(*) FROM likes WHERE post_id = ?`, and for viral posts with millions of likes it is slow. Compare counting on the fly with a `posts.like_count` column, and how would you implement the counter without causing contention?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Đếm trực tiếp luôn đúng nhưng chi phí tăng theo số dòng (kể cả index-only scan vẫn duyệt từng entry), không hợp với trang đọc nhiều",
+          "en": "Counting on the fly is always correct but its cost grows with the row count (even an index-only scan walks every entry), which suits read-heavy pages poorly"
+        },
+        {
+          "vi": "Cột đếm denormalized cho phép đọc O(1), nhưng phải cập nhật cùng transaction với insert/delete trên `likes` (trong code hoặc trigger) để không lệch",
+          "en": "A denormalized counter gives O(1) reads but must be updated in the same transaction as inserts/deletes on `likes` (in code or a trigger) to stay accurate"
+        },
+        {
+          "vi": "`UPDATE posts SET like_count = like_count + 1` trên một bài viral tạo hot row: mọi transaction xếp hàng chờ khoá cùng một dòng",
+          "en": "`UPDATE posts SET like_count = like_count + 1` on a viral post creates a hot row: every transaction queues for the lock on that one row"
+        },
+        {
+          "vi": "Giảm tranh chấp: gom sự kiện rồi cộng theo lô (qua Redis `INCR` hoặc queue), hoặc chia counter thành nhiều slot rồi cộng lại khi đọc",
+          "en": "Reduce contention by batching events and applying sums periodically (via Redis `INCR` or a queue), or by splitting the counter into several slots summed on read"
+        },
+        {
+          "vi": "Chấp nhận số gần đúng trong thời gian ngắn và có job đối soát định kỳ tính lại từ bảng gốc để sửa sai lệch",
+          "en": "Accept briefly approximate numbers and run a periodic reconciliation job that recomputes from the source table to fix drift"
+        }
+      ],
+      "explanation": {
+        "vi": "Đây là đánh đổi kinh điển giữa tính đúng tức thời và chi phí đọc. Cột đếm biến phép đọc thành O(1) nhưng chuyển chi phí sang phía ghi, và với dữ liệu nóng thì chi phí đó là tranh chấp khoá trên một dòng. Các hệ thống lớn thường chấp nhận số đếm hơi trễ, gom cập nhật theo lô và đối soát định kỳ.",
+        "en": "This is the classic trade-off between instant correctness and read cost. A counter column makes reads O(1) but moves the cost to writes, and for hot data that cost is lock contention on a single row. Large systems usually accept slightly delayed counts, batch the updates and reconcile periodically."
+      }
+    },
+    {
+      "id": "sql.subqueries.016",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "subqueries",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bảng `orders` có 200 triệu dòng và index `(customer_id, created_at DESC)`. Cần lấy 3 đơn mới nhất của mỗi khách trong một danh sách 100 khách. Trên PostgreSQL, cách nào thường hiệu quả nhất?",
+        "en": "The `orders` table has 200 million rows and an index on `(customer_id, created_at DESC)`. You need the 3 latest orders for each of 100 given customers. On PostgreSQL, which approach is usually the most efficient?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY created_at DESC)` trên bảng `orders`, rồi lọc `rn <= 3` ở truy vấn ngoài",
+            "en": "`ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY created_at DESC)` over `orders`, then filter `rn <= 3` in an outer query"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`SELECT DISTINCT ON (customer_id) ...`, vì nó trả về 3 dòng đầu tiên của mỗi nhóm",
+            "en": "`SELECT DISTINCT ON (customer_id) ...`, since it returns the first 3 rows of each group"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`JOIN LATERAL (SELECT ... WHERE o.customer_id = c.id ORDER BY created_at DESC LIMIT 3)` từ danh sách khách",
+            "en": "`JOIN LATERAL (SELECT ... WHERE o.customer_id = c.id ORDER BY created_at DESC LIMIT 3)` from the customer list"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`GROUP BY customer_id` với `MAX(created_at)` lồng ba lần để lần lượt lấy ra ba mốc thời gian lớn nhất của mỗi khách",
+            "en": "`GROUP BY customer_id` with `MAX(created_at)` nested three times to pull out each customer's three latest timestamps one by one"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`JOIN LATERAL` cho phép subquery tham chiếu từng dòng khách bên ngoài, nên với mỗi khách planner dò index `(customer_id, created_at DESC)` và dừng sau 3 entry: tổng cộng khoảng 300 lần đọc index. `ROW_NUMBER()` phải đọc và sắp xếp mọi đơn của các khách liên quan (hoặc cả bảng) trước khi lọc, rất tốn với khách có nhiều đơn. `DISTINCT ON` chỉ trả về một dòng mỗi nhóm, còn `MAX` lồng nhau vừa rườm rà vừa không lấy được các cột khác. MySQL hỗ trợ `LATERAL` từ 8.0.14.",
+        "en": "`JOIN LATERAL` lets the subquery reference each outer customer row, so for each customer the planner probes the `(customer_id, created_at DESC)` index and stops after 3 entries: about 300 index reads in total. `ROW_NUMBER()` must read and sort every order of the relevant customers (or the whole table) before filtering, which is costly for customers with many orders. `DISTINCT ON` returns only one row per group, and nested `MAX` calls are clumsy and cannot fetch the other columns. MySQL supports `LATERAL` since 8.0.14."
+      }
+    },
+    {
+      "id": "sql.design.017",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "design",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Cột `orders.status` trên PostgreSQL dùng kiểu `CREATE TYPE order_status AS ENUM ('pending', 'paid', 'shipped')`. Sau một năm, business muốn bỏ trạng thái `shipped` và đổi tên vài trạng thái khác. Nhận định nào đúng về đánh đổi của ENUM?",
+        "en": "On PostgreSQL, `orders.status` uses `CREATE TYPE order_status AS ENUM ('pending', 'paid', 'shipped')`. A year later, the business wants to drop `shipped` and rename a few other statuses. Which statement about the ENUM trade-off is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "ENUM lưu giá trị dưới dạng text đầy đủ nên tốn chỗ hơn `VARCHAR` với `CHECK`",
+            "en": "An ENUM stores values as full text, so it takes more space than `VARCHAR` with a `CHECK`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`ALTER TYPE ... DROP VALUE` xoá giá trị tức thì và tự động chuyển mọi dòng đang dùng nó sang giá trị đầu tiên được khai báo của kiểu",
+            "en": "`ALTER TYPE ... DROP VALUE` removes the value instantly and automatically moves every row using it to the first declared value of the type"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "ENUM không thể thêm giá trị mới sau khi tạo, nên phải tạo lại kiểu cho mỗi trạng thái mới",
+            "en": "An ENUM cannot get new values after creation, so the type must be recreated for every new status"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Thêm (`ADD VALUE`) và đổi tên (`RENAME VALUE`) thì dễ, nhưng không xoá được giá trị; phải tạo kiểu mới rồi chuyển cột",
+            "en": "Adding (`ADD VALUE`) and renaming (`RENAME VALUE`) are easy, but values cannot be dropped; you need a new type and a column conversion"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "ENUM của PostgreSQL gọn (4 byte mỗi giá trị) và kiểm tra giá trị hợp lệ, `ALTER TYPE ... ADD VALUE` và `RENAME VALUE` (từ bản 10) đều nhanh. Nhưng không có `DROP VALUE`: muốn bỏ giá trị phải tạo kiểu mới rồi `ALTER COLUMN ... TYPE ... USING`, thao tác rewrite bảng và giữ khoá nặng. Vì vậy với tập trạng thái hay thay đổi, nhiều team chọn bảng tra cứu có foreign key (thêm được metadata, đánh dấu ngừng dùng) hoặc `TEXT` kèm `CHECK` (có thể thêm `NOT VALID` rồi `VALIDATE` sau). ENUM của MySQL cũng cần `ALTER TABLE` khi đổi danh sách giá trị.",
+        "en": "PostgreSQL ENUMs are compact (4 bytes per value) and validate values, and `ALTER TYPE ... ADD VALUE` and `RENAME VALUE` (since version 10) are fast. But there is no `DROP VALUE`: removing a value means creating a new type and running `ALTER COLUMN ... TYPE ... USING`, which rewrites the table under a heavy lock. So for status sets that change often, many teams prefer a lookup table with a foreign key (it can carry metadata or a deprecated flag) or `TEXT` with a `CHECK` (which can be added `NOT VALID` and validated later). MySQL ENUMs also need `ALTER TABLE` to change the value list."
+      }
+    },
+    {
+      "id": "sql.design.018",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "design",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Đội vận hành cần biết ai đã đổi trạng thái hoặc số tiền của một đơn hàng, lúc nào, từ giá trị nào sang giá trị nào, và phải lưu ít nhất 2 năm. Bạn thiết kế việc lưu lịch sử thay đổi thế nào?",
+        "en": "Operations needs to know who changed an order's status or amount, when, and from which value to which, kept for at least 2 years. How would you design the change history?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Bảng lịch sử append-only riêng (`order_history`) gồm `order_id`, trường thay đổi, giá trị cũ/mới, `changed_by`, `changed_at` và lý do",
+          "en": "A separate append-only history table (`order_history`) with `order_id`, the changed field, old/new values, `changed_by`, `changed_at` and a reason"
+        },
+        {
+          "vi": "Ghi trong cùng transaction với thay đổi chính (code ứng dụng hoặc trigger); trigger không biết user ứng dụng nên cần truyền qua session variable",
+          "en": "Write it in the same transaction as the main change (application code or a trigger); a trigger does not know the app user, so pass it via a session variable"
+        },
+        {
+          "vi": "Chỉ cấp quyền INSERT, không cho UPDATE/DELETE trên bảng lịch sử, để nó có giá trị làm bằng chứng kiểm toán",
+          "en": "Grant INSERT only, with no UPDATE/DELETE on the history table, so it holds up as audit evidence"
+        },
+        {
+          "vi": "Dữ liệu tăng nhanh: index theo `(order_id, changed_at)`, partition theo thời gian để lưu trữ hoặc xoá dữ liệu quá hạn bằng cách bỏ partition",
+          "en": "It grows fast: index on `(order_id, changed_at)` and partition by time so expired data can be archived or removed by dropping partitions"
+        },
+        {
+          "vi": "Phương án khác: CDC (ví dụ Debezium đọc WAL/binlog) đẩy sang kho lưu trữ, hoặc event sourcing nếu domain thực sự cần; cân nhắc độ phức tạp",
+          "en": "Alternatives: CDC (e.g. Debezium reading the WAL/binlog) into a store, or event sourcing if the domain truly needs it; weigh the complexity"
+        }
+      ],
+      "explanation": {
+        "vi": "Lịch sử thay đổi là dữ liệu kiểm toán nên phải đầy đủ, không sửa được và không lệch với dữ liệu chính. Ghi trong cùng transaction là cách đơn giản nhất để đảm bảo điều đó; khối lượng tăng nhanh thì xử lý bằng partition và chính sách lưu trữ. CDC hay event sourcing mạnh hơn nhưng phức tạp hơn nhiều, chỉ nên chọn khi thật sự cần.",
+        "en": "Change history is audit data, so it must be complete, immutable and never out of sync with the main data. Writing it in the same transaction is the simplest way to guarantee that; fast growth is handled with partitioning and a retention policy. CDC or event sourcing are more powerful but much more complex, and should be chosen only when truly needed."
+      }
+    },
+    {
+      "id": "sql.design.019",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "design",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Sau khi tính năng \"xoá tài khoản\" ra mắt, kế toán phát hiện hoá đơn của những khách đã xoá tài khoản biến mất khỏi báo cáo thuế. API xoá tài khoản chạy `DELETE FROM customers WHERE id = $1` trên schema dưới đây. Vấn đề và cách sửa phù hợp là gì?",
+        "en": "After the \"delete account\" feature shipped, accounting found that invoices of customers who deleted their accounts vanished from the tax report. The delete-account API runs `DELETE FROM customers WHERE id = $1` on the schema below. What is the problem and an appropriate fix?"
+      },
+      "code": {
+        "language": "sql",
+        "source": "CREATE TABLE customers (id BIGINT PRIMARY KEY, name TEXT, email TEXT);\n\nCREATE TABLE invoices (\n  id BIGINT PRIMARY KEY,\n  customer_id BIGINT NOT NULL\n    REFERENCES customers(id) ON DELETE CASCADE,\n  total NUMERIC(12, 2) NOT NULL\n);"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`CASCADE` xoá theo cả hoá đơn; dùng `RESTRICT` và \"xoá\" tài khoản bằng cách ẩn danh hoá tên, email",
+            "en": "`CASCADE` deletes the invoices too; use `RESTRICT` and \"delete\" accounts by anonymizing name and email"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Thiếu index trên `invoices.customer_id`, nên `DELETE` khoá cả bảng quá lâu và làm hỏng các dòng hoá đơn",
+            "en": "There is no index on `invoices.customer_id`, so the `DELETE` locks the whole table too long and corrupts invoice rows"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chỉ cần đổi sang `ON DELETE SET NULL` để giữ hoá đơn",
+            "en": "Just switch to `ON DELETE SET NULL` to keep the invoices"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Báo cáo thuế đọc từ read replica, nên hoá đơn chỉ tạm thời chưa được đồng bộ và sẽ xuất hiện lại sau ít phút",
+            "en": "The tax report reads from a read replica, so the invoices are just not replicated yet and will reappear in a few minutes"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`ON DELETE CASCADE` khiến việc xoá một khách xoá luôn mọi hoá đơn của họ, trong khi hoá đơn là chứng từ tài chính phải giữ theo luật. CASCADE chỉ hợp với dữ liệu con thuần tuý phụ thuộc cha (ví dụ item trong giỏ hàng). Nên đổi sang `RESTRICT`/`NO ACTION` và hiện thực \"xoá tài khoản\" bằng cách ẩn danh hoá dữ liệu cá nhân (tên, email) cùng đánh dấu đã xoá, vừa đáp ứng quyền riêng tư vừa giữ chứng từ. `SET NULL` không chạy được vì cột là `NOT NULL`, và dù có chạy thì cũng mất liên kết. Thiếu index trên `invoices.customer_id` chỉ làm `DELETE` chậm chứ không làm hỏng dữ liệu.",
+        "en": "`ON DELETE CASCADE` makes deleting a customer delete all their invoices too, while invoices are financial records that must be kept by law. CASCADE only fits child data that purely depends on the parent (e.g. cart items). Switch to `RESTRICT`/`NO ACTION` and implement \"delete account\" by anonymizing personal data (name, email) and flagging the account as deleted, which satisfies privacy and keeps the records. `SET NULL` would fail because the column is `NOT NULL`, and even if it ran it would lose the link. A missing index on `invoices.customer_id` only makes the `DELETE` slow; it does not corrupt data."
+      }
+    },
+    {
+      "id": "sql.indexes.018",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "indexes",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bảng `jobs` có 80 triệu dòng, nhưng tại mọi thời điểm chỉ khoảng 2.000 dòng có `status = 'pending'`. Worker liên tục chạy `SELECT ... WHERE status = 'pending' ORDER BY run_at LIMIT 100`. Trên PostgreSQL, index nào hợp lý nhất?",
+        "en": "The `jobs` table has 80 million rows, but at any time only about 2,000 have `status = 'pending'`. Workers constantly run `SELECT ... WHERE status = 'pending' ORDER BY run_at LIMIT 100`. On PostgreSQL, which index makes the most sense?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`CREATE INDEX ON jobs (status)`, vì `status` là cột nằm trong `WHERE`",
+            "en": "`CREATE INDEX ON jobs (status)`, because `status` is the column in `WHERE`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`CREATE INDEX ON jobs (run_at, status)`, vì một index ghép phục vụ được cả sắp xếp lẫn lọc trên toàn bộ bảng",
+            "en": "`CREATE INDEX ON jobs (run_at, status)`, since one composite index serves both sorting and filtering over the whole table"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Partial index `CREATE INDEX ON jobs (run_at) WHERE status = 'pending'`: nhỏ và đã sắp theo `run_at`",
+            "en": "A partial index `CREATE INDEX ON jobs (run_at) WHERE status = 'pending'`: small and sorted by `run_at`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Hash index trên `status`, vì phép so sánh bằng trên hash index luôn nhanh hơn B-tree, kể cả khi cần `ORDER BY`",
+            "en": "A hash index on `status`, since equality lookups on a hash index are always faster than a B-tree, even with `ORDER BY`"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Partial index chỉ chứa các dòng thoả điều kiện `WHERE` của nó, nên ở đây chỉ khoảng 2.000 entry đã sắp sẵn theo `run_at`: nhỏ, nằm gọn trong RAM và trả 100 dòng đầu mà không cần sort. Điều kiện trong truy vấn phải khớp với điều kiện của index thì planner mới dùng. Index trên `status` có độ chọn lọc thấp và vẫn phải sort, `(run_at, status)` phủ toàn bộ 80 triệu dòng, còn hash index không hỗ trợ sắp xếp. MySQL không có partial index; ở đó thường dùng `(status, run_at)` hoặc tách job đang chờ ra bảng riêng.",
+        "en": "A partial index only holds rows matching its `WHERE` clause, so here it has about 2,000 entries already sorted by `run_at`: small, memory-resident, and able to return the first 100 rows without sorting. The query's condition must match the index predicate for the planner to use it. An index on `status` is poorly selective and still needs a sort, `(run_at, status)` covers all 80 million rows, and hash indexes do not support ordering. MySQL has no partial indexes; there you would typically use `(status, run_at)` or move pending jobs to a separate table."
+      }
+    },
+    {
+      "id": "sql.indexes.019",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "indexes",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Sau một đợt tăng trưởng, API danh sách đơn hàng thỉnh thoảng mất 3–5 giây. Bạn chẩn đoán phía database theo quy trình nào, từ việc tìm ra truy vấn tới xác nhận cách sửa?",
+        "en": "After a growth spurt, the order list API occasionally takes 3–5 seconds. What process do you follow on the database side, from finding the query to confirming the fix?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Tìm đúng truy vấn: `pg_stat_statements` (hoặc slow query log, Performance Schema trên MySQL) xếp theo tổng thời gian và p95, đối chiếu trace từ APM",
+          "en": "Find the right query: `pg_stat_statements` (or the slow query log, Performance Schema on MySQL) sorted by total time and p95, cross-checked with APM traces"
+        },
+        {
+          "vi": "Chạy `EXPLAIN (ANALYZE, BUFFERS)` với tham số thực tế, so sánh `rows` ước lượng và thực tế để phát hiện thống kê sai",
+          "en": "Run `EXPLAIN (ANALYZE, BUFFERS)` with real parameters and compare estimated and actual `rows` to spot bad statistics"
+        },
+        {
+          "vi": "Đọc dấu hiệu: Seq Scan trên bảng lớn, Sort hoặc Hash tràn ra đĩa (`external merge`), nhiều buffer đọc từ đĩa, Nested Loop với `loops` rất lớn",
+          "en": "Read the signs: Seq Scans on large tables, Sorts or Hashes spilling to disk (`external merge`), many buffers read from disk, Nested Loops with huge `loops`"
+        },
+        {
+          "vi": "Phân biệt chậm do chính truy vấn hay do chờ khoá/IO: xem `pg_stat_activity` (`wait_event`), lock và tải hệ thống cùng thời điểm",
+          "en": "Tell whether the query itself is slow or it waits on locks/IO: check `pg_stat_activity` (`wait_event`), locks and system load at that time"
+        },
+        {
+          "vi": "Sửa (index, viết lại truy vấn, `ANALYZE`), kiểm chứng bằng `EXPLAIN` trên dữ liệu cỡ production và theo dõi metric sau deploy",
+          "en": "Fix it (index, query rewrite, `ANALYZE`), verify with `EXPLAIN` on production-sized data and watch metrics after deploy"
+        }
+      ],
+      "explanation": {
+        "vi": "Chẩn đoán hiệu năng nên đi từ dữ liệu: tìm đúng truy vấn gây tốn tài nguyên, đọc plan thực tế thay vì đoán, và phân biệt chậm do xử lý với chậm do chờ. Cách sửa chỉ được coi là xong khi đã kiểm chứng trên dữ liệu cỡ production và theo dõi sau deploy. Quy trình này áp dụng cho cả PostgreSQL lẫn MySQL, chỉ khác công cụ.",
+        "en": "Performance diagnosis should be data-driven: find the queries that really cost resources, read the actual plan instead of guessing, and separate slow processing from waiting. A fix only counts once it is verified on production-sized data and monitored after deploy. The process applies to both PostgreSQL and MySQL; only the tools differ."
+      }
+    },
+    {
+      "id": "sql.transactions.018",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "transactions",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trên MySQL 8 (InnoDB, isolation mặc định `REPEATABLE READ`), session A chạy `BEGIN; SELECT * FROM seats WHERE id BETWEEN 10 AND 20 FOR UPDATE;` trong khi chỉ có id 10 và 20 tồn tại (`id` là khoá chính). Trước khi A commit, session B chạy `INSERT INTO seats (id) VALUES (15)`. Điều gì xảy ra?",
+        "en": "On MySQL 8 (InnoDB, default isolation `REPEATABLE READ`), session A runs `BEGIN; SELECT * FROM seats WHERE id BETWEEN 10 AND 20 FOR UPDATE;` while only ids 10 and 20 exist (`id` is the primary key). Before A commits, session B runs `INSERT INTO seats (id) VALUES (15)`. What happens?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "B chèn thành công ngay, vì id 15 chưa tồn tại nên không có dòng nào bị khoá",
+            "en": "B inserts immediately, because id 15 does not exist yet so no row is locked"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "B chờ A xong vì InnoDB có gap/next-key lock trên phạm vi quét",
+            "en": "B waits for A: InnoDB gap/next-key locks cover the scanned range"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "B nhận lỗi deadlock ngay lập tức và transaction của A bị rollback",
+            "en": "B gets a deadlock error immediately and A's transaction is rolled back"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "B chèn thành công, nhưng A sẽ không bao giờ thấy dòng mới, kể cả sau khi A commit và chạy lại truy vấn trong transaction khác",
+            "en": "B inserts successfully, but A will never see the new row, even after committing and rerunning the query in a new transaction"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Ở `REPEATABLE READ`, InnoDB dùng next-key lock: khoá các bản ghi trong phạm vi quét cùng khoảng trống (gap) giữa chúng để chống phantom. Khoảng (10, 20) bị khoá nên insert id 15 của B phải chờ tới khi A commit/rollback hoặc hết `innodb_lock_wait_timeout` (mặc định 50 giây). Lợi ích là truy vấn lặp lại trong A không thấy dòng ma; cái giá là chặn nhiều hơn và dễ deadlock khi insert đồng thời. Ở `READ COMMITTED`, gap lock phần lớn bị tắt; PostgreSQL không dùng gap lock mà chống phantom bằng snapshot và SSI ở `SERIALIZABLE`.",
+        "en": "Under `REPEATABLE READ`, InnoDB uses next-key locks: it locks the records in the scanned range and the gaps between them to prevent phantoms. The gap (10, 20) is locked, so B's insert of id 15 waits until A commits/rolls back or `innodb_lock_wait_timeout` (50 seconds by default) expires. The benefit is that repeated reads in A see no phantom rows; the cost is more blocking and more deadlocks with concurrent inserts. Under `READ COMMITTED` gap locks are mostly disabled; PostgreSQL has no gap locks and prevents phantoms via snapshots and SSI under `SERIALIZABLE`."
+      }
+    },
+    {
+      "id": "sql.transactions.019",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "transactions",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Script dưới đây chạy trong `psql` trên PostgreSQL với cấu hình mặc định (autocommit, không bật `ON_ERROR_ROLLBACK`). Truy vấn cuối trả về số mấy?",
+        "en": "The script below runs in `psql` on PostgreSQL with default settings (autocommit, `ON_ERROR_ROLLBACK` off). What number does the last query return?"
+      },
+      "code": {
+        "language": "sql",
+        "source": "CREATE TABLE t (id INT PRIMARY KEY);\n\nBEGIN;\nINSERT INTO t VALUES (1);\nINSERT INTO t VALUES (1);  -- duplicate key error\nINSERT INTO t VALUES (2);\nCOMMIT;\n\nSELECT COUNT(*) FROM t;"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`2`, vì chỉ câu lệnh lỗi bị huỷ, các câu còn lại vẫn được commit",
+            "en": "`2`, because only the failing statement is undone and the rest is committed"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`1`, vì transaction dừng ở câu lỗi nhưng phần trước đó vẫn được commit",
+            "en": "`1`, because the transaction stops at the error but the earlier part is committed"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`COMMIT` báo lỗi và dữ liệu đã chèn bị treo cho tới khi chạy `ROLLBACK` thủ công",
+            "en": "`COMMIT` fails and the inserted rows stay pending until a manual `ROLLBACK`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`0`",
+            "en": "`0`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Trên PostgreSQL, khi một câu lệnh trong transaction lỗi, cả transaction chuyển sang trạng thái aborted: các lệnh tiếp theo đều bị từ chối với `current transaction is aborted, commands ignored until end of transaction block`, và `COMMIT` thực chất trả về `ROLLBACK`. Vì vậy cả hai insert thành công cũng bị huỷ và kết quả là 0. MySQL InnoDB (và SQLite) chỉ huỷ câu lệnh lỗi, nên cùng script đó cho ra 2. Khi cần bỏ qua lỗi cục bộ trên PostgreSQL, dùng `SAVEPOINT` rồi `ROLLBACK TO SAVEPOINT`; trong code ứng dụng, sau khi bắt lỗi luôn phải rollback transaction trước khi dùng lại connection.",
+        "en": "On PostgreSQL, when a statement inside a transaction fails, the whole transaction enters an aborted state: every following command is rejected with `current transaction is aborted, commands ignored until end of transaction block`, and `COMMIT` actually returns `ROLLBACK`. So both successful inserts are undone too and the result is 0. MySQL InnoDB (and SQLite) only undo the failing statement, so the same script gives 2 there. To recover from a local error on PostgreSQL, use `SAVEPOINT` and `ROLLBACK TO SAVEPOINT`; in application code, always roll back the transaction after catching an error before reusing the connection."
+      }
+    },
+    {
+      "id": "sql.transactions.020",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "transactions",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "API `POST /payments` bị app mobile retry khi mạng chập chờn, dẫn tới khách bị trừ tiền hai lần. Bạn thiết kế idempotency ở tầng database thế nào?",
+        "en": "The `POST /payments` API gets retried by the mobile app on flaky networks, so customers are sometimes charged twice. How would you design idempotency at the database level?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Client gửi `Idempotency-Key` (UUID) cho mỗi thao tác nghiệp vụ; server lưu vào bảng có `UNIQUE (user_id, idempotency_key)`",
+          "en": "The client sends an `Idempotency-Key` (UUID) per business operation; the server stores it in a table with `UNIQUE (user_id, idempotency_key)`"
+        },
+        {
+          "vi": "Ghi key và tạo payment trong cùng một transaction; request trùng va vào ràng buộc `UNIQUE` (`INSERT ... ON CONFLICT DO NOTHING`) thay vì tạo giao dịch mới",
+          "en": "Insert the key and create the payment in one transaction; a duplicate hits the `UNIQUE` constraint (`INSERT ... ON CONFLICT DO NOTHING`) instead of creating a new charge"
+        },
+        {
+          "vi": "Lưu trạng thái và response của lần đầu để trả lại y hệt cho các lần retry; request trùng đang xử lý dở thì trả `409` hoặc chờ, không chạy song song",
+          "en": "Store the first attempt's status and response to replay it to retries; a duplicate still in progress gets `409` or waits rather than running in parallel"
+        },
+        {
+          "vi": "Lưu hash của payload và so sánh khi retry để phát hiện client dùng lại key cho một request khác",
+          "en": "Store a hash of the payload and compare it on retry to detect a client reusing a key for a different request"
+        },
+        {
+          "vi": "Có TTL dọn key cũ; lời gọi sang cổng thanh toán bên ngoài cũng phải mang idempotency key, vì transaction DB không bao trùm hệ thống ngoài",
+          "en": "Expire old keys with a TTL; calls to the external payment gateway must carry an idempotency key too, since the DB transaction does not cover outside systems"
+        }
+      ],
+      "explanation": {
+        "vi": "Retry là điều không tránh khỏi trong hệ thống mạng, nên server phải nhận ra \"cùng một thao tác\" thay vì coi mỗi request là mới. Ràng buộc `UNIQUE` trong database là cơ chế chống trùng đáng tin cậy nhất vì nó vẫn đúng khi có nhiều instance chạy song song. Phần khó là các bước nằm ngoài transaction, như gọi cổng thanh toán, nên chúng cũng phải được thiết kế idempotent.",
+        "en": "Retries are unavoidable over networks, so the server must recognize \"the same operation\" instead of treating each request as new. A `UNIQUE` constraint in the database is the most reliable dedup mechanism because it holds even with many instances running in parallel. The hard part is steps outside the transaction, such as calling the payment gateway, which must be idempotent too."
+      }
+    },
+    {
+      "id": "sql.nosql.017",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "nosql",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Trang chủ đọc danh sách sản phẩm nổi bật từ Redis với TTL 60 giây. Mỗi khi key hết hạn, hàng nghìn request cùng lúc cache miss và đổ vào PostgreSQL, làm CPU DB tăng vọt. Đây là hiện tượng gì và bạn xử lý thế nào?",
+        "en": "The home page reads featured products from Redis with a 60-second TTL. Each time the key expires, thousands of requests miss the cache at once and hit PostgreSQL, spiking DB CPU. What is this, and how would you handle it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Đây là cache stampede (thundering herd): nhiều request cùng tính lại một key nóng ngay khi nó hết hạn",
+          "en": "This is a cache stampede (thundering herd): many requests recompute the same hot key the moment it expires"
+        },
+        {
+          "vi": "Chỉ cho một request tính lại: khoá ngắn bằng `SET key:lock NX PX` hoặc single-flight trong process, các request khác chờ hoặc dùng giá trị cũ",
+          "en": "Let only one request recompute: a short lock via `SET key:lock NX PX` or in-process single-flight, while others wait or use the old value"
+        },
+        {
+          "vi": "Stale-while-revalidate: lưu kèm thời điểm hết hạn logic, trả giá trị cũ trong khi một worker làm mới ở nền",
+          "en": "Stale-while-revalidate: store a logical expiry alongside the value and serve the old value while a worker refreshes it in the background"
+        },
+        {
+          "vi": "Làm mới sớm theo xác suất (probabilistic early expiration) và thêm jitter cho TTL để các key không hết hạn cùng lúc",
+          "en": "Use probabilistic early expiration and add jitter to TTLs so keys do not expire at the same time"
+        },
+        {
+          "vi": "Với dữ liệu nóng biết trước, cho job chủ động làm mới; DB vẫn cần giới hạn connection pool để không sập khi cache gặp sự cố",
+          "en": "For known hot data, refresh proactively with a job; the DB still needs a bounded connection pool so it survives a cache outage"
+        }
+      ],
+      "explanation": {
+        "vi": "Cache bảo vệ database chỉ khi nó luôn có dữ liệu; thời điểm một key nóng hết hạn chính là lúc toàn bộ tải dồn về DB. Các kỹ thuật chống stampede đều xoay quanh việc chỉ để một tiến trình tính lại, phục vụ dữ liệu hơi cũ trong lúc chờ, và tránh để nhiều key hết hạn cùng lúc. Database vẫn cần cơ chế tự bảo vệ cho trường hợp cache sập hoàn toàn.",
+        "en": "A cache protects the database only while it holds data; the moment a hot key expires is exactly when the full load hits the DB. Stampede protections all revolve around letting only one process recompute, serving slightly stale data meanwhile, and avoiding many keys expiring together. The database still needs self-protection in case the cache fails entirely."
+      }
+    },
+    {
+      "id": "sql.nosql.018",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "nosql",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "PostgreSQL primary dùng streaming replication bất đồng bộ (mặc định) với một standby. Primary hỏng ổ cứng và standby được promote lên làm primary. Rủi ro dữ liệu chính là gì?",
+        "en": "A PostgreSQL primary uses asynchronous streaming replication (the default) with one standby. The primary's disk fails and the standby is promoted. What is the main data risk?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Không mất gì, vì standby luôn nhận và ghi WAL xuống đĩa trước khi primary báo commit thành công cho client",
+            "en": "Nothing is lost, because the standby always receives and flushes the WAL before the primary reports a successful commit to the client"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Standby khi promote phải replay lại toàn bộ transaction từ bản backup gần nhất, nên thường mất vài giờ dữ liệu gần đây",
+            "en": "On promotion the standby must replay every transaction since the latest backup, so a few hours of recent data are usually lost"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Transaction đã commit nhưng chưa kịp gửi sang standby sẽ mất (RPO > 0); muốn RPO = 0 cần replication đồng bộ",
+            "en": "Transactions committed but not yet shipped to the standby are lost (RPO > 0); RPO = 0 needs synchronous replication"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Dữ liệu hai server tự trộn lại khi primary cũ quay lại, chỉ cần chờ đồng bộ",
+            "en": "Both servers' data merges automatically when the old primary returns; just wait for sync"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Với replication bất đồng bộ, primary báo commit cho client ngay khi WAL được ghi cục bộ, rồi mới gửi sang standby. Nếu primary chết trong khoảng trễ đó, các transaction ấy không tồn tại trên standby: RPO lớn hơn 0, thường là vài trăm mili giây tới vài giây. Muốn RPO = 0 thì cấu hình `synchronous_standby_names` cùng `synchronous_commit`, đổi lại độ trễ ghi tăng và cần ít nhất hai standby để primary không bị treo khi một standby chết. Primary cũ phải được dựng lại hoặc `pg_rewind` trước khi tham gia lại cluster, tránh split-brain; MySQL semi-sync replication có đánh đổi tương tự.",
+        "en": "With asynchronous replication, the primary confirms a commit as soon as the WAL is written locally and ships it to the standby afterwards. If the primary dies within that lag, those transactions do not exist on the standby: RPO is above zero, typically hundreds of milliseconds to a few seconds. For RPO = 0, configure `synchronous_standby_names` with `synchronous_commit`, accepting higher write latency and needing at least two standbys so the primary does not hang when one dies. The old primary must be rebuilt or `pg_rewind`-ed before rejoining, to avoid split-brain; MySQL semi-sync replication has a similar trade-off."
+      }
+    },
+    {
+      "id": "sql.queries.018",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "queries",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Để giảm số kết nối, team đặt PgBouncer ở chế độ `pool_mode = transaction` trước PostgreSQL. Sau đó xuất hiện lỗi khó hiểu: `SET statement_timeout` lúc có hiệu lực lúc không, advisory lock thỉnh thoảng bị \"mất\". Nguyên nhân là gì?",
+        "en": "To cut connection counts, the team puts PgBouncer with `pool_mode = transaction` in front of PostgreSQL. Strange bugs follow: `SET statement_timeout` sometimes has no effect, and advisory locks occasionally get \"lost\". What is the cause?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Mỗi transaction có thể chạy trên server connection khác, nên trạng thái theo session (`SET`, advisory lock, `LISTEN`) không đi theo client",
+            "en": "Each transaction may run on a different server connection, so session state (`SET`, advisory locks, `LISTEN`) does not follow the client"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "PgBouncer phân tích cú pháp SQL và bỏ qua mọi lệnh `SET` để bảo vệ server",
+            "en": "PgBouncer parses SQL and drops every `SET` command to protect the server"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chế độ transaction bọc từng câu lệnh trong transaction riêng, nên `SET` chỉ có hiệu lực trong chính câu đó",
+            "en": "Transaction mode wraps each statement in its own transaction, so `SET` only lasts for that statement"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "PgBouncer giới hạn số kết nối nên các lệnh vượt hạn mức bị âm thầm huỷ, kể cả lệnh lấy advisory lock và lệnh đặt timeout cho session",
+            "en": "PgBouncer caps connections, so commands over the limit are silently dropped, including those taking advisory locks and setting session timeouts"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Ở transaction pooling, server connection chỉ gắn với client trong thời gian một transaction; câu lệnh tiếp theo có thể chạy trên connection khác. Mọi trạng thái theo session như `SET`, advisory lock cấp session, `LISTEN`, temp table hay prepared statement (trước PgBouncer 1.21) vì thế không đi theo client và còn có thể rò sang client khác. Cách xử lý: dùng `SET LOCAL` bên trong transaction, advisory lock cấp transaction (`pg_advisory_xact_lock`), đặt timeout theo role/database (`ALTER ROLE ... SET`), và cho các workload cần trạng thái session dùng pool riêng ở chế độ session. Đây là quyết định kiến trúc cần ghi rõ thành quy ước cho mọi team dùng chung database.",
+        "en": "In transaction pooling, a server connection is tied to a client only for one transaction; the next statement may run on another connection. Any session state such as `SET`, session-level advisory locks, `LISTEN`, temp tables or prepared statements (before PgBouncer 1.21) therefore does not follow the client and can even leak to other clients. Remedies: use `SET LOCAL` inside transactions, transaction-level advisory locks (`pg_advisory_xact_lock`), set timeouts per role/database (`ALTER ROLE ... SET`), and give workloads that need session state a separate session-mode pool. This is an architectural decision that should be written down as a convention for every team sharing the database."
+      }
+    },
+    {
+      "id": "sql.joins.019",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "joins",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Codebase lớn dùng ORM, và nhiều endpoint eager-load cùng lúc nhiều quan hệ 1-n (ví dụ đơn hàng kèm items, payments, shipments) bằng JOIN. Có request kéo về hàng trăm nghìn dòng trung gian và tốn rất nhiều RAM. Bạn giải thích nguyên nhân và đặt quy ước gì cho team?",
+        "en": "A large codebase uses an ORM, and many endpoints eager-load several 1-n relations at once (e.g. orders with items, payments and shipments) via JOINs. Some requests pull hundreds of thousands of intermediate rows and use lots of memory. How do you explain the cause, and what conventions would you set for the team?"
+      },
+      "keyPoints": [
+        {
+          "vi": "JOIN nhiều quan hệ 1-n song song tạo tích Descartes: 1 đơn có 20 items × 10 payments × 5 shipments thành 1.000 dòng, dữ liệu cha bị lặp lại",
+          "en": "Joining several 1-n relations in parallel creates a Cartesian product: one order with 20 items × 10 payments × 5 shipments becomes 1,000 rows, repeating the parent data"
+        },
+        {
+          "vi": "Tách thành nhiều truy vấn (đơn trước, rồi `WHERE order_id IN (...)` cho từng quan hệ) qua chế độ split query/`selectinload` của ORM, hoặc gom con bằng `json_agg`",
+          "en": "Split into several queries (orders first, then `WHERE order_id IN (...)` per relation) via the ORM's split-query/`selectinload` mode, or aggregate children with `json_agg`"
+        },
+        {
+          "vi": "Chỉ load cột và quan hệ endpoint cần (projection/DTO), và luôn phân trang ở thực thể gốc trước khi load con",
+          "en": "Load only the columns and relations the endpoint needs (projections/DTOs), and always paginate the root entity before loading children"
+        },
+        {
+          "vi": "Công cụ: log/đếm số truy vấn và số dòng mỗi request ở môi trường dev/test, cảnh báo hoặc fail test khi vượt ngưỡng N+1 hay số dòng",
+          "en": "Tooling: log or count queries and rows per request in dev/test, warning or failing tests when N+1 or row-count thresholds are exceeded"
+        },
+        {
+          "vi": "Đưa vào review: truy vấn mới trên bảng lớn phải kèm `EXPLAIN`, có ngân sách thời gian truy vấn, và theo dõi bằng `pg_stat_statements` sau deploy",
+          "en": "Bake it into review: new queries on large tables come with an `EXPLAIN`, a query time budget, and `pg_stat_statements` monitoring after deploy"
+        }
+      ],
+      "explanation": {
+        "vi": "JOIN nhiều quan hệ 1-n song song không sai về logic, nhưng kích thước kết quả là tích số lượng con của từng quan hệ, và ORM phải khử trùng lại trong bộ nhớ. Ở quy mô codebase lớn, vấn đề không nằm ở một truy vấn mà ở thói quen, nên giải pháp gồm cả kỹ thuật lẫn quy ước và công cụ phát hiện sớm. Mục tiêu là để mỗi engineer thấy được chi phí truy vấn của code mình trước khi lên production.",
+        "en": "Joining several 1-n relations in parallel is not logically wrong, but the result size is the product of each relation's child counts, and the ORM must deduplicate it in memory. At large-codebase scale, the problem is a habit rather than a single query, so the solution combines techniques with conventions and early-detection tooling. The goal is for every engineer to see the query cost of their code before it reaches production."
+      }
+    },
+    {
+      "id": "sql.aggregation.019",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "aggregation",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Job báo cáo cuối ngày chạy các truy vấn tổng hợp kéo dài 20 phút trên hot standby của PostgreSQL để giảm tải cho primary. Job thường xuyên lỗi `canceling statement due to conflict with recovery`. Phương án nào hợp lý nhất?",
+        "en": "An end-of-day reporting job runs 20-minute aggregate queries on a PostgreSQL hot standby to offload the primary. It often fails with `canceling statement due to conflict with recovery`. Which option is most reasonable?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Tăng `work_mem` trên standby để truy vấn chạy xong trước khi WAL kịp replay",
+            "en": "Increase `work_mem` on the standby so queries finish before WAL replay catches up"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chạy thẳng trên primary, vì đó là cách duy nhất để truy vấn dài không bị huỷ",
+            "en": "Run it directly on the primary, since that is the only way to keep long queries from being cancelled"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Bật `hot_standby_feedback` trên mọi replica phục vụ traffic người dùng, vì nó không có tác dụng phụ nào lên primary",
+            "en": "Enable `hot_standby_feedback` on every user-facing replica, since it has no side effects on the primary"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Dùng replica riêng cho báo cáo, cho phép trễ replay hoặc bật `hot_standby_feedback` kèm theo dõi bloat",
+            "en": "Use a dedicated reporting replica that allows replay delay or enables `hot_standby_feedback` with bloat monitoring"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Standby phải replay WAL từ primary; khi WAL xoá những phiên bản dòng mà truy vấn đang chạy vẫn cần (ví dụ do VACUUM), standby chỉ chờ tối đa `max_standby_streaming_delay` (mặc định 30 giây) rồi huỷ truy vấn. Tăng độ trễ cho phép khiến replica bị tụt lại, chấp nhận được với replica báo cáo nhưng không ổn với replica phục vụ người dùng; `hot_standby_feedback` thì bắt primary giữ lại dòng chết, gây bloat. Vì vậy nên tách một replica riêng cho báo cáo với cấu hình phù hợp, và về lâu dài đẩy dữ liệu sang kho phân tích (OLAP) qua CDC. Chạy trên primary chỉ dồn tải về đúng chỗ đang cần bảo vệ, còn `work_mem` không giải quyết xung đột replay.",
+        "en": "A standby must replay WAL from the primary; when the WAL removes row versions a running query still needs (e.g. from VACUUM), the standby waits at most `max_standby_streaming_delay` (30 seconds by default) and then cancels the query. Allowing more delay makes the replica lag, acceptable for a reporting replica but not for one serving users; `hot_standby_feedback` makes the primary keep dead rows, causing bloat. So split off a dedicated reporting replica with suitable settings, and longer term ship data to an analytics (OLAP) store via CDC. Running on the primary just moves load onto what you are protecting, and `work_mem` does not resolve replay conflicts."
+      }
+    },
+    {
+      "id": "sql.subqueries.017",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "subqueries",
+      "level": "senior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Migration backfill dưới đây chạy trên production để đồng bộ `orders.region` theo khách hàng. Sau đó, hàng nghìn đơn của các khách đã bị xoá khỏi `customers` mất giá trị `region` vốn có. Lỗi nằm ở đâu và nên viết lại thế nào?",
+        "en": "The backfill migration below ran in production to sync `orders.region` from customers. Afterwards, thousands of orders belonging to customers already removed from `customers` lost their existing `region`. Where is the bug and how should it be rewritten?"
+      },
+      "code": {
+        "language": "sql",
+        "source": "UPDATE orders\nSET region = (\n  SELECT c.region\n  FROM customers c\n  WHERE c.id = orders.customer_id\n);"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Subquery tương quan chạy song song nên đọc bảng `customers` ở trạng thái chưa commit",
+            "en": "The correlated subquery runs in parallel and reads `customers` in an uncommitted state"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Thiếu `WHERE`: dòng không khớp nhận `NULL`; dùng `UPDATE ... FROM`/`JOIN`",
+            "en": "No `WHERE`: unmatched rows get `NULL`; use `UPDATE ... FROM`/`JOIN`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Scalar subquery trả về nhiều dòng cho mỗi đơn, nên PostgreSQL chọn ngẫu nhiên một `region` trong số đó, đôi khi là giá trị `NULL`",
+            "en": "The scalar subquery returns several rows per order, so PostgreSQL picks a random `region` among them, which is sometimes a `NULL` value"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Câu lệnh đúng; `region` mất là do trigger trên `orders` chạy sau migration và xoá các giá trị mà nó coi là không hợp lệ",
+            "en": "The statement is fine; `region` was lost because a trigger on `orders` ran after the migration and cleared values it considered invalid"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`UPDATE` không có `WHERE` nên cập nhật mọi dòng; với đơn không tìm thấy khách, scalar subquery trả về `NULL` và ghi đè giá trị cũ (đơn của khách 99 từ `west` thành `NULL`). Nên viết dạng join để chỉ cập nhật dòng khớp: `UPDATE orders o SET region = c.region FROM customers c WHERE c.id = o.customer_id AND o.region IS DISTINCT FROM c.region` (PostgreSQL) hoặc `UPDATE orders o JOIN customers c ON ...` (MySQL). Ở mức quy trình: đếm trước số dòng sẽ bị ảnh hưởng, chạy thử trên bản sao production, chạy theo lô có điều tiết, và lưu lại giá trị cũ (bảng backup hoặc cột tạm) để có thể khôi phục.",
+        "en": "The `UPDATE` has no `WHERE`, so it touches every row; for orders with no matching customer, the scalar subquery returns `NULL` and overwrites the old value (customer 99's order goes from `west` to `NULL`). Write it as a join so only matching rows are updated: `UPDATE orders o SET region = c.region FROM customers c WHERE c.id = o.customer_id AND o.region IS DISTINCT FROM c.region` (PostgreSQL) or `UPDATE orders o JOIN customers c ON ...` (MySQL). Process-wise: count affected rows first, dry-run on a production copy, run in throttled batches, and keep the old values (a backup table or temporary column) so you can restore them."
+      }
+    },
+    {
+      "id": "sql.design.020",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "design",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bảng `events` có khoá chính `id INT` (tối đa khoảng 2,1 tỷ) đã dùng tới 1,8 tỷ và tăng 20 triệu mỗi ngày; nhiều bảng khác có foreign key tới nó. `ALTER COLUMN id TYPE BIGINT` sẽ rewrite toàn bộ bảng và khoá nhiều giờ. Bạn lên kế hoạch chuyển sang `BIGINT` không downtime thế nào?",
+        "en": "The `events` table has an `id INT` primary key (max about 2.1 billion) already at 1.8 billion and growing 20 million a day; several tables have foreign keys to it. `ALTER COLUMN id TYPE BIGINT` would rewrite the whole table and lock it for hours. How would you plan a zero-downtime switch to `BIGINT`?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Tính runway (còn khoảng hơn hai tuần) và đặt cảnh báo sớm cho mọi sequence so với giới hạn kiểu, không chờ tới lúc insert lỗi",
+          "en": "Compute the runway (a little over two weeks) and alert early on every sequence versus its type limit, rather than waiting for inserts to fail"
+        },
+        {
+          "vi": "Thêm cột `id_new BIGINT`, dùng trigger để mọi insert/update mới ghi cả hai cột, rồi backfill dữ liệu cũ theo lô nhỏ có điều tiết",
+          "en": "Add an `id_new BIGINT` column, use a trigger so every new insert/update writes both columns, then backfill old rows in small throttled batches"
+        },
+        {
+          "vi": "Tạo unique index `CONCURRENTLY` trên cột mới; làm tương tự cho cột foreign key ở bảng con (thêm FK `NOT VALID` rồi `VALIDATE` sau)",
+          "en": "Build a unique index `CONCURRENTLY` on the new column; do the same for foreign key columns in child tables (add the FK `NOT VALID`, then `VALIDATE`)"
+        },
+        {
+          "vi": "Cutover trong một transaction ngắn có `lock_timeout`: đổi tên cột, gắn sequence, chuyển khoá chính sang index có sẵn (`ADD CONSTRAINT ... PRIMARY KEY USING INDEX`)",
+          "en": "Cut over in a short transaction with `lock_timeout`: rename columns, attach the sequence, and switch the primary key to the prebuilt index (`ADD CONSTRAINT ... PRIMARY KEY USING INDEX`)"
+        },
+        {
+          "vi": "Cập nhật code và hệ thống downstream (kiểu `int32` trong app, ETL, API), diễn tập trên bản sao production và chuẩn bị phương án rollback",
+          "en": "Update code and downstream systems (`int32` types in apps, ETL, APIs), rehearse on a production copy and prepare a rollback plan"
+        }
+      ],
+      "explanation": {
+        "vi": "Đây là sự cố có thể đoán trước và có hạn chót rõ ràng, nên điều quan trọng nhất là phát hiện sớm và có kế hoạch nhiều bước thay vì một lệnh `ALTER` lớn. Mẫu chung là expand/contract: thêm cột mới, ghi kép, backfill, rồi cutover trong một khoảnh khắc ngắn. Trên MySQL, các công cụ online schema change như `gh-ost` hoặc `pt-online-schema-change` tự động hoá phần lớn quy trình này.",
+        "en": "This is a predictable incident with a clear deadline, so what matters most is early detection and a multi-step plan instead of one big `ALTER`. The general pattern is expand/contract: add a new column, dual-write, backfill, then cut over in a brief moment. On MySQL, online schema change tools such as `gh-ost` or `pt-online-schema-change` automate most of this process."
+      }
+    },
+    {
+      "id": "sql.design.021",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "design",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bảng `metrics` trên PostgreSQL nhận 300 triệu dòng mỗi tháng, chỉ cần giữ 13 tháng, và job `DELETE` dữ liệu cũ mỗi đêm gây bloat và tăng I/O. Bạn có dùng declarative partitioning không, thiết kế thế nào và cần lưu ý những gì?",
+        "en": "A PostgreSQL `metrics` table receives 300 million rows a month, only 13 months must be kept, and the nightly `DELETE` of old data causes bloat and I/O spikes. Would you use declarative partitioning, how would you design it, and what should you watch out for?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Partition theo range thời gian (ví dụ mỗi tháng) bằng `PARTITION BY RANGE (created_at)`; bỏ dữ liệu cũ bằng `DETACH`/`DROP` partition thay vì `DELETE`, gần như tức thì và không tạo bloat",
+          "en": "Partition by time range (e.g. monthly) with `PARTITION BY RANGE (created_at)`; remove old data by `DETACH`/`DROP` of a partition instead of `DELETE`, nearly instant and bloat-free"
+        },
+        {
+          "vi": "Truy vấn phải lọc theo khoá partition để có partition pruning; truy vấn không có điều kiện thời gian sẽ quét mọi partition",
+          "en": "Queries must filter on the partition key to get partition pruning; queries without a time condition scan every partition"
+        },
+        {
+          "vi": "Khoá chính/unique phải chứa cột partition; index tạo trên bảng cha được tạo cho từng partition, và quá nhiều partition làm planning chậm",
+          "en": "Primary/unique keys must include the partition column; indexes on the parent are created per partition, and too many partitions slow down planning"
+        },
+        {
+          "vi": "Tạo trước partition tương lai bằng job hoặc `pg_partman`, và có partition `DEFAULT` hoặc cảnh báo để insert không lỗi khi thiếu partition",
+          "en": "Pre-create future partitions with a job or `pg_partman`, and keep a `DEFAULT` partition or alerts so inserts do not fail when one is missing"
+        },
+        {
+          "vi": "Chuyển bảng đang có sang partition cần kế hoạch riêng (bảng mới với ghi kép/backfill, hoặc attach bảng cũ làm một partition) và đo trên dữ liệu thật trước",
+          "en": "Converting the existing table needs its own plan (a new table with dual-write/backfill, or attaching the old table as one partition) and measurement on real data first"
+        }
+      ],
+      "explanation": {
+        "vi": "Partitioning theo thời gian biến việc xoá dữ liệu cũ từ hàng trăm triệu thao tác `DELETE` thành một thao tác metadata, đồng thời giữ mỗi partition và index của nó ở kích thước dễ quản lý. Đổi lại, schema và truy vấn phải được thiết kế quanh khoá partition, và cần tự động hoá việc tạo partition. Đây là thay đổi kiến trúc nên cần đo trên dữ liệu thật và có kế hoạch chuyển đổi bảng hiện có.",
+        "en": "Time-based partitioning turns removing old data from hundreds of millions of `DELETE` operations into one metadata operation, while keeping each partition and its indexes at a manageable size. In return, schema and queries must be designed around the partition key, and partition creation must be automated. It is an architectural change, so measure on real data and plan the migration of the existing table."
+      }
+    },
+    {
+      "id": "sql.indexes.020",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "indexes",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bảng `sessions` trên PostgreSQL chỉ có khoảng 2 triệu dòng còn sống nhưng bị `UPDATE` liên tục; dung lượng tăng từ 1 GB lên 40 GB và truy vấn chậm dần dù số dòng không đổi. Nguyên nhân có thể là gì và bạn xử lý thế nào?",
+        "en": "A PostgreSQL `sessions` table has only about 2 million live rows but is updated constantly; its size grew from 1 GB to 40 GB and queries keep slowing down although the row count is stable. What could cause this, and how would you handle it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "MVCC tạo phiên bản dòng mới cho mỗi `UPDATE`; dòng chết chỉ được dọn khi VACUUM chạy và không còn transaction nào cần tới chúng",
+          "en": "MVCC creates a new row version on every `UPDATE`; dead rows are only cleaned when VACUUM runs and no transaction still needs them"
+        },
+        {
+          "vi": "Kiểm tra `pg_stat_user_tables` (`n_dead_tup`, `last_autovacuum`) và tìm thứ đang giữ `xmin`: transaction chạy lâu hoặc `idle in transaction`, replication slot bị bỏ quên, `hot_standby_feedback`",
+          "en": "Check `pg_stat_user_tables` (`n_dead_tup`, `last_autovacuum`) and find what holds back `xmin`: long-running or `idle in transaction` sessions, forgotten replication slots, `hot_standby_feedback`"
+        },
+        {
+          "vi": "Tinh chỉnh autovacuum riêng cho bảng nóng (`autovacuum_vacuum_scale_factor` nhỏ, tăng `autovacuum_vacuum_cost_limit`) để chạy thường xuyên hơn",
+          "en": "Tune autovacuum per hot table (a small `autovacuum_vacuum_scale_factor`, a higher `autovacuum_vacuum_cost_limit`) so it runs more often"
+        },
+        {
+          "vi": "Tăng tỉ lệ HOT update: giảm `fillfactor` để page còn chỗ trống, và tránh index trên các cột hay thay đổi",
+          "en": "Raise the HOT update ratio: lower `fillfactor` to leave free space in pages, and avoid indexing frequently changing columns"
+        },
+        {
+          "vi": "Thu hồi dung lượng bằng `pg_repack` (không khoá lâu) thay vì `VACUUM FULL`, rồi đặt `idle_in_transaction_session_timeout` và cảnh báo bloat để không tái diễn",
+          "en": "Reclaim space with `pg_repack` (no long lock) instead of `VACUUM FULL`, then set `idle_in_transaction_session_timeout` and bloat alerts so it does not recur"
+        }
+      ],
+      "explanation": {
+        "vi": "Với MVCC, mỗi `UPDATE` để lại một phiên bản dòng chết và cả entry index tương ứng; nếu dọn dẹp không theo kịp tốc độ cập nhật, bảng và index phình ra, khiến mỗi truy vấn phải đọc nhiều page hơn. Nguyên nhân gốc thường là autovacuum cấu hình quá dè dặt cho bảng nóng, hoặc một thứ gì đó giữ `xmin` cũ khiến VACUUM không được phép dọn. Cần vừa thu hồi dung lượng đã phình vừa sửa nguyên nhân để không tái diễn.",
+        "en": "Under MVCC, every `UPDATE` leaves a dead row version and matching index entries; if cleanup cannot keep up with the update rate, the table and indexes bloat and every query reads more pages. The root cause is usually autovacuum tuned too conservatively for a hot table, or something holding an old `xmin` so VACUUM is not allowed to clean up. You need to both reclaim the bloated space and fix the cause so it does not recur."
+      }
+    },
+    {
+      "id": "sql.transactions.021",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "transactions",
+      "level": "senior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Migration dưới đây chỉ thêm một cột nullable, vốn chạy trong vài mili giây trên PostgreSQL. Nhưng khi deploy, mọi API liên quan tới `orders` bị treo khoảng 2 phút; đúng lúc đó có một truy vấn báo cáo chạy 2 phút trên `orders`. Nguyên nhân và cách phòng tránh là gì?",
+        "en": "The migration below only adds a nullable column, which takes milliseconds on PostgreSQL. Yet during the deploy, every API touching `orders` hung for about 2 minutes; at that moment a 2-minute report query was running on `orders`. What is the cause and how do you prevent it?"
+      },
+      "code": {
+        "language": "sql",
+        "source": "-- migration 087\nALTER TABLE orders ADD COLUMN note TEXT;"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thêm cột luôn rewrite toàn bộ bảng `orders`, nên mất 2 phút bất kể có truy vấn khác hay không",
+            "en": "Adding a column always rewrites the whole `orders` table, so it takes 2 minutes regardless of other queries"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Truy vấn báo cáo giữ khoá ghi trên `orders`, nên chỉ các lệnh `UPDATE` bị chặn, còn `SELECT` vẫn chạy bình thường",
+            "en": "The report query holds a write lock on `orders`, so only `UPDATE`s were blocked while `SELECT`s ran normally"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`ALTER` chờ khoá `ACCESS EXCLUSIVE` sau truy vấn dài, và mọi truy vấn mới xếp hàng sau nó; đặt `lock_timeout` rồi thử lại",
+            "en": "The `ALTER` waits for an `ACCESS EXCLUSIVE` lock behind the long query, and new queries queue behind it; set `lock_timeout` and retry"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Cột `TEXT` không có default nên PostgreSQL ghi `NULL` vào từng dòng trước khi nhả khoá",
+            "en": "A `TEXT` column without a default makes PostgreSQL write `NULL` into every row before releasing the lock"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`ALTER TABLE` cần khoá `ACCESS EXCLUSIVE`, xung đột với khoá `ACCESS SHARE` mà truy vấn báo cáo đang giữ, nên nó phải chờ. Trong lúc chờ, yêu cầu khoá của `ALTER` nằm đầu hàng đợi, và mọi `SELECT`/`UPDATE` mới trên `orders` cũng xung đột với nó nên xếp hàng phía sau: cả bảng bị chặn dù bản thân migration rất nhanh. Phòng tránh: đặt `SET lock_timeout = '3s'` trong migration và tự động thử lại với backoff, giới hạn `statement_timeout` cho truy vấn báo cáo hoặc chuyển chúng sang replica, và đưa quy tắc này vào công cụ migration của team. Từ PostgreSQL 11, `ADD COLUMN` kể cả có default không volatile cũng chỉ sửa metadata, không rewrite bảng.",
+        "en": "`ALTER TABLE` needs an `ACCESS EXCLUSIVE` lock, which conflicts with the `ACCESS SHARE` lock held by the report query, so it waits. While waiting, the `ALTER`'s lock request sits at the head of the queue, and every new `SELECT`/`UPDATE` on `orders` conflicts with it and queues behind: the whole table is blocked even though the migration itself is fast. Prevention: set `SET lock_timeout = '3s'` in migrations and retry automatically with backoff, cap report queries with `statement_timeout` or move them to a replica, and build this rule into the team's migration tooling. Since PostgreSQL 11, `ADD COLUMN`, even with a non-volatile default, only changes metadata and does not rewrite the table."
+      }
+    },
+    {
+      "id": "sql.transactions.022",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "transactions",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Luồng đặt hàng đi qua ba service có database riêng: Order, Payment và Inventory. Đôi khi tiền đã bị trừ nhưng kho không giữ được hàng. Bạn so sánh 2PC với saga và thiết kế luồng nhất quán thế nào?",
+        "en": "The checkout flow spans three services with their own databases: Order, Payment and Inventory. Sometimes money is charged but inventory fails to reserve the items. How do you compare 2PC with sagas, and how would you design a consistent flow?"
+      },
+      "keyPoints": [
+        {
+          "vi": "2PC (XA) cho tính nguyên tử thật nhưng coordinator là điểm nghẽn, giữ khoá qua network và ít được hạ tầng hiện đại hỗ trợ, nên hiếm dùng giữa microservice",
+          "en": "2PC (XA) gives true atomicity, but the coordinator is a bottleneck, locks are held across the network and modern infrastructure rarely supports it, so it is seldom used between microservices"
+        },
+        {
+          "vi": "Saga chia thành chuỗi transaction cục bộ, mỗi bước có hành động bù (hoàn tiền, nhả hàng) khi bước sau thất bại; chấp nhận nhất quán cuối cùng",
+          "en": "A saga is a chain of local transactions, each with a compensating action (refund, release stock) if a later step fails; it accepts eventual consistency"
+        },
+        {
+          "vi": "Chọn orchestration (một service điều phối, dễ theo dõi trạng thái) hoặc choreography (các service phản ứng theo event, ít coupling nhưng khó nhìn toàn cảnh)",
+          "en": "Choose orchestration (a coordinator service, easy to track state) or choreography (services react to events, less coupling but harder to see the whole flow)"
+        },
+        {
+          "vi": "Mỗi bước phải idempotent và phát event qua outbox trong cùng transaction DB, vì message có thể bị gửi lặp hoặc tới trễ",
+          "en": "Every step must be idempotent and publish events via an outbox in the same DB transaction, since messages can be duplicated or delayed"
+        },
+        {
+          "vi": "Thiết kế trạng thái trung gian rõ ràng (`PENDING`, `RESERVED`, `CANCELLED`), timeout cho bước bị treo, và dashboard/đối soát cho các ca cần xử lý tay",
+          "en": "Design explicit intermediate states (`PENDING`, `RESERVED`, `CANCELLED`), timeouts for stuck steps, and dashboards/reconciliation for cases needing manual handling"
+        }
+      ],
+      "explanation": {
+        "vi": "Khi dữ liệu nằm ở nhiều database, không còn một transaction ACID bao trùm, nên phải chọn giữa giao thức phân tán nặng nề (2PC) và nhất quán cuối cùng có kiểm soát (saga). Phần lớn hệ thống microservice chọn saga, đổi lại phải thiết kế rõ ràng các trạng thái trung gian, hành động bù và cơ chế gửi message tin cậy. Quan trọng không kém là khả năng quan sát và xử lý các ca lỗi hiếm gặp.",
+        "en": "Once data lives in several databases there is no single ACID transaction covering it, so you choose between a heavyweight distributed protocol (2PC) and controlled eventual consistency (sagas). Most microservice systems choose sagas, at the price of explicitly designing intermediate states, compensating actions and reliable messaging. Just as important are observability and handling of rare failure cases."
+      }
+    },
+    {
+      "id": "sql.nosql.019",
+      "contentVersion": 1,
+      "trackId": "sql",
+      "topicId": "nosql",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một PostgreSQL primary đang ở mức 80% CPU vào giờ cao điểm, dữ liệu 3 TB và tăng gấp đôi mỗi năm. CTO hỏi có nên chuyển sang sharding ngay không. Bạn đánh giá và đề xuất lộ trình thế nào?",
+        "en": "A PostgreSQL primary runs at 80% CPU at peak, holds 3 TB and doubles every year. The CTO asks whether to move to sharding right away. How would you assess it and what roadmap would you propose?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Đo trước: tải chủ yếu là đọc hay ghi, truy vấn nào chiếm tài nguyên (`pg_stat_statements`); tối ưu truy vấn và index thường giảm tải đáng kể",
+          "en": "Measure first: is the load mostly reads or writes, and which queries dominate (`pg_stat_statements`); query and index tuning often cuts load substantially"
+        },
+        {
+          "vi": "Dùng connection pooling (PgBouncer), chuyển truy vấn đọc chấp nhận trễ sang read replica và thêm cache cho dữ liệu nóng",
+          "en": "Use connection pooling (PgBouncer), move lag-tolerant reads to read replicas and cache hot data"
+        },
+        {
+          "vi": "Scale dọc, partition bảng lớn, chuyển dữ liệu cũ sang kho rẻ hơn, và đưa báo cáo sang hệ OLAP thay vì chạy trên OLTP",
+          "en": "Scale vertically, partition large tables, move old data to cheaper storage, and shift reporting to an OLAP system instead of the OLTP database"
+        },
+        {
+          "vi": "Chỉ sharding (theo `tenant_id`/`user_id`, Citus hoặc tự làm ở app) khi giới hạn ghi của một node là thật; cái giá là truy vấn chéo shard, transaction phân tán, rebalancing và vận hành phức tạp",
+          "en": "Shard (by `tenant_id`/`user_id`, with Citus or in the app) only when the single-node write limit is real; the cost is cross-shard queries, distributed transactions, rebalancing and complex operations"
+        },
+        {
+          "vi": "Chuẩn bị từ sớm: đưa shard key như `tenant_id` vào schema và mọi truy vấn, để khi cần sharding thì chuyển đổi dễ hơn",
+          "en": "Prepare early: put a shard key such as `tenant_id` into the schema and every query, so a later move to sharding is easier"
+        }
+      ],
+      "explanation": {
+        "vi": "Sharding giải quyết giới hạn ghi và dung lượng của một node, nhưng là thay đổi khó đảo ngược với chi phí vận hành và phát triển lâu dài. Một senior nên bắt đầu bằng số đo, khai thác hết các bước rẻ hơn theo thứ tự, và chuẩn bị sẵn để sharding dễ dàng hơn nếu thật sự cần. Câu trả lời cho CTO là một lộ trình có mốc và tiêu chí rõ ràng, không phải \"có\" hay \"không\".",
+        "en": "Sharding removes the write and storage limits of a single node, but it is a hard-to-reverse change with lasting operational and development costs. A senior engineer starts from measurements, exhausts the cheaper steps in order, and prepares so sharding is easier if it is truly needed. The answer to the CTO is a roadmap with clear milestones and criteria, not a plain \"yes\" or \"no\"."
+      }
     }
   ]
 }

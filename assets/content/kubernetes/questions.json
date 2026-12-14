@@ -2202,6 +2202,756 @@
         "vi": "Utilization 25% gần như luôn là dấu hiệu requests bị khai báo dư: scheduler đặt Pod theo requests, nên node \"đầy\" trên giấy dù CPU thật nhàn rỗi. Giảm requests phải đi kèm số liệu và theo dõi latency/OOM, nếu không sẽ đổi tiền lấy sự cố. Spot rẻ hơn nhiều nhưng có thể bị thu hồi bất cứ lúc nào, nên chỉ hợp với workload chịu được gián đoạn và cần đủ replica, PDB. Câu trả lời senior gắn chi phí với owner cụ thể, vì không ai tối ưu thứ mà mình không nhìn thấy.",
         "en": "25% utilization almost always means over-declared requests: the scheduler places Pods by requests, so nodes look \"full\" on paper while CPU sits idle. Cutting requests must be driven by data and watched for latency/OOM regressions, or you trade money for incidents. Spot capacity is much cheaper but can be reclaimed at any time, so it only suits disruption-tolerant workloads with enough replicas and PDBs. A senior answer ties cost to concrete owners, because nobody optimizes what they can't see."
       }
+    },
+    {
+      "id": "kubernetes.workloads.014",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "workloads",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn cần chạy một agent thu thập log (ví dụ Fluent Bit) trên mọi node của cluster, kể cả node mới được thêm vào sau này. Workload nào phù hợp?",
+        "en": "You need to run a log-collection agent (e.g. Fluent Bit) on every node in the cluster, including nodes added later. Which workload fits?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "DaemonSet: chạy một Pod trên mỗi node phù hợp",
+            "en": "A DaemonSet, which runs one Pod on each eligible node"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Deployment với `replicas` bằng đúng số node hiện tại",
+            "en": "A Deployment with `replicas` set to the current number of nodes"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "StatefulSet, để mỗi node có một tên Pod cố định, dễ đoán",
+            "en": "A StatefulSet, so each node gets its own fixed, predictable Pod name"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "CronJob chạy mỗi phút trên từng node",
+            "en": "A CronJob that runs every minute on each node"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "DaemonSet đảm bảo mỗi node phù hợp chạy đúng một bản Pod: node mới tham gia cluster tự được tạo Pod, node bị gỡ thì Pod bị dọn theo. Deployment với `replicas` bằng số node không đảm bảo Pod rải đều, có node có hai Pod, có node không có, và phải sửa tay mỗi khi số node đổi. Muốn agent chạy cả trên node control plane hoặc node có taint, DaemonSet cần thêm `tolerations` phù hợp.",
+        "en": "A DaemonSet ensures every eligible node runs exactly one copy of the Pod: nodes joining the cluster get one automatically, and removed nodes have theirs cleaned up. A Deployment with `replicas` equal to the node count doesn't guarantee an even spread, so some nodes may get two Pods and others none, and you must edit it whenever the node count changes. To run on control-plane or tainted nodes, the DaemonSet also needs matching `tolerations`."
+      }
+    },
+    {
+      "id": "kubernetes.workloads.015",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "workloads",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Mỗi lần release cần chạy script migrate database đúng một lần cho đến khi xong rồi dừng. Đối tượng Kubernetes nào phù hợp nhất?",
+        "en": "Each release needs to run a database migration script once, to completion, and then stop. Which Kubernetes object fits best?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Deployment với `replicas: 1`, xong việc thì Pod tự biến mất",
+            "en": "A Deployment with `replicas: 1`; the Pod goes away when it is done"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "DaemonSet, để chắc chắn script chạy trên mọi node",
+            "en": "A DaemonSet, so the script surely runs on every node"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Job: chạy Pod đến khi thành công, lỗi thì retry theo `backoffLimit`",
+            "en": "A Job: runs Pods to completion, retrying up to `backoffLimit`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Pod trần với `restartPolicy: Always` để tự chạy lại nếu migrate lỗi giữa chừng",
+            "en": "A bare Pod with `restartPolicy: Always` so it reruns if the migration fails"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Job tạo Pod và theo dõi cho đến khi đủ số lần hoàn thành thành công; nếu Pod lỗi, Job tạo lại theo `backoffLimit`, xong thì dừng hẳn. Deployment chỉ chấp nhận `restartPolicy: Always`, nên khi script thoát container bị khởi động lại liên tục và rơi vào `CrashLoopBackOff`. DaemonSet chạy script trên mọi node, tức là migrate nhiều lần cùng lúc. Dù vậy script migrate vẫn nên idempotent vì Job có thể chạy lại khi Pod lỗi giữa chừng.",
+        "en": "A Job creates Pods and tracks them until the required number complete successfully; failed Pods are retried up to `backoffLimit`, and then it stops for good. A Deployment only accepts `restartPolicy: Always`, so the container is restarted every time the script exits and ends up in `CrashLoopBackOff`. A DaemonSet would run the script on every node, i.e. migrate several times at once. Migrations should still be idempotent, since a Job may rerun a Pod that failed mid-way."
+      }
+    },
+    {
+      "id": "kubernetes.networking.014",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "networking",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Lệnh `kubectl port-forward svc/api 8080:80` dùng để làm gì?",
+        "en": "What does `kubectl port-forward svc/api 8080:80` do?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đổi port của Service `api` từ 80 sang 8080 vĩnh viễn",
+            "en": "Permanently changes Service `api`'s port from 80 to 8080"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Mở tunnel từ cổng 8080 trên máy bạn tới cổng 80 của Service để debug cục bộ",
+            "en": "Opens a tunnel from local port 8080 to the Service's port 80 for debugging"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Expose Service ra Internet ở cổng 8080 cho mọi người dùng truy cập",
+            "en": "Exposes the Service to the Internet on port 8080 for all users"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chuyển toàn bộ traffic production từ cổng 80 sang 8080 trên mọi node",
+            "en": "Moves all production traffic from port 80 to 8080 on every node"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`port-forward` mở một tunnel qua API server từ cổng 8080 trên máy bạn tới cổng 80 của Service `api`; thực tế kubectl chọn một Pod phía sau Service và chuyển tiếp tới Pod đó, nên không có cân bằng tải. Tunnel chỉ tồn tại khi lệnh còn chạy và chỉ phục vụ máy của bạn, nên nó là công cụ debug hoặc truy cập tạm thời (ví dụ xem dashboard nội bộ), không phải cách expose service cho người dùng. Nó không sửa gì trong spec của Service.",
+        "en": "`port-forward` opens a tunnel through the API server from port 8080 on your machine to port 80 of Service `api`; in practice kubectl picks one Pod behind the Service and forwards to it, so there is no load balancing. The tunnel lives only while the command runs and only serves your machine, so it is a tool for debugging or temporary access (e.g. an internal dashboard), not a way to expose a service to users. It doesn't change the Service spec at all."
+      }
+    },
+    {
+      "id": "kubernetes.networking.015",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "networking",
+      "level": "fresher",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Với Service và danh sách Pod dưới đây, Service `api` đang chuyển traffic tới những Pod nào?",
+        "en": "Given the Service and Pods below, which Pods does Service `api` currently route traffic to?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "# service.yaml\napiVersion: v1\nkind: Service\nmetadata:\n  name: api\nspec:\n  selector:\n    app: api\n  ports:\n    - port: 80\n      targetPort: 8080\n\n$ kubectl get pods --show-labels\nNAME      READY   STATUS    RESTARTS   AGE   LABELS\napi-1     1/1     Running   0          2h    app=api\napi-2     1/1     Running   0          2h    app=api,tier=backend\napi-3     0/1     Running   0          1m    app=api\napi-new   1/1     Running   0          5m    app=api-v2"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chỉ `api-1`",
+            "en": "Only `api-1`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`api-1`, `api-2` và `api-3`",
+            "en": "`api-1`, `api-2` and `api-3`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Cả bốn Pod, kể cả `api-new`",
+            "en": "All four Pods, including `api-new`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`api-1` và `api-2`",
+            "en": "`api-1` and `api-2`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Service chọn Pod theo selector: Pod phải có đủ mọi label trong selector, label thừa như `tier=backend` không ảnh hưởng. `api-new` có `app=api-v2` nên không khớp. `api-3` khớp selector nhưng chưa Ready (0/1), nên bị đưa vào nhóm địa chỉ chưa sẵn sàng và không nhận traffic. Vì vậy chỉ `api-1` và `api-2` nhận traffic. Kiểm tra nhanh bằng `kubectl get endpointslices -l kubernetes.io/service-name=api`.",
+        "en": "A Service selects Pods by its selector: a Pod must carry every label in the selector, and extra labels such as `tier=backend` don't matter. `api-new` has `app=api-v2`, so it doesn't match. `api-3` matches but isn't Ready (0/1), so it is listed as not ready and gets no traffic. Only `api-1` and `api-2` receive traffic. A quick check is `kubectl get endpointslices -l kubernetes.io/service-name=api`."
+      }
+    },
+    {
+      "id": "kubernetes.config_storage.013",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "config_storage",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Container nginx cần đọc file `default.conf` được lưu trong ConfigMap `nginx-conf`. Cách nào đúng?",
+        "en": "An nginx container needs to read the `default.conf` file stored in ConfigMap `nginx-conf`. Which approach is right?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Dùng `envFrom`, Kubernetes sẽ tự ghi các biến môi trường ra file",
+            "en": "Use `envFrom`; Kubernetes writes the env vars out to files"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Khai báo volume kiểu `configMap` và mount vào `/etc/nginx/conf.d`",
+            "en": "Declare a `configMap` volume and mount it at `/etc/nginx/conf.d`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Build lại image mỗi lần đổi config, vì ConfigMap chỉ chứa được cặp key-value ngắn",
+            "en": "Rebuild the image for each config change, since ConfigMaps only hold short key-value pairs"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chạy `kubectl cp` để chép file vào container sau mỗi lần Pod khởi động",
+            "en": "Run `kubectl cp` to copy the file into the container after every Pod start"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Khai báo một volume kiểu `configMap` trỏ tới `nginx-conf` rồi `volumeMounts` vào `/etc/nginx/conf.d`: mỗi key trong ConfigMap trở thành một file cùng tên. `envFrom` chỉ tạo biến môi trường chứ không tạo file. ConfigMap chứa được nội dung file nhiều dòng (giới hạn tổng 1 MiB), nên không cần build lại image khi đổi config. File mount theo cách này được kubelet cập nhật sau một lúc khi ConfigMap đổi (trừ khi dùng `subPath`), nhưng nginx vẫn cần reload để đọc lại.",
+        "en": "Declare a `configMap` volume pointing at `nginx-conf` and add a `volumeMounts` entry at `/etc/nginx/conf.d`: each key in the ConfigMap becomes a file of the same name. `envFrom` only creates environment variables, not files. A ConfigMap can hold multi-line file content (up to 1 MiB in total), so there's no need to rebuild the image for config changes. Files mounted this way are refreshed by the kubelet some time after the ConfigMap changes (unless you use `subPath`), but nginx still needs a reload to pick them up."
+      }
+    },
+    {
+      "id": "kubernetes.config_storage.014",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "config_storage",
+      "level": "fresher",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Container ghi dữ liệu vào filesystem của chính nó thì chuyện gì xảy ra khi container restart hoặc Pod được tạo lại? Kể các loại volume thường dùng và khi nào dùng từng loại.",
+        "en": "What happens to data a container writes to its own filesystem when the container restarts or the Pod is recreated? List the common volume types and when to use each."
+      },
+      "keyPoints": [
+        {
+          "vi": "Filesystem của container là tạm thời: restart container hay tạo Pod mới đều làm mất dữ liệu đã ghi",
+          "en": "A container's filesystem is ephemeral: a container restart or a new Pod loses whatever was written"
+        },
+        {
+          "vi": "`emptyDir` sống theo vòng đời Pod, chia sẻ được giữa các container, hợp cho cache và file tạm",
+          "en": "`emptyDir` lives as long as the Pod and can be shared between containers, good for caches and temp files"
+        },
+        {
+          "vi": "`configMap`/`secret` mount cấu hình và thông tin nhạy cảm thành file chỉ đọc",
+          "en": "`configMap`/`secret` volumes mount configuration and credentials as read-only files"
+        },
+        {
+          "vi": "PVC cho dữ liệu bền vững độc lập với Pod, như database hay file người dùng upload",
+          "en": "A PVC gives durable storage independent of the Pod, for databases or user uploads"
+        },
+        {
+          "vi": "`hostPath` gắn Pod vào một node và có rủi ro bảo mật, chỉ nên dùng cho agent hệ thống",
+          "en": "`hostPath` ties the Pod to one node and is a security risk, so reserve it for system agents"
+        }
+      ],
+      "explanation": {
+        "vi": "Filesystem của container là tạm thời, nên dữ liệu ghi vào đó mất khi container restart hoặc Pod mới được tạo. `emptyDir` sống theo vòng đời Pod (qua được container restart) và chia sẻ được giữa các container, hợp cho cache hay file tạm. `configMap` và `secret` mount cấu hình và thông tin nhạy cảm thành file chỉ đọc. Dữ liệu cần bền vững như database hay file upload thì dùng PVC, độc lập với vòng đời Pod. `hostPath` gắn Pod vào một node và có thể mở quyền truy cập vào node, nên chỉ dùng cho agent hệ thống.",
+        "en": "A container's filesystem is ephemeral, so data written there is lost when the container restarts or a new Pod is created. `emptyDir` lives as long as the Pod (surviving container restarts) and can be shared between containers, which suits caches or temp files. `configMap` and `secret` volumes mount configuration and credentials as read-only files. Data that must persist, such as databases or uploads, goes on a PVC, independent of the Pod's lifecycle. `hostPath` ties the Pod to one node and can expose the node itself, so keep it for system agents."
+      }
+    },
+    {
+      "id": "kubernetes.operations.013",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "operations",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Pod vừa deploy ở trạng thái `ImagePullBackOff`. Nguyên nhân thường gặp nhất là gì?",
+        "en": "A newly deployed Pod shows `ImagePullBackOff`. What is the most common cause?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "App trong container crash ngay sau khi khởi động xong",
+            "en": "The app inside the container crashes right after it starts up"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Liveness probe fail liên tục nên kubelet xoá image khỏi node",
+            "en": "The liveness probe keeps failing, so the kubelet deletes the image"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Node hết RAM nên kubelet từ chối chạy thêm container mới",
+            "en": "The node is out of memory, so the kubelet refuses new containers"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Sai tên image/tag, hoặc thiếu quyền pull từ registry private",
+            "en": "A wrong image name/tag, or no credentials for a private registry"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`ImagePullBackOff` nghĩa là kubelet không kéo được image và đang chờ (backoff) trước khi thử lại. Thường do gõ sai tên image hoặc tag không tồn tại, hoặc registry private mà Pod thiếu `imagePullSecrets` hợp lệ; đôi khi do node không ra được Internet hay bị rate limit. `kubectl describe pod` cho thấy lỗi cụ thể ở phần Events. App crash sau khi khởi động là `CrashLoopBackOff`, còn liveness probe chỉ restart container chứ không liên quan đến việc pull image.",
+        "en": "`ImagePullBackOff` means the kubelet couldn't pull the image and is waiting (backing off) before retrying. It is usually a mistyped image name or a tag that doesn't exist, or a private registry for which the Pod lacks valid `imagePullSecrets`; sometimes the node can't reach the Internet or is rate-limited. `kubectl describe pod` shows the exact error under Events. An app crashing after start is `CrashLoopBackOff`, and a liveness probe only restarts containers; it has nothing to do with pulling images."
+      }
+    },
+    {
+      "id": "kubernetes.operations.014",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "operations",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Pod nằm ở `Pending`, và `kubectl describe pod` có event `0/3 nodes are available: 3 Insufficient cpu`. Điều này nghĩa là gì?",
+        "en": "A Pod is stuck in `Pending`, and `kubectl describe pod` shows the event `0/3 nodes are available: 3 Insufficient cpu`. What does that mean?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "CPU thực tế trên các node đang chạy ở mức 100%",
+            "en": "The nodes' actual CPU usage is at 100%"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Container vượt `limits.cpu` nên đang bị throttle",
+            "en": "The container exceeded `limits.cpu` and is throttled"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Không node nào còn đủ CPU chưa được request cho `requests.cpu` của Pod",
+            "en": "No node has enough unrequested CPU left for the Pod's `requests.cpu`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Image được build cho kiến trúc CPU khác (arm64)",
+            "en": "The image was built for a different CPU architecture (arm64)"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Scheduler xếp Pod dựa trên `requests`, không dựa trên mức dùng thực tế: nó cộng `requests.cpu` của các Pod đã có trên node và chỉ đặt Pod mới nếu phần còn lại đủ cho request của Pod đó. Thông báo này nghĩa là cả 3 node đều không còn đủ CPU \"chưa được đặt chỗ\". Cách xử lý: giảm request nếu đang đặt quá tay, dọn Pod thừa, hoặc thêm node (cluster autoscaler). Throttle do `limits.cpu` xảy ra với container đang chạy, còn sai kiến trúc CPU sẽ báo lỗi khác khi chạy container.",
+        "en": "The scheduler places Pods based on `requests`, not actual usage: it sums the `requests.cpu` of the Pods already on a node and only places a new Pod if the remainder covers its request. This message means none of the 3 nodes has enough unreserved CPU left. Fixes: lower the request if it is oversized, remove unneeded Pods, or add nodes (cluster autoscaler). Throttling from `limits.cpu` applies to running containers, and a wrong CPU architecture shows up as a different error when the container runs."
+      }
+    },
+    {
+      "id": "kubernetes.workloads.016",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "workloads",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Bạn build và push code mới lên tag `latest` rồi chạy `rollout restart`. Pod mới đã được tạo, nhưng trên một số node vẫn chạy code cũ. Lỗi nằm ở đâu?",
+        "en": "You build and push new code to the `latest` tag, then run `rollout restart`. New Pods are created, but on some nodes they still run the old code. Where is the bug?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "# deployment.yaml (excerpt)\n    spec:\n      containers:\n        - name: api\n          image: registry.example.com/api:latest\n          imagePullPolicy: IfNotPresent\n\n$ docker build -t registry.example.com/api:latest .\n$ docker push registry.example.com/api:latest\n$ kubectl rollout restart deployment/api"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Với `IfNotPresent`, node đã cache `api:latest` sẽ không pull lại bản mới",
+            "en": "With `IfNotPresent`, nodes that cached `api:latest` don't pull the new one"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`rollout restart` chỉ restart container chứ không tạo Pod mới",
+            "en": "`rollout restart` only restarts the containers in place and never creates new Pods"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Phải xoá Deployment rồi tạo lại thì image mới có hiệu lực",
+            "en": "The Deployment must be deleted and recreated for a new image to apply"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Registry cần vài giờ để đồng bộ tag `latest` mới xuống từng node trong cluster",
+            "en": "The registry needs a few hours to sync the new `latest` tag to every node in the cluster"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Với `imagePullPolicy: IfNotPresent`, kubelet dùng image đã có trong cache của node nếu tag trùng tên, nên node từng kéo `api:latest` sẽ không kéo bản mới. `rollout restart` có tạo Pod mới, nhưng Pod mới vẫn dùng image cũ trên những node đó. Cách đúng là dùng tag bất biến (git SHA, version) hoặc digest cho mỗi release: đổi tag tự kích hoạt rollout, biết chính xác phiên bản nào đang chạy và rollback được. Đặt `Always` chỉ chữa phần ngọn.",
+        "en": "With `imagePullPolicy: IfNotPresent`, the kubelet uses an image already cached on the node when the tag name matches, so nodes that once pulled `api:latest` won't fetch the new one. `rollout restart` does create new Pods, but on those nodes they still use the old image. The right fix is an immutable tag (git SHA, version) or a digest per release: changing it triggers a rollout, tells you exactly what is running and makes rollbacks possible. Setting `Always` only treats the symptom."
+      }
+    },
+    {
+      "id": "kubernetes.workloads.017",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "workloads",
+      "level": "junior",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Mỗi Pod của Job dưới đây chạy đúng 60 giây và luôn thành công; cluster đủ tài nguyên. Bỏ qua thời gian khởi động Pod, Job mất khoảng bao lâu để hoàn thành?",
+        "en": "Each Pod of the Job below runs for exactly 60 seconds and always succeeds; the cluster has enough resources. Ignoring Pod start-up time, roughly how long does the Job take to complete?"
+      },
+      "code": {
+        "language": "yaml",
+        "source": "apiVersion: batch/v1\nkind: Job\nmetadata:\n  name: export\nspec:\n  completions: 3\n  parallelism: 2\n  template:\n    spec:\n      restartPolicy: Never\n      containers:\n        - name: export\n          image: busybox:1.36\n          command: [\"sh\", \"-c\", \"sleep 60\"]"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Khoảng 60 giây",
+            "en": "About 60 seconds"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Khoảng 180 giây",
+            "en": "About 180 seconds"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Khoảng 120 giây",
+            "en": "About 120 seconds"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Không bao giờ xong vì `parallelism` nhỏ hơn `completions`",
+            "en": "Never, because `parallelism` is lower than `completions`"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`completions: 3` nghĩa là cần 3 Pod thành công, còn `parallelism: 2` cho chạy tối đa 2 Pod cùng lúc. 60 giây đầu, 2 Pod chạy song song và cùng xong; lúc này chỉ còn thiếu 1 lần hoàn thành nên Job tạo đúng 1 Pod nữa, chạy thêm 60 giây. Tổng cộng khoảng 120 giây. `parallelism` nhỏ hơn `completions` là cấu hình hoàn toàn hợp lệ, dùng để giới hạn tải lên hệ thống phía sau.",
+        "en": "`completions: 3` means 3 Pods must succeed, and `parallelism: 2` allows at most 2 running at once. In the first 60 seconds, 2 Pods run in parallel and finish together; only 1 completion is then missing, so the Job creates exactly one more Pod, which runs another 60 seconds. That is about 120 seconds in total. A `parallelism` lower than `completions` is perfectly valid and is used to limit load on downstream systems."
+      }
+    },
+    {
+      "id": "kubernetes.networking.016",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "networking",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "StatefulSet `db` (3 replica, `serviceName: db`) đi kèm Service `db` có `clusterIP: None`. Khi một Pod khác resolve DNS `db.default.svc.cluster.local`, nó nhận được gì?",
+        "en": "StatefulSet `db` (3 replicas, `serviceName: db`) comes with a Service `db` that has `clusterIP: None`. When another Pod resolves `db.default.svc.cluster.local`, what does it get?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Một virtual IP duy nhất, kube-proxy cân bằng tải giữa các Pod",
+            "en": "A single virtual IP that kube-proxy load-balances across the Pods"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Lỗi NXDOMAIN, vì Service không có cluster IP thì không có bản ghi DNS",
+            "en": "NXDOMAIN, because a Service without a cluster IP has no DNS record"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "IP của node đang chạy `db-0`",
+            "en": "The IP of the node running `db-0`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "IP của các Pod Ready, kèm tên riêng cho từng Pod như `db-0.db`",
+            "en": "The Ready Pods' IPs, plus a per-Pod name like `db-0.db`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Service có `clusterIP: None` là headless Service: không có virtual IP và kube-proxy không cân bằng tải, DNS trả về trực tiếp IP của các Pod đang Ready. Kết hợp với StatefulSet có `serviceName` trùng tên, mỗi Pod còn có bản ghi DNS ổn định như `db-0.db.default.svc.cluster.local`, nên client có thể nhắm đúng Pod (ví dụ luôn ghi vào primary `db-0`). Đây là lý do StatefulSet của database hầu như luôn đi kèm headless Service.",
+        "en": "A Service with `clusterIP: None` is a headless Service: there is no virtual IP and no kube-proxy load balancing, and DNS returns the IPs of the Ready Pods directly. Combined with a StatefulSet whose `serviceName` matches, each Pod also gets a stable DNS record such as `db-0.db.default.svc.cluster.local`, so clients can target a specific Pod (e.g. always write to the primary `db-0`). That is why database StatefulSets nearly always come with a headless Service."
+      }
+    },
+    {
+      "id": "kubernetes.networking.017",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "networking",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Ingress có rule `path: /api` với `pathType: Prefix`, trỏ tới Service `api`. Những request nào được route tới `api`?",
+        "en": "An Ingress has a rule with `path: /api` and `pathType: Prefix` pointing to Service `api`. Which requests are routed to `api`?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chỉ đúng `/api`, các path con cần rule riêng",
+            "en": "Only `/api` exactly; sub-paths need their own rules"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`/api`, `/api/` và `/api/users`, nhưng không gồm `/apiary`",
+            "en": "`/api`, `/api/` and `/api/users`, but not `/apiary`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Mọi path bắt đầu bằng chuỗi `/api`, kể cả `/apiary`",
+            "en": "Any path starting with the string `/api`, `/apiary` included"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Mọi path, vì `Prefix` là rule mặc định bắt tất cả các request",
+            "en": "Every path, since `Prefix` is a default rule that catches all requests"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`Prefix` so khớp theo từng phần tử của path được tách bởi `/`, không phải theo chuỗi ký tự: `/api` khớp `/api`, `/api/` và `/api/users`, nhưng `/apiary` không khớp vì phần tử đầu là `apiary`. Muốn khớp đúng một path duy nhất thì dùng `pathType: Exact`. Với `ImplementationSpecific`, cách so khớp tuỳ ingress controller, nên ưu tiên `Prefix` hoặc `Exact` để manifest chạy giống nhau giữa các controller.",
+        "en": "`Prefix` matches element by element on the `/`-separated path, not by raw characters: `/api` matches `/api`, `/api/` and `/api/users`, but not `/apiary`, whose first element is `apiary`. To match a single path exactly, use `pathType: Exact`. With `ImplementationSpecific`, matching depends on the ingress controller, so prefer `Prefix` or `Exact` for manifests that behave the same across controllers."
+      }
+    },
+    {
+      "id": "kubernetes.config_storage.015",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "config_storage",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "`kubectl apply` manifest Secret dưới đây thất bại với lỗi giải mã dữ liệu. Lỗi nằm ở đâu?",
+        "en": "`kubectl apply` of the Secret manifest below fails with a decoding error. Where is the bug?"
+      },
+      "code": {
+        "language": "yaml",
+        "source": "apiVersion: v1\nkind: Secret\nmetadata:\n  name: db\ntype: Opaque\ndata:\n  username: admin\n  password: s3cret!"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`data` cần base64; chuỗi thường thì dùng `stringData`",
+            "en": "`data` needs base64; use `stringData` for plain text"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Secret kiểu `Opaque` không cho phép key tên là `password`",
+            "en": "An `Opaque` Secret doesn't allow a key named `password`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Giá trị trong Secret phải được mã hoá AES trước khi apply",
+            "en": "Secret values must be AES-encrypted before they are applied"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Thiếu `metadata.namespace`, Secret bắt buộc khai báo namespace trong manifest",
+            "en": "`metadata.namespace` is missing, and Secret manifests must always declare it"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Các giá trị trong trường `data` của Secret phải được mã hoá base64; `admin` và `s3cret!` là chuỗi gốc nên API server không decode được. Cách sửa là dùng `stringData` để ghi giá trị dạng chuỗi gốc (API server sẽ tự mã hoá sang `data`), hoặc tự base64 các giá trị. Nhớ rằng base64 chỉ là mã hoá để biểu diễn chứ không phải mã hoá bảo mật, và không nên commit file Secret chứa mật khẩu thật vào Git.",
+        "en": "Values in a Secret's `data` field must be base64-encoded; `admin` and `s3cret!` are plain strings, so the API server can't decode them. The fix is `stringData`, which takes plain values (the API server encodes them into `data`), or base64-encoding the values yourself. Remember that base64 is an encoding, not encryption, and Secret files with real passwords shouldn't be committed to Git."
+      }
+    },
+    {
+      "id": "kubernetes.config_storage.016",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "config_storage",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn chạy `kubectl delete pvc data` trong khi một Pod vẫn đang dùng PVC đó. PVC đứng mãi ở trạng thái `Terminating`. Vì sao?",
+        "en": "You run `kubectl delete pvc data` while a Pod is still using it. The PVC stays in `Terminating` indefinitely. Why?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "PV có `reclaimPolicy: Retain` nên PVC không bao giờ xoá được",
+            "en": "The PV has `reclaimPolicy: Retain`, so the PVC can never be deleted"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "etcd đang lỗi, cần restart control plane",
+            "en": "etcd is broken and the control plane needs a restart"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Finalizer `kubernetes.io/pvc-protection` giữ PVC lại đến khi không còn Pod nào dùng nó",
+            "en": "The `kubernetes.io/pvc-protection` finalizer keeps the PVC until no Pod uses it"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "PVC chỉ xoá được sau khi đã scale StorageClass về 0",
+            "en": "A PVC can only be deleted after its StorageClass is scaled to 0"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Kubernetes gắn finalizer `kubernetes.io/pvc-protection` lên PVC đang được Pod dùng, nên lệnh xoá chỉ đánh dấu PVC và thực sự xoá khi không còn Pod nào dùng nó. Cơ chế này tránh mất dữ liệu khi app vẫn đang ghi. Muốn xoá thật thì xoá hoặc scale workload dùng PVC trước. Không nên gỡ finalizer bằng tay. `reclaimPolicy: Retain` chỉ quyết định số phận của PV sau khi PVC đã bị xoá, không chặn việc xoá PVC.",
+        "en": "Kubernetes puts the `kubernetes.io/pvc-protection` finalizer on any PVC in use by a Pod, so a delete only marks the PVC and it is actually removed once no Pod uses it. This prevents data loss while the app is still writing. To really delete it, delete or scale down the workload using it first. Don't strip the finalizer by hand. `reclaimPolicy: Retain` only decides the PV's fate after the PVC is gone; it doesn't block deleting the PVC."
+      }
+    },
+    {
+      "id": "kubernetes.operations.015",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "operations",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn muốn vào shell của Pod `api` để kiểm tra, nhưng `kubectl exec -it api -- sh` báo `exec: \"sh\": executable file not found in $PATH` vì image là distroless. Cách hợp lý nhất?",
+        "en": "You want a shell in Pod `api` to investigate, but `kubectl exec -it api -- sh` fails with `exec: \"sh\": executable file not found in $PATH` because the image is distroless. What is the most sensible approach?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thêm cờ `--privileged` vào `kubectl exec` để mở shell của node",
+            "en": "Add `--privileged` to `kubectl exec` to get a shell on the node"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Gắn ephemeral container bằng `kubectl debug --target=api`",
+            "en": "Attach an ephemeral container with `kubectl debug --target=api`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Dùng `kubectl attach -it api` để có shell",
+            "en": "Use `kubectl attach -it api` to get a shell"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Build lại image production kèm bash, curl và các công cụ debug khác rồi deploy lại",
+            "en": "Rebuild the production image with bash, curl and other debug tools, then redeploy"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`kubectl debug` (ví dụ `kubectl debug -it api --image=busybox:1.36 --target=api`) thêm một ephemeral container vào Pod đang chạy mà không restart nó; với `--target=api`, container debug dùng chung process namespace với container `api`, nên bạn thấy được process của app và truy cập filesystem của nó qua `/proc/<pid>/root`. Nhờ vậy image production vẫn giữ tối giản và an toàn. `kubectl attach` chỉ nối vào stdin/stdout của process chính, còn `kubectl exec` không có cờ `--privileged`.",
+        "en": "`kubectl debug` (e.g. `kubectl debug -it api --image=busybox:1.36 --target=api`) adds an ephemeral container to the running Pod without restarting it; with `--target=api`, the debug container shares the process namespace of the `api` container, so you can see the app's processes and reach its filesystem through `/proc/<pid>/root`. The production image stays minimal and secure. `kubectl attach` only connects to the main process's stdin/stdout, and `kubectl exec` has no `--privileged` flag."
+      }
+    },
+    {
+      "id": "kubernetes.operations.016",
+      "contentVersion": 1,
+      "trackId": "kubernetes",
+      "topicId": "operations",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Sau khi đổi image, `kubectl rollout status deployment/api` treo mãi không xong. Bạn điều tra thế nào, và rollout bị kẹt thường do đâu?",
+        "en": "After changing the image, `kubectl rollout status deployment/api` hangs and never finishes. How do you investigate, and what usually makes a rollout stall?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Xem Pod mới bằng `kubectl get pods`/`describe pod`: `ImagePullBackOff`, `CrashLoopBackOff`, `Pending` hay Running mà không Ready",
+          "en": "Inspect the new Pods with `kubectl get pods`/`describe pod`: `ImagePullBackOff`, `CrashLoopBackOff`, `Pending`, or Running but not Ready"
+        },
+        {
+          "vi": "Readiness probe fail khiến Pod mới không bao giờ Ready nên rollout không tiến được",
+          "en": "A failing readiness probe keeps new Pods from ever becoming Ready, so the rollout can't progress"
+        },
+        {
+          "vi": "Pod mới không schedule được vì thiếu tài nguyên (`Insufficient cpu/memory`) hoặc vướng ResourceQuota",
+          "en": "New Pods can't be scheduled for lack of resources (`Insufficient cpu/memory`) or a ResourceQuota"
+        },
+        {
+          "vi": "Quá `progressDeadlineSeconds` (mặc định 600) thì báo `ProgressDeadlineExceeded` nhưng không tự rollback",
+          "en": "After `progressDeadlineSeconds` (600 by default) it reports `ProgressDeadlineExceeded` but does not roll back itself"
+        },
+        {
+          "vi": "Pod cũ vẫn phục vụ traffic trong lúc kẹt; sửa lỗi hoặc `kubectl rollout undo` để quay lại",
+          "en": "Old Pods keep serving meanwhile; fix the problem or run `kubectl rollout undo` to go back"
+        }
+      ],
+      "explanation": {
+        "vi": "Rollout chỉ tiến tiếp khi Pod mới trở thành Ready, nên bước đầu là xem Pod mới qua `kubectl get pods` và `kubectl describe pod`: chúng kẹt ở `ImagePullBackOff`, `CrashLoopBackOff`, `Pending` vì thiếu tài nguyên, hay Running nhưng readiness probe fail. `kubectl describe deployment` cho biết điều kiện `Progressing`; quá `progressDeadlineSeconds` thì Deployment báo `ProgressDeadlineExceeded` nhưng không tự rollback. Trong lúc đó Pod cũ vẫn phục vụ traffic (nhờ `maxUnavailable`), nên bạn có thể sửa lỗi hoặc `kubectl rollout undo`.",
+        "en": "A rollout only progresses as new Pods become Ready, so start by inspecting them with `kubectl get pods` and `kubectl describe pod`: are they stuck in `ImagePullBackOff`, `CrashLoopBackOff`, `Pending` for lack of resources, or Running with a failing readiness probe? `kubectl describe deployment` shows the `Progressing` condition; past `progressDeadlineSeconds` the Deployment reports `ProgressDeadlineExceeded` but does not roll back on its own. Meanwhile the old Pods keep serving traffic (thanks to `maxUnavailable`), so you can fix the issue or run `kubectl rollout undo`."
+      }
     }
   ]
 }

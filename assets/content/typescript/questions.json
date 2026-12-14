@@ -6670,6 +6670,1109 @@
         "vi": "Chia sẻ file kiểu đơn thuần giúp compiler bắt lỗi khi build, nhưng không bảo vệ được khi dữ liệu thực tế lệch, ví dụ backend deploy trước frontend. Dùng schema làm nguồn duy nhất cho phép suy ra kiểu và đồng thời validate request/response lúc chạy. Nếu API phục vụ nhiều client hoặc client không dùng TypeScript, đặc tả OpenAPI hay GraphQL cùng codegen là hợp đồng trung lập hơn; tRPC tiện nhất nhưng ràng buộc hai bên cùng stack. Quan trọng không kém là quy tắc thay đổi tương thích ngược, vì app cũ và tab mở lâu vẫn gọi API cũ.",
         "en": "Sharing plain type files lets the compiler catch mismatches at build time, but offers no protection when real data drifts, for example when the backend deploys before the frontend. Using a schema as the single source lets you infer types and also validate requests/responses at runtime. If the API serves several clients or non-TypeScript clients, an OpenAPI or GraphQL spec with codegen is a more neutral contract; tRPC is the most convenient but binds both sides to the same stack. Equally important are backward-compatible change rules, since old apps and long-open tabs still call the old API."
       }
+    },
+    {
+      "id": "typescript.basics.017",
+      "contentVersion": 1,
+      "trackId": "typescript",
+      "topicId": "basics",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Với TypeScript 5.x, `routes` có kiểu gì?",
+        "en": "With TypeScript 5.x, what is the type of `routes`?"
+      },
+      "code": {
+        "language": "typescript",
+        "source": "function defineRoutes<const T extends readonly string[]>(paths: T): T {\n  return paths;\n}\n\nconst routes = defineRoutes([\"home\", \"about\"]);"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`readonly [\"home\", \"about\"]`; type param `const` suy luận như `as const`",
+            "en": "`readonly [\"home\", \"about\"]`; `const` type params infer like `as const`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`string[]`, vì array literal truyền vào hàm luôn bị nới thành kiểu rộng hơn",
+            "en": "`string[]`, because an array literal passed to a function is always widened"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`(\"home\" | \"about\")[]`, một mảng mutable chứa union literal, vì chỉ phần tử bị thu hẹp kiểu",
+            "en": "`(\"home\" | \"about\")[]`, a mutable array of the literal union, since only the elements narrow"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Lỗi biên dịch, vì type parameter `const` bắt buộc caller tự thêm `as const` vào đối số",
+            "en": "A compile error, because a `const` type parameter requires the caller to add `as const` to the argument"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Từ TypeScript 5.0, modifier `const` trên type parameter yêu cầu compiler suy luận kiểu hẹp nhất cho đối số, tương đương caller viết `as const`. Vì constraint là `readonly string[]`, `T` được suy ra là tuple readonly `readonly [\"home\", \"about\"]`. Nếu constraint là `string[]` (mutable) thì không suy ra được tuple readonly và kết quả rơi về `string[]`. Kỹ thuật này hữu ích cho API kiểu `defineRoutes`, `defineConfig` mà không bắt người dùng nhớ thêm `as const`.",
+        "en": "Since TypeScript 5.0, a `const` modifier on a type parameter asks the compiler to infer the narrowest type for the argument, as if the caller wrote `as const`. Because the constraint is `readonly string[]`, `T` is inferred as the readonly tuple `readonly [\"home\", \"about\"]`. With a mutable `string[]` constraint, a readonly tuple would not fit and the result falls back to `string[]`. This is handy for `defineRoutes`/`defineConfig`-style APIs without making users remember `as const`."
+      }
+    },
+    {
+      "id": "typescript.basics.018",
+      "contentVersion": 1,
+      "trackId": "typescript",
+      "topicId": "basics",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Đoạn code sau không biên dịch được với `strict: true`. Nguyên nhân và cách sửa đúng là gì?",
+        "en": "The following code does not compile with `strict: true`. What is the cause and the right fix?"
+      },
+      "code": {
+        "language": "typescript",
+        "source": "const ROLES = [\"admin\", \"editor\"] as const;\ntype Role = (typeof ROLES)[number];\n\nfunction grant(input: string): Role | null {\n  return ROLES.includes(input) ? input : null;\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`as const` làm mảng thành readonly, mà tuple readonly không có `includes`; hãy bỏ `as const`",
+            "en": "`as const` makes the array readonly, and readonly tuples have no `includes`; remove `as const`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`includes` chỉ nhận `Role`, và kết quả boolean không thu hẹp được `input`; viết type guard `input is Role` dùng mảng nới về `readonly string[]`",
+            "en": "`includes` only accepts `Role`, and its boolean result does not narrow `input`; write an `input is Role` guard over the array widened to `readonly string[]`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`Role` được tính sai; phải viết `type Role = keyof typeof ROLES` thì `includes` mới nhận `string`",
+            "en": "`Role` is computed wrongly; it must be `type Role = keyof typeof ROLES` for `includes` to accept a `string`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chỉ cần ép `input as Role` ở cả hai chỗ; phép kiểm tra `includes` lúc chạy đã đảm bảo giá trị là một role hợp lệ, nên các assertion này là cách chuẩn và an toàn",
+            "en": "Just cast `input as Role` in both places; the runtime `includes` check already guarantees the value is one of the roles, so these assertions are the idiomatic, safe fix"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`ROLES` có kiểu `readonly [\"admin\", \"editor\"]`, nên `includes` yêu cầu đối số kiểu `\"admin\" | \"editor\"` và báo lỗi với `string`. Thêm nữa, `includes` trả `boolean` chứ không phải type predicate, nên `input` vẫn là `string` và không trả về được dưới dạng `Role`. Cách sạch là `function isRole(v: string): v is Role { return (ROLES as readonly string[]).includes(v); }`: nới kiểu mảng là an toàn (chỉ đọc), và logic ép kiểu nằm ở một chỗ. Rải `as Role` khắp nơi dễ che lỗi khi danh sách thay đổi.",
+        "en": "`ROLES` has type `readonly [\"admin\", \"editor\"]`, so `includes` expects an argument of type `\"admin\" | \"editor\"` and rejects a `string`. Also, `includes` returns `boolean`, not a type predicate, so `input` stays `string` and cannot be returned as a `Role`. The clean fix is `function isRole(v: string): v is Role { return (ROLES as readonly string[]).includes(v); }`: widening the array is safe (it is only read) and the narrowing lives in one place. Scattering `as Role` everywhere hides bugs when the list changes."
+      }
+    },
+    {
+      "id": "typescript.objects.016",
+      "contentVersion": 1,
+      "trackId": "typescript",
+      "topicId": "objects",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "`readonly` và `Readonly<T>` hay được dùng để mô hình hoá state bất biến (ví dụ Redux store). Chúng thực sự đảm bảo điều gì, giới hạn ở đâu, và làm sao để tính bất biến đáng tin cậy?",
+        "en": "`readonly` and `Readonly<T>` are often used to model immutable state (e.g. a Redux store). What do they actually guarantee, where are the limits, and how do you make immutability reliable?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`readonly`/`Readonly<T>` chỉ là shallow: object và mảng lồng bên trong vẫn sửa được",
+          "en": "`readonly`/`Readonly<T>` is shallow: nested objects and arrays remain mutable"
+        },
+        {
+          "vi": "Chỉ có ở compile time, bị xoá khi ra JS; `Object.freeze` chặn lúc chạy nhưng cũng chỉ shallow",
+          "en": "Compile-time only and erased in JS; `Object.freeze` protects at runtime but is also shallow"
+        },
+        {
+          "vi": "Giá trị `Readonly<T>` vẫn gán được cho biến kiểu `T` rồi bị sửa qua alias đó, vì readonly không ảnh hưởng assignability",
+          "en": "A `Readonly<T>` value can still be assigned to a `T` variable and mutated through that alias, since readonly does not affect assignability"
+        },
+        {
+          "vi": "Bất biến sâu: mapped type đệ quy (`DeepReadonly`), `as const`, `ReadonlyArray`/`ReadonlyMap`",
+          "en": "Deep immutability: a recursive mapped type (`DeepReadonly`), `as const`, `ReadonlyArray`/`ReadonlyMap`"
+        },
+        {
+          "vi": "Kết hợp công cụ: Immer (auto-freeze ở dev), lint rule cấm mutate, review cập nhật state theo kiểu immutable",
+          "en": "Combine with tooling: Immer (auto-freeze in development), lint rules against mutation, reviews of immutable update patterns"
+        }
+      ],
+      "explanation": {
+        "vi": "`readonly` chỉ ngăn gán lại thuộc tính ở cấp đầu tiên và chỉ tồn tại lúc biên dịch; `state.user.address.city = \"x\"` vẫn hợp lệ nếu kiểu lồng không readonly. Điểm hay bị bỏ qua là TypeScript cho gán `Readonly<T>` sang `T`, nên một hàm nhận `T` có thể sửa object mà không báo lỗi. Muốn bất biến sâu thì dùng mapped type đệ quy hoặc `as const` cho dữ liệu tĩnh, kiểu `ReadonlyArray` cho collection. Ở runtime, Immer hoặc Redux Toolkit freeze state ở môi trường dev giúp bắt mutate sớm; lint rule bổ sung phần compiler không kiểm tra.",
+        "en": "`readonly` only prevents reassigning top-level properties and exists only at compile time; `state.user.address.city = \"x\"` is still allowed if the nested type is not readonly. An often-missed point is that TypeScript lets you assign `Readonly<T>` to `T`, so a function taking `T` can mutate the object without errors. For deep immutability use a recursive mapped type or `as const` for static data, and `ReadonlyArray`-style types for collections. At runtime, Immer or Redux Toolkit freezing state in development catches mutations early; lint rules cover what the compiler does not check."
+      }
+    },
+    {
+      "id": "typescript.unions.016",
+      "contentVersion": 1,
+      "trackId": "typescript",
+      "topicId": "unions",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Với TypeScript 5.5 trở lên, `a` và `b` có kiểu gì?",
+        "en": "With TypeScript 5.5 or later, what are the types of `a` and `b`?"
+      },
+      "code": {
+        "language": "typescript",
+        "source": "const raw = [1, undefined, 2];\n\nconst a = raw.filter((x) => x !== undefined);\nconst b = raw.filter(Boolean);"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Cả hai đều là `number[]`, vì mọi callback của `filter` giờ được suy luận thành type predicate",
+            "en": "Both are `number[]`, because every `filter` callback is now inferred as a type predicate"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`a: (number | undefined)[]`, còn `b: number[]` nhờ overload riêng của `Boolean`",
+            "en": "`a: (number | undefined)[]`, while `b: number[]` thanks to a dedicated `Boolean` overload"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`a: number[]`, còn `b: (number | undefined)[]`",
+            "en": "`a: number[]`, while `b: (number | undefined)[]`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Cả hai vẫn là `(number | undefined)[]`",
+            "en": "Both stay `(number | undefined)[]`"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "TypeScript 5.5 tự suy luận type predicate cho hàm như `(x) => x !== undefined`: khi trả `true` thì `x` chắc chắn là `number`, khi trả `false` thì chắc chắn không phải, nên `filter` chọn overload predicate và trả `number[]`. `Boolean` là hàm `(value?: unknown) => boolean`, không phải predicate, nên `b` vẫn là `(number | undefined)[]`. Kể cả với kiểm tra truthiness `(x) => !!x`, TypeScript cũng không suy luận `x is number` vì `0` là falsy, nhánh `false` vẫn có thể là số.",
+        "en": "TypeScript 5.5 infers a type predicate for functions like `(x) => x !== undefined`: when it returns `true`, `x` is definitely a `number`, and when `false` it definitely is not, so `filter` picks the predicate overload and returns `number[]`. `Boolean` is a `(value?: unknown) => boolean` function, not a predicate, so `b` stays `(number | undefined)[]`. Even for a truthiness check `(x) => !!x`, TypeScript does not infer `x is number`, because `0` is falsy and the `false` branch may still be a number."
+      }
+    },
+    {
+      "id": "typescript.unions.017",
+      "contentVersion": 1,
+      "trackId": "typescript",
+      "topicId": "unions",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "State của một màn hình đang là `{ loading: boolean; error?: string; data?: User[] }`, và liên tục có bug như spinner và thông báo lỗi hiện cùng lúc. Bạn thiết kế lại kiểu này bằng discriminated union như thế nào, đánh đổi là gì?",
+        "en": "A screen's state is `{ loading: boolean; error?: string; data?: User[] }`, and bugs keep appearing such as a spinner and an error message showing at once. How would you redesign this type with a discriminated union, and what are the trade-offs?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Kiểu dựa trên cờ cho phép tổ hợp vô lý (vừa loading vừa error vừa có data)",
+          "en": "The flag-based shape allows impossible combinations (loading, error and data at once)"
+        },
+        {
+          "vi": "Union theo `status`: `idle | loading | success` (có `data`) `| error` (có `error`) khiến trạng thái sai không biểu diễn được",
+          "en": "A union keyed by `status`: `idle | loading | success` (with `data`) `| error` (with `error`) makes illegal states unrepresentable"
+        },
+        {
+          "vi": "Narrow theo `status` để truy cập `data`/`error` an toàn; exhaustive check bằng `never` khi thêm trạng thái mới",
+          "en": "Narrowing on `status` gives safe access to `data`/`error`; a `never` exhaustive check flags new states"
+        },
+        {
+          "vi": "Đánh đổi: phải quyết định có giữ data cũ khi refetch hay không (ví dụ trạng thái `refreshing` có `data`), chuyển trạng thái dài dòng hơn",
+          "en": "Trade-off: you must decide whether stale data is kept while refetching (e.g. a `refreshing` state with `data`), and transitions get more verbose"
+        },
+        {
+          "vi": "Gom chuyển trạng thái vào reducer/hàm helper và viết test cho chúng",
+          "en": "Centralise transitions in a reducer or helpers and test them"
+        }
+      ],
+      "explanation": {
+        "vi": "Với ba trường độc lập có tới 8 tổ hợp, phần lớn vô nghĩa, và mỗi chỗ render phải tự nhớ thứ tự kiểm tra. Discriminated union như `{ status: \"loading\" } | { status: \"success\"; data: User[] } | { status: \"error\"; error: string }` chỉ cho phép các trạng thái hợp lệ, và `switch (state.status)` thu hẹp kiểu nên không thể đọc `data` khi chưa có. Cái giá là phải nghĩ kỹ các trường hợp như refetch mà vẫn hiển thị dữ liệu cũ, thường thêm trạng thái riêng chứa `data`. Khi đưa logic chuyển trạng thái vào một reducer, ta test được bằng hàm thuần và compiler nhắc khi thêm trạng thái.",
+        "en": "Three independent fields give 8 combinations, most of them meaningless, and every render site must remember the right check order. A discriminated union such as `{ status: \"loading\" } | { status: \"success\"; data: User[] } | { status: \"error\"; error: string }` only allows valid states, and `switch (state.status)` narrows the type so you cannot read `data` before it exists. The cost is thinking through cases like refetching while still showing old data, usually with an extra state that carries `data`. Moving transitions into a reducer makes them testable as pure functions, and the compiler reminds you when a state is added."
+      }
+    },
+    {
+      "id": "typescript.generics.017",
+      "contentVersion": 1,
+      "trackId": "typescript",
+      "topicId": "generics",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "`NoInfer` (TypeScript 5.4+) thay đổi điều gì ở hàm này?",
+        "en": "What does `NoInfer` (TypeScript 5.4+) change in this function?"
+      },
+      "code": {
+        "language": "typescript",
+        "source": "function createMachine<S extends string>(\n  states: S[],\n  initial: NoInfer<S>,\n) {\n  /* ... */\n}\n\ncreateMachine([\"idle\", \"loading\"], \"done\");"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Không đổi gì lúc biên dịch; `NoInfer` chỉ bỏ kiểu literal của giá trị lúc chạy",
+            "en": "Nothing at compile time; `NoInfer` only strips the literal type of the value at runtime"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`S` chỉ được suy luận từ `initial`, nên `states` phải chứa đúng phần tử `\"done\"` và không gì khác, nếu không lời gọi sẽ lỗi",
+            "en": "`S` is inferred only from `initial`, so `states` must contain exactly `\"done\"` and nothing else, or the call fails"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`S` bị ép về `string`, nên mọi chuỗi đều được chấp nhận cho cả hai tham số mà không có lỗi nào được báo",
+            "en": "`S` falls back to `string`, so any string is accepted for both parameters and no error is ever reported"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`S` chỉ được suy luận từ `states`, nên `\"done\"` là lỗi biên dịch thay vì lặng lẽ mở rộng `S`",
+            "en": "`S` is inferred only from `states`, so `\"done\"` is a compile error instead of silently widening `S`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Không có `NoInfer`, TypeScript gom ứng viên từ cả `states` và `initial`, nên `S` thành `\"idle\" | \"loading\" | \"done\"` và lời gọi sai vẫn biên dịch được. `NoInfer<S>` đánh dấu vị trí đó không dùng để suy luận: `S` chỉ lấy từ `states` là `\"idle\" | \"loading\"`, rồi `initial` được kiểm tra với kiểu đó và `\"done\"` bị báo lỗi. `NoInfer` chỉ tồn tại ở tầng kiểu, không ảnh hưởng gì lúc chạy. Trước 5.4 người ta dùng mẹo như thêm type parameter thứ hai `I extends S`.",
+        "en": "Without `NoInfer`, TypeScript collects candidates from both `states` and `initial`, so `S` becomes `\"idle\" | \"loading\" | \"done\"` and the wrong call compiles. `NoInfer<S>` marks that position as not used for inference: `S` comes only from `states` as `\"idle\" | \"loading\"`, then `initial` is checked against it and `\"done\"` is reported. `NoInfer` exists only at the type level and has no runtime effect. Before 5.4, people used tricks such as a second type parameter `I extends S`."
+      }
+    },
+    {
+      "id": "typescript.generics.018",
+      "contentVersion": 1,
+      "trackId": "typescript",
+      "topicId": "generics",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một helper dùng chung được khai báo `async function fetchJson<T>(url: string): Promise<T>`. Vì sao nó bị gọi là generic “nói dối”, và bạn thiết kế API client an toàn hơn thế nào?",
+        "en": "A shared helper is declared as `async function fetchJson<T>(url: string): Promise<T>`. Why is this called a “lying” generic, and how would you design the API client more safely?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`T` chỉ xuất hiện ở kiểu trả về nên thực chất là một phép `as T` trá hình, không kiểm tra gì",
+          "en": "`T` only appears in the return type, so it is an unchecked `as T` in disguise"
+        },
+        {
+          "vi": "Caller tưởng dữ liệu đã đúng kiểu; sai shape chỉ lộ ra ở runtime, xa nơi gây lỗi",
+          "en": "Callers believe the data is typed; wrong shapes surface at runtime, far from the cause"
+        },
+        {
+          "vi": "Tốt hơn: trả `unknown` rồi parse ở ranh giới, hoặc nhận schema/decoder (`fetchJson(url, UserSchema)`) và suy `T` từ đó",
+          "en": "Better: return `unknown` and parse at the boundary, or take a schema/decoder (`fetchJson(url, UserSchema)`) and infer `T` from it"
+        },
+        {
+          "vi": "Nếu backend có OpenAPI thì sinh kiểu/client từ contract",
+          "en": "If the backend has OpenAPI, generate types/clients from the contract"
+        },
+        {
+          "vi": "Nguyên tắc: type parameter nên liên kết ít nhất hai vị trí (đầu vào và đầu ra)",
+          "en": "Rule of thumb: a type parameter should relate at least two positions (input and output)"
+        }
+      ],
+      "explanation": {
+        "vi": "Vì không có đầu vào nào chứa `T`, compiler không kiểm tra được gì; `fetchJson<User>(url)` chỉ là cách viết khác của `(await res.json()) as User`, nhưng trông như an toàn nên dễ đánh lừa người dùng. Khi backend đổi field, lỗi xuất hiện ở component xa xôi. Thiết kế tốt hơn là cho hàm nhận schema (zod, valibot) và trả `z.infer<typeof schema>`, như vậy kiểu được suy ra từ thứ thực sự kiểm tra dữ liệu. Nếu chưa validate được thì trả `unknown` để buộc caller xử lý. Với API lớn, sinh client từ OpenAPI giữ kiểu đồng bộ với server.",
+        "en": "Because no input carries `T`, the compiler checks nothing; `fetchJson<User>(url)` is just another spelling of `(await res.json()) as User`, but it looks safe and misleads callers. When the backend renames a field, the error appears in some distant component. A better design takes a schema (zod, valibot) and returns `z.infer<typeof schema>`, so the type comes from the thing that actually checks the data. If you cannot validate yet, return `unknown` to force callers to handle it. For large APIs, generating the client from OpenAPI keeps types in sync with the server."
+      }
+    },
+    {
+      "id": "typescript.utility.018",
+      "contentVersion": 1,
+      "trackId": "typescript",
+      "topicId": "utility",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Người viết mong `ToArray<string | number>` là `(string | number)[]`, nhưng dòng cuối không biên dịch được với `strict: true`. Nguyên nhân và cách sửa đúng là gì?",
+        "en": "The author expects `ToArray<string | number>` to be `(string | number)[]`, but the last line fails to compile with `strict: true`. What is the cause and the right fix?"
+      },
+      "code": {
+        "language": "typescript",
+        "source": "type ToArray<T> = T extends unknown ? T[] : never;\n\nconst mixed: ToArray<string | number> = [\"a\", 1];"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Conditional type trên type parameter “trần” phân phối qua union nên ra `string[] | number[]`; bọc hai vế: `[T] extends [unknown]`",
+            "en": "A conditional type on a naked type parameter distributes over the union, giving `string[] | number[]`; wrap both sides: `[T] extends [unknown]`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`unknown` không dùng được trong `extends` của conditional type; đổi sang `any`",
+            "en": "`unknown` cannot be used in a conditional type's `extends`; switch to `any`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Array literal được suy luận thành tuple `[string, number]` nên không gán được cho kiểu mảng; thêm `as const` để sửa",
+            "en": "The array literal is inferred as a `[string, number]` tuple, which is not assignable to an array type; add `as const` to fix it"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`never` ở nhánh false nuốt mất union; trả `T[]` ở cả hai nhánh",
+            "en": "The `never` in the false branch swallows the union; return `T[]` in both branches"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Khi `T` đứng trần bên trái `extends`, conditional type được áp dụng riêng cho từng thành viên của union: `ToArray<string | number>` thành `ToArray<string> | ToArray<number>`, tức `string[] | number[]`, nên mảng trộn `[\"a\", 1]` không gán được. Bọc trong tuple `[T] extends [unknown]` tắt việc phân phối và cho `(string | number)[]`. Đổi sang `any` vẫn phân phối như cũ. Phân phối thường là hành vi mong muốn (ví dụ `Exclude`), nên cần chủ động chọn khi viết conditional type.",
+        "en": "When `T` is naked on the left of `extends`, the conditional type is applied to each union member separately: `ToArray<string | number>` becomes `ToArray<string> | ToArray<number>`, i.e. `string[] | number[]`, so the mixed array `[\"a\", 1]` does not fit. Wrapping in a tuple, `[T] extends [unknown]`, turns distribution off and yields `(string | number)[]`. Switching to `any` still distributes. Distribution is often what you want (e.g. `Exclude`), so choose deliberately when writing conditional types."
+      }
+    },
+    {
+      "id": "typescript.classes.026",
+      "contentVersion": 1,
+      "trackId": "typescript",
+      "topicId": "classes",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Đoạn code sau in ra gì?",
+        "en": "What does the following code print?"
+      },
+      "code": {
+        "language": "typescript",
+        "source": "class Counter {\n  #count = 0;\n  increment() {\n    this.#count++;\n    return this.#count;\n  }\n}\n\nconst counter = new Counter();\nconst tracked = new Proxy(counter, {});\n\nconsole.log(counter.increment());\ntry {\n  console.log(tracked.increment());\n} catch (e) {\n  console.log(e instanceof TypeError);\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`1` rồi `2`, vì Proxy rỗng chuyển mọi thao tác về object gốc",
+            "en": "`1` then `2`, because an empty Proxy forwards every operation to the target"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`1` rồi `true`",
+            "en": "`1` then `true`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`1` rồi `1`, vì Proxy giữ một bản sao riêng của `#count`",
+            "en": "`1` then `1`, because the Proxy keeps its own copy of `#count`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Lỗi biên dịch: class có field `#` không được bọc trong `Proxy`",
+            "en": "Compile error: a class with `#` fields cannot be wrapped in a `Proxy`"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Gọi `tracked.increment()` thì `this` bên trong method là chính proxy chứ không phải `counter`. Field `#count` là private thật của JavaScript, được gắn với object cụ thể; proxy không có field đó nên `this.#count` ném `TypeError` (“Cannot read private member”). Đây là đánh đổi khi chọn `#private` thay cho `private` của TypeScript: bảo vệ thật lúc chạy, nhưng xung đột với các thư viện dựa trên Proxy như MobX hay `reactive` của Vue. Với `private` (chỉ kiểm tra lúc biên dịch), đoạn code sẽ in `1` rồi `2`.",
+        "en": "Calling `tracked.increment()` makes `this` inside the method the proxy itself, not `counter`. `#count` is a real JavaScript private field tied to the specific object; the proxy lacks it, so `this.#count` throws a `TypeError` (“Cannot read private member”). That is the trade-off of `#private` over TypeScript's `private`: real runtime protection, but it clashes with Proxy-based libraries such as MobX or Vue's `reactive`. With `private` (compile-time only), the code would print `1` then `2`."
+      }
+    },
+    {
+      "id": "typescript.async.014",
+      "contentVersion": 1,
+      "trackId": "typescript",
+      "topicId": "async",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Đoạn code sau in ra gì?",
+        "en": "What does the following code print?"
+      },
+      "code": {
+        "language": "typescript",
+        "source": "const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));\n\nasync function save(id: number) {\n  await delay(10 * id);\n  console.log(`saved ${id}`);\n}\n\nasync function main() {\n  [2, 1].forEach(async (id) => {\n    await save(id);\n  });\n  console.log(\"done\");\n}\n\nmain();"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`saved 2`, `saved 1`, `done`, vì `forEach` chờ từng callback async theo thứ tự",
+            "en": "`saved 2`, `saved 1`, `done`, because `forEach` awaits each async callback in order"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`done`, `saved 2`, `saved 1`",
+            "en": "`done`, `saved 2`, `saved 1`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`done`, `saved 1`, `saved 2`",
+            "en": "`done`, `saved 1`, `saved 2`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`saved 1`, `saved 2`, `done`, vì `main` chỉ kết thúc khi mọi Promise trong vòng lặp đã xong",
+            "en": "`saved 1`, `saved 2`, `done`, because `main` only finishes once every Promise in the loop has settled"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`forEach` bỏ qua giá trị trả về của callback, nên các Promise từ callback async không được ai chờ. Hai lần `save` bắt đầu gần như đồng thời, `main` chạy tiếp và in `done` ngay. Sau đó `save(1)` chờ 10ms nên in trước, `save(2)` chờ 20ms in sau. Muốn chạy tuần tự dùng `for...of` với `await`; muốn song song mà vẫn chờ hết thì `await Promise.all(ids.map(save))`. Lint rule `no-misused-promises` của typescript-eslint bắt được lỗi này.",
+        "en": "`forEach` ignores the callback's return value, so nobody waits for the Promises from the async callbacks. Both `save` calls start almost together, `main` continues and prints `done` right away. Then `save(1)` waits 10ms and prints first, `save(2)` waits 20ms and prints second. For sequential work use `for...of` with `await`; for parallel work that is still awaited use `await Promise.all(ids.map(save))`. typescript-eslint's `no-misused-promises` rule catches this bug."
+      }
+    },
+    {
+      "id": "typescript.async.015",
+      "contentVersion": 1,
+      "trackId": "typescript",
+      "topicId": "async",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Trong một service TypeScript, bạn báo các lỗi “dự kiến được” (dữ liệu không hợp lệ, không tìm thấy, thanh toán bị từ chối) bằng cách throw exception hay trả về kiểu `Result`? Phân tích đánh đổi.",
+        "en": "In a TypeScript service, would you report expected failures (invalid input, “not found”, payment declined) by throwing exceptions or by returning a `Result` type? Analyse the trade-offs."
+      },
+      "keyPoints": [
+        {
+          "vi": "Lỗi được throw không có kiểu: `catch (e)` nhận `unknown`, chữ ký hàm không cho biết có thể hỏng thế nào",
+          "en": "Thrown errors are untyped: `catch (e)` gets `unknown`, and signatures do not show how a call can fail"
+        },
+        {
+          "vi": "`Result<T, E>` là discriminated union (`{ ok: true; value } | { ok: false; error }`) đưa lỗi dự kiến vào kiểu và buộc caller xử lý",
+          "en": "`Result<T, E>` as a discriminated union (`{ ok: true; value } | { ok: false; error }`) puts expected failures in the type and forces callers to handle them"
+        },
+        {
+          "vi": "Giữ exception cho lỗi bất ngờ: bug, lỗi hạ tầng, mất kết nối; không bọc mọi thứ vào `Result`",
+          "en": "Keep exceptions for unexpected failures: bugs, infrastructure errors, lost connections; do not wrap everything in `Result`"
+        },
+        {
+          "vi": "Chi phí: lan truyền dài dòng hơn, phải phối hợp với Promise reject, cần quy ước chung hoặc thư viện (neverthrow, Effect)",
+          "en": "Costs: more verbose propagation, interplay with Promise rejection, and the need for team conventions or a library (neverthrow, Effect)"
+        },
+        {
+          "vi": "Chuyển đổi ở ranh giới: map lỗi domain sang HTTP status/thông báo UI tại một chỗ",
+          "en": "Translate at boundaries: map domain errors to HTTP statuses/UI messages in one place"
+        }
+      ],
+      "explanation": {
+        "vi": "Exception tiện vì tự lan lên trên, nhưng trong TypeScript chúng vô hình với hệ thống kiểu: không có `throws` trong chữ ký và biến `catch` là `unknown`, nên dễ quên xử lý trường hợp “thanh toán bị từ chối”. `Result` biến lỗi nghiệp vụ thành dữ liệu có kiểu, narrow bằng `if (!r.ok)` và kết hợp exhaustive check với union lỗi. Đổi lại code dài hơn và cả team phải thống nhất cách dùng. Cách cân bằng phổ biến: lỗi nghiệp vụ dự kiến dùng `Result`, lỗi bất ngờ vẫn throw và được xử lý tập trung ở middleware/error boundary.",
+        "en": "Exceptions are convenient because they propagate automatically, but in TypeScript they are invisible to the type system: there is no `throws` in signatures and the `catch` variable is `unknown`, so it is easy to forget the “payment declined” case. `Result` turns business failures into typed data, narrowed with `if (!r.ok)` and combinable with exhaustive checks over an error union. In exchange, code gets longer and the whole team must agree on usage. A common balance: expected business failures use `Result`, unexpected ones still throw and are handled centrally in middleware or an error boundary."
+      }
+    },
+    {
+      "id": "typescript.config.015",
+      "contentVersion": 1,
+      "trackId": "typescript",
+      "topicId": "config",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Team thay `tsc` bằng esbuild/SWC để transpile, chỉ giữ `tsc --noEmit` để kiểm tra kiểu. Nên bật option nào, vì sao?",
+        "en": "The team replaces `tsc` with esbuild/SWC for transpiling and keeps `tsc --noEmit` only for type checking. Which option should be enabled, and why?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`skipLibCheck`, vì esbuild không đọc được file `.d.ts` trong `node_modules`",
+            "en": "`skipLibCheck`, because esbuild cannot read `.d.ts` files in `node_modules`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`declaration`, để esbuild dùng các file `.d.ts` được sinh ra nhằm resolve kiểu giữa các module khi bundle",
+            "en": "`declaration`, so esbuild can use the emitted `.d.ts` files to resolve types across modules while bundling"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Không cần gì; esbuild và SWC chạy đầy đủ type checker bên trong, nên output và lỗi giống hệt `tsc`",
+            "en": "Nothing; esbuild and SWC run the full type checker internally, so their output and errors are identical to `tsc`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`isolatedModules` (hoặc `verbatimModuleSyntax`), để `tsc` báo những code mà transpiler từng file không xử lý đúng",
+            "en": "`isolatedModules` (or `verbatimModuleSyntax`), so `tsc` flags code a per-file transpiler cannot compile"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "esbuild và SWC dịch từng file độc lập và bỏ qua kiểu, nên không biết một tên import là type hay value nếu không nhìn file khác. Ví dụ `export { User } from \"./user\"` với `User` là interface, hay `const enum` dùng xuyên file, có thể sinh ra JS sai hoặc lỗi lúc chạy. `isolatedModules` khiến `tsc` báo lỗi cho các mẫu này và buộc viết `export type`; `verbatimModuleSyntax` đi xa hơn: import/export có `type` bị xoá, còn lại giữ nguyên. Type check vẫn phải chạy riêng trong CI.",
+        "en": "esbuild and SWC compile each file independently and ignore types, so they cannot tell whether an imported name is a type or a value without looking at other files. For example `export { User } from \"./user\"` where `User` is an interface, or a `const enum` used across files, can produce wrong JS or runtime errors. `isolatedModules` makes `tsc` report these patterns and pushes you to write `export type`; `verbatimModuleSyntax` goes further: imports/exports marked `type` are dropped and everything else is kept as written. Type checking must still run separately in CI."
+      }
+    },
+    {
+      "id": "typescript.config.016",
+      "contentVersion": 1,
+      "trackId": "typescript",
+      "topicId": "config",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một service Node đọc khoảng 20 biến môi trường qua `process.env`, và vừa có sự cố production vì thiếu một biến. Bạn định kiểu và validate cấu hình như thế nào?",
+        "en": "A Node service reads about 20 environment variables through `process.env`, and a production incident just happened because one was missing. How do you type and validate configuration?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`process.env.X` có kiểu `string | undefined`; ép kiểu hay dùng `!` chỉ che giấu biến bị thiếu",
+          "en": "`process.env.X` is `string | undefined`; casts or `!` only hide missing variables"
+        },
+        {
+          "vi": "Parse một lần lúc khởi động bằng schema (zod, valibot, envalid): bắt buộc, giá trị mặc định, chuyển sang number/boolean/URL",
+          "en": "Parse once at startup with a schema (zod, valibot, envalid): required fields, defaults, coercion to numbers/booleans/URLs"
+        },
+        {
+          "vi": "Fail fast: dừng ngay khi khởi động với thông báo rõ ràng, thay vì hỏng giữa một request",
+          "en": "Fail fast: stop at boot with a clear message instead of failing in the middle of a request"
+        },
+        {
+          "vi": "Export một object `config` có kiểu suy ra từ schema (`z.infer`) và cấm đọc `process.env` trực tiếp ở nơi khác (lint rule)",
+          "en": "Export a `config` object typed from the schema (`z.infer`) and ban direct `process.env` reads elsewhere (lint rule)"
+        },
+        {
+          "vi": "Tài liệu hoá (`.env.example`), tách secret, kiểm tra cấu hình trong CI/lúc deploy",
+          "en": "Document (`.env.example`), separate secrets, and check configuration in CI/at deploy time"
+        }
+      ],
+      "explanation": {
+        "vi": "Kiểu `string | undefined` là đúng sự thật, nhưng nếu mỗi chỗ tự xử lý thì rất dễ có người viết `process.env.API_URL!` và lỗi chỉ lộ khi đoạn code đó chạy. Cách bền vững là một module cấu hình duy nhất: định nghĩa schema, parse `process.env` khi khởi động, ném lỗi liệt kê đủ các biến sai, rồi export object đã có kiểu chuẩn (`port: number`, `featureX: boolean`). Phần còn lại của code chỉ import `config`, và lint rule chặn đọc `process.env` trực tiếp. Như vậy sự cố chuyển từ lỗi giữa đêm thành deploy thất bại ngay lập tức.",
+        "en": "`string | undefined` is the truth, but if every call site handles it on its own, someone will write `process.env.API_URL!` and the bug only shows when that code runs. The durable approach is a single config module: define a schema, parse `process.env` at startup, throw an error listing every invalid variable, then export an object with proper types (`port: number`, `featureX: boolean`). The rest of the code only imports `config`, and a lint rule blocks direct `process.env` reads. That turns a midnight incident into a deployment that fails immediately."
+      }
+    },
+    {
+      "id": "typescript.clean_architecture.012",
+      "contentVersion": 1,
+      "trackId": "typescript",
+      "topicId": "clean_architecture",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong một service NestJS + Prisma, các use case đang nhận kiểu model của Prisma và gọi thẳng `prisma.order.update`. Theo Clean Architecture, việc chuyển đổi giữa bản ghi Prisma và entity `Order` của domain nên đặt ở đâu?",
+        "en": "In a NestJS + Prisma service, use cases receive Prisma model types and call `prisma.order.update` directly. Following Clean Architecture, where should the conversion between the Prisma record and the `Order` domain entity happen?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Trong repository adapter ở tầng data, class hiện thực port `OrderRepository` do domain định nghĩa",
+            "en": "In a repository adapter in the data layer that implements an `OrderRepository` port defined by the domain"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Trong controller, để use case nhận entity đã map sẵn kèm Prisma client",
+            "en": "In the controller, so the use case receives an already-mapped entity plus the Prisma client"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Trong chính entity, qua method tĩnh `Order.fromPrisma(record)`",
+            "en": "In the entity itself, via a static `Order.fromPrisma(record)` method"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Không cần chuyển đổi; kiểu Prisma được sinh tự động nên dùng luôn làm entity sẽ bớt trùng lặp",
+            "en": "Nowhere; Prisma types are generated, so reusing them as entities removes duplication"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Dependency rule yêu cầu domain không phụ thuộc framework hay ORM. Domain định nghĩa port `OrderRepository` dùng entity `Order`; tầng data có `PrismaOrderRepository` hiện thực port đó và chứa mapper giữa bản ghi Prisma và entity. Đặt `fromPrisma` trong entity là kéo Prisma vào domain; map ở controller thì use case vẫn dính vào persistence. Dùng thẳng kiểu Prisma có thể chấp nhận cho CRUD đơn giản, nhưng khi có invariant và đổi schema, mọi tầng đều bị ảnh hưởng.",
+        "en": "The dependency rule says the domain must not depend on frameworks or ORMs. The domain defines an `OrderRepository` port using the `Order` entity; the data layer has a `PrismaOrderRepository` that implements it and holds the mapper between Prisma records and entities. Putting `fromPrisma` in the entity drags Prisma into the domain; mapping in the controller still ties the use case to persistence. Using Prisma types directly can be fine for simple CRUD, but once there are invariants and schema changes, every layer is affected."
+      }
+    },
+    {
+      "id": "typescript.clean_architecture.013",
+      "contentVersion": 1,
+      "trackId": "typescript",
+      "topicId": "clean_architecture",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn test use case `PlaceOrder` phụ thuộc `OrderRepository`, `PaymentGateway` và `Clock` như thế nào? So sánh fake viết tay với `jest.mock`/`vi.mock`, và cho biết còn cần những loại test nào khác.",
+        "en": "How do you test a `PlaceOrder` use case that depends on `OrderRepository`, `PaymentGateway` and `Clock`? Compare hand-written fakes with `jest.mock`/`vi.mock`, and say which other tests you need."
+      },
+      "keyPoints": [
+        {
+          "vi": "Inject port qua constructor, truyền fake in-memory (`InMemoryOrderRepository`, `FixedClock`) để test nhanh, ổn định, theo hành vi",
+          "en": "Inject ports through the constructor and pass in-memory fakes (`InMemoryOrderRepository`, `FixedClock`) for fast, deterministic behaviour tests"
+        },
+        {
+          "vi": "Mock theo module (`jest.mock`) gắn test vào đường dẫn file/chi tiết cài đặt và dễ vỡ khi refactor; ưu tiên DI",
+          "en": "Module mocking (`jest.mock`) couples tests to file paths and implementation details and breaks on refactors; prefer DI"
+        },
+        {
+          "vi": "Assert trên kết quả/trạng thái thay vì thứ tự gọi; chỉ dùng spy cho side effect như `charge` được gọi đúng một lần",
+          "en": "Assert on outcomes/state rather than call sequences; use spies only for side effects such as `charge` being called once"
+        },
+        {
+          "vi": "Contract test chạy cùng bộ test cho fake và adapter thật (Prisma với DB test/Testcontainers) để fake không sai lệch",
+          "en": "Contract tests run the same suite against the fake and the real adapter (Prisma on a test DB/Testcontainers) to keep fakes honest"
+        },
+        {
+          "vi": "Thêm vài test API/end-to-end để kiểm tra wiring; `implements OrderRepository` giữ fake đồng bộ kiểu",
+          "en": "Add a few API/end-to-end tests for wiring; `implements OrderRepository` keeps fakes type-aligned"
+        }
+      ],
+      "explanation": {
+        "vi": "Khi use case nhận port qua constructor, test chỉ cần dựng fake viết tay: repository lưu vào `Map`, clock trả thời điểm cố định, gateway có thể cấu hình để từ chối. Test như vậy đọc như kịch bản nghiệp vụ và không vỡ khi đổi tên file. `jest.mock` hữu ích khi code không có DI, nhưng nó ràng buộc test vào cấu trúc module. Rủi ro của fake là lệch hành vi so với thật, nên viết contract test dùng chung cho fake và adapter Prisma. Cuối cùng một số ít test tích hợp/E2E xác nhận các phần được nối đúng.",
+        "en": "When the use case receives ports through its constructor, tests only need hand-written fakes: a repository backed by a `Map`, a clock returning a fixed instant, a gateway that can be configured to decline. Such tests read like business scenarios and do not break when files are renamed. `jest.mock` helps when code has no DI, but it ties tests to module structure. The risk of fakes is drifting from real behaviour, so write contract tests shared by the fake and the Prisma adapter. Finally, a small number of integration/E2E tests confirm the pieces are wired correctly."
+      }
+    },
+    {
+      "id": "typescript.basics.019",
+      "contentVersion": 1,
+      "trackId": "typescript",
+      "topicId": "basics",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn vào một codebase TypeScript 400 nghìn dòng có khoảng 3.000 chỗ `any` và `as`, bug do sai kiểu vẫn lọt ra production. Bạn nâng mức an toàn kiểu thế nào mà không làm đình trệ việc làm tính năng?",
+        "en": "You join a 400k-line TypeScript codebase with about 3,000 `any` and `as` casts, and type-related bugs still reach production. How do you raise type safety without freezing feature work?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Đo trước: type-coverage, đếm `any`/`as`/`@ts-ignore` theo package; tìm điểm nóng từ dữ liệu sự cố",
+          "en": "Measure first: type coverage, counts of `any`/`as`/`@ts-ignore` per package; find hotspots from incident data"
+        },
+        {
+          "vi": "Chặn phát sinh mới: lint (`no-explicit-any`, `no-unsafe-*`, `@ts-expect-error` kèm lý do) cho code mới/sửa, baseline giảm dần trong CI",
+          "en": "Stop new debt: lint (`no-explicit-any`, `no-unsafe-*`, `@ts-expect-error` with a reason) on new/changed code, with a ratcheting baseline in CI"
+        },
+        {
+          "vi": "Ưu tiên ranh giới: response API, storage, thư viện bên thứ ba dùng `unknown` + validate; kiểu bên trong sẽ tốt theo",
+          "en": "Fix boundaries first: API responses, storage and third-party libraries use `unknown` + validation; internal types follow"
+        },
+        {
+          "vi": "Bật cờ strict dần theo package/project reference, dành ngân sách thời gian trong từng sprint",
+          "en": "Enable strict flags gradually per package/project reference, with a time budget in every sprint"
+        },
+        {
+          "vi": "Thống nhất với team: guideline, checklist review, pair về các pattern định kiểu; theo dõi xu hướng như một chỉ số",
+          "en": "Align the team: guidelines, review checklist, pairing on typing patterns; track the trend as a metric"
+        }
+      ],
+      "explanation": {
+        "vi": "Sửa 3.000 chỗ một lượt là không thực tế và rủi ro. Cách hiệu quả là đo để biết `any` tập trung ở đâu và liên quan sự cố nào, rồi chặn phát sinh mới bằng lint chỉ áp cho code thay đổi cùng baseline trong CI chỉ được giảm. Lợi ích lớn nhất thường nằm ở ranh giới hệ thống: dữ liệu từ API, localStorage, message queue được parse từ `unknown`, nhờ đó kiểu bên trong trở nên đáng tin. Cờ strict bật theo từng package để mỗi bước nhỏ và review được. Vai trò senior còn là biến việc này thành thói quen của team qua guideline, review và chỉ số theo dõi.",
+        "en": "Fixing 3,000 sites in one go is unrealistic and risky. The effective approach is to measure where `any` concentrates and which incidents it relates to, then stop new debt with lint on changed code plus a CI baseline that may only go down. The biggest win is usually at system boundaries: data from APIs, localStorage or message queues parsed from `unknown`, which makes internal types trustworthy. Strict flags are enabled per package so each step is small and reviewable. The senior part is turning this into a team habit through guidelines, reviews and a tracked metric."
+      }
+    },
+    {
+      "id": "typescript.objects.017",
+      "contentVersion": 1,
+      "trackId": "typescript",
+      "topicId": "objects",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Team bạn phát hành một SDK TypeScript được 30 service nội bộ sử dụng. Thay đổi nào có thể phát hành an toàn trong một bản minor?",
+        "en": "Your team publishes a TypeScript SDK used by 30 internal services. Which change can safely ship in a minor version?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thêm thành viên mới vào union mà SDK trả về, ví dụ một giá trị `status` mới",
+            "en": "Adding a member to a union the SDK returns, e.g. a new `status` value"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Thêm một thuộc tính optional vào kiểu options mà SDK chỉ đọc từ phía caller",
+            "en": "Adding an optional property to an options type that the SDK only reads from callers"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thêm method bắt buộc vào interface được export mà consumer tự hiện thực cho plugin",
+            "en": "Adding a required method to an exported interface that consumers implement for plugins"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Thu hẹp tham số từ `string` thành union các literal mà SDK thực sự hỗ trợ, để bắt lỗi sớm hơn cho caller",
+            "en": "Narrowing a parameter from `string` to a union of literals the SDK supports, to catch caller mistakes earlier"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Thay đổi kiểu cũng là thay đổi API. Thêm field optional vào đầu vào là an toàn: code cũ không truyền vẫn hợp lệ. Thêm thành viên vào union trả về làm vỡ các `switch` exhaustive với `never` của consumer, và code đang chạy có thể không xử lý được giá trị mới. Thêm method bắt buộc vào interface consumer hiện thực khiến mọi class `implements` báo lỗi. Thu hẹp tham số làm lời gọi hợp lệ trước đây (truyền `string`) không còn biên dịch được. Nên kiểm tra bằng công cụ như API Extractor và type test để phát hiện breaking change.",
+        "en": "Type changes are API changes. Adding an optional field to an input is safe: old callers that omit it still compile. Adding a member to a returned union breaks consumers' exhaustive `switch` statements with `never`, and running code may not handle the new value. Adding a required method to an interface consumers implement makes every `implements` class fail. Narrowing a parameter stops previously valid calls (passing a `string`) from compiling. Tools like API Extractor and type tests help detect breaking changes."
+      }
+    },
+    {
+      "id": "typescript.unions.018",
+      "contentVersion": 1,
+      "trackId": "typescript",
+      "topicId": "unions",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Các service trao đổi event có kiểu là một discriminated union dùng chung `DomainEvent`, consumer dùng `switch` exhaustive với kiểm tra `never`. Product cần thêm một loại event mới. Bạn tiến hoá contract thế nào để không làm vỡ consumer và production?",
+        "en": "Services exchange events typed as a shared discriminated union `DomainEvent`, and consumers use exhaustive `switch` statements with a `never` check. Product needs a new event type. How do you evolve the contract without breaking consumers or production?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Thêm variant là breaking change: lúc biên dịch với consumer exhaustive, và lúc chạy với consumer cũ đang deploy",
+          "en": "Adding a variant is breaking: at compile time for exhaustive consumers, and at runtime for old deployed consumers"
+        },
+        {
+          "vi": "Version hoá package contract; consumer là tolerant reader: event lạ đi vào nhánh mặc định log/bỏ qua thay vì throw",
+          "en": "Version the contract package; consumers are tolerant readers: unknown events go to a default that logs/ignores instead of throwing"
+        },
+        {
+          "vi": "Triển khai consumer trước (có thể xử lý hoặc bỏ qua), rồi mới cho producer phát event mới (expand–contract)",
+          "en": "Roll out consumers first (able to handle or ignore), then let producers emit the new event (expand–contract)"
+        },
+        {
+          "vi": "Validate event lúc chạy ở ranh giới (schema registry, zod) vì các phiên bản deploy khác nhau",
+          "en": "Validate events at runtime at the boundary (schema registry, zod), since deployed versions differ"
+        },
+        {
+          "vi": "Truyền thông: changelog, owner rõ ràng, contract test giữa producer và consumer",
+          "en": "Communicate: changelog, clear ownership, contract tests between producer and consumers"
+        }
+      ],
+      "explanation": {
+        "vi": "Kiểm tra `never` rất tốt trong một codebase, nhưng giữa các service thì kiểu chỉ là cam kết lúc build; ở runtime các phiên bản khác nhau cùng tồn tại. Vì vậy consumer cần đối xử với event không biết như dữ liệu hợp lệ cần bỏ qua có log, có thể tách xử lý lúc biên dịch (exhaustive cho các loại đã biết) và lúc chạy (fallback). Thứ tự rollout quan trọng: nâng consumer trước, producer sau, và chỉ bỏ loại cũ khi không còn ai dùng. Schema registry hoặc contract test giúp phát hiện sớm thay vì chờ sự cố.",
+        "en": "The `never` check is great within one codebase, but across services types are only a build-time promise; at runtime different versions coexist. So consumers must treat unknown events as valid data to be skipped with a log, separating compile-time handling (exhaustive over known kinds) from a runtime fallback. Rollout order matters: upgrade consumers first, producers second, and remove old kinds only when nobody uses them. A schema registry or contract tests catch problems early instead of waiting for an incident."
+      }
+    },
+    {
+      "id": "typescript.generics.019",
+      "contentVersion": 1,
+      "trackId": "typescript",
+      "topicId": "generics",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một kỹ sư middle mở PR thêm kiểu điều kiện đệ quy `Path<T>` dài 60 dòng để `get(obj, \"a.b.c\")` được định kiểu đầy đủ. Từ đó autocomplete trong editor chậm hẳn và thông báo lỗi rất khó đọc. Bạn review và hướng dẫn kỹ sư đó thế nào?",
+        "en": "A mid-level engineer opens a PR adding a 60-line recursive conditional type `Path<T>` so `get(obj, \"a.b.c\")` is fully typed. Editor autocompletion has become slow and error messages are hard to read. How do you review it and guide the engineer?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Ghi nhận mục tiêu (bắt path sai) rồi cân nhắc lợi ích thực so với chi phí: thời gian biên dịch, độ trễ IDE, khả năng đọc, ai bảo trì",
+          "en": "Acknowledge the goal (catching wrong paths), then weigh real value against cost: compile time, IDE latency, readability, who maintains it"
+        },
+        {
+          "vi": "Đo đạc: `--extendedDiagnostics`/`--generateTrace` trước và sau; giới hạn độ sâu đệ quy",
+          "en": "Measure: `--extendedDiagnostics`/`--generateTrace` before and after; cap the recursion depth"
+        },
+        {
+          "vi": "Cân nhắc thiết kế đơn giản hơn: accessor/selector có kiểu, giới hạn độ sâu, hoặc dùng kiểu đã được kiểm chứng từ thư viện",
+          "en": "Consider simpler designs: typed accessors/selectors, a depth limit, or a proven library type"
+        },
+        {
+          "vi": "Nếu giữ lại: cô lập trong một module, có type test (`expectTypeOf`, `@ts-expect-error`), tài liệu và ví dụ",
+          "en": "If kept: isolate it in one module with type tests (`expectTypeOf`, `@ts-expect-error`), docs and examples"
+        },
+        {
+          "vi": "Hướng dẫn bằng câu hỏi và pair programming, thống nhất guideline cho kiểu nâng cao thay vì chỉ từ chối PR",
+          "en": "Mentor through questions and pairing, and agree on team guidelines for advanced types instead of just rejecting the PR"
+        }
+      ],
+      "explanation": {
+        "vi": "Kiểu phức tạp là code: nó có chi phí bảo trì và chi phí hiệu năng cho mọi người dùng editor. Review tốt bắt đầu bằng việc hiểu vấn đề kỹ sư muốn giải và đo tác động thật bằng trace của compiler. Thường có giải pháp đơn giản hơn: selector có kiểu như `get(obj, (o) => o.a.b.c)`, giới hạn độ sâu, hoặc dùng kiểu đã được tối ưu trong thư viện. Nếu giá trị đủ lớn thì giữ, nhưng kèm type test và tài liệu. Ở vai trò senior, cách phản hồi quan trọng không kém kết luận: đặt câu hỏi, pair cùng tối ưu, và biến bài học thành guideline của team.",
+        "en": "A complex type is code: it has maintenance cost and a performance cost for everyone using the editor. A good review starts by understanding the problem the engineer wants to solve and measuring the real impact with a compiler trace. There is often a simpler solution: a typed selector such as `get(obj, (o) => o.a.b.c)`, a depth limit, or an optimised library type. If the value is high enough, keep it, but with type tests and documentation. As a senior, how you give feedback matters as much as the verdict: ask questions, pair on the optimisation, and turn the lesson into a team guideline."
+      }
+    },
+    {
+      "id": "typescript.classes.027",
+      "contentVersion": 1,
+      "trackId": "typescript",
+      "topicId": "classes",
+      "level": "senior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Trên production, `err instanceof ApiError` luôn `false` với lỗi ném ra từ `@acme/http`, nên handler 401 không chạy và người dùng thấy trang lỗi chung. `npm ls @acme/http` cho thấy cả `1.4.0` và `2.0.1`. Nguyên nhân và cách sửa lâu dài tốt nhất là gì?",
+        "en": "In production, `err instanceof ApiError` is `false` for errors thrown by `@acme/http`, so the 401 handler never runs and users see a generic error page. `npm ls @acme/http` shows both `1.4.0` and `2.0.1`. What is the cause and the best long-term fix?"
+      },
+      "code": {
+        "language": "typescript",
+        "source": "// app/src/errors.ts\nimport { ApiError } from \"@acme/http\"; // resolves to 2.0.1\n\nexport function handle(err: unknown) {\n  if (err instanceof ApiError && err.status === 401) {\n    return redirectToLogin();\n  }\n  return showErrorPage();\n}\n\n// The error is thrown inside @acme/auth,\n// which depends on @acme/http@1.4.0"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Narrowing bằng `instanceof` bị xoá khi biên dịch nên phép kiểm tra luôn trả `false` lúc chạy",
+            "en": "`instanceof` narrowing is erased during compilation, so the check always returns `false` at runtime"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`ApiError` kế thừa `Error`, và với target ES5 chuỗi prototype của subclass bị hỏng nên `instanceof` sai; đổi target sang ES2022 rồi build lại là sửa triệt để",
+            "en": "`ApiError` extends `Error`, and with an ES5 target the subclass prototype chain breaks so `instanceof` fails; switching the target to ES2022 and rebuilding fully fixes it"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Hai bản package nghĩa là hai class `ApiError`; dedupe (ví dụ qua peer dependency) và kiểm tra discriminant ổn định như `err.kind`, không dùng `instanceof`",
+            "en": "Two package copies mean two `ApiError` classes; dedupe it (e.g. via a peer dependency) and check a stable discriminant like `err.kind`, not `instanceof`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Biến `catch` có kiểu `unknown`, nên phải ép `err as ApiError` trước khi `instanceof` hoạt động được ở runtime",
+            "en": "The `catch` variable is `unknown`, so it must be cast with `err as ApiError` before `instanceof` can work at runtime"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`instanceof` so sánh với prototype của đúng class được import. `@acme/auth` ném lỗi tạo từ `ApiError` của bản 1.4.0, còn app so với `ApiError` của bản 2.0.1, hai constructor khác nhau nên kết quả là `false`. Cách sửa là để thư viện dùng chung một bản (peer dependency, dedupe, ràng buộc phiên bản trong monorepo) và, với lỗi đi qua ranh giới package, dựa vào discriminant như `kind`/`code` hoặc brand `Symbol.for(...)` thay vì identity của class. Vấn đề ES5 có thật nhưng biểu hiện khác (mất method của subclass) và không giải thích được hai phiên bản trong `npm ls`.",
+        "en": "`instanceof` compares against the prototype of the exact class that was imported. `@acme/auth` throws an error built from version 1.4.0's `ApiError`, while the app compares with version 2.0.1's `ApiError`; the constructors differ, so the result is `false`. The fix is a single shared copy (peer dependency, dedupe, version constraints in the monorepo) and, for errors that cross package boundaries, relying on a discriminant like `kind`/`code` or a `Symbol.for(...)` brand rather than class identity. The ES5 issue is real but shows up differently (lost subclass methods) and does not explain two versions in `npm ls`."
+      }
+    },
+    {
+      "id": "typescript.async.016",
+      "contentVersion": 1,
+      "trackId": "typescript",
+      "topicId": "async",
+      "level": "senior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Service Node 20+ này thỉnh thoảng crash vì unhandled rejection dù hàm đã có `try/catch`. Nguyên nhân và cách sửa là gì?",
+        "en": "This Node 20+ service occasionally crashes with an unhandled rejection even though the function has a `try/catch`. What is the cause and the fix?"
+      },
+      "code": {
+        "language": "typescript",
+        "source": "async function loadDashboard(id: string) {\n  try {\n    const userP = fetchUser(id);     // ~100ms\n    const ordersP = fetchOrders(id); // fails after ~10ms\n    const user = await userP;\n    const orders = await ordersP;\n    return { user, orders };\n  } catch (err) {\n    logger.warn(\"dashboard failed\", err);\n    return null;\n  }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`try/catch` không bắt được lỗi từ `await`; phải gắn `.catch()` cho từng Promise",
+            "en": "`try/catch` does not catch errors from `await`; you must attach `.catch()` to each Promise"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Hai Promise không thể chạy cùng lúc trong một hàm `async`, nên phải chờ `fetchUser` xong rồi mới gọi `fetchOrders`, nếu không runtime sẽ huỷ cả hai",
+            "en": "Two Promises cannot run at once inside one `async` function, so `fetchUser` must finish before `fetchOrders` is called, otherwise the runtime aborts both"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`err` có kiểu `unknown`, nên truyền vào `logger.warn` làm ném lỗi thoát khỏi `catch`",
+            "en": "`err` is `unknown`, so passing it to `logger.warn` throws an error that escapes the `catch`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`ordersP` reject khi chưa có handler, lúc còn chờ `userP`; dùng `Promise.all`",
+            "en": "`ordersP` rejects with no handler while `userP` is awaited; use `Promise.all`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Cả hai request được khởi chạy song song, nhưng chỉ `userP` đang được `await`. Khi `ordersP` reject sau 10ms, chưa có ai gắn handler cho nó; Node (từ v15, mặc định `--unhandled-rejections=throw`) phát hiện rejection không được xử lý sau khi microtask queue rỗng và dừng process, trước khi dòng `await ordersP` kịp chạy. `Promise.all` gắn handler cho mọi Promise ngay lập tức và reject sớm, nên lỗi đi vào `catch`. Nếu cần kết quả từng phần thì dùng `Promise.allSettled`. Lint rule `no-floating-promises` giúp phát hiện các Promise chưa được xử lý.",
+        "en": "Both requests start in parallel, but only `userP` is being awaited. When `ordersP` rejects after 10ms, no handler is attached yet; Node (since v15, default `--unhandled-rejections=throw`) detects the unhandled rejection once the microtask queue drains and terminates the process before `await ordersP` ever runs. `Promise.all` attaches handlers to every Promise immediately and rejects early, so the error reaches the `catch`. If partial results are needed, use `Promise.allSettled`. The `no-floating-promises` lint rule helps find unhandled Promises."
+      }
+    },
+    {
+      "id": "typescript.async.017",
+      "contentVersion": 1,
+      "trackId": "typescript",
+      "topicId": "async",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Sau một bản release, p99 latency của API Node/TypeScript tăng từ 80ms lên 2s, CPU 100% trên một core dù throughput thấp. Một endpoint mới dựng báo cáo lớn trong bộ nhớ. Bạn chẩn đoán và xử lý thế nào?",
+        "en": "After a release, the p99 latency of a Node/TypeScript API jumps from 80ms to 2s, with one core at 100% CPU while throughput is low. A new endpoint builds a large report in memory. How do you diagnose and fix it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Triệu chứng chỉ ra event loop bị chặn: việc đồng bộ nặng CPU (`JSON.parse/stringify` lớn, sort, regex) làm mọi request phải chờ",
+          "en": "The symptoms point to a blocked event loop: CPU-heavy synchronous work (large `JSON.parse/stringify`, sorting, regex) makes every request wait"
+        },
+        {
+          "vi": "Đo: event loop delay/utilisation (`perf_hooks.monitorEventLoopDelay`), CPU profile (`--cpu-prof`, flame graph), đối chiếu với endpoint",
+          "en": "Measure: event loop delay/utilisation (`perf_hooks.monitorEventLoopDelay`), a CPU profile (`--cpu-prof`, flame graph), correlated with the endpoint"
+        },
+        {
+          "vi": "Giảm thiệt hại nhanh: rollback hoặc tắt bằng feature flag, giới hạn tần suất endpoint",
+          "en": "Mitigate quickly: roll back or disable via a feature flag, rate-limit the endpoint"
+        },
+        {
+          "vi": "Sửa gốc: stream (cursor + JSON/CSV streaming), phân trang, chuyển việc nặng sang `worker_threads` hoặc job nền/queue",
+          "en": "Fix the root cause: stream (cursor + streaming JSON/CSV), paginate, move heavy work to `worker_threads` or a background job/queue"
+        },
+        {
+          "vi": "Phòng ngừa: load test, cảnh báo theo event loop lag và SLO latency, guideline review cho việc đồng bộ nặng",
+          "en": "Prevent: load tests, alerts on event loop lag and latency SLOs, review guidelines for heavy synchronous work"
+        }
+      ],
+      "explanation": {
+        "vi": "Node xử lý JavaScript trên một luồng, nên một request dựng báo cáo 200MB bằng code đồng bộ sẽ chặn tất cả request khác, kể cả health check; latency tăng vọt dù lượng request ít. Bước đầu là giảm thiệt hại (rollback, feature flag), sau đó xác nhận bằng chỉ số event loop delay và CPU profile để thấy hàm nào chiếm thời gian. Cách sửa tuỳ bản chất: dữ liệu lớn thì stream và phân trang, tính toán nặng thì đưa sang worker thread hoặc job nền trả kết quả bất đồng bộ. Cuối cùng thêm cảnh báo và load test để lần sau phát hiện trước khi người dùng chịu ảnh hưởng.",
+        "en": "Node runs JavaScript on a single thread, so a request building a 200MB report with synchronous code blocks every other request, health checks included; latency spikes even at low traffic. First mitigate (rollback, feature flag), then confirm with event loop delay metrics and a CPU profile showing which functions take the time. The fix depends on the cause: large data should be streamed and paginated, heavy computation moved to a worker thread or a background job that returns results asynchronously. Finally add alerts and load tests so the next regression is caught before users feel it."
+      }
+    },
+    {
+      "id": "typescript.config.017",
+      "contentVersion": 1,
+      "trackId": "typescript",
+      "topicId": "config",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Monorepo của bạn chậm vài phiên bản TypeScript, và khi nâng cấp xuất hiện hàng trăm lỗi mới (kiểm tra chặt hơn, kiểu trong `lib` thay đổi, option bị deprecate). Bạn lên kế hoạch và triển khai việc nâng cấp thế nào?",
+        "en": "Your monorepo is several TypeScript versions behind, and upgrading surfaces hundreds of new errors (stricter checks, changed `lib` types, deprecated options). How do you plan and roll out the upgrade?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Đọc release notes/breaking changes; một phiên bản TS ghim chính xác cho cả repo; nâng từng bước thay vì nhảy nhiều phiên bản",
+          "en": "Read release notes/breaking changes; one exactly pinned TS version for the whole repo; upgrade in steps instead of jumping many versions"
+        },
+        {
+          "vi": "Làm spike trên nhánh riêng: chạy `tsc -b` toàn repo, phân loại lỗi (bug thật, nhiễu kiểu, option deprecate)",
+          "en": "Spike on a branch: run `tsc -b` across the repo and classify errors (real bugs, typing noise, deprecated options)"
+        },
+        {
+          "vi": "Sửa bug thật; nhiễu thì dùng codemod hoặc `@ts-expect-error` tạm kèm ticket; xác nhận test và output build không đổi",
+          "en": "Fix real bugs; handle noise with codemods or temporary `@ts-expect-error` linked to tickets; confirm tests and build output are unchanged"
+        },
+        {
+          "vi": "Nâng công cụ đi kèm: typescript-eslint, ts-jest/vitest, framework, `@types/*`, và consumer của `.d.ts` được publish",
+          "en": "Upgrade companion tooling: typescript-eslint, ts-jest/vitest, frameworks, `@types/*`, and consumers of published `.d.ts`"
+        },
+        {
+          "vi": "Rollout theo package hoặc chạy job CI song song không chặn trước khi chuyển hẳn; có owner và thông báo cho các team",
+          "en": "Roll out per package or run a parallel non-blocking CI job before switching; have an owner and communicate with teams"
+        }
+      ],
+      "explanation": {
+        "vi": "Nâng TypeScript là một migration thực thụ: mỗi phiên bản có breaking change nhỏ, và nhảy nhiều phiên bản cùng lúc làm lỗi chồng chất khó phân loại. Kế hoạch tốt bắt đầu bằng spike để đo khối lượng, phân loại lỗi, và quyết định chiến lược cho từng loại. Lỗi mới thường lộ ra bug thật, nên đây cũng là cơ hội. Các công cụ phụ thuộc phiên bản TS (eslint parser, test runner, framework) phải nâng cùng lúc, và nếu repo publish `.d.ts` thì phải tính tới consumer dùng TS cũ. Chạy CI song song giúp chuyển đổi không làm gián đoạn các team.",
+        "en": "Upgrading TypeScript is a real migration: every version has small breaking changes, and jumping several at once piles up errors that are hard to classify. A good plan starts with a spike to size the work, classify errors and pick a strategy per category. New errors often reveal real bugs, so it is also an opportunity. Tools that depend on the TS version (eslint parser, test runner, frameworks) must be upgraded together, and if the repo publishes `.d.ts` files, consumers on older TS must be considered. Running a parallel CI job lets the switch happen without disrupting teams."
+      }
+    },
+    {
+      "id": "typescript.clean_architecture.014",
+      "contentVersion": 1,
+      "trackId": "typescript",
+      "topicId": "clean_architecture",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một monolith NestJS 6 năm tuổi (~50 developer) có các module import thẳng vào phần nội bộ của nhau và vòng phụ thuộc ở khắp nơi. Bạn khôi phục ranh giới module thế nào, và khi nào mới tách thành service riêng?",
+        "en": "A 6-year-old NestJS monolith (~50 developers) has modules importing each other's internals and circular dependencies everywhere. How do you restore module boundaries, and when would you split out a separate service?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Xác định bounded context/module với public API (`index.ts`); cấm import sâu vào phần nội bộ",
+          "en": "Define bounded contexts/modules with a public API (`index.ts`); forbid deep imports into internals"
+        },
+        {
+          "vi": "Cưỡng chế bằng công cụ: eslint boundaries/`no-restricted-imports`, dependency-cruiser, Nx module boundaries; CI chặn vi phạm mới (có baseline)",
+          "en": "Enforce with tools: eslint boundaries/`no-restricted-imports`, dependency-cruiser, Nx module boundaries; CI blocks new violations (with a baseline)"
+        },
+        {
+          "vi": "Phá vòng phụ thuộc bằng event, interface do phía sử dụng sở hữu (DIP), hoặc tách phần dùng chung ra shared kernel",
+          "en": "Break cycles with events, interfaces owned by the consumer (DIP), or by moving shared code into a shared kernel"
+        },
+        {
+          "vi": "Mỗi module sở hữu dữ liệu/bảng của mình; không join chéo module trong DB",
+          "en": "Each module owns its data/tables; no cross-module database joins"
+        },
+        {
+          "vi": "Chỉ tách service khi có lý do rõ (scale/deploy độc lập, ownership của team) và sau khi ranh giới đã sạch; theo kiểu strangler",
+          "en": "Extract a service only with clear reasons (independent scaling/deploy, team ownership) and after boundaries are clean; strangler style"
+        }
+      ],
+      "explanation": {
+        "vi": "Tách microservice khi ranh giới còn rối chỉ biến lời gọi hàm thành lời gọi mạng, tạo ra “distributed monolith”. Bước đầu là modular monolith: mỗi module có public API rõ, phần còn lại là nội bộ, và quy tắc được kiểm tra tự động trong CI để không quay lại tình trạng cũ. Vòng phụ thuộc được phá bằng domain event hoặc đảo phụ thuộc qua interface. Quyền sở hữu dữ liệu theo module là điều kiện để sau này tách được. Khi một module có nhu cầu scale, nhịp release hoặc team riêng, nó có thể được tách dần ra service bằng strangler pattern.",
+        "en": "Splitting into microservices while boundaries are still tangled just turns function calls into network calls, creating a “distributed monolith”. The first step is a modular monolith: each module has a clear public API, the rest is internal, and the rules are checked automatically in CI so things do not regress. Cycles are broken with domain events or by inverting dependencies through interfaces. Per-module data ownership is the precondition for any later split. When a module needs its own scaling, release cadence or team, it can be extracted gradually with the strangler pattern."
+      }
+    },
+    {
+      "id": "typescript.clean_architecture.015",
+      "contentVersion": 1,
+      "trackId": "typescript",
+      "topicId": "clean_architecture",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Use case `TransferMoney` phải trừ tiền tài khoản này và cộng vào tài khoản kia một cách nguyên tử. Repository được hiện thực bằng Prisma. Thiết kế nào giữ tầng domain/application độc lập với Prisma mà vẫn đúng?",
+        "en": "The `TransferMoney` use case must debit one account and credit another atomically. Repositories are implemented with Prisma. Which design keeps the domain/application layers independent of Prisma while staying correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Định nghĩa port `UnitOfWork` có `run(work)` mở transaction và truyền các repository gắn với transaction đó vào callback",
+            "en": "Define a `UnitOfWork` port whose `run(work)` opens a transaction and passes transaction-bound repositories to the callback"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Truyền client `prisma.$transaction` thẳng vào use case để nó bọc cả hai lời gọi repository ở một chỗ",
+            "en": "Pass the `prisma.$transaction` client straight into the use case so it can wrap both repository calls in one place"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Gọi hai repository không cần transaction, rồi thêm job chạy hằng đêm để sửa số dư lệch",
+            "en": "Call both repositories without a transaction, then add a nightly job that fixes mismatched balances"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Cho mỗi method của repository tự mở transaction riêng; hai transaction cùng commit thành công cho đảm bảo giống hệt một transaction chung",
+            "en": "Make each repository method open its own transaction; two transactions that both commit give the same guarantee as one shared transaction"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Tính nguyên tử là yêu cầu nghiệp vụ, nên use case cần một cách diễn đạt nó mà không biết chi tiết ORM. Port `UnitOfWork` (hoặc `TransactionRunner`) do tầng application định nghĩa; adapter Prisma hiện thực bằng `prisma.$transaction(async (tx) => work({ accounts: new PrismaAccountRepository(tx) }))`. Truyền thẳng Prisma vào use case phá dependency rule. Hai transaction riêng có thể commit một bên rồi lỗi bên kia, để lại dữ liệu sai; job sửa sau là vá triệu chứng. Với thao tác xuyên service thì mới cần saga/outbox.",
+        "en": "Atomicity is a business requirement, so the use case needs a way to express it without knowing ORM details. A `UnitOfWork` (or `TransactionRunner`) port is defined by the application layer; the Prisma adapter implements it with `prisma.$transaction(async (tx) => work({ accounts: new PrismaAccountRepository(tx) }))`. Passing Prisma into the use case breaks the dependency rule. Two separate transactions can commit one side and fail the other, leaving bad data; a repair job only patches the symptom. Sagas/outbox are needed only for operations spanning services."
+      }
     }
   ]
 }

@@ -379,6 +379,7 @@ class Strings {
   static const String categoryBackend = "categoryBackend";
   static const String categoryGeneral = "categoryGeneral";
   static const String categoryTesting = "categoryTesting";
+  static const String categoryAnalysis = "categoryAnalysis";
   static const String trackQuestionsTagline = "trackQuestionsTagline";
   static const String completedOfTotal = "completedOfTotal";
   static const String dailyChallenge = "dailyChallenge";

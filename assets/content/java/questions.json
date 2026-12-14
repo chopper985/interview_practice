@@ -6590,6 +6590,1097 @@
         "vi": "Với tải đọc lớn, cache-aside là mặc định: `@Cacheable` đọc Redis trước, miss thì lấy DB rồi ghi lại, `@CacheEvict` khi cập nhật; TTL nên có jitter để tránh nhiều key hết hạn cùng lúc. Key rất nóng có thể đặt thêm cache local Caffeine, đổi lại phải xử lý invalidation trên nhiều instance, thường qua event (Redis pub/sub, Kafka). Khi key nóng hết hạn, hàng nghìn request cùng đập vào DB (stampede); `sync = true` chỉ khoá trong một instance nên ở quy mô lớn cần thêm lock phân tán hoặc refresh trước khi hết hạn. Cuối cùng phải xác định mức dữ liệu cũ chấp nhận được, bảo vệ DB khi Redis lỗi và theo dõi hit ratio, latency.",
         "en": "For heavy read load, cache-aside is the default: `@Cacheable` reads Redis first, on a miss loads from the DB and stores it, and `@CacheEvict` runs on updates; TTLs should have jitter so many keys do not expire together. Very hot keys can also get a local Caffeine cache, at the cost of invalidating across instances, usually via events (Redis pub/sub, Kafka). When a hot key expires, thousands of requests hit the DB at once (a stampede); `sync = true` only locks within one instance, so at scale you add a distributed lock or refresh ahead of expiry. Finally, define how stale data may be, protect the DB when Redis fails, and monitor hit ratio and latency."
       }
+    },
+    {
+      "id": "java.core.017",
+      "contentVersion": 1,
+      "trackId": "java",
+      "topicId": "core",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Đoạn code sau in ra gì?",
+        "en": "What does the following code print?"
+      },
+      "code": {
+        "language": "java",
+        "source": "import java.math.BigDecimal;\nimport java.util.*;\n\npublic class Main {\n  public static void main(String[] args) {\n    BigDecimal a = new BigDecimal(\"1.0\");\n    BigDecimal b = new BigDecimal(\"1.00\");\n    Set<BigDecimal> hash = new HashSet<>(List.of(a, b));\n    Set<BigDecimal> tree = new TreeSet<>(List.of(a, b));\n    System.out.println(a.equals(b) + \" \" + hash.size() + \" \" + tree.size());\n  }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "true 1 1",
+            "en": "true 1 1"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "false 2 1",
+            "en": "false 2 1"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "false 2 2",
+            "en": "false 2 2"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "false 1 1",
+            "en": "false 1 1"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`BigDecimal.equals` so sánh cả giá trị lẫn scale, nên `1.0` (scale 1) và `1.00` (scale 2) không bằng nhau và có `hashCode` khác nhau; vì vậy `HashSet` giữ cả hai phần tử. `TreeSet` lại không dùng `equals` mà dùng `compareTo`, và `compareTo` bỏ qua scale nên coi hai số là trùng, chỉ giữ một. Đây là ví dụ kinh điển của việc `compareTo` không nhất quán với `equals`. Khi so sánh tiền, hãy dùng `compareTo(...) == 0` hoặc chuẩn hoá scale bằng `setScale`/`stripTrailingZeros()` trước khi dùng làm key.",
+        "en": "`BigDecimal.equals` compares both value and scale, so `1.0` (scale 1) and `1.00` (scale 2) are not equal and have different `hashCode`s; the `HashSet` therefore keeps both. `TreeSet` does not use `equals` but `compareTo`, which ignores scale and treats the two numbers as the same, so it keeps only one. This is the classic case of `compareTo` being inconsistent with `equals`. When comparing money, use `compareTo(...) == 0`, or normalise the scale with `setScale`/`stripTrailingZeros()` before using values as keys."
+      }
+    },
+    {
+      "id": "java.core.018",
+      "contentVersion": 1,
+      "trackId": "java",
+      "topicId": "core",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một service chạy Java 17 đọc file CSV khách hàng bằng `new String(bytes)` và `new FileReader(file)`. Trên máy dev tiếng Việt hiển thị đúng, nhưng trên server production lại thành `Nguy?n V?n A`. Giải thích nguyên nhân và cách sửa triệt để.",
+        "en": "A Java 17 service reads a customer CSV with `new String(bytes)` and `new FileReader(file)`. Vietnamese text looks right on the dev machine, but on the production server it becomes `Nguy?n V?n A`. Explain the cause and how to fix it properly."
+      },
+      "keyPoints": [
+        {
+          "vi": "Constructor/API không truyền charset dùng default charset của máy (trước Java 18 phụ thuộc OS/locale)",
+          "en": "APIs without an explicit charset use the platform default (OS/locale dependent before Java 18)"
+        },
+        {
+          "vi": "JEP 400: từ Java 18 mặc định là UTF-8, nhưng file thực tế vẫn có thể là encoding khác",
+          "en": "JEP 400: Java 18+ defaults to UTF-8, but the actual file may still use another encoding"
+        },
+        {
+          "vi": "Luôn truyền `StandardCharsets.UTF_8` (`Files.readString`, `new String(bytes, UTF_8)`)",
+          "en": "Always pass `StandardCharsets.UTF_8` (`Files.readString`, `new String(bytes, UTF_8)`)"
+        },
+        {
+          "vi": "Kiểm tra cả chuỗi: encoding/BOM của file, kết nối DB, header HTTP `Content-Type`",
+          "en": "Check the whole chain: file encoding/BOM, DB connection, HTTP `Content-Type` header"
+        },
+        {
+          "vi": "`-Dfile.encoding` chỉ là giải pháp tạm; thêm test với dữ liệu có dấu",
+          "en": "`-Dfile.encoding` is only a stopgap; add tests with non-ASCII data"
+        }
+      ],
+      "explanation": {
+        "vi": "`new String(bytes)` và `FileReader` không chỉ định charset nên dùng default charset của JVM. Trước Java 18, giá trị này lấy từ locale của hệ điều hành: máy dev thường là UTF-8, còn container hoặc server tối giản có thể là `POSIX`/ASCII, khiến các byte UTF-8 của tiếng Việt bị giải mã thành `?`. JEP 400 (Java 18) đổi mặc định thành UTF-8, nhưng vẫn không cứu được trường hợp file thực sự là Windows-1258 hoặc UTF-16 (ví dụ xuất từ Excel). Cách sửa triệt để là luôn chỉ định charset rõ ràng: `Files.readString(path, StandardCharsets.UTF_8)`, `new InputStreamReader(in, UTF_8)`, xử lý BOM nếu có, và kiểm tra các điểm khác trong chuỗi như kết nối JDBC và `Content-Type`. Đặt `-Dfile.encoding=UTF-8` chỉ là biện pháp tạm thời; nên có test dùng dữ liệu có dấu để bắt lỗi sớm.",
+        "en": "`new String(bytes)` and `FileReader` without a charset use the JVM default charset. Before Java 18 that comes from the OS locale: dev machines usually have UTF-8, while a minimal container or server may use `POSIX`/ASCII, so the UTF-8 bytes of Vietnamese characters decode to `?`. JEP 400 (Java 18) made UTF-8 the default, but that still does not help when the file really is Windows-1258 or UTF-16 (e.g. exported from Excel). The proper fix is to always specify the charset: `Files.readString(path, StandardCharsets.UTF_8)`, `new InputStreamReader(in, UTF_8)`, handle a BOM if present, and check the rest of the chain such as the JDBC connection and `Content-Type`. Setting `-Dfile.encoding=UTF-8` is only a stopgap; add tests with accented data to catch this early."
+      }
+    },
+    {
+      "id": "java.oop.025",
+      "contentVersion": 1,
+      "trackId": "java",
+      "topicId": "oop",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Với `sealed interface Payment permits Card, Wallet, BankTransfer` (đều là `record`), team viết `switch (p) { case Card c -> ...; case Wallet w -> ...; case BankTransfer b -> ...; }` mà không có `default`. Lợi ích chính so với thêm `default -> throw ...` là gì?",
+        "en": "Given `sealed interface Payment permits Card, Wallet, BankTransfer` (all `record`s), the team writes `switch (p) { case Card c -> ...; case Wallet w -> ...; case BankTransfer b -> ...; }` with no `default`. What is the main benefit over adding `default -> throw ...`?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thêm subtype mới vào `permits` thì mọi switch chưa xử lý nó sẽ lỗi biên dịch",
+            "en": "Adding a new subtype to `permits` makes every switch that misses it fail to compile"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Switch không có `default` chạy nhanh hơn vì JVM bỏ qua bước kiểm tra kiểu lúc chạy",
+            "en": "A switch without `default` runs faster because the JVM skips the runtime type checks"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Khi `p` là `null`, switch đi vào nhánh đầu tiên thay vì ném `NullPointerException`",
+            "en": "When `p` is `null`, the switch takes the first branch instead of throwing `NullPointerException`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Không có lợi ích gì, vì `default` là bắt buộc khi switch trên interface",
+            "en": "There is no benefit, since `default` is mandatory when switching on an interface"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Với sealed hierarchy, compiler biết toàn bộ subtype nên kiểm tra được switch đã exhaustive mà không cần `default`. Khi ai đó thêm `Crypto` vào `permits`, mọi switch chưa có `case Crypto` sẽ báo lỗi biên dịch, buộc người sửa xử lý đủ ở mọi nơi. Nếu có `default -> throw`, case mới lặng lẽ rơi vào `default` và chỉ lộ ra lúc chạy. Hiệu năng không phải lý do; `null` vẫn ném `NullPointerException` trừ khi viết `case null`; và nếu class bị biên dịch lệch phiên bản, JVM ném `MatchException` cho case không khớp.",
+        "en": "With a sealed hierarchy the compiler knows every subtype, so it can verify the switch is exhaustive without a `default`. When someone adds `Crypto` to `permits`, every switch lacking `case Crypto` fails to compile, forcing the change to be handled everywhere. With `default -> throw`, the new case silently falls into `default` and only shows up at runtime. Performance is not the reason; `null` still throws `NullPointerException` unless you write `case null`; and if classes are compiled out of sync, the JVM throws `MatchException` for an unmatched case."
+      }
+    },
+    {
+      "id": "java.oop.026",
+      "contentVersion": 1,
+      "trackId": "java",
+      "topicId": "oop",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Khi nào bạn dùng static factory method (`of`, `from`, `valueOf`) thay cho public constructor? Nêu ưu và nhược điểm.",
+        "en": "When do you use static factory methods (`of`, `from`, `valueOf`) instead of public constructors? Give the pros and cons."
+      },
+      "keyPoints": [
+        {
+          "vi": "Có tên rõ nghĩa, phân biệt được các cách tạo có cùng kiểu tham số",
+          "en": "Meaningful names that distinguish creation paths with the same parameter types"
+        },
+        {
+          "vi": "Có thể cache hoặc trả instance có sẵn (`Integer.valueOf`, `Boolean.valueOf`)",
+          "en": "Can cache or return existing instances (`Integer.valueOf`, `Boolean.valueOf`)"
+        },
+        {
+          "vi": "Có thể trả subtype hoặc implementation ẩn (`List.of`)",
+          "en": "Can return a subtype or hidden implementation (`List.of`)"
+        },
+        {
+          "vi": "Validate đầu vào và báo lỗi rõ ràng hoặc trả `Optional` trước khi tạo object",
+          "en": "Validate input and fail clearly, or return `Optional`, before creating the object"
+        },
+        {
+          "vi": "Nhược: constructor private thì không subclass được, khó tìm trong docs, framework có thể cần constructor",
+          "en": "Cons: a private constructor blocks subclassing, factories are harder to discover, frameworks may need constructors"
+        }
+      ],
+      "explanation": {
+        "vi": "Static factory có tên nên đọc rõ hơn: `Money.ofCents(100)` và `Money.ofUnits(1)` cùng nhận `long` nhưng không thể là hai constructor. Nó không bắt buộc tạo object mới, nên có thể cache (`Integer.valueOf` cho -128..127) hoặc trả singleton. Nó cũng có thể trả subtype ẩn, như `List.of` trả lớp nội bộ bất biến, giúp đổi implementation mà không vỡ API. Factory là chỗ tốt để validate và trả `Optional`/ném lỗi có ý nghĩa. Nhược điểm: nếu chỉ có constructor private thì không thể kế thừa (thường lại là điều tốt), factory khó tìm hơn constructor trong Javadoc, và một số framework như JPA cần constructor không tham số, còn Jackson cần `@JsonCreator`.",
+        "en": "A static factory has a name, so it reads better: `Money.ofCents(100)` and `Money.ofUnits(1)` both take a `long` but could not both be constructors. It does not have to create a new object, so it can cache (`Integer.valueOf` for -128..127) or return a singleton. It can also return a hidden subtype, as `List.of` returns an internal immutable class, letting you change the implementation without breaking the API. A factory is a good place to validate and return `Optional` or throw a meaningful error. Downsides: with only private constructors the class cannot be subclassed (often a good thing), factories are harder to find in Javadoc than constructors, and some frameworks such as JPA need a no-arg constructor, while Jackson needs `@JsonCreator`."
+      }
+    },
+    {
+      "id": "java.collections.017",
+      "contentVersion": 1,
+      "trackId": "java",
+      "topicId": "collections",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Sau khi đổi tên tag, `contains` và `remove` đều trả `false` dù `t` vẫn là cùng một object đã được thêm vào set. Vấn đề là gì?",
+        "en": "After renaming the tag, `contains` and `remove` both return `false` even though `t` is the very object that was added. What is the problem?"
+      },
+      "code": {
+        "language": "java",
+        "source": "class Tag {\n  private String name;\n  Tag(String name) { this.name = name; }\n  void rename(String n) { this.name = n; }\n\n  @Override public boolean equals(Object o) {\n    return o instanceof Tag t && t.name.equals(name);\n  }\n  @Override public int hashCode() { return name.hashCode(); }\n}\n\nSet<Tag> tags = new HashSet<>();\nTag t = new Tag(\"java\");\ntags.add(t);\nt.rename(\"kotlin\");\nSystem.out.println(tags.contains(t) + \" \" + tags.remove(t) + \" \" + tags.size());\n// false false 1"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`equals` dùng pattern matching `instanceof` nên so sánh sai sau khi object bị sửa",
+            "en": "`equals` uses `instanceof` pattern matching, so it compares wrongly after mutation"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`HashSet` lưu một bản sao của `Tag` khi `add`, nên object `t` ban đầu không còn là phần tử của set nữa",
+            "en": "`HashSet` stores a defensive copy of each `Tag` on `add`, so the original `t` is no longer part of the set"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`hashCode` thay đổi sau khi đã vào set nên bị tìm ở sai bucket; key phải là bất biến",
+            "en": "`hashCode` changed after insertion, so the lookup hits the wrong bucket; keys must be immutable"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Giá trị hash của `String` được cache sẵn bên trong object `Tag`, nên hash cũ vẫn bị dùng lại khi tìm kiếm",
+            "en": "The `String` hash code is cached inside the `Tag` object, so the old hash value keeps being used for lookups"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`HashSet` đặt phần tử vào bucket theo `hashCode` tại thời điểm `add`. Sau `rename`, `hashCode()` của `t` đổi theo tên mới, nên `contains`/`remove` tìm ở bucket khác và không thấy gì, trong khi phần tử cũ vẫn nằm trong bucket ban đầu. Set báo kích thước 1 nhưng không thể truy cập hay xoá phần tử đó, một dạng rò rỉ khó phát hiện. Quy tắc: field tham gia `equals`/`hashCode` của key trong `HashSet`/`HashMap` phải bất biến (dùng `record` hoặc field `final`); nếu buộc phải đổi, hãy `remove` trước, sửa, rồi `add` lại.",
+        "en": "`HashSet` places an element in a bucket based on its `hashCode` at `add` time. After `rename`, `t.hashCode()` follows the new name, so `contains`/`remove` look in a different bucket and find nothing, while the element still sits in its original bucket. The set reports size 1 but the element can be neither found nor removed, a subtle leak. Rule: fields used by `equals`/`hashCode` of keys in a `HashSet`/`HashMap` must be immutable (use a `record` or `final` fields); if you must change one, `remove` first, mutate, then `add` again."
+      }
+    },
+    {
+      "id": "java.collections.018",
+      "contentVersion": 1,
+      "trackId": "java",
+      "topicId": "collections",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "`Cart.getItems()` trả về `Collections.unmodifiableList(items)`. Code gọi giữ lại list này, sau đó `Cart` tự gọi `items.add(x)` bên trong. Phía gọi sẽ thấy gì, và nếu đổi sang `List.copyOf(items)` thì sao?",
+        "en": "`Cart.getItems()` returns `Collections.unmodifiableList(items)`. A caller keeps that list, and later `Cart` calls `items.add(x)` internally. What does the caller see, and what changes with `List.copyOf(items)`?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Cả hai đều tạo bản sao, phía gọi không thấy phần tử mới",
+            "en": "Both make a copy, so the caller never sees the new element"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Đọc `unmodifiableList` sau khi list gốc thay đổi luôn ném `ConcurrentModificationException`",
+            "en": "Reading the `unmodifiableList` after the source changes always throws `ConcurrentModificationException`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`List.copyOf` vẫn thấy thay đổi vì nó chỉ sao chép tham chiếu tới list gốc",
+            "en": "`List.copyOf` still sees the change because it only copies the reference to the source"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`unmodifiableList` là view nên thấy phần tử mới; `List.copyOf` là snapshot nên không thấy",
+            "en": "`unmodifiableList` is a view, so the caller sees it; `List.copyOf` is a snapshot, so it does not"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`Collections.unmodifiableList` chỉ bọc list gốc: phía gọi không sửa được, nhưng mọi thay đổi bên trong `Cart` đều hiện ra qua view này, và nếu `Cart` sửa list trong lúc phía gọi đang duyệt thì có thể gặp `ConcurrentModificationException`. `List.copyOf` tạo một list bất biến mới (hoặc trả lại chính list nếu nó đã bất biến), nên phía gọi giữ snapshot tại thời điểm gọi. Chọn view khi cần rẻ và muốn phản ánh trạng thái hiện tại; chọn bản sao khi cần đóng gói chặt, an toàn đa luồng hơn và tránh rò rỉ trạng thái nội bộ. Lưu ý `List.copyOf` không nhận phần tử `null`.",
+        "en": "`Collections.unmodifiableList` merely wraps the source: the caller cannot modify it, but every change inside `Cart` shows through the view, and if `Cart` mutates the list while the caller is iterating, a `ConcurrentModificationException` may occur. `List.copyOf` creates a new immutable list (or returns the same list if it is already immutable), so the caller holds a snapshot from the moment of the call. Pick a view when it must be cheap and reflect current state; pick a copy for strict encapsulation, safer concurrency and no leaking of internal state. Note that `List.copyOf` rejects `null` elements."
+      }
+    },
+    {
+      "id": "java.exceptions.016",
+      "contentVersion": 1,
+      "trackId": "java",
+      "topicId": "exceptions",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Đoạn code sau in ra gì?",
+        "en": "What does the following code print?"
+      },
+      "code": {
+        "language": "java",
+        "source": "public class Main {\n  static int attempts = 0;\n\n  static int load() {\n    try {\n      attempts++;\n      throw new IllegalStateException(\"db down\");\n    } finally {\n      return attempts;\n    }\n  }\n\n  public static void main(String[] args) {\n    try {\n      System.out.println(\"result \" + load());\n    } catch (IllegalStateException e) {\n      System.out.println(\"caught \" + e.getMessage());\n    }\n  }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "result 1",
+            "en": "result 1"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "caught db down",
+            "en": "caught db down"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "result 0",
+            "en": "result 0"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Lỗi biên dịch: `load()` thiếu `return` sau `throw`",
+            "en": "Compile error: `load()` is missing a `return` after `throw`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Khối `finally` có `return` sẽ kết thúc method một cách bình thường và huỷ bỏ exception đang được ném, nên `IllegalStateException(\"db down\")` biến mất hoàn toàn. `attempts` đã tăng lên 1 trước khi ném, vì vậy `load()` trả 1 và `main` in `result 1`, khối `catch` không bao giờ chạy. Code vẫn biên dịch được (chỉ có cảnh báo lint \"finally clause cannot complete normally\"). Đây là lý do không bao giờ `return`, `break` hay ném exception mới trong `finally`: nó che mất lỗi thật và khiến sự cố production rất khó điều tra.",
+        "en": "A `return` inside `finally` completes the method normally and discards the exception in flight, so `IllegalStateException(\"db down\")` vanishes entirely. `attempts` was incremented to 1 before the throw, so `load()` returns 1 and `main` prints `result 1`; the `catch` block never runs. The code still compiles (with only a lint warning \"finally clause cannot complete normally\"). This is why you should never `return`, `break` or throw a new exception from `finally`: it hides the real failure and makes production incidents very hard to investigate."
+      }
+    },
+    {
+      "id": "java.functional.016",
+      "contentVersion": 1,
+      "trackId": "java",
+      "topicId": "functional",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "`users.stream().collect(Collectors.toMap(User::email, u -> u))` chạy tốt khi test, nhưng production ném `IllegalStateException: Duplicate key` vì dữ liệu cũ có email trùng. Cách sửa nào đúng nếu muốn giữ user được cập nhật gần nhất?",
+        "en": "`users.stream().collect(Collectors.toMap(User::email, u -> u))` works in tests, but production throws `IllegalStateException: Duplicate key` because legacy data has duplicate emails. Which fix is right if you want to keep the most recently updated user?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đổi sang `Collectors.toConcurrentMap(...)` vì nó tự ghi đè key bị trùng",
+            "en": "Switch to `Collectors.toConcurrentMap(...)`, which overwrites duplicate keys"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Thêm merge function: `(a, b) -> a.updatedAt().isAfter(b.updatedAt()) ? a : b`",
+            "en": "Add a merge function: `(a, b) -> a.updatedAt().isAfter(b.updatedAt()) ? a : b`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Gọi `.distinct()` trước `collect` để loại các user trùng email",
+            "en": "Call `.distinct()` before `collect` to drop users with the same email"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Dùng `groupingBy(User::email)` rồi lấy phần tử đầu tiên của mỗi nhóm",
+            "en": "Use `groupingBy(User::email)` and take the first element of each group"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`toMap` với hai tham số ném `IllegalStateException` khi gặp key trùng; phiên bản ba tham số nhận merge function quyết định giữ giá trị nào, ở đây là user có `updatedAt` mới hơn. `toConcurrentMap` cũng ném lỗi tương tự khi trùng key. `distinct()` dựa trên `User.equals`, không phải email, nên không loại được. `groupingBy` rồi lấy phần tử đầu chỉ giữ bản xuất hiện trước, không phải bản mới nhất, và tốn thêm list trung gian. Ngoài ra nhớ rằng `toMap` ném `NullPointerException` nếu value là `null`, và nên xử lý dữ liệu trùng tận gốc bằng ràng buộc unique.",
+        "en": "Two-argument `toMap` throws `IllegalStateException` on a duplicate key; the three-argument version takes a merge function that decides which value wins, here the user with the newer `updatedAt`. `toConcurrentMap` throws the same way on duplicates. `distinct()` relies on `User.equals`, not the email, so it does not help. `groupingBy` plus the first element keeps whichever came first rather than the newest, and builds extra lists. Also remember `toMap` throws `NullPointerException` for `null` values, and duplicate data is best fixed at the source with a unique constraint."
+      }
+    },
+    {
+      "id": "java.functional.017",
+      "contentVersion": 1,
+      "trackId": "java",
+      "topicId": "functional",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Trong `paths.stream().map(p -> Files.readString(p))`, code không biên dịch vì `IOException`. Có những cách xử lý nào, và đánh đổi của từng cách?",
+        "en": "In `paths.stream().map(p -> Files.readString(p))`, the code does not compile because of `IOException`. What are the ways to handle it, and the trade-offs of each?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Functional interface chuẩn (`Function`, `Consumer`) không khai báo checked exception",
+          "en": "Standard functional interfaces (`Function`, `Consumer`) declare no checked exceptions"
+        },
+        {
+          "vi": "Bọc thành `UncheckedIOException` giữ nguyên cause, unwrap ở biên nếu cần",
+          "en": "Wrap in `UncheckedIOException` keeping the cause, unwrap at the boundary if needed"
+        },
+        {
+          "vi": "Trả kết quả dạng Result/Either để xử lý lỗi từng phần tử thay vì dừng cả stream",
+          "en": "Return a Result/Either-style value to handle per-element failures instead of aborting the stream"
+        },
+        {
+          "vi": "Tách helper method có try/catch, hoặc dùng vòng `for` khi muốn ném checked exception",
+          "en": "Extract a helper with try/catch, or use a plain `for` loop when you want to propagate the checked exception"
+        },
+        {
+          "vi": "Tránh \"sneaky throw\" vì nó lách hợp đồng checked exception",
+          "en": "Avoid \"sneaky throw\" because it circumvents the checked-exception contract"
+        }
+      ],
+      "explanation": {
+        "vi": "`Function.apply` không khai báo `throws`, nên lambda không được ném checked exception. Cách phổ biến là bọc lỗi: `catch (IOException e) { throw new UncheckedIOException(e); }`, nhớ giữ cause và đưa vào helper method để lambda gọn. Nếu một file lỗi không nên làm hỏng cả lô, hãy trả về một kiểu kết quả (record `Result` với success/failure) rồi tách thành công và thất bại sau khi collect. Khi cần ném checked exception cho caller, vòng `for` thường đơn giản và rõ ràng hơn stream. Kỹ thuật \"sneaky throw\" (lợi dụng generic để ném checked exception không khai báo) hoạt động nhưng khiến caller không biết phải bắt lỗi gì, nên tránh trong code của team.",
+        "en": "`Function.apply` declares no `throws`, so a lambda cannot throw a checked exception. The common approach is to wrap: `catch (IOException e) { throw new UncheckedIOException(e); }`, keeping the cause and moving it into a helper method so the lambda stays short. If one bad file should not fail the whole batch, return a result type (a `Result` record with success/failure) and split successes from failures after collecting. When the caller must get the checked exception, a `for` loop is usually simpler and clearer than a stream. The \"sneaky throw\" trick (abusing generics to throw an undeclared checked exception) works but leaves callers unaware of what to catch, so avoid it in team code."
+      }
+    },
+    {
+      "id": "java.concurrency.017",
+      "contentVersion": 1,
+      "trackId": "java",
+      "topicId": "concurrency",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "`record` được gọi từ nhiều thread. Tổng số hit thấp hơn số request thực tế dù đã dùng `ConcurrentHashMap`. Lỗi nằm ở đâu?",
+        "en": "`record` is called from many threads. The total hit count is lower than the real number of requests even though a `ConcurrentHashMap` is used. Where is the bug?"
+      },
+      "code": {
+        "language": "java",
+        "source": "private final Map<String, Integer> hits = new ConcurrentHashMap<>();\n\npublic void record(String path) {\n  Integer current = hits.get(path);\n  hits.put(path, current == null ? 1 : current + 1);\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`ConcurrentHashMap` không thread-safe với value kiểu `Integer`; phải lưu một `AtomicInteger` cho mỗi key thay thế",
+            "en": "`ConcurrentHashMap` is not thread-safe for `Integer` values; you must store an `AtomicInteger` per key instead"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Autoboxing tạo ra một `Integer` hoàn toàn mới, nên `put` thực chất ghi vào một bản sao khác của map",
+            "en": "Autoboxing creates a brand-new `Integer`, so `put` ends up writing into a separate copy of the map"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`get` rồi `put` không nguyên tử nên mất cập nhật; dùng `hits.merge(path, 1, Integer::sum)`",
+            "en": "`get` then `put` is not atomic, so updates are lost; use `hits.merge(path, 1, Integer::sum)`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Field `hits` phải khai báo `volatile` để các thread thấy giá trị mới nhất",
+            "en": "The `hits` field must be `volatile` so threads see the latest values"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Từng lệnh `get` và `put` của `ConcurrentHashMap` đều thread-safe, nhưng chuỗi \"đọc, cộng một, ghi\" thì không: hai thread cùng đọc 41 rồi cùng ghi 42, mất một lượt. Cần một thao tác nguyên tử trên key: `hits.merge(path, 1, Integer::sum)` hoặc `hits.compute(...)`. Với bộ đếm bị tranh chấp nhiều, `ConcurrentHashMap<String, LongAdder>` kết hợp `computeIfAbsent(path, k -> new LongAdder()).increment()` còn mở rộng tốt hơn. `volatile` cho field `final` là thừa vì tham chiếu tới map không đổi, và autoboxing không tạo bản sao map.",
+        "en": "Each `get` and `put` on a `ConcurrentHashMap` is thread-safe, but the \"read, add one, write\" sequence is not: two threads both read 41 and both write 42, losing one hit. You need an atomic per-key operation: `hits.merge(path, 1, Integer::sum)` or `hits.compute(...)`. For heavily contended counters, `ConcurrentHashMap<String, LongAdder>` with `computeIfAbsent(path, k -> new LongAdder()).increment()` scales even better. `volatile` on a `final` field is pointless since the map reference never changes, and autoboxing does not copy the map."
+      }
+    },
+    {
+      "id": "java.concurrency.018",
+      "contentVersion": 1,
+      "trackId": "java",
+      "topicId": "concurrency",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "`Executors.newFixedThreadPool(16)` được dùng để xử lý job do API đẩy vào. Khi traffic tăng đột biến, service bị `OutOfMemoryError`. Giải thích nguyên nhân và cách thiết kế lại thread pool.",
+        "en": "`Executors.newFixedThreadPool(16)` processes jobs submitted by an API. During a traffic spike the service hits `OutOfMemoryError`. Explain why and how you would redesign the thread pool."
+      },
+      "keyPoints": [
+        {
+          "vi": "`newFixedThreadPool` dùng `LinkedBlockingQueue` không giới hạn nên task dồn lại chiếm heap",
+          "en": "`newFixedThreadPool` uses an unbounded `LinkedBlockingQueue`, so queued tasks pile up on the heap"
+        },
+        {
+          "vi": "Tự tạo `ThreadPoolExecutor` với hàng đợi có giới hạn (`ArrayBlockingQueue`)",
+          "en": "Build a `ThreadPoolExecutor` with a bounded queue (`ArrayBlockingQueue`)"
+        },
+        {
+          "vi": "Chọn chính sách từ chối: `CallerRunsPolicy` tạo backpressure, hoặc trả `429`/`503`",
+          "en": "Choose a rejection policy: `CallerRunsPolicy` for backpressure, or return `429`/`503`"
+        },
+        {
+          "vi": "Kích thước pool: CPU-bound ≈ số core; I/O-bound lớn hơn hoặc virtual thread + `Semaphore`",
+          "en": "Pool sizing: CPU-bound ≈ core count; I/O-bound larger, or virtual threads + a `Semaphore`"
+        },
+        {
+          "vi": "Đặt tên thread, đo queue size/active count, shutdown gọn khi tắt app",
+          "en": "Name threads, monitor queue size/active count, shut down gracefully"
+        }
+      ],
+      "explanation": {
+        "vi": "`Executors.newFixedThreadPool` giới hạn số thread nhưng hàng đợi bên trong là `LinkedBlockingQueue` không giới hạn. Khi job đến nhanh hơn tốc độ xử lý, hàng triệu task (cùng dữ liệu chúng giữ) nằm chờ trên heap cho tới khi OOM, trong khi latency đã tăng vọt từ trước. Nên tự tạo `ThreadPoolExecutor` với `ArrayBlockingQueue` có kích thước hợp lý và một `RejectedExecutionHandler` rõ ràng: `CallerRunsPolicy` làm chậm phía gửi (backpressure), hoặc ném lỗi để API trả `429`/`503` cho client thử lại. Kích thước pool phụ thuộc loại việc: CPU-bound khoảng bằng số core, I/O-bound có thể lớn hơn hoặc dùng virtual thread kèm `Semaphore` để giới hạn tài nguyên phía sau. Cuối cùng, đặt tên thread qua `ThreadFactory`, expose metric về queue và gọi `shutdown`/`awaitTermination` khi tắt.",
+        "en": "`Executors.newFixedThreadPool` caps the threads, but its internal queue is an unbounded `LinkedBlockingQueue`. When jobs arrive faster than they are processed, millions of tasks (and the data they hold) wait on the heap until OOM, long after latency has already exploded. Build a `ThreadPoolExecutor` yourself with a reasonably sized `ArrayBlockingQueue` and an explicit `RejectedExecutionHandler`: `CallerRunsPolicy` slows the submitter down (backpressure), or throw so the API returns `429`/`503` and clients retry. Pool size depends on the workload: CPU-bound roughly equals the core count, I/O-bound can be larger, or use virtual threads with a `Semaphore` to protect downstream resources. Finally, name threads via a `ThreadFactory`, expose queue metrics and call `shutdown`/`awaitTermination` on exit."
+      }
+    },
+    {
+      "id": "java.jvm.015",
+      "contentVersion": 1,
+      "trackId": "java",
+      "topicId": "jvm",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Cache `WeakHashMap<String, byte[]>` dùng key là các hằng chuỗi như `\"report-daily\"`. Heap dump cho thấy các entry không bao giờ bị dọn dù không còn ai dùng. Vì sao?",
+        "en": "A `WeakHashMap<String, byte[]>` cache uses string constants such as `\"report-daily\"` as keys. A heap dump shows the entries are never cleared even though nothing uses them. Why?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`WeakHashMap` chỉ dọn entry khi code ứng dụng tự gọi `System.gc()` một cách thủ công",
+            "en": "`WeakHashMap` only clears its entries when application code calls `System.gc()` explicitly"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Value `byte[]` khá lớn nên bị đẩy lên old generation và không bao giờ được thu hồi",
+            "en": "The `byte[]` values are large, so they get promoted to the old generation and are never reclaimed"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`WeakHashMap` giữ value bằng weak reference, còn key là tham chiếu mạnh",
+            "en": "`WeakHashMap` holds values weakly, while keys are strong references"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Literal được intern và class giữ tham chiếu mạnh nên key không bao giờ bị thu hồi",
+            "en": "Literals are interned and strongly held by the class, so the keys are never collected"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`WeakHashMap` chỉ giữ key bằng weak reference; entry bị xoá khi key không còn tham chiếu mạnh nào khác. Chuỗi literal được intern và hằng số trong class đang được nạp vẫn trỏ tới nó, nên key luôn reachable và entry sống mãi (value thì luôn là tham chiếu mạnh). Một bẫy tương tự là value tham chiếu ngược lại key. `WeakHashMap` hợp với metadata gắn vào object có vòng đời riêng, không hợp làm cache theo dung lượng; với cache nên dùng Caffeine với giới hạn kích thước và thời gian hết hạn.",
+        "en": "`WeakHashMap` holds only its keys weakly; an entry is removed once the key has no other strong reference. String literals are interned and constants in the loaded class still point to them, so the keys stay reachable and the entries live forever (values are always strong references). A similar trap is a value that refers back to its key. `WeakHashMap` suits metadata attached to objects with their own lifecycle, not capacity-based caching; for a cache use Caffeine with size limits and expiry."
+      }
+    },
+    {
+      "id": "java.spring.017",
+      "contentVersion": 1,
+      "trackId": "java",
+      "topicId": "spring",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Khi `placeOrder` (`@Transactional`) thất bại và rollback, bản ghi audit \"đặt hàng thất bại\" được ghi trong cùng luồng cũng mất theo. Bạn muốn audit luôn được lưu. Cách nào đúng?",
+        "en": "When `placeOrder` (`@Transactional`) fails and rolls back, the \"order failed\" audit record written in the same flow is lost too. You want the audit to always be saved. Which approach is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đặt `saveAudit` trong bean `AuditService` riêng với `@Transactional(propagation = REQUIRES_NEW)`",
+            "en": "Put `saveAudit` in a separate `AuditService` bean with `@Transactional(propagation = REQUIRES_NEW)`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Đánh dấu `saveAudit` là `@Transactional(readOnly = true)` để nó không bị cuốn vào rollback của transaction ngoài",
+            "en": "Mark `saveAudit` as `@Transactional(readOnly = true)` so that it does not take part in the outer rollback"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Gọi `saveAudit` trong khối `catch` của `placeOrder` và đặt `propagation = NESTED` cho method audit đó",
+            "en": "Call `saveAudit` from the `catch` block inside `placeOrder` using `propagation = NESTED` on the audit method"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Thêm `noRollbackFor = Exception.class` vào `placeOrder`",
+            "en": "Add `noRollbackFor = Exception.class` to `placeOrder`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`REQUIRES_NEW` tạm dừng transaction ngoài và mở một transaction độc lập, commit riêng, nên audit vẫn còn khi `placeOrder` rollback. Method phải nằm ở bean khác để lời gọi đi qua proxy của Spring; gọi nội bộ trong cùng class sẽ bỏ qua annotation. `NESTED` chỉ tạo savepoint trong transaction ngoài, nên vẫn bị rollback cùng nó. `readOnly` không liên quan tới rollback, còn `noRollbackFor` sẽ commit cả đơn hàng dở dang. Lưu ý `REQUIRES_NEW` dùng thêm một connection, nên gọi nhiều dưới tải cao có thể cạn connection pool.",
+        "en": "`REQUIRES_NEW` suspends the outer transaction and starts an independent one that commits on its own, so the audit survives when `placeOrder` rolls back. The method must live in another bean so the call goes through Spring's proxy; a self-invocation would bypass the annotation. `NESTED` only creates a savepoint inside the outer transaction, so it is rolled back with it. `readOnly` has nothing to do with rollback, and `noRollbackFor` would commit the half-finished order. Note that `REQUIRES_NEW` holds a second connection, so heavy use under load can exhaust the connection pool."
+      }
+    },
+    {
+      "id": "java.spring.018",
+      "contentVersion": 1,
+      "trackId": "java",
+      "topicId": "spring",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bộ test của một service Spring Boot 3 chạy mất 15 phút vì hầu hết test đều dùng `@SpringBootTest`. Bạn sẽ tổ chức lại chiến lược test như thế nào?",
+        "en": "The test suite of a Spring Boot 3 service takes 15 minutes because most tests use `@SpringBootTest`. How would you restructure the testing strategy?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Unit test thuần cho domain/service, không dựng Spring context",
+          "en": "Plain unit tests for domain/service logic, no Spring context"
+        },
+        {
+          "vi": "Slice test (`@WebMvcTest`, `@DataJpaTest`, `@JsonTest`) chỉ nạp phần cần thiết",
+          "en": "Slice tests (`@WebMvcTest`, `@DataJpaTest`, `@JsonTest`) load only what is needed"
+        },
+        {
+          "vi": "Testcontainers cho DB/Kafka thật thay vì H2 khác dialect",
+          "en": "Testcontainers for a real DB/Kafka instead of an H2 with a different dialect"
+        },
+        {
+          "vi": "Tận dụng context cache: hạn chế cấu hình `@MockitoBean`/`@DirtiesContext` khác nhau mỗi class",
+          "en": "Reuse the context cache: avoid per-class `@MockitoBean`/`@DirtiesContext` variations"
+        },
+        {
+          "vi": "Giữ ít test end-to-end cho luồng chính; chạy song song trên CI",
+          "en": "Keep a few end-to-end tests for key flows; run in parallel on CI"
+        }
+      ],
+      "explanation": {
+        "vi": "Phần lớn logic nghiệp vụ nên được kiểm tra bằng unit test thuần (JUnit + Mockito hoặc fake), chạy trong mili giây. Tầng web dùng `@WebMvcTest` để test routing, validation và JSON, tầng dữ liệu dùng `@DataJpaTest` với Testcontainers để chạy đúng PostgreSQL/MySQL thay vì H2 vốn khác dialect. Spring cache application context giữa các test có cùng cấu hình; mỗi tổ hợp `@MockitoBean` (thay cho `@MockBean` đã deprecated từ Boot 3.4) hoặc `@DirtiesContext` khác nhau sẽ buộc dựng context mới, nên gom vào vài base class chung. Chỉ giữ một số `@SpringBootTest` end-to-end cho luồng quan trọng, và bật chạy song song/chia shard trên CI.",
+        "en": "Most business logic should be covered by plain unit tests (JUnit plus Mockito or fakes) that run in milliseconds. Use `@WebMvcTest` for routing, validation and JSON in the web layer, and `@DataJpaTest` with Testcontainers for the data layer so it runs real PostgreSQL/MySQL rather than an H2 with a different dialect. Spring caches the application context across tests with the same configuration; every distinct combination of `@MockitoBean` (replacing `@MockBean`, deprecated since Boot 3.4) or `@DirtiesContext` forces a new context, so consolidate them into a few shared base classes. Keep only a handful of end-to-end `@SpringBootTest`s for critical flows, and enable parallel runs/sharding on CI."
+      }
+    },
+    {
+      "id": "java.clean_architecture.011",
+      "contentVersion": 1,
+      "trackId": "java",
+      "topicId": "clean_architecture",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Codebase có quy ước mọi service đều phải có cặp `OrderService` + `OrderServiceImpl`, dù chỉ có đúng một implementation. Bạn đánh giá quy ước này thế nào?",
+        "en": "The codebase has a rule that every service comes as an `OrderService` + `OrderServiceImpl` pair, even when there is only one implementation. How do you assess this convention?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Interface có giá trị ở ranh giới (port): repository, gateway ra ngoài, nhiều implementation",
+          "en": "Interfaces pay off at boundaries (ports): repositories, external gateways, multiple implementations"
+        },
+        {
+          "vi": "Spring proxy (CGLIB) và Mockito không cần interface để hoạt động",
+          "en": "Spring proxies (CGLIB) and Mockito do not need an interface"
+        },
+        {
+          "vi": "Interface một-implementation thêm boilerplate và khó điều hướng code",
+          "en": "Single-implementation interfaces add boilerplate and make navigation harder"
+        },
+        {
+          "vi": "DIP nói về hướng phụ thuộc giữa module, không phải \"class nào cũng có interface\"",
+          "en": "DIP is about dependency direction between modules, not \"every class gets an interface\""
+        },
+        {
+          "vi": "Trích interface khi thật sự cần là refactor rẻ",
+          "en": "Extracting an interface when it is actually needed is a cheap refactor"
+        }
+      ],
+      "explanation": {
+        "vi": "Quy ước này xuất phát từ thời Spring cần interface cho JDK proxy và mock, nhưng ngày nay Spring dùng CGLIB proxy cho class và Mockito mock được class bình thường. Interface thực sự có giá trị khi là port ở ranh giới: domain định nghĩa `PaymentGateway`, infrastructure implement; hoặc khi có nhiều implementation thật. Với service nội bộ chỉ có một implementation, cặp `Impl` chỉ nhân đôi file, làm \"Go to definition\" dẫn vào interface rỗng và khiến mỗi thay đổi signature phải sửa hai nơi. Dependency Inversion là để module cấp cao không phụ thuộc chi tiết hạ tầng, không phải để mọi class có interface. Đề xuất: bỏ quy ước bắt buộc, giữ interface ở ranh giới và trích interface khi xuất hiện nhu cầu thứ hai.",
+        "en": "This convention dates from when Spring needed interfaces for JDK proxies and mocking, but today Spring uses CGLIB proxies for classes and Mockito mocks ordinary classes. Interfaces genuinely pay off as ports at boundaries: the domain defines `PaymentGateway`, infrastructure implements it; or when there are several real implementations. For an internal service with one implementation, the `Impl` pair just doubles the files, makes \"Go to definition\" land on an empty interface and forces every signature change in two places. Dependency Inversion is about keeping high-level modules independent of infrastructure details, not about giving every class an interface. Suggestion: drop the mandatory rule, keep interfaces at boundaries and extract one when a second need appears."
+      }
+    },
+    {
+      "id": "java.core.019",
+      "contentVersion": 1,
+      "trackId": "java",
+      "topicId": "core",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn dẫn dắt việc nâng cấp một hệ thống gồm 40 service từ Java 8 lên Java 21. Bạn lập kế hoạch và giảm rủi ro như thế nào?",
+        "en": "You are leading the upgrade of a 40-service system from Java 8 to Java 21. How do you plan it and reduce the risk?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Kiểm kê phụ thuộc: Spring Boot 2 → 3 (`javax` → `jakarta`), thư viện dùng API nội bộ JDK",
+          "en": "Inventory dependencies: Spring Boot 2 → 3 (`javax` → `jakarta`), libraries using JDK internals"
+        },
+        {
+          "vi": "Tách bước: build/chạy trên JDK 21 trước, rồi mới nâng `--release` và dùng tính năng mới",
+          "en": "Go in steps: build/run on JDK 21 first, then raise `--release` and adopt new features"
+        },
+        {
+          "vi": "Xử lý module bị gỡ (JAXB, JAX-WS), strong encapsulation (`--add-opens`); dùng `jdeps`, OpenRewrite",
+          "en": "Handle removed modules (JAXB, JAX-WS) and strong encapsulation (`--add-opens`); use `jdeps`, OpenRewrite"
+        },
+        {
+          "vi": "Rà soát flag JVM/GC đã bị bỏ, đo hiệu năng và canary từng service",
+          "en": "Review removed JVM/GC flags, benchmark, and canary each service"
+        },
+        {
+          "vi": "Chuẩn hoá qua parent POM/BOM, CI matrix và hướng dẫn chung cho các team",
+          "en": "Standardise via a parent POM/BOM, a CI matrix and shared guidance for teams"
+        }
+      ],
+      "explanation": {
+        "vi": "Bắt đầu bằng kiểm kê: phiên bản framework, thư viện cũ dùng `sun.misc`/reflection vào JDK, các module Java EE bị gỡ khỏi JDK 11 (JAXB, JAX-WS), và việc Spring Boot 3 yêu cầu Java 17 cùng namespace `jakarta`. Nên tách thành nhiều bước: chạy được trên JDK 21 với code cũ, sau đó mới nâng target và dùng record, pattern matching, virtual thread. Công cụ như `jdeps --jdk-internals`, OpenRewrite và Spring Boot Migrator giúp tự động hoá phần lớn thay đổi lặp lại. Cần kiểm tra các flag JVM đã bị bỏ (CMS, `PermSize`), GC mặc định G1, so sánh hiệu năng và rollout canary theo từng service, bắt đầu từ service ít rủi ro. Ở góc độ team: một parent POM/BOM chung, CI build song song hai JDK trong giai đoạn chuyển tiếp, và tài liệu \"playbook\" để các team tự nâng cấp theo cùng một cách.",
+        "en": "Start with an inventory: framework versions, old libraries using `sun.misc` or reflection into the JDK, the Java EE modules removed in JDK 11 (JAXB, JAX-WS), and the fact that Spring Boot 3 requires Java 17 and the `jakarta` namespace. Split the work into steps: first run the old code on JDK 21, then raise the target and adopt records, pattern matching and virtual threads. Tools such as `jdeps --jdk-internals`, OpenRewrite and Spring Boot Migrator automate most of the repetitive changes. Check removed JVM flags (CMS, `PermSize`), the G1 default GC, compare performance and roll out with canaries service by service, starting with low-risk ones. On the team side: a shared parent POM/BOM, CI building against both JDKs during the transition, and a written playbook so every team upgrades the same way."
+      }
+    },
+    {
+      "id": "java.oop.027",
+      "contentVersion": 1,
+      "trackId": "java",
+      "topicId": "oop",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn duy trì một SDK Java nội bộ được 30 team sử dụng. Làm sao để tiếp tục phát triển API mà không làm vỡ code của họ?",
+        "en": "You maintain an internal Java SDK used by 30 teams. How do you keep evolving its API without breaking their code?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Phân biệt tương thích source và binary; đổi signature public là breaking change",
+          "en": "Distinguish source and binary compatibility; changing a public signature is breaking"
+        },
+        {
+          "vi": "Thu nhỏ bề mặt public: `final`, `sealed`, package-private, JPMS `exports`",
+          "en": "Minimise the public surface: `final`, `sealed`, package-private, JPMS `exports`"
+        },
+        {
+          "vi": "Mở rộng bằng cách thêm (overload, default method) thay vì sửa cái cũ",
+          "en": "Evolve by adding (overloads, default methods) rather than changing existing members"
+        },
+        {
+          "vi": "`@Deprecated(forRemoval = true)`, chu kỳ deprecate rõ ràng và semantic versioning",
+          "en": "`@Deprecated(forRemoval = true)`, a clear deprecation cycle and semantic versioning"
+        },
+        {
+          "vi": "Kiểm tra tự động bằng japicmp/revapi trên CI",
+          "en": "Automated checks with japicmp/revapi on CI"
+        }
+      ],
+      "explanation": {
+        "vi": "Breaking change có hai loại: source (code của team khác không còn biên dịch) và binary (jar đã build ném `NoSuchMethodError` khi chạy), ví dụ đổi kiểu trả về là breaking binary dù source có thể vẫn biên dịch. Cách phòng tốt nhất là public ít nhất có thể: class `final` hoặc `sealed`, implementation để package-private, và dùng `module-info` chỉ `exports` package API. Khi cần mở rộng, thêm overload hoặc default method thay vì sửa method cũ; thêm abstract method vào interface mà team khác implement sẽ làm vỡ họ. Method cũ được đánh dấu `@Deprecated(since, forRemoval = true)` kèm hướng dẫn chuyển và chỉ xoá ở major version. Cuối cùng, chạy japicmp hoặc revapi trên CI để chặn breaking change vô tình, và công bố changelog cho các team.",
+        "en": "Breaking changes come in two kinds: source (other teams' code no longer compiles) and binary (already-built jars throw `NoSuchMethodError` at runtime); changing a return type, for example, breaks binaries even if sources may still compile. The best defence is a minimal public surface: `final` or `sealed` classes, package-private implementations, and a `module-info` that `exports` only API packages. To extend, add overloads or default methods instead of changing existing ones; adding an abstract method to an interface other teams implement will break them. Old methods get `@Deprecated(since, forRemoval = true)` with migration guidance and are removed only in a major version. Finally, run japicmp or revapi on CI to block accidental breaks, and publish a changelog for the teams."
+      }
+    },
+    {
+      "id": "java.exceptions.017",
+      "contentVersion": 1,
+      "trackId": "java",
+      "topicId": "exceptions",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Trong một buổi review sự cố, log production đầy cùng một stack trace bị ghi 4–5 lần cho mỗi request, còn một số `NullPointerException` lại không có stack trace. Bạn xây dựng chính sách xử lý exception và logging cho team như thế nào?",
+        "en": "In an incident review, production logs are full of the same stack trace logged 4–5 times per request, while some `NullPointerException`s have no stack trace at all. How would you define an exception-handling and logging policy for the team?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Log hoặc ném, không làm cả hai: chỉ log một lần ở biên (handler toàn cục, consumer)",
+          "en": "Log or throw, never both: log once at the boundary (global handler, consumer)"
+        },
+        {
+          "vi": "Khi bọc exception luôn giữ cause và thêm ngữ cảnh (orderId, tenant)",
+          "en": "Always keep the cause when wrapping, and add context (orderId, tenant)"
+        },
+        {
+          "vi": "Stack trace bị mất do `OmitStackTraceInFastThrow`; dùng `-XX:-OmitStackTraceInFastThrow` hoặc tìm lần xuất hiện đầu",
+          "en": "Missing traces come from `OmitStackTraceInFastThrow`; use `-XX:-OmitStackTraceInFastThrow` or find the first occurrence"
+        },
+        {
+          "vi": "Phân loại lỗi nghiệp vụ và hệ thống; trả `ProblemDetail` (RFC 9457), không lộ chi tiết nội bộ",
+          "en": "Separate business from system errors; return `ProblemDetail` (RFC 9457) without leaking internals"
+        },
+        {
+          "vi": "Correlation/trace id trong MDC; ghi guideline và kiểm tra khi code review",
+          "en": "Correlation/trace ids in MDC; write a guideline and enforce it in code review"
+        }
+      ],
+      "explanation": {
+        "vi": "Log lặp lại là do mỗi tầng `catch`, log, rồi ném lại; quy tắc \"log hoặc ném\" giúp mỗi lỗi chỉ được log một lần ở nơi xử lý cuối cùng, như `@RestControllerAdvice`, consumer message hoặc job runner. Khi bọc exception phải truyền cause (`new OrderException(\"...\", e)`) và thêm ngữ cảnh nghiệp vụ, nếu không sẽ mất nguyên nhân gốc. NPE không có stack trace là do HotSpot tối ưu exception ném lặp lại nhiều lần ở code đã JIT (`OmitStackTraceInFastThrow`); tìm lần xuất hiện đầu trong log hoặc tắt tối ưu này. Nên tách lỗi nghiệp vụ dự kiến (log mức `WARN` hoặc không log, trả `4xx` qua `ProblemDetail`) khỏi lỗi hệ thống (`ERROR`, trả `500` chung chung, không lộ SQL hay stack trace). Đưa trace id vào MDC để nối log giữa các service, viết thành guideline ngắn và kiểm tra trong code review.",
+        "en": "The repeated logs come from every layer catching, logging and rethrowing; the \"log or throw\" rule means each error is logged once where it is finally handled, such as a `@RestControllerAdvice`, a message consumer or a job runner. When wrapping, always pass the cause (`new OrderException(\"...\", e)`) and add business context, otherwise the root cause is lost. NPEs without stack traces come from HotSpot optimising frequently thrown exceptions in JIT-compiled code (`OmitStackTraceInFastThrow`); find the first occurrence in the logs or disable the optimisation. Separate expected business errors (`WARN` or not logged, `4xx` via `ProblemDetail`) from system errors (`ERROR`, a generic `500`, no SQL or stack traces leaked). Put the trace id in MDC to correlate logs across services, write it up as a short guideline and enforce it in code review."
+      }
+    },
+    {
+      "id": "java.concurrency.019",
+      "contentVersion": 1,
+      "trackId": "java",
+      "topicId": "concurrency",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Job `@Scheduled(cron = \"0 0 2 * * *\")` gửi email nhắc nợ. Sau khi scale service lên 3 pod, khách hàng nhận 3 email mỗi đêm. Giải pháp nào bền vững nhất?",
+        "en": "A `@Scheduled(cron = \"0 0 2 * * *\")` job sends payment reminder emails. After scaling the service to 3 pods, customers get 3 emails every night. Which fix is the most robust?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đánh dấu method job là `synchronized` để chỉ một thread được chạy nó tại một thời điểm",
+            "en": "Mark the job method `synchronized` so only one thread can run it at a time"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Distributed lock (như ShedLock trên DB) và job idempotent theo từng hoá đơn",
+            "en": "A distributed lock (e.g. ShedLock on the DB) plus a job that is idempotent per invoice"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đặt `spring.task.scheduling.pool.size=1` để cả cụm chỉ có một thread scheduler",
+            "en": "Set `spring.task.scheduling.pool.size=1` so the whole cluster has a single scheduler thread"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Lệch cron của mỗi pod vài phút để các lần chạy không chồng lên nhau",
+            "en": "Offset each pod's cron by a few minutes so the runs do not overlap"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`@Scheduled` chạy độc lập trong từng JVM, nên mọi cơ chế cục bộ như `synchronized` hay kích thước pool chỉ có tác dụng trong một pod. Lệch giờ chạy vẫn khiến cả ba pod gửi email, chỉ là vào các thời điểm khác nhau. Cần một lock dùng chung cho cả cụm: ShedLock lưu lock trong DB/Redis với `lockAtMostFor` để lock tự hết hạn nếu pod chết giữa chừng. Lock không đủ tuyệt đối (lock hết hạn, retry), nên job còn phải idempotent: đánh dấu hoá đơn đã gửi nhắc trong ngày, hoặc dùng unique constraint. Với khối lượng lớn, có thể chuyển sang scheduler chuyên dụng (Quartz cluster, Kubernetes CronJob) và đẩy từng hoá đơn vào hàng đợi.",
+        "en": "`@Scheduled` runs independently in each JVM, so local mechanisms like `synchronized` or the pool size only apply within one pod. Offsetting the times still has all three pods sending emails, just at different moments. You need a cluster-wide lock: ShedLock stores the lock in a DB/Redis with `lockAtMostFor` so it expires if a pod dies mid-run. A lock is never absolute (expiry, retries), so the job must also be idempotent: record that an invoice was reminded today, or rely on a unique constraint. At larger scale, move to a dedicated scheduler (clustered Quartz, a Kubernetes CronJob) and push each invoice onto a queue."
+      }
+    },
+    {
+      "id": "java.concurrency.020",
+      "contentVersion": 1,
+      "trackId": "java",
+      "topicId": "concurrency",
+      "level": "senior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Sự cố production: thỉnh thoảng một request không có header `X-Tenant` lại đọc được dữ liệu của tenant khác. Nguyên nhân là gì?",
+        "en": "Production incident: occasionally a request without an `X-Tenant` header reads another tenant's data. What is the cause?"
+      },
+      "code": {
+        "language": "java",
+        "source": "public class TenantFilter extends OncePerRequestFilter {\n  @Override\n  protected void doFilterInternal(HttpServletRequest req,\n      HttpServletResponse res, FilterChain chain)\n      throws ServletException, IOException {\n    String tenant = req.getHeader(\"X-Tenant\");\n    if (tenant != null) {\n      TenantContext.set(tenant); // static ThreadLocal<String>\n    }\n    chain.doFilter(req, res);\n  }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`OncePerRequestFilter` có thể chạy hai lần mỗi request nên tenant bị ghi đè",
+            "en": "`OncePerRequestFilter` may run twice per request, so the tenant gets overwritten"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`ThreadLocal` dùng chung giá trị giữa mọi thread vì field được khai báo `static`",
+            "en": "The `ThreadLocal` shares one value across all threads because the field is `static`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`ThreadLocal` không được `remove()` trong `finally`; thread Tomcat được tái sử dụng nên còn tenant cũ",
+            "en": "The `ThreadLocal` is never `remove()`d in `finally`; Tomcat reuses threads, so the old tenant lingers"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Header HTTP không phân biệt hoa thường nên `getHeader` đôi khi trả giá trị của request khác",
+            "en": "HTTP headers are case-insensitive, so `getHeader` sometimes returns another request's value"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Servlet container xử lý request trên một thread pool, nên một thread phục vụ hết request này đến request khác. Filter chỉ `set` khi có header và không bao giờ dọn, nên request sau không có header sẽ đọc tenant còn sót từ request trước trên cùng thread: một lỗ hổng rò rỉ dữ liệu giữa tenant. Sửa: bọc `chain.doFilter` trong `try { ... } finally { TenantContext.clear(); }`, đồng thời từ chối request thiếu tenant thay vì âm thầm chạy tiếp. `static ThreadLocal` vẫn có giá trị riêng cho mỗi thread, đó không phải lỗi. Cũng cần cẩn thận khi chuyển việc sang `@Async`/executor (context không tự truyền theo) và có thể cân nhắc `ScopedValue` khi API này ổn định.",
+        "en": "The servlet container runs requests on a thread pool, so one thread serves request after request. The filter only calls `set` when the header is present and never cleans up, so a later request without the header reads the tenant left over from a previous request on the same thread: a cross-tenant data leak. Fix: wrap `chain.doFilter` in `try { ... } finally { TenantContext.clear(); }`, and reject requests without a tenant instead of silently continuing. A `static ThreadLocal` still holds a separate value per thread, so that is not the bug. Also be careful when handing work to `@Async`/executors (the context does not propagate automatically), and consider `ScopedValue` once that API is stable."
+      }
+    },
+    {
+      "id": "java.jvm.016",
+      "contentVersion": 1,
+      "trackId": "java",
+      "topicId": "jvm",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một pod Java đột ngột dùng 100% CPU và latency tăng gấp 10 lần, nhưng log không có lỗi nào. Bạn chẩn đoán trực tiếp trên production như thế nào?",
+        "en": "A Java pod suddenly runs at 100% CPU and latency goes up tenfold, yet the logs show no errors. How do you diagnose it in production?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Xác định CPU do GC hay do code ứng dụng: GC log, `jstat -gcutil`",
+          "en": "Determine whether GC or application code burns the CPU: GC logs, `jstat -gcutil`"
+        },
+        {
+          "vi": "`top -H` tìm thread nóng, đổi TID sang hex và đối chiếu `nid` trong `jcmd <pid> Thread.print`, lấy nhiều mẫu",
+          "en": "`top -H` to find hot threads, convert the TID to hex and match `nid` in `jcmd <pid> Thread.print`, take several samples"
+        },
+        {
+          "vi": "Profile với overhead thấp: JFR (`jcmd JFR.start`) hoặc async-profiler flame graph",
+          "en": "Low-overhead profiling: JFR (`jcmd JFR.start`) or an async-profiler flame graph"
+        },
+        {
+          "vi": "Nghi phạm thường gặp: regex backtracking, vòng lặp vô hạn, `HashMap` bị ghi đồng thời, retry dồn dập",
+          "en": "Usual suspects: regex backtracking, infinite loops, a concurrently mutated `HashMap`, retry storms"
+        },
+        {
+          "vi": "Giảm thiểu trước (rollback, tách pod khỏi traffic), giữ bằng chứng, rồi thêm metric/alert",
+          "en": "Mitigate first (rollback, pull the pod from traffic), keep the evidence, then add metrics/alerts"
+        }
+      ],
+      "explanation": {
+        "vi": "Bước đầu là phân biệt CPU bị GC chiếm hay code ứng dụng: GC log hoặc `jstat -gcutil` cho thấy heap gần đầy và full GC liên tục thì đó là vấn đề bộ nhớ. Nếu không, dùng `top -H -p <pid>` tìm thread tốn CPU nhất, đổi thread id sang hex rồi tìm `nid=0x...` trong thread dump từ `jcmd <pid> Thread.print`; lấy 3–5 dump cách nhau vài giây để thấy thread kẹt ở cùng chỗ. JFR hoặc async-profiler cho flame graph với overhead thấp, an toàn cho production. Nguyên nhân hay gặp gồm regex backtracking thảm hoạ với input lạ, vòng lặp vô hạn do dữ liệu bất thường, `HashMap` bị ghi đồng thời, hoặc retry/polling dồn dập. Trong lúc sự cố, ưu tiên giảm thiểu (rollback, rút pod khỏi load balancer nhưng giữ lại để lấy dump), sau đó bổ sung alert theo CPU/thread và viết postmortem.",
+        "en": "First tell whether GC or application code is eating the CPU: if GC logs or `jstat -gcutil` show a nearly full heap and back-to-back full GCs, it is a memory problem. Otherwise, use `top -H -p <pid>` to find the hottest threads, convert the thread id to hex and look up `nid=0x...` in a thread dump from `jcmd <pid> Thread.print`; take 3–5 dumps a few seconds apart to see threads stuck in the same place. JFR or async-profiler give a flame graph with low overhead, safe for production. Common causes are catastrophic regex backtracking on unusual input, infinite loops on unexpected data, a concurrently mutated `HashMap`, or retry/polling storms. During the incident, mitigate first (rollback, remove the pod from the load balancer but keep it for dumps), then add CPU/thread alerts and write a postmortem."
+      }
+    },
+    {
+      "id": "java.jvm.017",
+      "contentVersion": 1,
+      "trackId": "java",
+      "topicId": "jvm",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một service Spring Boot mất 20 giây để khởi động nên autoscaling không kịp đáp ứng khi traffic tăng đột biến. Nhận định nào về các lựa chọn là đúng?",
+        "en": "A Spring Boot service takes 20 seconds to start, so autoscaling cannot keep up with traffic spikes. Which statement about the options is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Tăng `-Xmx` giúp khởi động nhanh hơn vì JVM ít phải chạy GC khi nạp class",
+            "en": "Raising `-Xmx` speeds up startup because the JVM runs less GC while loading classes"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`-XX:TieredStopAtLevel=1` vừa giúp khởi động nhanh vừa đạt hiệu năng tối đa khi chạy lâu dài trên production",
+            "en": "`-XX:TieredStopAtLevel=1` gives both fast startup and maximum long-run performance for production workloads"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Bật virtual thread khiến Spring khởi tạo mọi bean song song, nhờ đó thời gian khởi động giảm mạnh",
+            "en": "Enabling virtual threads makes Spring initialise all beans in parallel, which cuts startup time sharply"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Native image khởi động nhanh nhưng build lâu, cần cấu hình reflection, throughput đỉnh có thể thấp hơn",
+            "en": "A native image starts fast but builds slowly, needs reflection config and may peak lower than the JIT"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Native image biên dịch AOT toàn bộ ứng dụng, khởi động trong vài trăm mili giây và tốn ít RAM, nhưng build lâu, cần metadata cho reflection/proxy (Spring AOT hỗ trợ phần lớn), và không có JIT tối ưu theo profile nên throughput đỉnh có thể thấp hơn nếu không dùng PGO. Heap lớn hơn hầu như không ảnh hưởng thời gian khởi động. `TieredStopAtLevel=1` chỉ dùng compiler C1, khởi động nhanh hơn nhưng hy sinh hiệu năng lâu dài, hợp cho môi trường dev. Virtual thread không làm việc khởi tạo bean song song. Các lựa chọn khác đáng cân nhắc: CDS/AppCDS, Spring AOT trên JVM, CRaC, giảm auto-configuration thừa, và về vận hành thì giữ số replica tối thiểu hoặc scale theo lịch.",
+        "en": "A native image compiles the whole application ahead of time, starting in a few hundred milliseconds with a small memory footprint, but it builds slowly, needs reflection/proxy metadata (Spring AOT covers most of it), and lacks profile-guided JIT, so peak throughput can be lower unless PGO is used. A larger heap barely affects startup time. `TieredStopAtLevel=1` uses only the C1 compiler, starting faster at the cost of long-run performance, which suits dev environments. Virtual threads do not parallelise bean initialisation. Other options worth considering: CDS/AppCDS, Spring AOT on the JVM, CRaC, trimming unneeded auto-configuration, and operationally keeping a minimum replica count or scheduled scaling."
+      }
+    },
+    {
+      "id": "java.spring.019",
+      "contentVersion": 1,
+      "trackId": "java",
+      "topicId": "spring",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn cần đổi tên cột `customer_name` thành `full_name` trên bảng 50 triệu dòng, trong khi service chạy rolling deploy nhiều instance với Flyway. Làm sao migrate mà không có downtime?",
+        "en": "You must rename column `customer_name` to `full_name` on a 50-million-row table, while the service runs rolling deploys across many instances with Flyway. How do you migrate with no downtime?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Khi rolling deploy, bản cũ và bản mới chạy song song nên schema phải tương thích với cả hai",
+          "en": "During a rolling deploy old and new versions run side by side, so the schema must suit both"
+        },
+        {
+          "vi": "Expand/contract: thêm cột mới, ghi cả hai, backfill, chuyển đọc, rồi mới xoá cột cũ",
+          "en": "Expand/contract: add the new column, dual-write, backfill, switch reads, then drop the old column"
+        },
+        {
+          "vi": "Backfill theo lô nhỏ, tạo index online/concurrently để tránh lock dài",
+          "en": "Backfill in small batches and build indexes online/concurrently to avoid long locks"
+        },
+        {
+          "vi": "Chạy Flyway một lần (job/init container) thay vì để mọi instance tự migrate khi khởi động",
+          "en": "Run Flyway once (job/init container) instead of every instance migrating at startup"
+        },
+        {
+          "vi": "Chia thành nhiều release, mỗi bước có thể rollback và được theo dõi",
+          "en": "Split into several releases, each step reversible and monitored"
+        }
+      ],
+      "explanation": {
+        "vi": "`ALTER TABLE ... RENAME COLUMN` chạy nhanh, nhưng ngay khi chạy thì các instance đang chạy bản cũ sẽ lỗi vì không còn cột `customer_name`. Cách an toàn là expand/contract qua nhiều release: (1) thêm cột `full_name` nullable; (2) deploy code ghi vào cả hai cột, vẫn đọc cột cũ; (3) backfill dữ liệu cũ theo lô (vài nghìn dòng mỗi lần) để tránh lock dài và phình transaction log; (4) chuyển sang đọc `full_name`; (5) khi không còn bản cũ nào chạy, ngừng ghi cột cũ và xoá nó. Index mới nên tạo bằng `CREATE INDEX CONCURRENTLY` (PostgreSQL) hoặc online DDL. Migration nên chạy trong một job hoặc init container riêng thay vì để nhiều pod cùng chạy khi khởi động. Mỗi bước đều rollback được bằng cách deploy lại phiên bản trước.",
+        "en": "`ALTER TABLE ... RENAME COLUMN` is fast, but the moment it runs, instances still on the old version fail because `customer_name` is gone. The safe path is expand/contract across several releases: (1) add a nullable `full_name`; (2) deploy code that writes both columns but still reads the old one; (3) backfill old rows in batches (a few thousand at a time) to avoid long locks and a bloated transaction log; (4) switch reads to `full_name`; (5) once no old version runs, stop writing the old column and drop it. Build new indexes with `CREATE INDEX CONCURRENTLY` (PostgreSQL) or online DDL. Run migrations in a dedicated job or init container rather than letting many pods race at startup. Every step can be rolled back by redeploying the previous version."
+      }
+    },
+    {
+      "id": "java.spring.020",
+      "contentVersion": 1,
+      "trackId": "java",
+      "topicId": "spring",
+      "level": "senior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Consumer của topic `order-placed` đôi khi không tìm thấy order trong DB, và đôi khi lại nhận event của order đã bị rollback. Vấn đề là gì?",
+        "en": "Consumers of the `order-placed` topic sometimes cannot find the order in the DB, and sometimes receive events for orders that were rolled back. What is the problem?"
+      },
+      "code": {
+        "language": "java",
+        "source": "@Transactional\npublic void placeOrder(OrderRequest req) {\n  Order order = orderRepository.save(Order.from(req));\n  kafkaTemplate.send(\"order-placed\", order.getId().toString(),\n      new OrderPlaced(order.getId()));\n  inventoryClient.reserve(order.getItems()); // may throw\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Dual write: event đi trước khi commit và không rollback theo DB; dùng transactional outbox",
+            "en": "Dual write: the event leaves before commit and is not rolled back; use a transactional outbox"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`kafkaTemplate.send` là bất đồng bộ nên phải gọi `.get()` để chờ broker xác nhận đã nhận message",
+            "en": "`kafkaTemplate.send` is asynchronous, so you must call `.get()` to wait for the broker acknowledgement"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Cần `@Transactional(isolation = SERIALIZABLE)` để consumer thấy dữ liệu mới",
+            "en": "You need `@Transactional(isolation = SERIALIZABLE)` so consumers see the new data"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Key của message là `orderId` nên các event dồn vào cùng partition và đến trễ",
+            "en": "The message key is `orderId`, so events pile into one partition and arrive late"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Ghi DB và gửi Kafka là hai hệ thống khác nhau trong cùng method (dual write). Message được gửi ngay khi gọi `send`, trước khi transaction commit, nên consumer có thể đọc DB trước lúc commit và không thấy order; còn nếu `inventoryClient.reserve` ném lỗi, DB rollback nhưng event đã đi rồi. Chờ `.get()` hay đổi isolation không giải quyết được thứ tự này. `@TransactionalEventListener(phase = AFTER_COMMIT)` sửa được thứ tự nhưng vẫn mất event nếu app chết ngay sau commit. Cách bền vững là transactional outbox: ghi event vào bảng `outbox` trong cùng transaction, rồi một relay hoặc CDC (Debezium) đẩy sang Kafka; consumer phải idempotent vì có thể nhận trùng.",
+        "en": "Writing to the DB and sending to Kafka are two different systems in one method (a dual write). The message goes out as soon as `send` is called, before the transaction commits, so a consumer may query the DB before the commit and miss the order; and if `inventoryClient.reserve` throws, the DB rolls back but the event is already out. Waiting on `.get()` or changing the isolation level does not fix this ordering. `@TransactionalEventListener(phase = AFTER_COMMIT)` fixes the order but still loses the event if the app dies right after commit. The robust fix is a transactional outbox: write the event to an `outbox` table in the same transaction, then a relay or CDC (Debezium) publishes it to Kafka; consumers must be idempotent since duplicates can occur."
+      }
+    },
+    {
+      "id": "java.clean_architecture.012",
+      "contentVersion": 1,
+      "trackId": "java",
+      "topicId": "clean_architecture",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn nhận một module legacy 15.000 dòng, không có test, chứa logic tính phí quan trọng, và team phải thêm tính năng mới vào đó trong một tháng. Bạn tiếp cận và dẫn dắt team như thế nào?",
+        "en": "You inherit a 15,000-line legacy module with no tests that contains critical fee-calculation logic, and the team must add a new feature to it within a month. How do you approach it and lead the team?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Viết characterization test ghi lại hành vi hiện tại (kể cả bug) trước khi sửa",
+          "en": "Write characterization tests capturing current behaviour (bugs included) before changing anything"
+        },
+        {
+          "vi": "Tạo seam để tách phụ thuộc (DB, thời gian, HTTP) giúp code test được",
+          "en": "Introduce seams to break dependencies (DB, time, HTTP) so the code becomes testable"
+        },
+        {
+          "vi": "Refactor từng bước nhỏ gắn với tính năng cần làm, không rewrite toàn bộ",
+          "en": "Refactor in small steps tied to the feature at hand; no big-bang rewrite"
+        },
+        {
+          "vi": "Strangler fig: code mới nằm sau interface ở module mới, chuyển dần bằng feature flag",
+          "en": "Strangler fig: new code behind an interface in a new module, switched over gradually with feature flags"
+        },
+        {
+          "vi": "Chia sẻ kiến thức: pairing, ADR, ưu tiên test ở vùng rủi ro cao",
+          "en": "Spread knowledge: pairing, ADRs, prioritise tests in high-risk areas"
+        }
+      ],
+      "explanation": {
+        "vi": "Với code legacy không test, rủi ro lớn nhất là thay đổi hành vi mà không ai biết. Bước đầu là characterization test (golden master): chạy module với nhiều input thực tế, ghi lại output hiện tại, kể cả chỗ có vẻ sai, để làm lưới an toàn. Tiếp theo tạo seam theo tinh thần \"Working Effectively with Legacy Code\": trích interface cho DB/HTTP, inject `Clock`, tách method thuần để có thể test riêng. Chỉ refactor phần nằm trên đường đi của tính năng mới (\"leave it better than you found it\"), không dừng mọi thứ để rewrite. Tính năng mới có thể viết ở module sạch phía sau một interface và bật dần bằng feature flag, so sánh kết quả song song với code cũ (strangler fig). Về team: pair programming để lan toả hiểu biết, ghi quyết định vào ADR, và thống nhất với PM thời gian dành cho việc trả nợ kỹ thuật.",
+        "en": "With untested legacy code the biggest risk is changing behaviour without anyone noticing. Start with characterization (golden master) tests: run the module on many realistic inputs and record current outputs, even ones that look wrong, as a safety net. Then introduce seams in the spirit of \"Working Effectively with Legacy Code\": extract interfaces for DB/HTTP, inject a `Clock`, pull out pure methods that can be tested alone. Refactor only what lies on the path of the new feature (\"leave it better than you found it\") instead of stopping everything for a rewrite. The new feature can live in a clean module behind an interface, rolled out with feature flags and compared side by side with the old code (strangler fig). For the team: pair programming to spread understanding, record decisions in ADRs, and agree with the PM on time budgeted for paying down the debt."
+      }
     }
   ]
 }

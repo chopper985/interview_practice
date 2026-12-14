@@ -2210,6 +2210,760 @@
         "vi": "Với self-heal, Argo CD liên tục so trạng thái cluster với Git và tự sửa mọi khác biệt, nên thay đổi bằng `kubectl` bị ghi đè. Đó chính là tính năng: Git là nguồn sự thật duy nhất. Trong sự cố, cách đúng là commit thay đổi (qua quy trình merge nhanh cho hotfix), hoặc tạm tắt auto-sync/self-heal cho Application đó, ghi rõ vào kênh sự cố và đưa thay đổi về Git sau. Về lâu dài, số replica nên do HPA quản lý, bỏ field `replicas` khỏi manifest hoặc dùng `ignoreDifferences`.",
         "en": "With self-heal, Argo CD continuously compares the cluster with Git and corrects any difference, so the `kubectl` change gets overwritten. That is the feature working: Git is the single source of truth. During an incident, the right move is to commit the change (through a fast hotfix merge path), or temporarily disable auto-sync/self-heal for that Application, note it in the incident channel and reconcile Git afterwards. Long term, replicas should be managed by an HPA, with `replicas` removed from the manifest or covered by `ignoreDifferences`."
       }
+    },
+    {
+      "id": "cicd.pipeline.014",
+      "contentVersion": 1,
+      "trackId": "cicd",
+      "topicId": "pipeline",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Vì sao nên định nghĩa pipeline bằng file trong repo (vd `.github/workflows/ci.yml`, `.gitlab-ci.yml`) thay vì cấu hình bằng tay trên giao diện của hệ thống CI?",
+        "en": "Why define the pipeline as a file in the repo (e.g. `.github/workflows/ci.yml`, `.gitlab-ci.yml`) rather than configuring it by hand in the CI system's UI?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "File YAML chạy nhanh hơn cấu hình trên giao diện",
+            "en": "YAML files run faster than UI-based configuration"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Pipeline được version cùng code, review qua PR và tái tạo được; mỗi nhánh có thể mang thay đổi pipeline riêng",
+            "en": "The pipeline is versioned with the code, reviewed in PRs and reproducible; each branch can carry its own pipeline changes"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Để có thể ghi secret thẳng vào file pipeline và version cùng code, không cần cấu hình thêm gì trên hệ thống CI",
+            "en": "So secrets can be written straight into the pipeline file and versioned with the code, with no extra setup needed in the CI"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Vì CI chỉ chạy được khi pipeline nằm trong repo; mọi hệ thống CI hiện đại đã bỏ hẳn cấu hình qua giao diện và không còn hỗ trợ job tạo bằng tay",
+            "en": "Because CI only works when the pipeline lives in the repo; every modern CI system has dropped UI configuration and no longer supports hand-made jobs"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Pipeline as code đặt định nghĩa pipeline cạnh mã nguồn: mọi thay đổi có lịch sử, được review như code, rollback được, và một PR có thể vừa sửa code vừa sửa pipeline cho khớp. Cấu hình bằng tay trên giao diện khó tái tạo, khó biết ai đổi gì. Secret vẫn phải nằm trong kho secret của CI, không bao giờ ghi vào file pipeline.",
+        "en": "Pipeline as code keeps the pipeline definition next to the source: every change has history, gets reviewed like code and can be rolled back, and one PR can change both code and pipeline in step. Hand-made UI configuration is hard to reproduce and to audit. Secrets still belong in the CI's secret store, never in the pipeline file."
+      }
+    },
+    {
+      "id": "cicd.pipeline.015",
+      "contentVersion": 1,
+      "trackId": "cicd",
+      "topicId": "pipeline",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Test chạy thành công trên máy bạn nhưng fail trên CI với lỗi `Cannot find module 'dayjs'`. Nguyên nhân khả dĩ nhất là gì?",
+        "en": "Tests pass on your machine but fail on CI with `Cannot find module 'dayjs'`. What is the most likely cause?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Runner CI không có internet nên npm bỏ qua riêng package đó",
+            "en": "The CI runner has no internet access, so npm skipped that one package"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "CI chạy test song song nên module được load sai thứ tự",
+            "en": "CI runs tests in parallel, so modules load in the wrong order"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Phiên bản Node trên CI quá mới nên không đọc được `node_modules`",
+            "en": "The Node version on CI is too new to read `node_modules`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`dayjs` có trong `node_modules` ở máy bạn nhưng không có trong `package.json`/lockfile, thứ duy nhất CI dùng để cài",
+            "en": "`dayjs` exists in your local `node_modules` but not in `package.json`/the lockfile, which is all CI installs from"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "CI chạy trên môi trường sạch và cài dependency từ `package.json` cùng lockfile (vd `npm ci`). Nếu bạn từng cài `dayjs` tay mà không lưu vào `package.json` (hoặc chưa commit lockfile), máy bạn vẫn chạy được còn CI thì không. Đây chính là giá trị của CI: phát hiện lỗi \"chạy được trên máy tôi\". Sửa: thêm dependency đúng cách và commit cả lockfile.",
+        "en": "CI runs in a clean environment and installs dependencies from `package.json` plus the lockfile (e.g. `npm ci`). If you once installed `dayjs` by hand without saving it to `package.json` (or didn't commit the lockfile), your machine works while CI doesn't. That is exactly CI's value: catching \"works on my machine\" bugs. Fix: add the dependency properly and commit the lockfile."
+      }
+    },
+    {
+      "id": "cicd.github_actions.014",
+      "contentVersion": 1,
+      "trackId": "cicd",
+      "topicId": "github_actions",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một job GitHub Actions chỉ có step `run: npm ci` và fail với `ENOENT: no such file or directory, open '.../package.json'`. Job đang thiếu gì?",
+        "en": "A GitHub Actions job has just a `run: npm ci` step and fails with `ENOENT: no such file or directory, open '.../package.json'`. What is the job missing?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Step `actions/setup-node`, vì thiếu nó thì runner không đọc được `package.json`",
+            "en": "An `actions/setup-node` step, without which the runner can't read `package.json`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Thiết lập `working-directory: /`",
+            "en": "A `working-directory: /` setting"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Step `actions/checkout` để lấy code của repo về workspace của runner",
+            "en": "An `actions/checkout` step to fetch the repo's code into the runner workspace"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Quyền `contents: write` trong `permissions`, vì mặc định runner không được đọc file trong repo, kể cả repo public",
+            "en": "`contents: write` under `permissions`, since by default the runner can't read repo files, even in public repos"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Mỗi job chạy trên một runner mới với workspace trống; code của repo không tự có sẵn. `actions/checkout` clone repo (mặc định chỉ commit đang chạy, `fetch-depth: 1`) vào `$GITHUB_WORKSPACE`. Ubuntu runner đã có sẵn Node, nên `setup-node` dùng để chọn version và bật cache, không phải để đọc file. Đọc code chỉ cần `contents: read`.",
+        "en": "Every job runs on a fresh runner with an empty workspace; the repo's code isn't there automatically. `actions/checkout` clones the repo (by default only the triggering commit, `fetch-depth: 1`) into `$GITHUB_WORKSPACE`. Ubuntu runners already ship with Node, so `setup-node` is for choosing a version and enabling caching, not for reading files. Reading code only needs `contents: read`."
+      }
+    },
+    {
+      "id": "cicd.github_actions.015",
+      "contentVersion": 1,
+      "trackId": "cicd",
+      "topicId": "github_actions",
+      "level": "fresher",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Job dưới đây chạy trên `ubuntu-latest`. Log của job có những dòng `echo` nào, và job kết thúc với trạng thái gì?",
+        "en": "The job below runs on `ubuntu-latest`. Which `echo` lines appear in its log, and how does the job end?"
+      },
+      "code": {
+        "language": "yaml",
+        "source": "jobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"A\"\n      - run: |\n          echo \"B\"\n          exit 1\n      - run: echo \"C\"\n      - if: always()\n        run: echo \"D\"\n      - if: success()\n        run: echo \"E\""
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`A`, `B`, `C`, `D`, `E`; job thất bại",
+            "en": "`A`, `B`, `C`, `D`, `E`; the job fails"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`A`, `B`, `D`; job thất bại",
+            "en": "`A`, `B`, `D`; the job fails"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`A`, `B`; job thất bại ngay và mọi step sau bị bỏ qua",
+            "en": "`A`, `B`; the job fails at once and every later step is skipped"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`A`, `B`, `D`, `E`; job thành công vì các step cuối thành công",
+            "en": "`A`, `B`, `D`, `E`; the job succeeds because the last steps passed"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Mỗi step mặc định có `if: success()`, nghĩa là chỉ chạy khi mọi step trước đều thành công. Step thứ hai in `B` rồi `exit 1`, nên `C` và `E` bị bỏ qua. Step có `if: always()` vẫn chạy nên in `D`. Kết quả job là failed vì một step đã lỗi. Với step gửi thông báo khi lỗi, dùng `if: failure()`; nếu cần chạy cả khi lỗi nhưng không chạy khi workflow bị huỷ, dùng `if: ${{ !cancelled() }}`.",
+        "en": "Every step has an implicit `if: success()`, so it runs only when all previous steps succeeded. The second step prints `B` then `exit 1`, so `C` and `E` are skipped. The step with `if: always()` still runs and prints `D`. The job result is failed because a step failed. For failure notifications use `if: failure()`; to run on failure but not when the workflow is cancelled, use `if: ${{ !cancelled() }}`."
+      }
+    },
+    {
+      "id": "cicd.quality.013",
+      "contentVersion": 1,
+      "trackId": "cicd",
+      "topicId": "quality",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Theo mô hình kim tự tháp kiểm thử (test pyramid), pipeline nên có tỉ lệ các loại test như thế nào?",
+        "en": "According to the test pyramid, what mix of tests should a pipeline have?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Nhiều unit test nhanh, ít integration test hơn, và một số ít E2E test cho luồng quan trọng",
+            "en": "Many fast unit tests, fewer integration tests, and a few E2E tests for critical flows"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chủ yếu là E2E test vì chúng giống người dùng thật nhất; unit test là thừa khi đã có E2E",
+            "en": "Mostly E2E tests since they're closest to real users; unit tests are redundant once E2E exists"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Số lượng bằng nhau cho mỗi loại",
+            "en": "An equal number of each kind"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chỉ unit test; integration và E2E nên được QA chạy tay ngay trước mỗi lần phát hành",
+            "en": "Only unit tests; integration and E2E tests should be run by hand by QA right before each release"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Đáy kim tự tháp là unit test: nhanh, ổn định, chỉ ra chính xác chỗ lỗi, nên có nhiều nhất. Integration test kiểm tra các thành phần làm việc cùng nhau (DB, API), chậm hơn nên ít hơn. E2E test chậm, dễ flaky và tốn bảo trì, nên chỉ phủ vài luồng quan trọng như đăng nhập, thanh toán. Bỏ hẳn tầng nào cũng làm mất loại lỗi mà tầng đó bắt được.",
+        "en": "The base of the pyramid is unit tests: fast, stable and precise about where things broke, so you have the most of them. Integration tests check components working together (DB, APIs) and are slower, so there are fewer. E2E tests are slow, flaky-prone and costly to maintain, so they cover only a few critical flows such as login and checkout. Dropping any layer loses the kind of bug that layer catches."
+      }
+    },
+    {
+      "id": "cicd.quality.014",
+      "contentVersion": 1,
+      "trackId": "cicd",
+      "topicId": "quality",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Linter (vd ESLint, `flutter analyze`) và formatter (vd Prettier, `dart format`) khác nhau thế nào khi dùng trong pipeline?",
+        "en": "How do a linter (e.g. ESLint, `flutter analyze`) and a formatter (e.g. Prettier, `dart format`) differ when used in a pipeline?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Hai công cụ là một, chỉ khác tên gọi theo ngôn ngữ",
+            "en": "They're the same tool, just named differently per language"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Linter sửa định dạng, còn formatter tìm lỗi logic",
+            "en": "A linter fixes formatting, while a formatter finds logic bugs"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Formatter tối ưu hiệu năng lúc build, còn linter chỉ chạy được trên máy dev",
+            "en": "A formatter optimizes performance at build time, while a linter only runs on dev machines"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Formatter chỉ chuẩn hoá cách trình bày code; linter phân tích code để bắt lỗi tiềm ẩn và vi phạm quy tắc",
+            "en": "A formatter only normalizes code layout; a linter analyzes code to catch likely bugs and rule violations"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Formatter chỉ đổi khoảng trắng, xuống dòng, dấu phẩy... mà không đổi ý nghĩa code, giúp diff gọn và hết tranh cãi về style. Linter/analyzer tìm biến không dùng, `await` bị quên, kiểu sai, vi phạm quy ước. Trên CI, formatter chạy ở chế độ kiểm tra (vd `prettier --check .`, `dart format --output=none --set-exit-if-changed .`) để fail khi code chưa được format, còn linter fail khi có lỗi.",
+        "en": "A formatter only changes whitespace, line breaks, commas and the like without changing meaning, keeping diffs clean and ending style debates. A linter/analyzer finds unused variables, missing `await`s, type errors and convention violations. On CI the formatter runs in check mode (e.g. `prettier --check .`, `dart format --output=none --set-exit-if-changed .`) to fail on unformatted code, while the linter fails on issues."
+      }
+    },
+    {
+      "id": "cicd.deploy.013",
+      "contentVersion": 1,
+      "trackId": "cicd",
+      "topicId": "deploy",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Rolling deployment là gì, và nó khác blue-green ở điểm nào?",
+        "en": "What is a rolling deployment, and how does it differ from blue-green?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Triển khai bản mới lên mọi server cùng lúc rồi khởi động lại tất cả",
+            "en": "It deploys the new version to every server at once, then restarts them all"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Là tên gọi khác của blue-green",
+            "en": "It's just another name for blue-green"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thay dần từng nhóm instance cũ bằng bản mới trên cùng hạ tầng, không cần dựng song song cả một môi trường thứ hai",
+            "en": "It gradually replaces batches of old instances with the new version on the same infrastructure, with no full second environment"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Giữ hai môi trường đầy đủ và chuyển 100% traffic bằng một lần đổi DNS hoặc load balancer, giống hệt blue-green nhưng chạy theo lịch",
+            "en": "It keeps two full environments and flips 100% of traffic with one DNS or load balancer switch, like blue-green but on a schedule"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Rolling update thay instance cũ theo từng đợt (vd Kubernetes dùng `maxSurge`/`maxUnavailable`), nên tốn ít tài nguyên thêm, nhưng trong lúc rollout có cả hai version cùng phục vụ và rollback cũng phải rolling ngược lại. Blue-green dựng song song môi trường mới đầy đủ rồi chuyển toàn bộ traffic một lần, rollback rất nhanh bằng cách chuyển ngược, đổi lại tốn gấp đôi tài nguyên trong lúc chuyển.",
+        "en": "A rolling update replaces old instances in batches (e.g. Kubernetes uses `maxSurge`/`maxUnavailable`), so it needs little extra capacity, but both versions serve traffic during the rollout and rollback also has to roll back gradually. Blue-green stands up a full new environment alongside and switches all traffic at once, making rollback a quick switch back, at the cost of double capacity during the cutover."
+      }
+    },
+    {
+      "id": "cicd.deploy.014",
+      "contentVersion": 1,
+      "trackId": "cicd",
+      "topicId": "deploy",
+      "level": "fresher",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Vì sao các team thường có các môi trường dev, staging và production? Staging nên giống production ở những điểm nào?",
+        "en": "Why do teams usually have dev, staging and production environments? In what ways should staging match production?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Dev để thử nghiệm nhanh; staging để kiểm thử bản sắp phát hành; production phục vụ người dùng thật",
+          "en": "Dev is for quick experiments; staging tests the upcoming release; production serves real users"
+        },
+        {
+          "vi": "Staging giống production về cấu hình, phiên bản hạ tầng và cách deploy để lộ lỗi trước khi lên production",
+          "en": "Staging mirrors production's configuration, infrastructure versions and deployment method to surface bugs early"
+        },
+        {
+          "vi": "Dùng cùng một artifact cho staging và production, chỉ khác config/secret theo môi trường",
+          "en": "Staging and production use the same artifact, differing only in per-environment config/secrets"
+        },
+        {
+          "vi": "Không dùng dữ liệu thật chưa ẩn danh ở staging; secret tách riêng từng môi trường",
+          "en": "Never use un-anonymized real data in staging; keep secrets separate per environment"
+        },
+        {
+          "vi": "Production được kiểm soát chặt hơn: phê duyệt deploy, giới hạn quyền truy cập, monitoring",
+          "en": "Production gets stricter controls: deploy approvals, limited access, monitoring"
+        }
+      ],
+      "explanation": {
+        "vi": "Tách môi trường giúp thay đổi được kiểm thử dần trước khi tới người dùng. Staging chỉ có giá trị khi đủ giống production: cùng loại database và phiên bản, cùng cách deploy, cấu hình tương tự (có thể quy mô nhỏ hơn); nếu khác quá nhiều, lỗi chỉ lộ ra ở production. Artifact đã kiểm thử ở staging nên được promote nguyên vẹn lên production. Dữ liệu và secret phải tách biệt để staging không thành đường rò rỉ dữ liệu thật.",
+        "en": "Separate environments let changes be tested step by step before they reach users. Staging is only useful when it is close enough to production: the same database type and version, the same deployment method and similar configuration (possibly smaller scale); if it differs too much, bugs only appear in production. The artifact tested on staging should be promoted unchanged to production. Data and secrets must be separate so staging doesn't become a leak path for real data."
+      }
+    },
+    {
+      "id": "cicd.pipeline.016",
+      "contentVersion": 1,
+      "trackId": "cicd",
+      "topicId": "pipeline",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Sau khi thêm workflow dưới đây, mỗi PR mở ra đều deploy lên production. Lỗi nằm ở đâu?",
+        "en": "After adding the workflow below, every opened PR deploys to production. Where is the bug?"
+      },
+      "code": {
+        "language": "yaml",
+        "source": "on:\n  push:\n    branches: [main]\n  pull_request:\n\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n      - run: npm ci && npm test\n\n  deploy:\n    needs: test\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n      - run: ./scripts/deploy.sh production"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Job `deploy` không có điều kiện; cần `if: github.event_name == 'push' && github.ref == 'refs/heads/main'`",
+            "en": "The `deploy` job has no condition; it needs `if: github.event_name == 'push' && github.ref == 'refs/heads/main'`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`needs: test` khiến `deploy` chạy với mọi event",
+            "en": "`needs: test` makes `deploy` run for every event"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`pull_request` không khai báo `branches`, nên mặc định nó chạy job của event `push`",
+            "en": "`pull_request` declares no `branches`, so by default it runs the `push` event's jobs"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Thiếu `environment: production`; không có dòng này thì GitHub coi mọi nhánh là production và cho deploy từ mọi PR",
+            "en": "`environment: production` is missing; without it GitHub treats every branch as production and lets any PR deploy"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Workflow chạy cho cả `push` lên `main` lẫn `pull_request`, và mọi job đều chạy trong mỗi lần trigger trừ khi có `if`. `needs` chỉ quy định thứ tự và phụ thuộc, không lọc event. Sửa: thêm `if: github.event_name == 'push' && github.ref == 'refs/heads/main'` cho job `deploy`, hoặc tách deploy sang workflow riêng chỉ trigger trên `push` vào `main`. Nên thêm `environment: production` với required reviewers như một lớp bảo vệ nữa.",
+        "en": "The workflow runs for both `push` to `main` and `pull_request`, and every job runs on each trigger unless it has an `if`. `needs` only sets ordering and dependencies; it doesn't filter events. Fix: add `if: github.event_name == 'push' && github.ref == 'refs/heads/main'` to the `deploy` job, or move deployment to a separate workflow triggered only by `push` to `main`. Adding `environment: production` with required reviewers is a good extra safeguard."
+      }
+    },
+    {
+      "id": "cicd.pipeline.017",
+      "contentVersion": 1,
+      "trackId": "cicd",
+      "topicId": "pipeline",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn muốn workflow release chỉ chạy khi push tag dạng `v1.2.3`, không chạy khi push commit thông thường. Cấu hình `on:` nào đúng?",
+        "en": "You want the release workflow to run only when a tag like `v1.2.3` is pushed, not on ordinary commit pushes. Which `on:` config is right?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`on: { push: { branches: ['v*.*.*'] } }`",
+            "en": "`on: { push: { branches: ['v*.*.*'] } }`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`on: { release: { tags: ['v*'] } }`",
+            "en": "`on: { release: { tags: ['v*'] } }`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`on: { push: { tags: ['v*.*.*'], branches: ['**'] } }`",
+            "en": "`on: { push: { tags: ['v*.*.*'], branches: ['**'] } }`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`on: { push: { tags: ['v*.*.*'] } }`",
+            "en": "`on: { push: { tags: ['v*.*.*'] } }`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Khi event `push` chỉ khai báo `tags`, workflow chỉ chạy cho tag khớp pattern và không chạy cho push lên nhánh. Nếu khai báo cả `tags` lẫn `branches`, workflow chạy khi một trong hai khớp, nên `branches: ['**']` làm mọi commit đều kích hoạt release. `branches` chỉ so với tên nhánh, không khớp tag. Event `release` dùng `types` (vd `published`), không có bộ lọc `tags`.",
+        "en": "When the `push` event declares only `tags`, the workflow runs only for matching tags and not for branch pushes. Declaring both `tags` and `branches` runs it when either matches, so `branches: ['**']` makes every commit trigger a release. `branches` matches branch names only, never tags. The `release` event uses `types` (e.g. `published`) and has no `tags` filter."
+      }
+    },
+    {
+      "id": "cicd.github_actions.016",
+      "contentVersion": 1,
+      "trackId": "cicd",
+      "topicId": "github_actions",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Job `deploy` in ra `Deploying ` (rỗng) dù step `v` đã ghi `tag=1.4.0` vào `$GITHUB_OUTPUT`. Lỗi nằm ở đâu?",
+        "en": "The `deploy` job prints `Deploying ` (empty) even though step `v` wrote `tag=1.4.0` to `$GITHUB_OUTPUT`. Where is the bug?"
+      },
+      "code": {
+        "language": "yaml",
+        "source": "jobs:\n  version:\n    runs-on: ubuntu-latest\n    steps:\n      - id: v\n        run: echo \"tag=1.4.0\" >> \"$GITHUB_OUTPUT\"\n\n  deploy:\n    needs: version\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"Deploying ${{ needs.version.outputs.tag }}\""
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Phải ghi vào `$GITHUB_ENV` thay vì `$GITHUB_OUTPUT`",
+            "en": "Write to `$GITHUB_ENV` instead of `$GITHUB_OUTPUT`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`needs.version.outputs.tag` chỉ đọc được trên cùng runner, nên hai job phải gộp lại làm một",
+            "en": "`needs.version.outputs.tag` only works on the same runner, so the two jobs must be merged"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Job `version` chưa khai báo `outputs: { tag: ${{ steps.v.outputs.tag }} }` ở cấp job",
+            "en": "Job `version` doesn't declare `outputs: { tag: ${{ steps.v.outputs.tag }} }` at job level"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Cú pháp `echo \"tag=1.4.0\"` sai; runner chỉ nhận lệnh `::set-output name=tag::1.4.0`",
+            "en": "The `echo \"tag=1.4.0\"` syntax is wrong; the runner only accepts `::set-output name=tag::1.4.0`"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Ghi vào `$GITHUB_OUTPUT` chỉ tạo output cho step (`steps.v.outputs.tag`) trong cùng job. Muốn job khác đọc được, job `version` phải khai báo `outputs:` ở cấp job ánh xạ tới output của step; khi đó `needs.version.outputs.tag` mới có giá trị. Biểu thức tham chiếu output không tồn tại trả về chuỗi rỗng chứ không báo lỗi. `$GITHUB_ENV` chỉ có tác dụng trong cùng job, còn `::set-output` đã bị deprecate.",
+        "en": "Writing to `$GITHUB_OUTPUT` only creates a step output (`steps.v.outputs.tag`) within the same job. For another job to read it, `version` must declare job-level `outputs:` mapped to the step output; only then does `needs.version.outputs.tag` have a value. An expression referencing a missing output evaluates to an empty string instead of failing. `$GITHUB_ENV` only works within the same job, and `::set-output` is deprecated."
+      }
+    },
+    {
+      "id": "cicd.github_actions.017",
+      "contentVersion": 1,
+      "trackId": "cicd",
+      "topicId": "github_actions",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Step cuối của workflow chạy `git push origin v1.4.0` để đẩy tag release và lỗi `403: Permission to org/app.git denied to github-actions[bot]`. Cách sửa phù hợp nhất là gì?",
+        "en": "The workflow's last step runs `git push origin v1.4.0` to push the release tag and fails with `403: Permission to org/app.git denied to github-actions[bot]`. What is the most appropriate fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Tạo personal access token của admin với đầy đủ mọi quyền và dùng nó cho mọi workflow",
+            "en": "Create an admin's personal access token with full scopes and use it in every workflow"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Cấp `permissions: contents: write` cho job; `GITHUB_TOKEN` thường chỉ có quyền đọc",
+            "en": "Grant the job `permissions: contents: write`; `GITHUB_TOKEN` is often read-only"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chạy lại job với debug logging, vì lỗi 403 khi push thường chỉ là lỗi tạm thời của GitHub",
+            "en": "Re-run the job with debug logging, since a 403 on push is usually a transient GitHub error"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chuyển sang runner `self-hosted`, vì runner GitHub-hosted không bao giờ được push lên repo dù cấu hình quyền thế nào",
+            "en": "Switch to a `self-hosted` runner, because GitHub-hosted runners can never push to the repo, whatever the permissions"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Repo và organization tạo gần đây mặc định cấp cho `GITHUB_TOKEN` quyền đọc `contents`. Khai báo `permissions: contents: write` ở job cần push là cách least privilege; token vẫn tự hết hạn khi job kết thúc. PAT của admin là bí mật dài hạn với quyền quá rộng. Lưu ý: tag hay commit được push bằng `GITHUB_TOKEN` sẽ không kích hoạt workflow khác (trừ `workflow_dispatch` và `repository_dispatch`), điều hay gây bối rối khi nối các workflow release.",
+        "en": "Recently created repos and organizations default `GITHUB_TOKEN` to read-only `contents`. Declaring `permissions: contents: write` on the job that pushes is the least-privilege fix; the token still expires when the job ends. An admin PAT is a long-lived secret with far too much access. Note: tags or commits pushed with `GITHUB_TOKEN` don't trigger other workflows (except `workflow_dispatch` and `repository_dispatch`), which often confuses chained release workflows."
+      }
+    },
+    {
+      "id": "cicd.quality.015",
+      "contentVersion": 1,
+      "trackId": "cicd",
+      "topicId": "quality",
+      "level": "junior",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "ESLint tìm thấy 0 error và 3 warning trong `src`. Đoạn script sau in ra gì?",
+        "en": "ESLint finds 0 errors and 3 warnings in `src`. What does this script print?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "npx eslint src > /dev/null; echo \"default exit=$?\"\nnpx eslint src --max-warnings 0 > /dev/null; echo \"strict exit=$?\""
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`default exit=0` rồi `strict exit=1`",
+            "en": "`default exit=0`, then `strict exit=1`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`default exit=1` rồi `strict exit=1`",
+            "en": "`default exit=1`, then `strict exit=1`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`default exit=0` rồi `strict exit=0`",
+            "en": "`default exit=0`, then `strict exit=0`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`default exit=0` rồi `strict exit=2`",
+            "en": "`default exit=0`, then `strict exit=2`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Mặc định ESLint chỉ trả exit code `1` khi có error; warning không làm fail. `--max-warnings 0` đặt ngưỡng warning, vượt ngưỡng thì ESLint trả `1`, nên CI fail. Exit code `2` dành cho lỗi cấu hình hoặc lỗi nội bộ của ESLint. Nếu không dùng `--max-warnings` trên CI, warning sẽ âm thầm tích tụ vì không gì chặn merge.",
+        "en": "By default ESLint exits with `1` only when there are errors; warnings don't fail it. `--max-warnings 0` sets a warning threshold, and exceeding it makes ESLint exit with `1`, failing CI. Exit code `2` is reserved for configuration problems or internal ESLint errors. Without `--max-warnings` on CI, warnings quietly pile up because nothing blocks the merge."
+      }
+    },
+    {
+      "id": "cicd.quality.016",
+      "contentVersion": 1,
+      "trackId": "cicd",
+      "topicId": "quality",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Team muốn dùng git hook (vd Husky, lefthook, pre-commit) để chạy format/lint trước khi commit. Hook nên làm gì, và vì sao CI vẫn phải chạy lại các kiểm tra đó?",
+        "en": "The team wants git hooks (e.g. Husky, lefthook, pre-commit) to run format/lint before each commit. What should the hooks do, and why must CI still re-run those checks?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Hook cho phản hồi nhanh ngay trên máy dev, trước khi push",
+          "en": "Hooks give fast feedback on the dev machine, before pushing"
+        },
+        {
+          "vi": "Giữ hook nhanh: chỉ format/lint các file đang staged, để test nặng cho CI",
+          "en": "Keep hooks fast: format/lint only staged files, leave heavy tests to CI"
+        },
+        {
+          "vi": "Hook có thể bị bỏ qua (`--no-verify`) hoặc chưa được cài, nên CI mới là nguồn sự thật",
+          "en": "Hooks can be skipped (`--no-verify`) or never installed, so CI is the source of truth"
+        },
+        {
+          "vi": "Dùng cùng phiên bản công cụ và cùng config ở hook và CI để kết quả khớp nhau",
+          "en": "Use the same tool versions and config in hooks and CI so results match"
+        },
+        {
+          "vi": "CI chạy trên môi trường sạch và gắn với required check để chặn merge",
+          "en": "CI runs in a clean environment and is tied to required checks that block merges"
+        }
+      ],
+      "explanation": {
+        "vi": "Git hook giúp bắt lỗi format/lint sớm, giảm số lần CI đỏ vì lỗi vặt. Nhưng hook chạy phía client: dev có thể bỏ qua bằng `--no-verify`, quên cài, hoặc dùng môi trường khác. Vì vậy CI phải chạy lại cùng các kiểm tra trên môi trường sạch và đặt chúng làm required status check. Hook chậm sẽ khiến mọi người tắt nó, nên chỉ chạy trên file đã staged (vd lint-staged) và để test đầy đủ cho CI.",
+        "en": "Git hooks catch format/lint problems early and reduce red CI runs caused by trivia. But hooks run client-side: developers can skip them with `--no-verify`, forget to install them, or use a different environment. So CI must re-run the same checks in a clean environment and make them required status checks. Slow hooks get disabled, so run them only on staged files (e.g. lint-staged) and leave the full test suite to CI."
+      }
+    },
+    {
+      "id": "cicd.deploy.015",
+      "contentVersion": 1,
+      "trackId": "cicd",
+      "topicId": "deploy",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bản build Android release trên CI lỗi `Keystore file not found` vì file `upload-keystore.jks` không được commit (đúng như mong muốn). Cách xử lý phổ biến và an toàn là gì?",
+        "en": "The Android release build on CI fails with `Keystore file not found` because `upload-keystore.jks` isn't committed (as intended). What is the common, safe way to handle it?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Commit keystore vào một nhánh riêng chỉ CI được đọc",
+            "en": "Commit the keystore to a separate branch only CI can read"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tắt ký app trên CI và để Google Play tự ký mọi bản build chưa ký",
+            "en": "Disable signing on CI and let Google Play sign every unsigned build"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Lưu keystore dạng base64 cùng mật khẩu trong secret của CI, giải mã ra file tạm khi build rồi xoá",
+            "en": "Store the keystore as base64 plus its passwords in CI secrets, decode it to a temp file at build time, then delete it"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Tạo keystore mới mỗi lần build, vì Play Console nhận mọi upload key miễn cùng package name",
+            "en": "Generate a new keystore each build, since Play Console accepts any upload key for the same package name"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Keystore và mật khẩu là bí mật, nên lưu trong secret store của CI (GitHub Actions secrets, hoặc tính năng code signing của Codemagic), giải mã ra file tạm trong job và trỏ `key.properties`/Gradle tới file đó. Play App Signing giữ app signing key ở phía Google, nhưng bản upload vẫn phải được ký bằng upload key đã đăng ký; key lạ sẽ bị từ chối. Commit keystore vào bất kỳ nhánh nào cũng làm lộ nó trong lịch sử git.",
+        "en": "The keystore and its passwords are secrets, so keep them in the CI secret store (GitHub Actions secrets, or Codemagic's code signing feature), decode to a temp file in the job and point `key.properties`/Gradle at it. Play App Signing keeps the app signing key with Google, but uploads must still be signed with the registered upload key; unknown keys are rejected. Committing the keystore to any branch exposes it in git history."
+      }
+    },
+    {
+      "id": "cicd.deploy.016",
+      "contentVersion": 1,
+      "trackId": "cicd",
+      "topicId": "deploy",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Pipeline dưới đây build và push image mới sau mỗi lần merge, rồi `kubectl apply` báo thành công, nhưng các Pod vẫn chạy code cũ. Lỗi nằm ở đâu?",
+        "en": "The pipeline below builds and pushes a new image after every merge, and `kubectl apply` reports success, but the Pods keep running the old code. Where is the bug?"
+      },
+      "code": {
+        "language": "yaml",
+        "source": "# k8s/deployment.yaml contains:\n#   image: registry.example.com/shop/api:latest\nsteps:\n  - uses: actions/checkout@v5\n  - run: |\n      docker build -t registry.example.com/shop/api:latest .\n      docker push registry.example.com/shop/api:latest\n  - run: kubectl apply -f k8s/deployment.yaml"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`docker push` không ghi đè tag đã tồn tại nên image mới bị bỏ qua",
+            "en": "`docker push` won't overwrite an existing tag, so the new image is dropped"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Phải chạy `kubectl apply` hai lần",
+            "en": "`kubectl apply` must be run twice"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thiếu `imagePullPolicy: Never`, nên Kubernetes dùng image cũ đã cache trên node thay vì kéo image mới từ registry",
+            "en": "It lacks `imagePullPolicy: Never`, so Kubernetes keeps the old image cached on the node instead of pulling from the registry"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Manifest không đổi nên Deployment không rollout; hãy tag image bằng git SHA và đặt tag đó vào manifest",
+            "en": "The manifest is unchanged, so the Deployment doesn't roll out; tag the image with the git SHA and put that tag in the manifest"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`kubectl apply` chỉ tạo rollout khi pod template thay đổi. Tag `latest` giữ nguyên tên nên spec không đổi, Deployment báo `unchanged` và không có Pod mới nào được tạo để kéo image mới. `kubectl rollout restart` là cách chữa cháy nhưng không biết chính xác đang chạy bản nào và khó rollback. Cách đúng: tag bất biến (git SHA hoặc version), cập nhật manifest (vd `kustomize edit set image` hoặc Helm values) rồi apply. `imagePullPolicy: Never` thì không bao giờ kéo image.",
+        "en": "`kubectl apply` only triggers a rollout when the pod template changes. The `latest` tag keeps the same name, so the spec is unchanged, the Deployment reports `unchanged`, and no new Pods are created to pull the new image. `kubectl rollout restart` is a stopgap, but you lose track of which build runs and rollback gets hard. The proper way: immutable tags (git SHA or version), update the manifest (e.g. `kustomize edit set image` or Helm values) and apply. `imagePullPolicy: Never` never pulls at all."
+      }
     }
   ]
 }

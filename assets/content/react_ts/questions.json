@@ -6078,6 +6078,1105 @@
         "vi": "Chữ ký của `memo` nhận một component có props `P` và trả về `MemoExoticComponent<P>`; khi truyền function generic, TypeScript phải chọn một `P` cụ thể (`TableProps<unknown>`), nên khả năng suy luận `T` theo từng lần dùng bị mất. Cách phổ biến là ép kiểu `memo(Table) as typeof Table` để giữ chữ ký generic, chấp nhận rằng mình chịu trách nhiệm về tính đúng của cast. Lỗi này cũng gặp với `forwardRef` và các HOC khác.",
         "en": "`memo`'s signature takes a component with props `P` and returns `MemoExoticComponent<P>`; when given a generic function, TypeScript must pick one concrete `P` (`TableProps<unknown>`), so per-usage inference of `T` is lost. The common fix is casting `memo(Table) as typeof Table` to keep the generic signature, accepting responsibility for the cast's correctness. The same issue occurs with `forwardRef` and other HOCs."
       }
+    },
+    {
+      "id": "react_ts.components.018",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "components",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Người dùng bấm nút counter 3 lần, sau đó tick vào checkbox. Nút counter hiển thị gì?",
+        "en": "The user clicks the counter button 3 times, then ticks the checkbox. What does the counter button show?"
+      },
+      "code": {
+        "language": "tsx",
+        "source": "function Counter({ label }: { label: string }) {\n  const [count, setCount] = useState(0);\n  return (\n    <button onClick={() => setCount((c) => c + 1)}>\n      {label}: {count}\n    </button>\n  );\n}\n\nfunction Plan() {\n  const [isPro, setIsPro] = useState(false);\n  return (\n    <div>\n      {isPro ? <Counter label=\"Pro\" /> : <Counter label=\"Free\" />}\n      <input\n        type=\"checkbox\"\n        checked={isPro}\n        onChange={(e) => setIsPro(e.target.checked)}\n      />\n    </div>\n  );\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`Pro: 3`, vì cùng một loại component ở cùng vị trí nên React giữ nguyên state",
+            "en": "`Pro: 3`, because the same component type stays at the same position, so React keeps its state"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`Pro: 0`, vì hai nhánh là hai JSX element khác nhau nên React mount lại `Counter` từ đầu",
+            "en": "`Pro: 0`, because the two branches are different JSX elements, so React remounts `Counter` from scratch"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`Free: 3`, vì `label` chỉ được đọc ở lần render đầu",
+            "en": "`Free: 3`, because `label` is only read on the first render"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Vẫn là `Free: 3` cho tới lần bấm tiếp theo, vì checkbox không làm `Counter` render lại",
+            "en": "Still `Free: 3` until the next click, because the checkbox does not re-render `Counter`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "React xác định danh tính component theo loại và vị trí trong cây chứ không theo dòng JSX nào tạo ra nó. Cả hai nhánh của toán tử ba ngôi đều đặt một `Counter` vào cùng vị trí, nên React coi đó là cùng một instance: chỉ prop `label` đổi, state `count = 3` được giữ. Muốn reset state khi đổi gói, gán `key` khác nhau như `<Counter key=\"pro\" ... />` và `<Counter key=\"free\" ... />`, hoặc render chúng ở hai vị trí khác nhau.",
+        "en": "React identifies a component by its type and position in the tree, not by which line of JSX created it. Both branches of the ternary put a `Counter` in the same position, so React treats it as the same instance: only the `label` prop changes and `count = 3` is kept. To reset state when switching plans, give them different keys such as `<Counter key=\"pro\" ... />` and `<Counter key=\"free\" ... />`, or render them in different positions."
+      }
+    },
+    {
+      "id": "react_ts.components.019",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "components",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn cần xây một component `Dialog` dùng chung cho cả app. Cần xử lý những gì để nó accessible và chắc chắn, và bạn thiết kế API của nó thế nào?",
+        "en": "You need to build a reusable `Dialog` component for the whole app. What must it handle to be accessible and robust, and how would you design its API?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Ưu tiên `<dialog>` gốc với `showModal()` hoặc thư viện headless đã kiểm chứng (Radix, React Aria) thay vì tự viết lại",
+          "en": "Prefer the native `<dialog>` with `showModal()` or a proven headless library (Radix, React Aria) over reinventing it"
+        },
+        {
+          "vi": "Quản lý focus: đưa focus vào khi mở, giữ Tab bên trong, trả focus về nút kích hoạt khi đóng",
+          "en": "Focus management: move focus in on open, trap Tab inside, return focus to the trigger on close"
+        },
+        {
+          "vi": "Ngữ nghĩa: `role=\"dialog\"`, `aria-modal`, `aria-labelledby`/`aria-describedby`; đóng bằng Escape; nền phía sau `inert`",
+          "en": "Semantics: `role=\"dialog\"`, `aria-modal`, `aria-labelledby`/`aria-describedby`; close on Escape; make the background `inert`"
+        },
+        {
+          "vi": "Render qua portal để thoát `overflow`/`z-index` của cha; khoá cuộn body",
+          "en": "Render through a portal to escape parent `overflow`/`z-index`; lock body scroll"
+        },
+        {
+          "vi": "API: controlled `open`/`onOpenChange`, composition (`Dialog.Title`, `Dialog.Content`); test bằng bàn phím và screen reader",
+          "en": "API: controlled `open`/`onOpenChange`, composition (`Dialog.Title`, `Dialog.Content`); test with keyboard and screen reader"
+        }
+      ],
+      "explanation": {
+        "vi": "Một dialog “nhìn được” thì dễ, một dialog dùng được bằng bàn phím và screen reader thì khó, nên nên dựa trên `<dialog>` gốc hoặc thư viện headless đã xử lý các trường hợp khó. Những phần bắt buộc: focus đi vào dialog khi mở, không thoát ra ngoài bằng Tab, quay về nút đã mở khi đóng; có tiêu đề được liên kết bằng ARIA; Escape để đóng; nội dung phía sau không tương tác được. Về API, cho phép cả controlled lẫn uncontrolled và dùng composition để các team tuỳ biến bố cục mà không thêm hàng chục prop.",
+        "en": "A dialog that merely looks right is easy; one that works with keyboard and screen readers is hard, so build on the native `<dialog>` or a headless library that already handles the tricky cases. The must-haves: focus moves into the dialog on open, Tab cannot escape it, focus returns to the opener on close; a title linked via ARIA; Escape closes it; the content behind is not interactive. For the API, support controlled and uncontrolled usage and use composition so teams can customise the layout without dozens of props."
+      }
+    },
+    {
+      "id": "react_ts.state.017",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "state",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Màn hình checkout có 7 lời gọi `useState` (`step`, `isSubmitting`, `error`, `paymentMethod`...) và liên tục có bug do các tổ hợp không nhất quán. Bạn refactor state thế nào và test ra sao?",
+        "en": "A checkout screen has 7 `useState` calls (`step`, `isSubmitting`, `error`, `paymentMethod`...) and bugs keep appearing from inconsistent combinations. How would you refactor the state, and how would you test it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Gom state liên quan vào một `useReducer`; mô hình state bằng discriminated union theo `step`/`status` để tổ hợp vô lý không biểu diễn được",
+          "en": "Group related state into one `useReducer`; model it as a discriminated union on `step`/`status` so impossible combinations cannot be represented"
+        },
+        {
+          "vi": "Action mô tả sự kiện (`PAYMENT_SUBMITTED`, `PAYMENT_FAILED`), reducer nắm luật chuyển trạng thái",
+          "en": "Actions describe events (`PAYMENT_SUBMITTED`, `PAYMENT_FAILED`) and the reducer owns the transition rules"
+        },
+        {
+          "vi": "Reducer là hàm thuần → unit test các chuyển trạng thái không cần render; exhaustive check bằng `never` cho action",
+          "en": "The reducer is a pure function → unit-test transitions without rendering; exhaustive `never` check over actions"
+        },
+        {
+          "vi": "Side effect (gọi API) nằm ở event handler/hook rồi dispatch kết quả, không đặt trong reducer",
+          "en": "Side effects (API calls) live in event handlers/hooks that dispatch results, not inside the reducer"
+        },
+        {
+          "vi": "Luồng phức tạp có thể dùng state machine tường minh (XState); tránh over-engineering cho form đơn giản",
+          "en": "Complex flows can use an explicit state machine (XState); avoid over-engineering simple forms"
+        }
+      ],
+      "explanation": {
+        "vi": "Nhiều `useState` độc lập buộc mỗi handler phải nhớ cập nhật đúng tổ hợp, nên sớm muộn sẽ có trạng thái như vừa `isSubmitting` vừa có `error`. Gom vào `useReducer` với state là union theo bước giúp mỗi bước chỉ chứa dữ liệu hợp lệ của nó, và mọi chuyển đổi nằm ở một chỗ. Reducer thuần nên test bằng cách đưa state + action và so kết quả, nhanh và không phụ thuộc UI. Gọi API vẫn ở handler: bắt đầu thì dispatch `SUBMIT`, xong thì dispatch thành công hoặc thất bại. Khi luồng có nhiều nhánh và timeout, một state machine tường minh đáng cân nhắc.",
+        "en": "Many independent `useState` calls force every handler to remember the right combination of updates, so sooner or later you get `isSubmitting` together with an `error`. A `useReducer` whose state is a union per step means each step only holds its valid data, and all transitions live in one place. A pure reducer is tested by feeding state + action and comparing the result, which is fast and UI-independent. API calls stay in handlers: dispatch `SUBMIT` at the start, then success or failure at the end. When the flow has many branches and timeouts, an explicit state machine is worth considering."
+      }
+    },
+    {
+      "id": "react_ts.hooks.019",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "hooks",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Component crash với lỗi “Maximum update depth exceeded” (kèm cảnh báo kết quả của `getSnapshot` nên được cache). Lỗi ở đâu?",
+        "en": "The component crashes with “Maximum update depth exceeded” (plus a warning that the result of `getSnapshot` should be cached). Where is the bug?"
+      },
+      "code": {
+        "language": "tsx",
+        "source": "function useCart() {\n  return useSyncExternalStore(cartStore.subscribe, () => ({\n    items: cartStore.items,\n    total: cartStore.total,\n  }));\n}\n\nfunction CartBadge() {\n  const { items } = useCart();\n  return <span>{items.length}</span>;\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`subscribe` phải bọc trong `useCallback`, nếu không React subscribe lại và render lặp vô hạn",
+            "en": "`subscribe` must be wrapped in `useCallback`, otherwise React re-subscribes and renders in an endless loop"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`getSnapshot` trả object mới mỗi lần gọi nên React luôn thấy snapshot đã đổi; hãy cache nó",
+            "en": "`getSnapshot` returns a new object on every call, so React always sees a changed snapshot; cache it"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`useSyncExternalStore` không được gọi trong custom hook; hãy gọi trực tiếp trong component",
+            "en": "`useSyncExternalStore` cannot be called inside a custom hook; call it directly in the component"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Thiếu tham số thứ ba `getServerSnapshot`, nên React quay về render lại phía client",
+            "en": "The third argument, `getServerSnapshot`, is missing, so React falls back to re-rendering on the client"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "React gọi `getSnapshot` khi render và khi store báo thay đổi, rồi so kết quả bằng `Object.is`. Arrow function ở đây tạo object mới mỗi lần, nên React luôn kết luận dữ liệu đã đổi và render lại, dẫn tới vòng lặp. Snapshot phải ổn định khi store chưa đổi: store giữ object bất biến và thay bằng object mới khi cập nhật, hoặc gọi hook hai lần lấy `items` và `total` riêng. `subscribe` không ổn định chỉ gây subscribe lại, không gây vòng lặp; `getServerSnapshot` chỉ cần khi render phía server.",
+        "en": "React calls `getSnapshot` during render and whenever the store notifies, then compares results with `Object.is`. The arrow function here creates a new object every time, so React always concludes the data changed and re-renders, causing a loop. The snapshot must be stable while the store is unchanged: keep an immutable object in the store and replace it on update, or call the hook twice to read `items` and `total` separately. An unstable `subscribe` only causes re-subscribing, not a loop; `getServerSnapshot` is only needed for server rendering."
+      }
+    },
+    {
+      "id": "react_ts.hooks.020",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "hooks",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn test một custom hook như `useDebouncedSearch(query)` (debounce đầu vào rồi gọi API) thế nào? Test những gì, bằng công cụ gì?",
+        "en": "How do you test a custom hook such as `useDebouncedSearch(query)`, which debounces input and then calls an API? What do you test, and with which tools?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Test qua hành vi: `renderHook` (React Testing Library) hoặc một component test nhỏ; assert trên giá trị trả về, không trên state nội bộ",
+          "en": "Test behaviour: `renderHook` (React Testing Library) or a small test component; assert on returned values, not internal state"
+        },
+        {
+          "vi": "Điều khiển thời gian bằng fake timers (`vi.useFakeTimers`/`jest.useFakeTimers`) và bọc việc tua thời gian trong `act`",
+          "en": "Control time with fake timers (`vi.useFakeTimers`/`jest.useFakeTimers`) and wrap time advances in `act`"
+        },
+        {
+          "vi": "Mock network ở ranh giới bằng MSW thay vì mock chi tiết bên trong hook; cung cấp provider cần thiết (QueryClient) qua `wrapper`",
+          "en": "Mock the network at the boundary with MSW instead of mocking hook internals; provide required providers (QueryClient) via `wrapper`"
+        },
+        {
+          "vi": "Bao phủ edge case: gõ nhanh chỉ gửi một request, response về sai thứ tự, unmount thì huỷ/bỏ qua, lỗi mạng",
+          "en": "Cover edge cases: fast typing sends one request, out-of-order responses, unmount cancels/ignores, network errors"
+        },
+        {
+          "vi": "Nếu hook chỉ là chi tiết cài đặt của một component, ưu tiên test qua component đó",
+          "en": "If the hook is just an implementation detail of one component, prefer testing through that component"
+        }
+      ],
+      "explanation": {
+        "vi": "Hook không thể gọi ngoài component, nên `renderHook` dựng một component tạm và trả `result.current` để kiểm tra, còn `rerender` giúp đổi `query`. Debounce phụ thuộc thời gian nên dùng fake timers, tua thời gian trong `act` để React xử lý xong cập nhật. Với network, MSW chặn request ở tầng fetch nên test không phụ thuộc cách hook gọi API, refactor bên trong không làm vỡ test. Giá trị nhất là các tình huống khó: gõ liên tục, response cũ về muộn, unmount giữa chừng.",
+        "en": "Hooks cannot run outside a component, so `renderHook` mounts a temporary component and exposes `result.current` for assertions, while `rerender` lets you change `query`. Debouncing depends on time, so use fake timers and advance time inside `act` so React flushes updates. For the network, MSW intercepts at the fetch level, so tests do not depend on how the hook calls the API and internal refactors do not break them. The most valuable cases are the hard ones: continuous typing, stale responses arriving late, unmounting mid-request."
+      }
+    },
+    {
+      "id": "react_ts.effects.017",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "effects",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn review một component có chuỗi effect: effect thứ nhất set `country` theo `city` đang chọn, effect thứ hai theo dõi `country` để fetch `taxRate`, effect thứ ba theo dõi `taxRate` để tính `total` rồi lưu vào state. Cách này gây vấn đề gì và bạn refactor ra sao?",
+        "en": "You review a component with a chain of effects: the first sets `country` from the selected `city`, the second watches `country` to fetch `taxRate`, and the third watches `taxRate` to compute `total` into state. What problems does this cause, and how would you refactor it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Mỗi mắt xích thêm một lượt render và UI trung gian không nhất quán (giá trị cũ nháy lên)",
+          "en": "Each link adds a render pass and inconsistent intermediate UI (stale values flash)"
+        },
+        {
+          "vi": "Khó theo dõi, khó debug; dễ sinh vòng lặp và race condition",
+          "en": "Hard to follow and debug; prone to loops and race conditions"
+        },
+        {
+          "vi": "Giá trị suy ra (`total`) nên tính trong lúc render (hoặc `useMemo`), không lưu vào state",
+          "en": "Derived values (`total`) should be computed during render (or with `useMemo`), not stored in state"
+        },
+        {
+          "vi": "Cập nhật do hành động người dùng thì đặt trong event handler (set `city` và `country` cùng lúc)",
+          "en": "Updates caused by a user action belong in the event handler (set `city` and `country` together)"
+        },
+        {
+          "vi": "Chỉ giữ effect cho việc đồng bộ thật với bên ngoài (fetch), tốt nhất qua thư viện dữ liệu (TanStack Query theo key `country`) có xử lý race",
+          "en": "Keep effects only for real external sync (the fetch), ideally via a data library (TanStack Query keyed by `country`) that handles races"
+        }
+      ],
+      "explanation": {
+        "vi": "Chuỗi effect khiến một thao tác chọn thành phố đi qua nhiều lượt render: render với `city` mới nhưng `country` cũ, rồi `country` mới nhưng `taxRate` cũ, và `total` sai trong vài frame. Theo hướng dẫn “You Might Not Need an Effect”, `country` nên được set ngay trong handler chọn thành phố (hoặc suy ra từ `city` nếu là ánh xạ cố định), `total` tính trực tiếp khi render. Chỉ việc lấy `taxRate` từ server là đồng bộ với hệ thống ngoài, và nên dùng thư viện như TanStack Query để có cache, huỷ và chống race.",
+        "en": "The effect chain makes a single city selection go through several renders: one with the new `city` but old `country`, then the new `country` but old `taxRate`, with a wrong `total` for a few frames. Following “You Might Not Need an Effect”, `country` should be set right in the city selection handler (or derived from `city` if it is a fixed mapping), and `total` computed during render. Only fetching `taxRate` from the server is synchronisation with an external system, and a library like TanStack Query gives caching, cancellation and race protection."
+      }
+    },
+    {
+      "id": "react_ts.effects.018",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "effects",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong React 19, chuyện gì xảy ra khi ref callback trả về một hàm?",
+        "en": "In React 19, what happens when a ref callback returns a function?"
+      },
+      "code": {
+        "language": "tsx",
+        "source": "<div\n  ref={(node) => {\n    const observer = new ResizeObserver(onResize);\n    observer.observe(node);\n    return () => observer.disconnect();\n  }}\n/>"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Giá trị trả về bị bỏ qua; vẫn phải kiểm tra `node === null` để ngắt observer",
+            "en": "The return value is ignored; you still have to check `node === null` to disconnect the observer"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "React coi hàm trả về là ref mới và truyền DOM node cho nó ở lần render sau",
+            "en": "React treats the returned function as the new ref and passes the DOM node to it on the next render"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "React chạy hàm đó như cleanup khi element bị gỡ, thay vì gọi ref với `null`",
+            "en": "React runs it as cleanup when the element is detached, instead of calling the ref with `null`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Lỗi kiểu trong React 19, vì ref callback bắt buộc phải trả `void` để tương thích ngược với các phiên bản cũ",
+            "en": "A type error in React 19, because ref callbacks must return `void` to stay backward compatible with older versions"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "React 19 hỗ trợ cleanup cho ref callback giống effect: khi element bị gỡ khỏi DOM hoặc callback đổi, React gọi hàm cleanup thay vì gọi callback với `null`. Nhờ vậy code thiết lập/huỷ (observer, listener) nằm cạnh nhau. Lưu ý callback inline như ví dụ là hàm mới mỗi lần render, nên React sẽ cleanup rồi gọi lại mỗi render; bọc bằng `useCallback` nếu việc thiết lập tốn kém. Vì tính năng này, TypeScript giờ báo lỗi với ref callback trả về giá trị ngầm như `ref={(n) => (inputRef = n)}`.",
+        "en": "React 19 supports cleanup for ref callbacks like effects: when the element is removed from the DOM or the callback changes, React calls the cleanup instead of calling the callback with `null`. Setup and teardown code (observers, listeners) now sit together. Note that an inline callback like this is a new function each render, so React cleans up and re-runs it every render; wrap it in `useCallback` if setup is expensive. Because of this feature, TypeScript now rejects ref callbacks that implicitly return a value, such as `ref={(n) => (inputRef = n)}`."
+      }
+    },
+    {
+      "id": "react_ts.performance.018",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "performance",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Sau khi mount, người dùng bấm nút “count” một lần rồi bấm nút “dark” một lần. Tổng cộng `Header` và `Footer` được log bao nhiêu lần (không `StrictMode`)?",
+        "en": "After mounting, the user clicks the “count” button once, then the “dark” button once. How many times in total are `Header` and `Footer` logged (no `StrictMode`)?"
+      },
+      "code": {
+        "language": "tsx",
+        "source": "const ThemeContext = createContext(\"light\");\n\nconst Header = memo(function Header() {\n  const theme = useContext(ThemeContext);\n  console.log(\"Header\");\n  return <h1 className={theme}>Shop</h1>;\n});\n\nconst Footer = memo(function Footer() {\n  console.log(\"Footer\");\n  return <footer>© Shop</footer>;\n});\n\nfunction App() {\n  const [theme, setTheme] = useState(\"light\");\n  const [count, setCount] = useState(0);\n  return (\n    <ThemeContext value={theme}>\n      <button onClick={() => setCount(count + 1)}>count</button>\n      <button onClick={() => setTheme(\"dark\")}>dark</button>\n      <Header />\n      <Footer />\n    </ThemeContext>\n  );\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`Header` 3 lần, `Footer` 3 lần, vì `memo` không có tác dụng với component không nhận prop",
+            "en": "`Header` 3 times, `Footer` 3 times, because `memo` has no effect on components without props"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`Header` 1 lần, `Footer` 1 lần, vì `memo` chặn cả thay đổi của context",
+            "en": "`Header` 1 time, `Footer` 1 time, because `memo` also blocks context changes"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`Header` 3 lần, `Footer` 1 lần, vì component đọc context render lại mỗi khi provider render",
+            "en": "`Header` 3 times, `Footer` 1 time, because a context consumer re-renders whenever its provider renders"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`Header` 2 lần, `Footer` 1 lần",
+            "en": "`Header` 2 times, `Footer` 1 time"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Lần mount, mỗi component log một lần. Bấm “count” làm `App` render lại, nhưng `Header` và `Footer` được bọc `memo` và không có prop nào đổi, còn giá trị context vẫn là `\"light\"`, nên cả hai được bỏ qua. Bấm “dark” đổi giá trị context: `memo` chỉ so sánh prop, không chặn được cập nhật context, nên `Header` (đọc `ThemeContext`) render lại, còn `Footer` thì không. Tổng: `Header` 2, `Footer` 1. React 19 cho phép dùng `<ThemeContext value=...>` trực tiếp làm provider.",
+        "en": "On mount each component logs once. Clicking “count” re-renders `App`, but `Header` and `Footer` are wrapped in `memo` with no changed props, and the context value is still `\"light\"`, so both are skipped. Clicking “dark” changes the context value: `memo` only compares props and cannot block context updates, so `Header` (which reads `ThemeContext`) re-renders while `Footer` does not. Total: `Header` 2, `Footer` 1. React 19 lets you use `<ThemeContext value=...>` directly as the provider."
+      }
+    },
+    {
+      "id": "react_ts.performance.019",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "performance",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Mỗi dòng đã được bọc `memo`, nhưng profiler cho thấy mọi dòng đều render lại khi một tin nhắn mới được chèn vào đầu danh sách 500 phần tử. Nguyên nhân là gì?",
+        "en": "Each row is wrapped in `memo`, but the profiler shows every row re-rendering when a new message is prepended to a 500-item list. What is the cause?"
+      },
+      "code": {
+        "language": "tsx",
+        "source": "{messages.map((m, i) => (\n  <MessageRow key={i} message={m} />\n))}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Với key là index, mọi vị trí giờ nhận một `message` khác, nên từng dòng đã memo đều nhận prop mới",
+            "en": "With index keys, every position now receives a different `message`, so each memoized row gets new props"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`memo` không hoạt động với component được render bên trong `map`",
+            "en": "`memo` does not work for components rendered inside `map`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chèn phần tử tạo mảng mới, và `memo` so sánh mảng của component cha theo tham chiếu nên mọi dòng đều bị vô hiệu",
+            "en": "Prepending creates a new array, and `memo` compares the parent's array by reference, so every row is invalidated"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "React luôn render lại mọi phần tử của list khi độ dài list thay đổi, bất kể key được đặt thế nào hay component có được bọc `memo` hay không",
+            "en": "React always re-renders every list item when the list length changes, regardless of the keys or whether the items are wrapped in `memo`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Key cho React biết phần tử nào là phần tử nào giữa các lần render. Với `key={i}`, sau khi chèn vào đầu, key `0` giờ gắn với tin nhắn mới, key `1` với tin nhắn trước đó là `0`, cứ thế, nên dòng nào cũng nhận `message` khác và `memo` không bỏ qua được. Dùng key ổn định như `m.id` thì 500 dòng cũ giữ nguyên prop, chỉ một dòng mới được mount. Key index còn gây lỗi state/input dính sai dòng khi danh sách đổi thứ tự.",
+        "en": "Keys tell React which item is which between renders. With `key={i}`, after prepending, key `0` now belongs to the new message, key `1` to what used to be message `0`, and so on, so every row receives a different `message` and `memo` cannot skip it. With a stable key such as `m.id`, the 500 existing rows keep their props and only one new row mounts. Index keys also cause state/input to stick to the wrong row when the list is reordered."
+      }
+    },
+    {
+      "id": "react_ts.forms.016",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "forms",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Với React Hook Form, sau khi submit API trả về `{ field: \"email\", message: \"Email already in use\" }`. Hiển thị lỗi này dưới ô email thế nào cho đúng?",
+        "en": "With React Hook Form, after submit the API returns `{ field: \"email\", message: \"Email already in use\" }`. How should you show it under the email field?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thêm thông báo vào schema zod để resolver trả về nó ở lần validate kế tiếp",
+            "en": "Add the message to the zod schema so the resolver returns it on the next validation"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Gọi `setError(\"email\", { type: \"server\", message })` trong handler submit để lỗi nằm trong `formState.errors.email`",
+            "en": "Call `setError(\"email\", { type: \"server\", message })` in the submit handler so it lands in `formState.errors.email`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Lưu vào một `useState` riêng rồi render cạnh input, vì React Hook Form không giữ được lỗi đến từ server",
+            "en": "Store it in a separate `useState` and render it next to the input, because React Hook Form cannot hold server errors"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Gọi `reset({ email: \"\" })` rồi `trigger(\"email\")`, việc validate lại sẽ tự động đưa thông báo từ server lên giao diện",
+            "en": "Call `reset({ email: \"\" })` then `trigger(\"email\")`; re-running validation automatically surfaces the server message in the UI"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`setError` cho phép gắn lỗi thủ công vào một field, nên lỗi từ server hiển thị cùng chỗ và cùng cách với lỗi validate phía client, đồng thời đặt focus nếu dùng `shouldFocus`. Lỗi kiểu này không làm form invalid vĩnh viễn: nó bị xoá khi field được validate lại thành công hoặc gọi `clearErrors`. Schema zod chỉ chứa luật tĩnh và không biết email đã tồn tại. Một `useState` riêng hoạt động nhưng tạo hai nguồn lỗi song song. `reset` xoá dữ liệu người dùng vừa nhập.",
+        "en": "`setError` lets you attach an error to a field manually, so server errors display in the same place and the same way as client validation errors, with focus via `shouldFocus`. Such an error does not make the form permanently invalid: it is cleared when the field revalidates successfully or `clearErrors` is called. A zod schema only holds static rules and cannot know the email is taken. A separate `useState` works but creates two parallel sources of errors. `reset` wipes what the user just typed."
+      }
+    },
+    {
+      "id": "react_ts.forms.017",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "forms",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Gõ vào input thì bị lỗi `TypeError: Cannot read properties of null (reading 'value')`. Lỗi ở đâu?",
+        "en": "Typing in the input throws `TypeError: Cannot read properties of null (reading 'value')`. Where is the bug?"
+      },
+      "code": {
+        "language": "tsx",
+        "source": "function SearchBox() {\n  const [query, setQuery] = useState(\"\");\n\n  const handleChange = async (e: ChangeEvent<HTMLInputElement>) => {\n    await loadSuggestionsModule();\n    setQuery(e.currentTarget.value);\n  };\n\n  return <input value={query} onChange={handleChange} />;\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "React tái sử dụng synthetic event, nên phải gọi `e.persist()` trước `await` để giữ event",
+            "en": "React pools synthetic events, so you must call `e.persist()` before `await` to keep the event"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Event handler trong React không được là hàm `async`; Promise trả về khiến React huỷ event",
+            "en": "Event handlers in React cannot be `async`; the returned Promise makes React discard the event"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`currentTarget` bị đặt lại thành `null` khi phần đồng bộ của handler kết thúc; đọc giá trị trước `await`",
+            "en": "`currentTarget` is reset to `null` once the synchronous part of the handler ends; read the value before `await`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`ChangeEvent<HTMLInputElement>` là kiểu sai; `currentTarget` chỉ có trên `FormEvent`",
+            "en": "`ChangeEvent<HTMLInputElement>` is the wrong type; `currentTarget` exists only on `FormEvent`"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`currentTarget` là element đang xử lý event và chỉ được gán trong lúc dispatch; khi handler đồng bộ kết thúc, React (giống DOM gốc) đặt lại nó thành `null`. Phần sau `await` chạy ở microtask khác nên đọc `e.currentTarget.value` sẽ lỗi. Cách sửa là lấy `const value = e.currentTarget.value` ngay đầu handler. Event pooling và `e.persist()` đã bị bỏ từ React 17, nên `persist()` không giải quyết được. Handler async vẫn được phép; React chỉ bỏ qua Promise trả về.",
+        "en": "`currentTarget` is the element currently handling the event and is only set during dispatch; once the synchronous part of the handler ends, React (like the native DOM) resets it to `null`. The code after `await` runs in a later microtask, so reading `e.currentTarget.value` fails. The fix is `const value = e.currentTarget.value` at the very start of the handler. Event pooling and `e.persist()` were removed in React 17, so `persist()` does not help. Async handlers are allowed; React just ignores the returned Promise."
+      }
+    },
+    {
+      "id": "react_ts.data.017",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "data",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một app cỡ vừa dùng TanStack Query nhưng query key được viết tuỳ hứng bằng chuỗi ở 40 component, và dữ liệu hay bị cũ sau mutation. Bạn tổ chức query key, cache và invalidation thế nào?",
+        "en": "A mid-size app uses TanStack Query, but query keys are written ad hoc as strings across 40 components, and data is often stale after mutations. How do you organise query keys, caching and invalidation?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Query key factory theo feature (`todoKeys.all`, `todoKeys.list(filters)`, `todoKeys.detail(id)`) dạng mảng phân cấp chứa mọi đầu vào",
+          "en": "Query key factories per feature (`todoKeys.all`, `todoKeys.list(filters)`, `todoKeys.detail(id)`) as hierarchical arrays containing all inputs"
+        },
+        {
+          "vi": "Bọc query trong custom hook/`queryOptions` để key và hàm fetch luôn đi cùng nhau và có kiểu",
+          "en": "Wrap queries in custom hooks/`queryOptions` so keys and fetchers stay together and are typed"
+        },
+        {
+          "vi": "Chọn `staleTime` theo loại dữ liệu (dữ liệu danh mục dài, dữ liệu thay đổi nhanh ngắn) thay vì một giá trị chung",
+          "en": "Choose `staleTime` per data type (long for reference data, short for fast-changing data) rather than one global value"
+        },
+        {
+          "vi": "Sau mutation: invalidate theo tiền tố key, hoặc cập nhật cache bằng `setQueryData` từ response/optimistic update",
+          "en": "After mutations: invalidate by key prefix, or update the cache with `setQueryData` from the response/optimistic updates"
+        },
+        {
+          "vi": "Prefetch khi hover hoặc trong route loader; không copy dữ liệu query sang local state hay store toàn cục",
+          "en": "Prefetch on hover or in route loaders; do not copy query data into local state or a global store"
+        }
+      ],
+      "explanation": {
+        "vi": "Key viết tay rải rác là nguồn gốc của dữ liệu cũ: mutation invalidate `[\"todos\"]` nhưng component lại dùng `[\"todo-list\", page]`. Key factory đặt toàn bộ key của một feature ở một chỗ theo cấu trúc phân cấp, nên `invalidateQueries({ queryKey: todoKeys.all })` bao trọn mọi list và detail. `queryOptions` gom key, `queryFn` và cấu hình, giúp TypeScript suy kiểu dữ liệu khi dùng `getQueryData`. `staleTime` nên phản ánh mức độ thay đổi của từng loại dữ liệu. Copy dữ liệu sang state khác tạo hai nguồn sự thật và lại sinh ra dữ liệu cũ.",
+        "en": "Scattered hand-written keys are the root of stale data: a mutation invalidates `[\"todos\"]` while a component uses `[\"todo-list\", page]`. A key factory puts all of a feature's keys in one hierarchical place, so `invalidateQueries({ queryKey: todoKeys.all })` covers every list and detail. `queryOptions` bundles the key, `queryFn` and config, letting TypeScript infer data types for `getQueryData`. `staleTime` should reflect how often each kind of data changes. Copying data into other state creates two sources of truth and brings stale data back."
+      }
+    },
+    {
+      "id": "react_ts.data.018",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "data",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Ô tìm kiếm ghi mỗi lần gõ phím lên URL bằng `setSearchParams({ q: value })`. Giờ người dùng phải bấm Back hàng chục lần mới rời được trang. Cách sửa đúng là gì?",
+        "en": "A search box writes every keystroke to the URL with `setSearchParams({ q: value })`. Users now have to press Back dozens of times to leave the page. What is the right fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chuyển `q` vào `useState`, vì search params không bao giờ nên chứa dữ liệu người dùng nhập",
+            "en": "Move `q` into `useState`, because search params should never contain user input"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Bọc `setSearchParams` trong `startTransition`, vì nó gộp các lần điều hướng liên tiếp thành một entry lịch sử duy nhất",
+            "en": "Wrap `setSearchParams` in `startTransition`, which merges the consecutive navigations into a single history entry"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Gọi `navigate(-1)` trước mỗi `setSearchParams`",
+            "en": "Call `navigate(-1)` before every `setSearchParams`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Truyền `{ replace: true }` cho `setSearchParams` khi đang gõ, để entry lịch sử được thay thế thay vì thêm mới",
+            "en": "Pass `{ replace: true }` to `setSearchParams` while typing so the history entry is replaced instead of pushed"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Mặc định `setSearchParams` điều hướng bằng push, nên mỗi ký tự tạo một entry lịch sử. Với `{ replace: true }`, URL vẫn phản ánh từ khoá (chia sẻ link, reload vẫn giữ kết quả) nhưng lịch sử không phình ra. Có thể kết hợp debounce để giảm số lần cập nhật URL và request. `startTransition` chỉ đánh dấu cập nhật là không khẩn cấp, không gộp entry lịch sử; `navigate(-1)` gây nhảy trang và race. Giữ `q` trên URL vẫn là lựa chọn đúng cho trạng thái tìm kiếm.",
+        "en": "By default `setSearchParams` navigates with a push, so every character creates a history entry. With `{ replace: true }`, the URL still reflects the query (shareable links, reloads keep results) without bloating history. It can be combined with debouncing to reduce URL updates and requests. `startTransition` only marks updates as non-urgent and does not merge history entries; `navigate(-1)` causes page jumps and races. Keeping `q` in the URL remains the right choice for search state."
+      }
+    },
+    {
+      "id": "react_ts.typescript.016",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "typescript",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn định kiểu một React Context (ví dụ `AuthContext`) thế nào để consumer không phải xử lý `undefined`, và dùng ngoài provider thì báo lỗi rõ ràng? Các cách phổ biến có đánh đổi gì?",
+        "en": "How do you type a React Context (e.g. `AuthContext`) so consumers never deal with `undefined` and use outside the provider fails clearly? What are the trade-offs of the common patterns?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`createContext<AuthValue | null>(null)` kèm hook `useAuth()` ném lỗi khi giá trị là `null` → consumer nhận `AuthValue`",
+          "en": "`createContext<AuthValue | null>(null)` plus a `useAuth()` hook that throws when the value is `null` → consumers get `AuthValue`"
+        },
+        {
+          "vi": "Tránh `createContext({} as AuthValue)`: biên dịch được nhưng che lỗi thiếu provider tới tận runtime",
+          "en": "Avoid `createContext({} as AuthValue)`: it compiles but hides missing-provider bugs until runtime"
+        },
+        {
+          "vi": "Memo hoá value của provider (`useMemo`) hoặc tách state và action thành hai context để hạn chế re-render",
+          "en": "Memoise the provider value (`useMemo`) or split state and actions into two contexts to limit re-renders"
+        },
+        {
+          "vi": "Chỉ export provider và hook, không export context thô; value có kiểu từ một interface duy nhất",
+          "en": "Export only the provider and the hook, not the raw context; type the value from a single interface"
+        },
+        {
+          "vi": "Test/Storybook cần wrapper provider hoặc factory tạo giá trị test",
+          "en": "Tests/Storybook need a provider wrapper or a factory for test values"
+        }
+      ],
+      "explanation": {
+        "vi": "Nếu khai báo `createContext<AuthValue | undefined>(undefined)`, mọi consumer phải tự kiểm tra `undefined`, rất phiền. Ép `{} as AuthValue` thì gọn nhưng nói dối compiler: quên bọc provider sẽ gây lỗi khó hiểu như `user.name` undefined. Pattern phổ biến nhất là giá trị mặc định `null` và custom hook ném lỗi kiểu “useAuth must be used inside AuthProvider”, nên kiểu trả về đã được thu hẹp. Ngoài kiểu, cần nghĩ tới hiệu năng: value là object mới mỗi lần render sẽ làm mọi consumer render lại.",
+        "en": "Declaring `createContext<AuthValue | undefined>(undefined)` forces every consumer to check for `undefined`, which is tedious. Casting `{} as AuthValue` is concise but lies to the compiler: forgetting the provider causes confusing errors like an undefined `user.name`. The most common pattern is a `null` default plus a custom hook that throws “useAuth must be used inside AuthProvider”, so its return type is already narrowed. Beyond types, think about performance: a new value object on every render re-renders every consumer."
+      }
+    },
+    {
+      "id": "react_ts.typescript.017",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "typescript",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn bọc một component `DatePicker` của bên thứ ba không export kiểu props. `MyDatePicker` phải nhận mọi prop của nó, nhưng `onChange` nhận chuỗi ISO thay vì `Date`. Kiểu props nào đúng?",
+        "en": "You wrap a third-party `DatePicker` that does not export its props type. `MyDatePicker` must accept all of its props, but its `onChange` should receive an ISO string instead of a `Date`. Which props type is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`Omit<ComponentProps<typeof DatePicker>, \"onChange\"> & { onChange: (iso: string) => void }`",
+            "en": "`Omit<ComponentProps<typeof DatePicker>, \"onChange\"> & { onChange: (iso: string) => void }`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`ComponentProps<typeof DatePicker> & { onChange: (iso: string) => void }`, ghi đè `onChange` gốc",
+            "en": "`ComponentProps<typeof DatePicker> & { onChange: (iso: string) => void }`, overriding the original `onChange`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`typeof DatePicker & { onChange: (iso: string) => void }` để tái dùng kiểu props của component",
+            "en": "`typeof DatePicker & { onChange: (iso: string) => void }` to reuse the component's own props type"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`Omit<ComponentPropsWithRef<\"input\">, \"onChange\"> & { value: Date; onChange: (iso: string) => void }`",
+            "en": "`Omit<ComponentPropsWithRef<\"input\">, \"onChange\"> & { value: Date; onChange: (iso: string) => void }`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`ComponentProps<typeof DatePicker>` lấy kiểu props từ chính component, kể cả khi thư viện không export. Nếu chỉ giao (`&`) với `onChange` mới, thuộc tính `onChange` thành giao của hai kiểu hàm, và callback `(iso: string) => void` không thoả `(date: Date) => void`, nên phải `Omit` trước. `typeof DatePicker` là kiểu của chính function component, không phải props. Kiểu của `<input>` không có các prop riêng của DatePicker.",
+        "en": "`ComponentProps<typeof DatePicker>` extracts the props type from the component itself, even when the library does not export it. Merely intersecting (`&`) with a new `onChange` makes `onChange` the intersection of two function types, and an `(iso: string) => void` callback does not satisfy `(date: Date) => void`, so you must `Omit` it first. `typeof DatePicker` is the type of the function component itself, not its props. The `<input>` props lack DatePicker's own props."
+      }
+    },
+    {
+      "id": "react_ts.components.020",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "components",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "App React 17 đã 5 năm tuổi (class component, `defaultProps`, string ref, legacy context, `ReactDOM.render`) cần lên React 19. Bạn lên kế hoạch migration thế nào?",
+        "en": "A 5-year-old React 17 app (class components, `defaultProps`, string refs, legacy context, `ReactDOM.render`) must move to React 19. How do you plan the migration?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Nâng theo bậc: 17 → 18.3 (cảnh báo các API bị xoá ở 19) → 19; xử lý hết cảnh báo trước",
+          "en": "Upgrade in steps: 17 → 18.3 (warns about APIs removed in 19) → 19; fix the warnings first"
+        },
+        {
+          "vi": "Chuyển sang `createRoot`; kiểm tra thay đổi hành vi: automatic batching, effect chạy hai lần trong StrictMode",
+          "en": "Switch to `createRoot`; check behaviour changes: automatic batching, effects running twice in StrictMode"
+        },
+        {
+          "vi": "Gỡ các API bị xoá ở 19: string ref, legacy context, `propTypes`/`defaultProps` cho function component, `ReactDOM.render`/`findDOMNode`; dùng codemod chính thức",
+          "en": "Remove APIs gone in 19: string refs, legacy context, `propTypes`/`defaultProps` on function components, `ReactDOM.render`/`findDOMNode`; use the official codemods"
+        },
+        {
+          "vi": "Nâng hệ sinh thái (router, state, UI lib, Testing Library, `@types/react`) và chạy regression/visual test đầy đủ",
+          "en": "Upgrade the ecosystem (router, state, UI libraries, Testing Library, `@types/react`) and run full regression/visual tests"
+        },
+        {
+          "vi": "Rollout theo canary/release channel; class component vẫn chạy được, chỉ viết lại phần đang đụng tới",
+          "en": "Roll out via canary/release channels; class components still work, rewrite only what you touch"
+        }
+      ],
+      "explanation": {
+        "vi": "React 18.3 được phát hành chính là để làm bậc đệm: nó giống 18.2 nhưng cảnh báo mọi API sẽ bị xoá ở 19, nên sửa hết cảnh báo ở đó giúp bước lên 19 nhỏ hơn nhiều. Chuyển `ReactDOM.render` sang `createRoot` mang theo thay đổi hành vi cần test kỹ. Các codemod của React và `types-react-codemod` xử lý phần lớn thay đổi cơ học. Thường rủi ro lớn nhất nằm ở thư viện bên thứ ba chưa hỗ trợ 19, nên cần kiểm kê sớm. Không cần viết lại class component; chúng vẫn được hỗ trợ.",
+        "en": "React 18.3 was released precisely as a stepping stone: it matches 18.2 but warns about every API removed in 19, so clearing those warnings makes the jump to 19 much smaller. Moving from `ReactDOM.render` to `createRoot` brings behaviour changes that need careful testing. React's codemods and `types-react-codemod` handle most mechanical changes. The biggest risk is often third-party libraries not yet supporting 19, so inventory them early. Class components need no rewrite; they are still supported."
+      }
+    },
+    {
+      "id": "react_ts.components.021",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "components",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong kiến trúc micro-frontend với Module Federation, widget của một remote app crash với “Invalid hook call” chỉ khi được load bên trong shell. Nguyên nhân khả dĩ nhất và cách sửa là gì?",
+        "en": "In a Module Federation micro-frontend setup, a remote app's widget crashes with “Invalid hook call” only when loaded inside the shell. What is the most likely cause and fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Remote gọi hook bên trong class component; hãy chuyển chúng thành function component",
+            "en": "The remote calls hooks inside class components; convert them to function components"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Shell và remote mỗi bên bundle một bản React riêng; chia sẻ `react` và `react-dom` dạng singleton",
+            "en": "Shell and remote each bundle their own React; share `react` and `react-dom` as singletons"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Module Federation không hỗ trợ hook xuyên bundle; chỉ expose class component từ remote",
+            "en": "Module Federation does not support hooks across bundles; only expose class components from remotes"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Widget được render trước khi shell gọi `createRoot`, nên phải bọc nó trong `<StrictMode>` để React sắp xếp lại thứ tự khởi tạo cho đúng",
+            "en": "The widget renders before the shell calls `createRoot`, so wrap it in `<StrictMode>` to let React fix the initialisation order"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Hook dựa vào một dispatcher nội bộ của đúng bản React đang render component. Nếu remote import React của chính nó trong khi cây được render bởi `react-dom` của shell, dispatcher của bản React kia là `null` và React báo “Invalid hook call”. Vì lỗi chỉ xảy ra khi chạy trong shell (chạy riêng thì ổn), nguyên nhân gần như chắc chắn là trùng bản. Cấu hình `shared: { react: { singleton: true, requiredVersion } }` cho cả shell và remote, và thống nhất phiên bản giữa các team.",
+        "en": "Hooks rely on an internal dispatcher of the exact React copy that is rendering the component. If the remote imports its own React while the tree is rendered by the shell's `react-dom`, the other copy's dispatcher is `null` and React reports “Invalid hook call”. Since it only fails inside the shell (standalone works), a duplicate copy is almost certainly the cause. Configure `shared: { react: { singleton: true, requiredVersion } }` for both shell and remotes, and align versions across teams."
+      }
+    },
+    {
+      "id": "react_ts.state.018",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "state",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một app lớn giữ toàn bộ dữ liệu server trong các slice Redux với thunk viết tay, cờ loading và logic làm mới cache riêng, giờ rất khó bảo trì. Bạn chuyển sang TanStack Query (hoặc RTK Query) thế nào mà không viết lại toàn bộ?",
+        "en": "A large app keeps all server data in Redux slices with hand-written thunks, loading flags and custom cache-busting logic, and it has become hard to maintain. How would you migrate to TanStack Query (or RTK Query) without a big-bang rewrite?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Tách server state khỏi client state; phần lớn slice thực chất là bản sao cache của dữ liệu server",
+          "en": "Separate server state from client state; most slices are really cached copies of server data"
+        },
+        {
+          "vi": "Migrate theo từng feature (strangler): màn hình mới dùng query; slice cũ giữ tới khi consumer cuối được chuyển",
+          "en": "Migrate feature by feature (strangler): new screens use queries; old slices stay until their last consumer moves"
+        },
+        {
+          "vi": "Cầu nối trong giai đoạn chuyển tiếp: thunk/mutation cũ gọi invalidate query; không để hai nguồn sự thật tồn tại lâu",
+          "en": "Bridge during the transition: old thunks/mutations invalidate queries; do not keep two sources of truth for long"
+        },
+        {
+          "vi": "Thống nhất quy ước trước: key factory, UI loading/error, `staleTime` mặc định, devtools; pilot một feature và đo kết quả (code bỏ đi, bug, số request)",
+          "en": "Agree on conventions first: key factories, loading/error UI, default `staleTime`, devtools; pilot one feature and measure (code removed, bugs, requests)"
+        },
+        {
+          "vi": "Giữ Redux (hoặc store nhẹ hơn) cho client state thật; xoá slice chết và theo dõi tiến độ",
+          "en": "Keep Redux (or a lighter store) for true client state; delete dead slices and track progress"
+        }
+      ],
+      "explanation": {
+        "vi": "Phần lớn độ phức tạp trong các slice đó là tự cài lại cache: loading, lỗi, dedupe, refetch, invalidate. Thư viện server state giải quyết sẵn, nên mục tiêu là xoá code chứ không phải dịch code. Viết lại một lần rất rủi ro, nên chọn một feature làm pilot, đặt quy ước, đo lợi ích, rồi nhân rộng. Trong thời gian song song, phải rõ ai là nguồn sự thật cho mỗi loại dữ liệu và có cầu nối invalidate để hai bên không lệch. State thật sự của client như UI, nháp, quyền xem vẫn có thể ở Redux.",
+        "en": "Most of the complexity in those slices is a hand-rolled cache: loading, errors, dedupe, refetch, invalidation. A server-state library solves this out of the box, so the goal is deleting code, not translating it. A one-shot rewrite is risky, so pick a pilot feature, set conventions, measure the benefit, then scale out. While both coexist, be explicit about the source of truth for each kind of data and bridge invalidation so they do not drift. Genuine client state such as UI state, drafts or view preferences can stay in Redux."
+      }
+    },
+    {
+      "id": "react_ts.hooks.021",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "hooks",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Trong team 25 developer React, code review liên tục bắt cùng một loại lỗi về hook: thiếu dependency bị tắt bằng `eslint-disable`, dùng effect cho state suy ra, custom hook làm quá nhiều việc. Là tech lead, bạn nâng chất lượng một cách bền vững thế nào?",
+        "en": "In a team of 25 React developers, code reviews keep catching the same hook issues: missing dependencies silenced with `eslint-disable`, effects used for derived state, custom hooks doing too much. As tech lead, how do you raise the bar sustainably?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Tự động hoá: `eslint-plugin-react-hooks` (rules-of-hooks, exhaustive-deps ở mức error), cấm disable không kèm lý do, cân nhắc React Compiler",
+          "en": "Automate: `eslint-plugin-react-hooks` (rules-of-hooks, exhaustive-deps as errors), ban disabling without a reason, consider React Compiler"
+        },
+        {
+          "vi": "Viết guideline ngắn có ví dụ (khi nào không cần effect, hình dạng/đặt tên custom hook, khi nào memo)",
+          "en": "Write short guidelines with examples (when you do not need an effect, custom hook shape/naming, when to memoise)"
+        },
+        {
+          "vi": "Cung cấp primitive dùng chung đã test (data fetching qua thư viện query, `useDebounce`...) để mọi người không tự viết lại",
+          "en": "Provide shared, tested primitives (data fetching via a query library, `useDebounce`...) so people do not hand-roll them"
+        },
+        {
+          "vi": "Dạy qua review: giải thích lý do, pair programming, workshop nội bộ; luân phiên reviewer để lan toả kiến thức",
+          "en": "Teach through reviews: explain the why, pair programming, internal workshops; rotate reviewers to spread knowledge"
+        },
+        {
+          "vi": "Đo lường: số lượng suppression, loại bug, bình luận review lặp lại; định kỳ xem lại luật",
+          "en": "Measure: number of suppressions, bug categories, repeated review comments; revisit rules periodically"
+        }
+      ],
+      "explanation": {
+        "vi": "Nếu chỉ dựa vào reviewer nhắc lại cùng một lỗi, chất lượng phụ thuộc vào người review và gây mệt mỏi. Cách bền vững là đẩy phần kiểm tra được sang công cụ (lint ở mức error, CI chặn `eslint-disable` không lý do), còn phần cần phán đoán thì có guideline ngắn với ví dụ trước/sau. Nhiều lỗi effect biến mất khi team có sẵn primitive đúng như thư viện fetch dữ liệu. Vai trò tech lead còn là dạy: giải thích “vì sao” trong review, pair với người hay mắc lỗi, và theo dõi số liệu để biết thay đổi có hiệu quả hay không.",
+        "en": "Relying on reviewers to repeat the same comments makes quality depend on who reviews and wears people out. The sustainable approach is pushing whatever can be checked into tooling (lint at error level, CI blocking unexplained `eslint-disable`), and covering judgement calls with short guidelines and before/after examples. Many effect bugs vanish once the team has the right primitives, such as a data-fetching library. A tech lead also teaches: explain the “why” in reviews, pair with people who repeat mistakes, and track metrics to know whether the changes work."
+      }
+    },
+    {
+      "id": "react_ts.effects.019",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "effects",
+      "level": "senior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Sau một lúc người dùng chuyển qua lại giữa các mã cổ phiếu, trang chậm dần, bộ nhớ tăng liên tục, và ticker thỉnh thoảng hiển thị giá của mã đã chọn trước đó. Lỗi ở đâu?",
+        "en": "After users switch between stock symbols for a while, the page slows down, memory keeps growing, and the ticker sometimes shows the price of a previously selected symbol. Where is the bug?"
+      },
+      "code": {
+        "language": "tsx",
+        "source": "function PriceTicker({ symbol }: { symbol: string }) {\n  const [price, setPrice] = useState<number | null>(null);\n\n  useEffect(() => {\n    socket.emit(\"subscribe\", symbol);\n    socket.on(\"price\", (p: Price) => {\n      if (p.symbol === symbol) setPrice(p.value);\n    });\n  }, [symbol]);\n\n  return <span>{price ?? \"-\"}</span>;\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Không nên đưa `symbol` vào dependency; với `[]` effect chỉ subscribe một lần",
+            "en": "`symbol` should not be in the dependencies; with `[]` the effect subscribes only once"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`setPrice` được gọi ngoài hệ thống event của React nên các cập nhật không được batch và gây rò rỉ bộ nhớ",
+            "en": "`setPrice` is called outside React's event system, so updates are not batched and leak memory"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Effect không trả cleanup, nên mỗi lần đổi `symbol` lại thêm một listener `price` và không hề unsubscribe; trả về cleanup gọi `socket.off` và `\"unsubscribe\"`",
+            "en": "The effect returns no cleanup, so every `symbol` change adds another `price` listener and never unsubscribes; return a cleanup calling `socket.off` and `\"unsubscribe\"`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`useState<number | null>` nên đổi thành `useRef`, vì dữ liệu từ socket không được phép làm component render lại; chính các lần render liên tục làm bộ nhớ tăng",
+            "en": "`useState<number | null>` should become `useRef`, because socket data must never trigger re-renders; the constant re-rendering is what makes memory grow"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Mỗi lần `symbol` đổi, effect chạy lại và gắn thêm một handler mới, nhưng các handler cũ (closure với `symbol` cũ) vẫn còn và server vẫn gửi giá cho mã cũ vì chưa unsubscribe. Vì vậy handler cũ gọi `setPrice` với giá của mã cũ, số listener tăng dần và giữ closure trong bộ nhớ. Effect đăng ký với hệ thống ngoài phải trả về cleanup đối xứng: `socket.off(\"price\", handler)` và `socket.emit(\"unsubscribe\", symbol)`. StrictMode ở môi trường dev chạy effect hai lần chính là để lộ sớm loại lỗi này.",
+        "en": "Every time `symbol` changes, the effect re-runs and attaches a new handler, but the old handlers (closures over the old `symbol`) remain, and the server keeps sending prices for the old symbol because nothing unsubscribed. So old handlers call `setPrice` with the old symbol's price, listeners pile up and their closures stay in memory. An effect that subscribes to an external system must return a symmetric cleanup: `socket.off(\"price\", handler)` and `socket.emit(\"unsubscribe\", symbol)`. StrictMode running effects twice in development exists precisely to surface this bug early."
+      }
+    },
+    {
+      "id": "react_ts.performance.020",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "performance",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Sau một bản release, Real User Monitoring cho thấy INP của trang sản phẩm tăng từ 180ms lên 450ms trên điện thoại Android tầm trung, trong khi test trên laptop của developer vẫn ổn. Bạn điều tra, xử lý và phòng ngừa thế nào?",
+        "en": "After a release, Real User Monitoring shows INP on the product page rising from 180ms to 450ms on mid-range Android phones, while tests on developer laptops look fine. How do you investigate, fix and prevent this?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Xác nhận bằng dữ liệu thực theo phân khúc (thiết bị, trang, tương tác) với attribution của web-vitals: tương tác nào, input delay hay processing hay presentation",
+          "en": "Confirm with field data by segment (device, page, interaction) using web-vitals attribution: which interaction, and whether input delay, processing or presentation"
+        },
+        {
+          "vi": "Tái hiện với CPU throttling/thiết bị yếu thật; Performance panel và React Profiler để tìm long task và re-render nặng",
+          "en": "Reproduce with CPU throttling or a real low-end device; use the Performance panel and React Profiler to find long tasks and heavy re-renders"
+        },
+        {
+          "vi": "Đối chiếu với diff của release (script bên thứ ba mới, bundle lớn hơn, cập nhật state tốn kém)",
+          "en": "Correlate with the release diff (new third-party script, bigger bundle, expensive state updates)"
+        },
+        {
+          "vi": "Sửa: giảm việc mỗi tương tác (thu hẹp state, memo/React Compiler, virtualization), `startTransition` cho cập nhật không khẩn, chia nhỏ long task, hoãn script bên thứ ba",
+          "en": "Fix: less work per interaction (narrower state, memo/React Compiler, virtualization), `startTransition` for non-urgent updates, split long tasks, defer third-party scripts"
+        },
+        {
+          "vi": "Phòng ngừa: performance budget trong CI, cảnh báo RUM theo release, canary rollout, có owner cho chỉ số",
+          "en": "Prevent: performance budgets in CI, RUM alerts per release, canary rollouts, clear ownership of the metrics"
+        }
+      ],
+      "explanation": {
+        "vi": "Laptop của developer nhanh hơn điện thoại tầm trung nhiều lần, nên lab test dễ che giấu vấn đề. Bắt đầu từ dữ liệu thực: attribution của web-vitals chỉ ra tương tác cụ thể và phần thời gian nằm ở đâu (chờ main thread, chạy handler, hay render/paint). Sau đó tái hiện với throttling và profile để thấy long task, đối chiếu thay đổi trong release. Cách sửa thường là giảm khối lượng render cho mỗi tương tác và để phần không khẩn chạy sau bằng transition. Về lâu dài, cần cảnh báo theo release và budget để hồi quy được phát hiện trước khi tới đa số người dùng.",
+        "en": "Developer laptops are many times faster than mid-range phones, so lab tests easily hide the problem. Start from field data: web-vitals attribution identifies the exact interaction and where time goes (waiting for the main thread, running handlers, or rendering/painting). Then reproduce with throttling and profile to find long tasks, and correlate with what changed in the release. Fixes usually reduce render work per interaction and defer non-urgent work with transitions. Long term, per-release alerts and budgets catch regressions before most users see them."
+      }
+    },
+    {
+      "id": "react_ts.data.019",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "data",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn chọn chiến lược render cho 2 triệu trang sản phẩm của một sàn thương mại điện tử: SEO và tải lần đầu nhanh rất quan trọng, giá và tồn kho thay đổi thường xuyên, mỗi người dùng có giỏ hàng riêng. Cách nào phù hợp nhất?",
+        "en": "You are choosing the rendering strategy for 2 million product pages on an e-commerce site: SEO and fast first load matter, prices and stock change often, and each user has their own cart. Which approach fits best?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Render toàn bộ phía client từ một bundle SPA, vì công cụ tìm kiếm giờ đã chạy JavaScript ổn định",
+            "en": "Client-render everything from a single SPA bundle, since search engines now run JavaScript reliably"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Build sẵn cả 2 triệu trang lúc deploy, không revalidate, rồi deploy lại mỗi khi giá đổi",
+            "en": "Build all 2 million pages at deploy time with no revalidation, then redeploy whenever prices change"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Server-render mọi request và không cache gì, để giá, tồn kho và giỏ hàng luôn mới nhất",
+            "en": "Server-render every request with no caching, so price, stock and cart are always fresh"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Sinh tĩnh/cache nội dung sản phẩm và revalidate theo yêu cầu khi nó đổi; giá, tồn kho, giỏ hàng tải phía client hoặc qua phần dynamic được stream",
+            "en": "Statically generate/cache product content with on-demand revalidation, and load price, stock and cart on the client or via streamed dynamic parts"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Nội dung sản phẩm (tên, mô tả, ảnh) ít đổi và cần cho SEO, nên cache/sinh tĩnh cho từng trang khi có người truy cập và revalidate khi CMS cập nhật là hợp lý. Phần thay đổi nhanh hoặc cá nhân hoá (giá theo thời gian thực, tồn kho, giỏ hàng) không nên nằm trong HTML được cache, mà tải riêng phía client hoặc stream qua phần dynamic. SPA thuần làm chậm lần tải đầu và rủi ro SEO; build 2 triệu trang lúc deploy là không khả thi; SSR không cache đẩy toàn bộ tải lên server và tăng TTFB.",
+        "en": "Product content (name, description, images) changes rarely and matters for SEO, so caching/generating each page on first request and revalidating when the CMS updates is sensible. Fast-changing or personalised parts (live price, stock, cart) should not live in cached HTML; load them separately on the client or stream them as dynamic parts. A pure SPA slows first load and risks SEO; building 2 million pages at deploy time is impractical; uncached SSR pushes all load onto servers and raises TTFB."
+      }
+    },
+    {
+      "id": "react_ts.data.020",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "data",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một app React lớn xử lý lỗi không nhất quán: có màn hình trắng trơn, có màn hình hiện nguyên thông báo lỗi thô, và nhiều lỗi production không hề được báo cáo. Bạn thiết kế chiến lược xử lý lỗi thế nào?",
+        "en": "A large React app handles errors inconsistently: some screens go blank, some show raw error messages, and many production errors are never reported. How would you design an error-handling strategy?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Phân loại lỗi: lỗi dự kiến (validate, 404, không có quyền) hiển thị trong UI, lỗi bất ngờ (bug) do error boundary bắt",
+          "en": "Classify errors: expected ones (validation, 404, permissions) shown in the UI, unexpected ones (bugs) caught by error boundaries"
+        },
+        {
+          "vi": "Đặt error boundary ở nhiều cấp (app shell, route, widget) có nút thử lại/reset để một widget hỏng không làm trắng cả trang",
+          "en": "Place error boundaries at several levels (app shell, route, widget) with retry/reset so one broken widget does not blank the page"
+        },
+        {
+          "vi": "Tầng dữ liệu: lỗi API có kiểu thống nhất; chính sách retry và `throwOnError` của thư viện query; toast cho mutation thất bại",
+          "en": "Data layer: consistent typed API errors; the query library's retry policy and `throwOnError`; toasts for failed mutations"
+        },
+        {
+          "vi": "Báo cáo kèm ngữ cảnh (Sentry, source map, tag release); error boundary không bắt lỗi trong event handler/async nên phải báo thủ công; dùng `onCaughtError`/`onUncaughtError` của root (React 19)",
+          "en": "Report with context (Sentry, source maps, release tags); boundaries miss errors in event handlers/async code, so report those manually; use the root's `onCaughtError`/`onUncaughtError` (React 19)"
+        },
+        {
+          "vi": "Thống nhất UX cho từng loại lỗi, cảnh báo và theo dõi tỉ lệ lỗi theo từng release",
+          "en": "Agree on UX patterns per error type, set alerts and track error rates per release"
+        }
+      ],
+      "explanation": {
+        "vi": "Màn hình trắng thường do lỗi render không có boundary nào bắt, nên React gỡ cả cây. Chiến lược tốt bắt đầu bằng phân loại: lỗi nghiệp vụ dự kiến là một phần của UI, còn bug cần boundary để cô lập và một kênh báo cáo đáng tin. Boundary nên đặt theo cấp độ để thu hẹp vùng ảnh hưởng, có cách khôi phục. Cần nhớ boundary chỉ bắt lỗi trong render/lifecycle, không bắt lỗi trong handler hay promise, nên các lỗi đó phải được bắt và báo riêng. React 19 thêm callback `onCaughtError`/`onUncaughtError` trên root để tập trung việc báo cáo.",
+        "en": "Blank screens usually come from render errors no boundary catches, so React unmounts the whole tree. A good strategy starts with classification: expected business errors are part of the UI, while bugs need boundaries for isolation and a reliable reporting channel. Boundaries should be layered to limit the blast radius, with a way to recover. Remember boundaries only catch errors during rendering/lifecycles, not in handlers or promises, so those must be caught and reported separately. React 19 adds root `onCaughtError`/`onUncaughtError` callbacks to centralise reporting."
+      }
+    },
+    {
+      "id": "react_ts.typescript.018",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "typescript",
+      "level": "senior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Sau khi nâng lên React 19 và `@types/react@19`, CI báo lỗi `Expected 1 arguments, but got 0` ở dòng `useRef` trong hàng trăm file. Nguyên nhân và cách sửa đúng là gì?",
+        "en": "After upgrading to React 19 and `@types/react@19`, CI fails with `Expected 1 arguments, but got 0` on the `useRef` line in hundreds of files. What is the cause and the right fix?"
+      },
+      "code": {
+        "language": "tsx",
+        "source": "function Poller() {\n  const timer = useRef<number>();\n\n  useEffect(() => {\n    timer.current = window.setInterval(poll, 5000);\n    return () => window.clearInterval(timer.current);\n  }, []);\n\n  return null;\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Kiểu của React 19 bắt buộc `useRef` có giá trị khởi tạo; viết `useRef<number | undefined>(undefined)`, tốt nhất qua codemod chính thức",
+            "en": "React 19's types require an initial value for `useRef`; write `useRef<number | undefined>(undefined)`, ideally via the official codemod"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`useRef` đã bị xoá trong React 19 để thay bằng `use`; hãy thay bằng `useState`",
+            "en": "`useRef` was removed in React 19 in favour of `use`; replace it with `useState`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`window.setInterval` trả `NodeJS.Timeout` trong kiểu của React 19; đổi generic thành `ReturnType<typeof setInterval>` là hết lỗi ở mọi file",
+            "en": "`window.setInterval` returns `NodeJS.Timeout` in React 19's types; changing the generic to `ReturnType<typeof setInterval>` clears the error in every file"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Thêm `\"skipLibCheck\": true` để `tsc` không kiểm tra `@types/react` nữa",
+            "en": "Add `\"skipLibCheck\": true` so `tsc` stops checking `@types/react`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Trong `@types/react@19`, `useRef` không còn overload không tham số; mọi lời gọi phải truyền giá trị khởi tạo, và `ref.current` luôn có thể gán. Vì vậy `useRef<number>()` báo lỗi và cần viết `useRef<number | undefined>(undefined)`; với DOM ref thì `useRef<HTMLDivElement>(null)` vẫn hợp lệ. `types-react-codemod` có preset cho React 19 sửa hàng loạt các chỗ này. `skipLibCheck` chỉ bỏ kiểm tra file `.d.ts`, không ảnh hưởng lỗi ở code của bạn; `useRef` không hề bị xoá.",
+        "en": "In `@types/react@19`, `useRef` no longer has a zero-argument overload; every call must pass an initial value, and `ref.current` is always assignable. So `useRef<number>()` errors and should become `useRef<number | undefined>(undefined)`; DOM refs like `useRef<HTMLDivElement>(null)` remain valid. `types-react-codemod` has a React 19 preset that fixes these sites in bulk. `skipLibCheck` only skips checking `.d.ts` files and does not affect errors in your code; `useRef` was never removed."
+      }
+    },
+    {
+      "id": "react_ts.typescript.019",
+      "contentVersion": 1,
+      "trackId": "react_ts",
+      "topicId": "typescript",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Trong một app React lớn, đường dẫn route và param đều là chuỗi thuần: link vỡ sau khi đổi tên route, và `useParams()` trả `string | undefined` ở khắp nơi. Bạn làm cho routing type-safe trên toàn codebase thế nào?",
+        "en": "In a large React app, route paths and params are plain strings: links break after routes are renamed, and `useParams()` returns `string | undefined` everywhere. How would you make routing type-safe across the codebase?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Một nguồn sự thật cho route; sinh helper có kiểu (`routes.user(id)`) hoặc dùng router type-safe (TanStack Router, typegen của React Router v7)",
+          "en": "A single source of truth for routes; generate typed helpers (`routes.user(id)`) or use a type-safe router (TanStack Router, React Router v7 typegen)"
+        },
+        {
+          "vi": "Validate param và search param ở ranh giới route bằng schema (zod): parse số/enum, giá trị sai thì 404/redirect",
+          "en": "Validate params and search params at the route boundary with a schema (zod): parse numbers/enums, send invalid values to 404/redirect"
+        },
+        {
+          "vi": "Link/điều hướng có kiểu biến việc đổi tên thành lỗi biên dịch; lint cấm đường dẫn chuỗi thô",
+          "en": "Typed links/navigation turn renames into compile errors; lint bans raw string paths"
+        },
+        {
+          "vi": "Migrate dần: bắt đầu từ route dùng nhiều nhất, codemod cho `<Link to>`; giữ redirect tương thích cho URL cũ",
+          "en": "Migrate gradually: start with the most-used routes, codemod `<Link to>`; keep backward-compatible redirects for old URLs"
+        },
+        {
+          "vi": "Đánh đổi: thêm bước build/typegen, phụ thuộc vào framework, hiệu năng TypeScript khi có rất nhiều route",
+          "en": "Trade-offs: extra build/typegen step, framework lock-in, TypeScript performance with very many routes"
+        }
+      ],
+      "explanation": {
+        "vi": "Chuỗi đường dẫn rải khắp app là contract không có kiểm tra: đổi `/users/:id` thành `/members/:id` thì mọi link cũ vẫn biên dịch. Khi route được khai báo ở một chỗ và link được tạo qua helper hoặc router có kiểu, đổi tên trở thành lỗi biên dịch. Kiểu chưa đủ, vì URL là dữ liệu do người dùng nhập; param và search param cần được parse và validate ở ranh giới route để component nhận `id: number` đã hợp lệ. Với codebase lớn, rollout dần và đo hiệu năng type check vì kiểu route sinh ra có thể rất lớn.",
+        "en": "Path strings scattered across the app are an unchecked contract: renaming `/users/:id` to `/members/:id` leaves every old link compiling. When routes are declared in one place and links built through helpers or a typed router, renames become compile errors. Types alone are not enough, because URLs are user input; params and search params must be parsed and validated at the route boundary so components receive an already valid `id: number`. In a large codebase, roll out gradually and watch type-check performance, since generated route types can get big."
+      }
     }
   ]
 }

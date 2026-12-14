@@ -4202,6 +4202,3010 @@
         "vi": "Công việc CPU chạy trên thread JavaScript chính, nên trong 800ms đó không request nào khác được xử lý, bất kể code viết bằng `async` hay không. Tách sang worker thread hoặc service worker riêng qua queue giúp API giữ độ trễ thấp và scale riêng phần nặng. `UV_THREADPOOL_SIZE` chỉ ảnh hưởng tác vụ nội bộ của libuv như `fs` hay `crypto`, không ảnh hưởng code JS của bạn.",
         "en": "CPU work runs on the main JavaScript thread, so during those 800ms no other request is processed, whether or not the code is `async`. Moving it to worker threads or a separate worker service via a queue keeps the API latency low and scales the heavy part independently. `UV_THREADPOOL_SIZE` only affects libuv internal tasks such as `fs` or `crypto`, not your JS code."
       }
+    },
+    {
+      "id": "express.routing.012",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "routing",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Ứng dụng có `const router = express.Router(); router.get('/', listProducts); app.use('/products', router);`. Request nào sẽ chạy `listProducts`?",
+        "en": "The app has `const router = express.Router(); router.get('/', listProducts); app.use('/products', router);`. Which request runs `listProducts`?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`GET /products` (và cả `GET /products/`), vì path của router được tính tương đối so với `/products`",
+            "en": "`GET /products` (and `GET /products/`), since router paths are relative to `/products`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chỉ `GET /`, vì `router.get('/')` luôn khớp với gốc của toàn bộ ứng dụng",
+            "en": "Only `GET /`, because `router.get('/')` always matches the root of the whole app"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Mọi request bắt đầu bằng `/products`, kể cả `GET /products/42`, vì router khớp theo tiền tố",
+            "en": "Any request under `/products`, e.g. `GET /products/42`, since routers match by prefix"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Không request nào, vì router phải được mount bằng `app.route('/products')` mới hoạt động",
+            "en": "None, because a router only works when mounted with `app.route('/products')`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`app.use('/products', router)` mount router tại tiền tố `/products`; bên trong router, Express cắt tiền tố này đi nên `router.get('/')` khớp `GET /products` (trailing slash được chấp nhận vì mặc định routing không strict). `GET /products/42` cần `router.get('/:id')`, còn `POST /products` cần `router.post('/')`. Nhờ vậy mỗi router có thể viết path ngắn gọn và dời sang tiền tố khác mà không phải sửa.",
+        "en": "`app.use('/products', router)` mounts the router at the `/products` prefix; inside the router Express strips that prefix, so `router.get('/')` matches `GET /products` (a trailing slash is accepted because routing is non-strict by default). `GET /products/42` needs `router.get('/:id')` and `POST /products` needs `router.post('/')`. This lets each router use short paths and be moved to another prefix without changes."
+      }
+    },
+    {
+      "id": "express.routing.013",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "routing",
+      "level": "fresher",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Với Express 5, client lần lượt gọi hai URL bên dưới. Hai body JSON nhận được là gì?",
+        "en": "On Express 5, a client calls the two URLs below in turn. Which two JSON bodies does it get?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "const app = express();\n\napp.get('/files/:name.:ext', (req, res) => {\n  res.json(req.params);\n});\n\n// GET /files/report.pdf\n// GET /files/archive.tar.gz"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`{\"name\":\"report\",\"ext\":\"pdf\"}` và `{\"name\":\"archive\",\"ext\":\"tar.gz\"}`",
+            "en": "`{\"name\":\"report\",\"ext\":\"pdf\"}` and `{\"name\":\"archive\",\"ext\":\"tar.gz\"}`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`{\"name\":\"report\",\"ext\":\"pdf\"}` và `{\"name\":\"archive.tar\",\"ext\":\"gz\"}`",
+            "en": "`{\"name\":\"report\",\"ext\":\"pdf\"}` and `{\"name\":\"archive.tar\",\"ext\":\"gz\"}`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`{\"name\":\"report.pdf\"}` cho cả hai, vì `.` thuộc về tên tham số",
+            "en": "`{\"name\":\"report.pdf\"}` for both, since `.` is part of the parameter name"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Cả hai đều `404`, vì một segment chỉ được chứa đúng một tham số",
+            "en": "Both get `404`, because a segment may contain only one parameter"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Tên tham số chỉ gồm ký tự định danh, nên `.` trong `'/files/:name.:ext'` là ký tự literal ngăn cách hai tham số. Express 5 khớp lần lượt: `report.pdf` cho `name = 'report'`, `ext = 'pdf'`. Với `archive.tar.gz`, `:ext` phải khớp phần sau dấu `.` cuối cùng (tham số không chứa `/` và phải khớp tới hết segment), nên `name = 'archive.tar'`, `ext = 'gz'`. Mọi giá trị trong `req.params` đều là chuỗi.",
+        "en": "Parameter names consist only of identifier characters, so the `.` in `'/files/:name.:ext'` is a literal separating two parameters. With `report.pdf`, Express 5 yields `name = 'report'` and `ext = 'pdf'`. With `archive.tar.gz`, `:ext` has to match what follows the last `.` (it cannot contain `/` and must reach the end of the segment), so `name = 'archive.tar'` and `ext = 'gz'`. Every value in `req.params` is a string."
+      }
+    },
+    {
+      "id": "express.routing.014",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "routing",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Ứng dụng chỉ khai báo `app.get('/health', (req, res) => res.send('ok'))`. Load balancer gửi `HEAD /health`. Điều gì xảy ra?",
+        "en": "The app only declares `app.get('/health', (req, res) => res.send('ok'))`. A load balancer sends `HEAD /health`. What happens?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`404`, vì không có route nào được khai báo cho method `HEAD`",
+            "en": "`404`, because no route was declared for the `HEAD` method"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`200` kèm nguyên body `ok`, vì Express xử lý `HEAD` giống hệt như một request `GET`",
+            "en": "`200` with the full body `ok`, since Express treats `HEAD` exactly like a `GET` request"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`200` chỉ có header, không body: Express dùng handler `GET` cho `HEAD`",
+            "en": "`200` with headers only, no body: Express reuses the `GET` handler for `HEAD`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`405 Method Not Allowed`, vì `HEAD` phải khai báo bằng `app.head()`",
+            "en": "`405 Method Not Allowed`, since `HEAD` must be declared with `app.head()`"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Nếu không có route `HEAD` riêng, router của Express tự dùng route `GET` tương ứng để phục vụ `HEAD`. Handler vẫn chạy và các header như `Content-Type`, `Content-Length` vẫn được tính, nhưng Node không gửi body cho request `HEAD`. Vì vậy health check bằng `HEAD` dùng được ngay; nếu handler `GET` tốn kém, có thể khai báo `app.head()` riêng trước nó.",
+        "en": "Without a dedicated `HEAD` route, Express's router serves `HEAD` with the matching `GET` route. The handler still runs and headers like `Content-Type` and `Content-Length` are still computed, but Node sends no body for a `HEAD` request. So `HEAD` health checks work out of the box; if the `GET` handler is expensive, you can declare a separate `app.head()` before it."
+      }
+    },
+    {
+      "id": "express.middleware.013",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "middleware",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "App Express 5 chỉ đăng ký `app.use(express.json())`. Một form HTML thường (`<form method=\"post\">`) gửi lên `POST /contact`. Trong handler, `req.body` là gì?",
+        "en": "An Express 5 app only registers `app.use(express.json())`. A plain HTML form (`<form method=\"post\">`) submits to `POST /contact`. What is `req.body` in the handler?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Object chứa các field của form, vì `express.json()` cũng tự parse dữ liệu URL-encoded",
+            "en": "An object with the form fields, since `express.json()` also parses URL-encoded bodies"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chuỗi thô `name=An&msg=Hi`, vì Express luôn giữ lại body chưa parse",
+            "en": "The raw string `name=An&msg=Hi`, because Express always keeps the unparsed body"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Một object rỗng `{}`, vì Express khởi tạo sẵn `req.body` cho mọi request",
+            "en": "An empty object `{}`, because Express pre-initializes `req.body` for every request"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`undefined`: form gửi `application/x-www-form-urlencoded`, cần thêm `express.urlencoded()`",
+            "en": "`undefined`: the form sends `application/x-www-form-urlencoded`, so add `express.urlencoded()`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Mỗi body parser chỉ xử lý đúng `Content-Type` của nó: `express.json()` bỏ qua request `application/x-www-form-urlencoded` mà form HTML gửi mặc định. Từ Express 5, `req.body` không còn được khởi tạo sẵn thành `{}` nên sẽ là `undefined` khi không parser nào chạy. Thêm `app.use(express.urlencoded({ extended: false }))` (hoặc `true` nếu cần object lồng nhau) để đọc dữ liệu form.",
+        "en": "Each body parser only handles its own `Content-Type`: `express.json()` skips the `application/x-www-form-urlencoded` requests that HTML forms send by default. Since Express 5, `req.body` is no longer pre-initialized to `{}`, so it stays `undefined` when no parser ran. Add `app.use(express.urlencoded({ extended: false }))` (or `true` for nested objects) to read form data."
+      }
+    },
+    {
+      "id": "express.middleware.014",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "middleware",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Vì sao ta viết `app.use(cors())` và `app.use(helmet())` có dấu ngoặc, nhưng middleware tự viết lại đăng ký là `app.use(logger)`?",
+        "en": "Why do we write `app.use(cors())` and `app.use(helmet())` with parentheses, but register our own middleware as `app.use(logger)`?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`cors()` là factory nhận tùy chọn và trả về hàm `(req, res, next)`; `logger` đã chính là middleware",
+            "en": "`cors()` is a factory that takes options and returns a `(req, res, next)` function; `logger` already is one"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Gói bên thứ ba phải được gọi trước để kết nối với Express, còn hàm tự viết thì không cần",
+            "en": "Third-party packages must be called first to connect to Express, while your own functions need not"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Dấu ngoặc khiến middleware chạy một lần lúc khởi động thay vì chạy cho từng request",
+            "en": "The parentheses make the middleware run once at startup instead of on every request"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chỉ là thói quen viết code; `app.use(cors)` và `app.use(cors())` chạy giống hệt nhau",
+            "en": "Just a style habit; `app.use(cors)` and `app.use(cors())` behave the same at runtime"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`app.use` cần nhận một hàm middleware. Phần lớn thư viện xuất ra factory: gọi `cors({ origin })` để cấu hình rồi nhận lại middleware thật. Hàm `logger(req, res, next)` tự viết đã là middleware nên truyền thẳng. Nếu lỡ viết `app.use(cors)`, Express sẽ gọi `cors(req, res, next)` như thể `req` là options, và request bị treo vì `next` không được gọi đúng cách.",
+        "en": "`app.use` expects a middleware function. Most libraries export a factory: you call `cors({ origin })` to configure it and get the real middleware back. A hand-written `logger(req, res, next)` already is middleware, so you pass it directly. If you write `app.use(cors)` by mistake, Express calls `cors(req, res, next)` as if `req` were the options, and requests hang because `next` is never called properly."
+      }
+    },
+    {
+      "id": "express.middleware.015",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "middleware",
+      "level": "fresher",
+      "type": "findBug",
+      "prompt": {
+        "vi": "`POST /api/todos` với body JSON hợp lệ luôn trả `500` kèm `TypeError: Cannot destructure property 'title' of 'req.body' as it is undefined`. Lỗi nằm ở đâu?",
+        "en": "`POST /api/todos` with a valid JSON body always returns `500` with `TypeError: Cannot destructure property 'title' of 'req.body' as it is undefined`. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "const app = express();\n\napp.post('/api/todos', (req, res) => {\n  const { title } = req.body;\n  const todo = todos.add(title);\n  res.status(201).json(todo);\n});\n\napp.use(express.json());\n\napp.listen(3000);"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Client phải gửi header `Accept: application/json` thì `express.json()` mới chạy",
+            "en": "The client must send `Accept: application/json` for `express.json()` to run"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`express.json()` được đăng ký sau route nên body chưa được parse khi handler chạy",
+            "en": "`express.json()` is registered after the route, so the body is not parsed yet"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Express 5 bỏ destructuring cho `req.body`, phải đọc `req.body.title` trực tiếp",
+            "en": "Express 5 forbids destructuring `req.body`; you must read `req.body.title` directly"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Router `/api` phải gọi `router.use(express.json())` riêng, parser của app không áp dụng",
+            "en": "The `/api` router needs its own `router.use(express.json())`; app parsers do not apply"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Middleware và route chạy đúng theo thứ tự đăng ký. Request `POST /api/todos` khớp route trước, handler gửi response và chuỗi dừng lại, nên `express.json()` ở dưới không bao giờ chạy cho request này; `req.body` vì thế là `undefined`. Chuyển `app.use(express.json())` lên trước mọi route cần body là đủ, parser cấp app áp dụng cho cả các router mount sau nó.",
+        "en": "Middleware and routes run in registration order. `POST /api/todos` matches the route first, the handler responds and the chain stops, so the `express.json()` below never runs for this request; `req.body` is therefore `undefined`. Moving `app.use(express.json())` above every route that needs a body fixes it, and an app-level parser also applies to routers mounted after it."
+      }
+    },
+    {
+      "id": "express.request_response.013",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "request_response",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong handler, cách nào đọc header `User-Agent` của request đúng và gọn nhất?",
+        "en": "Inside a handler, what is the correct and simplest way to read the request's `User-Agent` header?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`req.headers['User-Agent']`, vì key giữ nguyên cách viết hoa của client",
+            "en": "`req.headers['User-Agent']`, since keys keep the client's capitalization"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`req.query.userAgent`, vì Express gộp header vào query string",
+            "en": "`req.query.userAgent`, because Express merges headers into the query"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`req.get('user-agent')`, tra cứu tên header không phân biệt hoa thường",
+            "en": "`req.get('user-agent')`, which reads header names case-insensitively"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`res.get('User-Agent')`, vì header được đọc qua object response",
+            "en": "`res.get('User-Agent')`, since headers are read through the response"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Node lưu header request trong `req.headers` với key viết thường, nên `req.headers['User-Agent']` là `undefined`. `req.get(name)` (alias `req.header`) tra cứu không phân biệt hoa thường và còn xử lý trường hợp đặc biệt `Referer`/`Referrer`. `res.get` đọc header của response mà server đang chuẩn bị gửi, không phải header client gửi lên.",
+        "en": "Node stores request headers in `req.headers` with lowercase keys, so `req.headers['User-Agent']` is `undefined`. `req.get(name)` (alias `req.header`) looks headers up case-insensitively and also handles the special `Referer`/`Referrer` case. `res.get` reads a header of the response the server is preparing, not one sent by the client."
+      }
+    },
+    {
+      "id": "express.request_response.014",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "request_response",
+      "level": "fresher",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Test `supertest` bên dưới gọi `DELETE /todos/1`. `console.log` in ra gì?",
+        "en": "The `supertest` test below calls `DELETE /todos/1`. What does the `console.log` print?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "app.delete('/todos/:id', (req, res) => {\n  todos.remove(req.params.id);\n  res.status(204).json({ ok: true });\n});\n\nconst res = await request(app).delete('/todos/1');\nconsole.log(res.status, res.body);"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`204 { ok: true }`",
+            "en": "`204 { ok: true }`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`200 { ok: true }`",
+            "en": "`200 { ok: true }`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`500 {}`",
+            "en": "`500 {}`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`204 {}`",
+            "en": "`204 {}`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`204 No Content` theo định nghĩa không có body. Khi status là `204` (hoặc `304`), Express bỏ body cùng các header `Content-Type`, `Content-Length` trước khi gửi, nên client nhận `204` với body rỗng (supertest trả `res.body` là `{}`) và không có lỗi nào. Nếu muốn trả dữ liệu sau khi xóa, dùng `200` kèm JSON; nếu không cần dữ liệu, gọi `res.sendStatus(204)` cho rõ ý.",
+        "en": "`204 No Content` by definition has no body. When the status is `204` (or `304`), Express strips the body along with the `Content-Type` and `Content-Length` headers before sending, so the client gets `204` with an empty body (supertest reports `res.body` as `{}`) and no error. To return data after a delete, use `200` with JSON; if no data is needed, call `res.sendStatus(204)` to make the intent clear."
+      }
+    },
+    {
+      "id": "express.request_response.015",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "request_response",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Code `res.cookie('theme', 'dark', { maxAge: 3600 })` được viết để lưu cookie 1 giờ, nhưng cookie biến mất gần như ngay lập tức. Vì sao?",
+        "en": "The code `res.cookie('theme', 'dark', { maxAge: 3600 })` was meant to keep the cookie for an hour, but it disappears almost immediately. Why?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`maxAge` của `res.cookie` tính bằng mili giây, nên `3600` chỉ là 3,6 giây",
+            "en": "`res.cookie`'s `maxAge` is in milliseconds, so `3600` is only 3.6 seconds"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Cookie không có `httpOnly: true` nên trình duyệt tự xóa sau vài giây",
+            "en": "Without `httpOnly: true`, the browser deletes the cookie after a few seconds"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`maxAge` chỉ dùng được với signed cookie, cookie thường phải dùng `expires`",
+            "en": "`maxAge` only works with signed cookies; plain cookies must use `expires`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Trình duyệt chặn mọi cookie có giá trị ngắn hơn 8 ký tự vì lý do bảo mật",
+            "en": "Browsers block any cookie whose value is shorter than 8 characters for security"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Trong `res.cookie`, `maxAge` tính bằng mili giây (Express tự đổi sang giây khi ghi thuộc tính `Max-Age` và tính luôn `Expires`). Muốn 1 giờ thì viết `maxAge: 60 * 60 * 1000`. Đây là chỗ dễ nhầm vì thuộc tính `Max-Age` trong header `Set-Cookie` lại tính bằng giây.",
+        "en": "In `res.cookie`, `maxAge` is in milliseconds (Express converts it to seconds when writing the `Max-Age` attribute and also sets `Expires`). For one hour write `maxAge: 60 * 60 * 1000`. It is an easy mistake because the `Max-Age` attribute in the `Set-Cookie` header itself is in seconds."
+      }
+    },
+    {
+      "id": "express.errors.013",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "errors",
+      "level": "fresher",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Client lần lượt gọi ba URL bên dưới. Ba mã status nhận được là gì?",
+        "en": "A client calls the three URLs below in turn. Which three status codes does it get?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "const app = express();\n\napp.get('/users', (req, res) => res.json([]));\n\napp.use((req, res) => {\n  res.status(404).json({ error: 'Not found' });\n});\n\napp.get('/health', (req, res) => res.send('ok'));\n\n// GET /users, GET /health, GET /nope"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`200`, `200`, `404`",
+            "en": "`200`, `200`, `404`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`200`, `404`, `404`",
+            "en": "`200`, `404`, `404`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`200`, `404`, `500`",
+            "en": "`200`, `404`, `500`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`404`, `404`, `404`",
+            "en": "`404`, `404`, `404`"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Middleware không có path trong `app.use` khớp mọi request còn đi tới được nó. `GET /users` được route đầu tiên trả lời. `GET /health` không khớp `/users` nên rơi vào handler 404 và nhận `404` trước khi kịp tới `app.get('/health')` đăng ký bên dưới. `GET /nope` cũng vậy. Handler 404 phải đặt sau tất cả route, chỉ trước error middleware.",
+        "en": "A pathless `app.use` middleware matches every request that reaches it. `GET /users` is answered by the first route. `GET /health` does not match `/users`, so it falls into the 404 handler and gets `404` before reaching the `app.get('/health')` registered below. `GET /nope` does the same. A 404 handler belongs after all routes, just before the error middleware."
+      }
+    },
+    {
+      "id": "express.errors.014",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "errors",
+      "level": "fresher",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Khi handler ném lỗi, client nhận trang HTML lỗi mặc định của Express thay vì JSON `{ \"error\": \"Internal error\" }`, và `logger.error` không bao giờ được gọi. Lỗi nằm ở đâu?",
+        "en": "When a handler throws, the client gets Express's default HTML error page instead of the JSON `{ \"error\": \"Internal error\" }`, and `logger.error` is never called. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "app.get('/orders', (req, res) => {\n  throw new Error('DB unavailable');\n});\n\napp.use((err, req, res) => {\n  logger.error(err);\n  res.status(500).json({ error: 'Internal error' });\n});"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Error middleware phải được đăng ký trước `app.get('/orders')` thì mới bắt được lỗi của route này",
+            "en": "The error middleware must be registered before `app.get('/orders')` to catch this route's errors"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Handler phải gọi `next(new Error(...))` thay vì `throw`, vì Express không bắt được lỗi ném đồng bộ",
+            "en": "The handler must call `next(new Error(...))` instead of `throw`, because Express cannot catch sync throws at all"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Error middleware chỉ có 3 tham số nên Express coi nó là middleware thường",
+            "en": "The error middleware has only 3 parameters, so Express treats it as a normal one"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`res.status(500).json()` không dùng được trong error middleware, phải dùng `res.sendStatus(500)`",
+            "en": "`res.status(500).json()` cannot be used in error middleware; you must use `res.sendStatus(500)`"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Express nhận diện error middleware bằng số tham số của hàm (`fn.length === 4`). Hàm `(err, req, res)` chỉ có 3 tham số nên bị coi là middleware thường: khi có lỗi Express bỏ qua nó và rơi xuống final handler mặc định (trang HTML `500`). Thêm `next` vào chữ ký, kể cả khi không dùng: `(err, req, res, next) => { ... }`. Lỗi ném đồng bộ trong handler vẫn được Express bắt bình thường.",
+        "en": "Express recognizes error middleware by the function's arity (`fn.length === 4`). `(err, req, res)` has only 3 parameters, so it is treated as normal middleware: on an error Express skips it and falls through to the default final handler (an HTML `500` page). Add `next` to the signature even if unused: `(err, req, res, next) => { ... }`. Synchronous throws in handlers are still caught by Express as usual."
+      }
+    },
+    {
+      "id": "express.validation.011",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "validation",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Client gửi `POST /users` với body `{ \"email\": \"an@x.com\", \"age\": \"abc\" }` và schema yêu cầu `age` là số. API nên phản hồi thế nào?",
+        "en": "A client sends `POST /users` with `{ \"email\": \"an@x.com\", \"age\": \"abc\" }`, and the schema requires `age` to be a number. How should the API respond?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`500`, vì dữ liệu sai khiến server không xử lý tiếp được",
+            "en": "`500`, because the bad data prevents the server from continuing"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`200` kèm `{ \"success\": false }` để client tự kiểm tra",
+            "en": "`200` with `{ \"success\": false }` so the client checks it itself"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`401`, vì client đã gửi dữ liệu không được phép",
+            "en": "`401`, since the client sent data it is not allowed to send"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`400` (hoặc `422`) kèm thông tin field nào sai và vì sao để client sửa lại",
+            "en": "`400` (or `422`) with details of which field is invalid and why, so the client can fix it"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Dữ liệu sai do client là lỗi 4xx: `400 Bad Request`, hoặc `422 Unprocessable Content` nếu team quy ước tách lỗi cú pháp với lỗi ngữ nghĩa. Body nên chỉ rõ field và lý do (ví dụ `age: Expected number`) để client sửa được. `500` khiến lỗi client bị tính như sự cố server, còn `200` kèm cờ lỗi làm hỏng cache, monitoring và logic retry. `401` dành cho việc chưa xác thực.",
+        "en": "Bad client input is a 4xx error: `400 Bad Request`, or `422 Unprocessable Content` if the team separates syntax errors from semantic ones. The body should name the field and reason (e.g. `age: Expected number`) so the client can fix it. `500` counts a client mistake as a server incident, and `200` with an error flag breaks caching, monitoring and retry logic. `401` is for missing authentication."
+      }
+    },
+    {
+      "id": "express.validation.012",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "validation",
+      "level": "fresher",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Vì sao một app Express nên tách thành các lớp route, controller và service thay vì viết hết logic trong callback của route? Mỗi lớp nên chứa gì?",
+        "en": "Why should an Express app be split into route, controller and service layers instead of putting all logic in route callbacks? What belongs in each layer?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Route: khai báo method, path và gắn middleware (auth, validate) rồi gọi controller",
+          "en": "Routes: declare method and path, attach middleware (auth, validation), then call the controller"
+        },
+        {
+          "vi": "Controller: đọc `req.params`/`req.body`, gọi service, chọn status và định dạng response",
+          "en": "Controllers: read `req.params`/`req.body`, call the service, pick the status and response shape"
+        },
+        {
+          "vi": "Service: nghiệp vụ thuần, không đụng tới `req`/`res`, nhận và trả dữ liệu thường",
+          "en": "Services: pure business logic with no `req`/`res`, taking and returning plain data"
+        },
+        {
+          "vi": "Lớp truy cập dữ liệu (repository/model) tách khỏi service để dễ thay DB hoặc mock khi test",
+          "en": "A data-access layer (repository/model) separate from services makes the DB easy to swap or mock in tests"
+        },
+        {
+          "vi": "Lợi ích: dễ test, dễ tái sử dụng logic ở nơi khác (job, CLI), file nhỏ và dễ đọc hơn",
+          "en": "Benefits: easier testing, logic reusable elsewhere (jobs, CLI), smaller and more readable files"
+        }
+      ],
+      "explanation": {
+        "vi": "Tách lớp giúp mỗi phần có một trách nhiệm: route mô tả URL, controller dịch HTTP sang lời gọi nghiệp vụ, service chứa nghiệp vụ không phụ thuộc Express. Nhờ vậy service test được bằng unit test thuần, tái sử dụng được ở job/queue, và việc đổi framework hay định dạng response không kéo theo sửa nghiệp vụ. Với app rất nhỏ thì không cần quá nhiều lớp, nhưng ranh giới HTTP và nghiệp vụ vẫn nên rõ ràng.",
+        "en": "Layering gives each part one responsibility: routes describe URLs, controllers translate HTTP into business calls, and services hold business logic independent of Express. Services can then be unit-tested directly, reused from jobs or queues, and changing the framework or response format does not ripple into business rules. A tiny app does not need many layers, but the boundary between HTTP and business logic should still be clear."
+      }
+    },
+    {
+      "id": "express.auth.013",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "auth",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một user đã đăng nhập (token hợp lệ) nhưng có role `member` gọi `DELETE /admin/users/5`, vốn chỉ dành cho `admin`. API nên trả status nào?",
+        "en": "A logged-in user (valid token) with the `member` role calls `DELETE /admin/users/5`, which is admin-only. Which status should the API return?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`403 Forbidden`: đã biết user là ai nhưng user không đủ quyền",
+            "en": "`403 Forbidden`: the user is identified but not permitted to do this"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`401 Unauthorized`, vì user không có quyền thực hiện thao tác này",
+            "en": "`401 Unauthorized`, because the user lacks permission for this action"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`400 Bad Request`, vì request gửi tới một endpoint không phù hợp",
+            "en": "`400 Bad Request`, since the request targets an unsuitable endpoint"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`500 Internal Server Error`, vì server từ chối xử lý request",
+            "en": "`500 Internal Server Error`, since the server refused to process it"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Authentication trả lời \"bạn là ai\", authorization trả lời \"bạn được làm gì\". `401` nghĩa là chưa xác thực được (thiếu token, token hết hạn hoặc sai) và client nên đăng nhập lại. `403` nghĩa là đã xác thực nhưng không đủ quyền, đăng nhập lại cũng không giúp gì. Với tài nguyên không muốn để lộ sự tồn tại, một số API chọn trả `404` thay cho `403`.",
+        "en": "Authentication answers \"who are you\"; authorization answers \"what may you do\". `401` means the request is not authenticated (missing, expired or invalid token) and the client should log in again. `403` means it is authenticated but not permitted, and logging in again will not help. For resources whose existence should stay hidden, some APIs return `404` instead of `403`."
+      }
+    },
+    {
+      "id": "express.auth.014",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "auth",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Khi user đăng ký, API Express nên lưu mật khẩu vào database như thế nào?",
+        "en": "When a user signs up, how should an Express API store the password in the database?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Mã hóa bằng AES với khóa trong biến môi trường để có thể giải mã khi cần",
+            "en": "Encrypt it with AES using a key from an env var so it can be decrypted later"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Băm bằng thuật toán chậm có salt (bcrypt, argon2)",
+            "en": "Hash it with a slow salted algorithm (bcrypt, argon2)"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Băm bằng SHA-256 một lần, vì hash một chiều nên không thể đảo ngược",
+            "en": "Hash it once with SHA-256, since a one-way hash cannot be reversed"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Lưu nguyên văn nhưng chỉ cho tài khoản DB của ứng dụng quyền đọc cột đó, kèm mã hóa ổ đĩa",
+            "en": "Store it as-is, restrict read access on that column to the app's DB account and encrypt the disk"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Mật khẩu phải được băm một chiều bằng thuật toán chuyên dụng, cố ý chậm và có salt (argon2id, bcrypt, scrypt) để brute-force tốn kém khi DB bị lộ. SHA-256 quá nhanh, GPU thử được hàng tỷ mật khẩu mỗi giây. Mã hóa hai chiều hay lưu nguyên văn đều nghĩa là ai có khóa hoặc quyền đọc DB sẽ thấy toàn bộ mật khẩu. Khi đăng nhập, dùng `bcrypt.compare`/`argon2.verify` thay vì tự so sánh chuỗi.",
+        "en": "Passwords must be hashed one-way with a dedicated, deliberately slow, salted algorithm (argon2id, bcrypt, scrypt) so brute force is expensive if the DB leaks. SHA-256 is too fast; GPUs try billions of guesses per second. Reversible encryption or plain text means anyone with the key or DB read access sees every password. At login, use `bcrypt.compare`/`argon2.verify` rather than comparing strings yourself."
+      }
+    },
+    {
+      "id": "express.auth.015",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "auth",
+      "level": "fresher",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Đoạn code dưới đây dùng `jsonwebtoken` để tạo token rồi tự tách phần giữa ra. `console.log` in ra gì?",
+        "en": "The code below creates a token with `jsonwebtoken` and then extracts the middle part by hand. What does the `console.log` print?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "const jwt = require('jsonwebtoken');\n\nconst token = jwt.sign({ sub: 42, role: 'user' }, 'secret');\nconst [, payload] = token.split('.');\n\nconsole.log(JSON.parse(Buffer.from(payload, 'base64url').toString()));"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Một chuỗi nhị phân không đọc được, vì payload đã được mã hóa bằng `'secret'`",
+            "en": "Unreadable binary, because the payload is encrypted with `'secret'`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`{ alg: 'HS256', typ: 'JWT' }`",
+            "en": "`{ alg: 'HS256', typ: 'JWT' }`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`{ sub: 42, role: 'user', iat: <timestamp> }`",
+            "en": "`{ sub: 42, role: 'user', iat: <timestamp> }`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Ném lỗi, vì phải gọi `jwt.verify` trước khi đọc được payload",
+            "en": "It throws, because `jwt.verify` must run before the payload is readable"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "JWT gồm ba phần `header.payload.signature`, hai phần đầu chỉ là JSON được mã hóa base64url chứ không bị encrypt. Ai cầm token cũng đọc được payload; `jsonwebtoken` còn tự thêm `iat` (thời điểm tạo, tính bằng giây). Chữ ký chỉ chống sửa đổi chứ không che giấu nội dung, nên đừng đặt mật khẩu hay dữ liệu nhạy cảm vào payload. Phần header `{ alg, typ }` là phần thứ nhất, không phải phần giữa.",
+        "en": "A JWT has three parts, `header.payload.signature`, and the first two are just base64url-encoded JSON, not encrypted. Anyone holding the token can read the payload; `jsonwebtoken` also adds `iat` (issued-at, in seconds). The signature prevents tampering but does not hide content, so never put passwords or sensitive data in the payload. The `{ alg, typ }` header is the first part, not the middle one."
+      }
+    },
+    {
+      "id": "express.security.012",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "security",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Endpoint tìm user viết `db.query(\"SELECT * FROM users WHERE email = '\" + req.query.email + \"'\")`. Cách sửa đúng là gì?",
+        "en": "A user-lookup endpoint runs `db.query(\"SELECT * FROM users WHERE email = '\" + req.query.email + \"'\")`. What is the right fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thêm `helmet()` vì helmet tự lọc các ký tự SQL nguy hiểm trong request",
+            "en": "Add `helmet()`, since helmet filters dangerous SQL characters in requests"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Dùng `encodeURIComponent(req.query.email)` trước khi nối vào câu SQL để vô hiệu hóa dấu nháy",
+            "en": "Run `encodeURIComponent(req.query.email)` before concatenating it into SQL to neutralize quotes"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đổi endpoint sang `POST` để email nằm trong body thay vì query string",
+            "en": "Switch the endpoint to `POST` so the email travels in the body, not the URL"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Dùng query có tham số: `... WHERE email = $1` với `[email]`",
+            "en": "Use a parameterized query: `... WHERE email = $1` with `[email]`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Nối chuỗi đầu vào vào SQL cho phép SQL injection: email `' OR '1'='1` sẽ trả về mọi user. Query có tham số (prepared statement) gửi câu lệnh và dữ liệu tách biệt nên DB không bao giờ hiểu dữ liệu là SQL. `encodeURIComponent` dành cho URL chứ không phải SQL, đổi sang `POST` không thay đổi gì, còn `helmet` chỉ đặt header bảo mật cho response.",
+        "en": "Concatenating input into SQL enables SQL injection: the email `' OR '1'='1` returns every user. A parameterized query (prepared statement) sends the statement and the data separately, so the DB never interprets data as SQL. `encodeURIComponent` is for URLs, not SQL; switching to `POST` changes nothing; and `helmet` only sets security headers on responses."
+      }
+    },
+    {
+      "id": "express.security.013",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "security",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Route `app.get('/hello', (req, res) => res.send('<h1>Hello ' + req.query.name + '</h1>'))` có lỗ hổng gì?",
+        "en": "What vulnerability does `app.get('/hello', (req, res) => res.send('<h1>Hello ' + req.query.name + '</h1>'))` have?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Reflected XSS: `?name=<script>...</script>` chạy script trên trình duyệt nạn nhân",
+            "en": "Reflected XSS: `?name=<script>...</script>` runs a script in the victim's browser"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "CSRF, vì route dùng `GET` để trả về nội dung HTML cho trình duyệt",
+            "en": "CSRF, because the route uses `GET` to return HTML to the browser"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Không có lỗ hổng, vì `res.send` tự escape thẻ HTML trong chuỗi trước khi gửi",
+            "en": "None, because `res.send` escapes any HTML in strings before sending"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "SQL injection, vì `req.query.name` được gửi thẳng tới database",
+            "en": "SQL injection, because `req.query.name` goes straight to the database"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`res.send` với chuỗi sẽ trả về đúng nội dung đó với `Content-Type: text/html`, không escape gì cả. Kẻ tấn công gửi link chứa `<script>` cho nạn nhân và script chạy trong origin của site, đọc được dữ liệu hoặc thao tác thay user. Hãy dùng template engine có auto-escape (EJS `<%= %>`, Pug...) hoặc escape thủ công, trả JSON cho API, và bổ sung Content-Security-Policy như một lớp phòng thủ nữa.",
+        "en": "`res.send` with a string returns exactly that content as `Content-Type: text/html` without escaping anything. An attacker sends the victim a link containing `<script>`, and the script runs in the site's origin, reading data or acting as the user. Use a template engine with auto-escaping (EJS `<%= %>`, Pug...) or escape manually, return JSON from APIs, and add a Content-Security-Policy as another layer of defense."
+      }
+    },
+    {
+      "id": "express.production.011",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "production",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Vì sao các app Express thường viết `app.listen(process.env.PORT || 3000)` thay vì cố định `app.listen(3000)`?",
+        "en": "Why do Express apps usually write `app.listen(process.env.PORT || 3000)` instead of hard-coding `app.listen(3000)`?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Vì Express 5 bắt buộc đọc port từ biến môi trường khi chạy ở production",
+            "en": "Because Express 5 requires reading the port from an env var in production"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Vì nền tảng deploy (container, PaaS) thường chỉ định port lúc chạy qua biến môi trường `PORT`",
+            "en": "Because deploy platforms (containers, PaaS) often assign the port at runtime via `PORT`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Vì đọc từ `process.env` giúp server khởi động nhanh hơn so với số cố định",
+            "en": "Because reading from `process.env` makes the server start faster than a literal"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Vì port `3000` bị hệ điều hành khóa khi `NODE_ENV=production`",
+            "en": "Because the OS locks port `3000` when `NODE_ENV=production`"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Cấu hình nên đến từ môi trường chứ không nằm trong code: nhiều nền tảng (Heroku, Cloud Run, Render...) tự cấp port qua biến `PORT` và app phải lắng nghe đúng port đó. Giá trị mặc định `3000` giúp chạy local tiện lợi. Express không có yêu cầu nào về việc này và không có chuyện nhanh hơn; đó chỉ là thực hành cấu hình tốt (12-factor).",
+        "en": "Configuration should come from the environment, not the code: many platforms (Heroku, Cloud Run, Render...) assign a port through the `PORT` variable and the app must listen on it. The `3000` fallback keeps local runs convenient. Express itself has no such requirement and nothing gets faster; it is simply good configuration practice (12-factor)."
+      }
+    },
+    {
+      "id": "express.production.012",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "production",
+      "level": "fresher",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn cần viết integration test cho endpoint `POST /todos` bằng `supertest`. Bạn tổ chức test thế nào và nên kiểm tra những gì?",
+        "en": "You need to write an integration test for `POST /todos` with `supertest`. How do you set it up and what should you check?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Export `app` từ `app.js` (không gọi `listen`) rồi dùng `request(app).post('/todos').send({...})`",
+          "en": "Export `app` from `app.js` (without `listen`) and use `request(app).post('/todos').send({...})`"
+        },
+        {
+          "vi": "Kiểm tra status `201`, body trả về (id, title) và header như `Content-Type`",
+          "en": "Assert the `201` status, the returned body (id, title) and headers like `Content-Type`"
+        },
+        {
+          "vi": "Kiểm tra case lỗi: thiếu `title` trả `400`, chưa đăng nhập trả `401`",
+          "en": "Cover error cases: missing `title` returns `400`, no auth returns `401`"
+        },
+        {
+          "vi": "Dùng DB test riêng và dọn dữ liệu (truncate/transaction) trước mỗi test để test độc lập",
+          "en": "Use a separate test DB and reset data (truncate/transaction) before each test to keep tests independent"
+        },
+        {
+          "vi": "Xác nhận tác động thật: gọi `GET /todos` hoặc đọc DB để thấy bản ghi đã được tạo",
+          "en": "Verify the real effect: call `GET /todos` or query the DB to see the record was created"
+        }
+      ],
+      "explanation": {
+        "vi": "`supertest` gửi request thật qua toàn bộ chuỗi middleware mà không cần mở port, nên rất hợp để kiểm tra hành vi HTTP end-to-end trong app. Test tốt kiểm tra hợp đồng mà client thấy (status, body, header) cùng tác động thật lên dữ liệu, và có cả case lỗi chứ không chỉ happy path. Mỗi test cần độc lập về dữ liệu để chạy theo thứ tự nào cũng cho cùng kết quả.",
+        "en": "`supertest` sends real requests through the whole middleware chain without opening a port, which makes it ideal for checking end-to-end HTTP behavior inside the app. A good test checks the contract the client sees (status, body, headers) plus the real effect on data, and covers error cases, not just the happy path. Each test must be data-independent so any order gives the same result."
+      }
+    },
+    {
+      "id": "express.routing.015",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "routing",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "`GET /users/1` luôn trả `404` dù mảng `users` có phần tử `{ id: 1, name: 'An' }`. Lỗi nằm ở đâu?",
+        "en": "`GET /users/1` always returns `404` even though `users` contains `{ id: 1, name: 'An' }`. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "const users = [{ id: 1, name: 'An' }, { id: 2, name: 'Binh' }];\n\napp.get('/users/:id', (req, res) => {\n  const user = users.find((u) => u.id === req.params.id);\n  if (!user) return res.status(404).json({ error: 'Not found' });\n  res.json(user);\n});"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Route phải viết `'/users/:id(\\\\d+)'` để Express biết `id` là số và tự chuyển kiểu",
+            "en": "The route must be `'/users/:id(\\\\d+)'` so Express knows `id` is numeric and converts it"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`Array.find` trả `null` chứ không phải `undefined` khi không tìm thấy",
+            "en": "`Array.find` returns `null`, not `undefined`, when nothing matches"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`req.params.id` là chuỗi `'1'`, nên so sánh `===` với số `1` luôn ra sai",
+            "en": "`req.params.id` is the string `'1'`, so `===` against the number `1` fails"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Phải đọc `req.query.id` vì `:id` được Express đưa vào query string",
+            "en": "You must read `req.query.id`, since Express puts `:id` into the query"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Mọi giá trị trong `req.params` đều là chuỗi. `u.id === req.params.id` so sánh `1 === '1'` nên luôn `false` và handler trả `404`. Hãy chuyển kiểu và kiểm tra rõ ràng (`Number(req.params.id)` kèm `Number.isInteger`, hoặc `z.coerce.number().int()`) rồi trả `400` nếu không hợp lệ. Cú pháp regex trong chuỗi path như `:id(\\\\d+)` đã bị bỏ ở Express 5 và dù sao cũng không đổi kiểu giá trị.",
+        "en": "Every value in `req.params` is a string. `u.id === req.params.id` compares `1 === '1'`, which is always `false`, so the handler returns `404`. Convert and check explicitly (`Number(req.params.id)` with `Number.isInteger`, or `z.coerce.number().int()`) and return `400` when invalid. Regex syntax inside path strings like `:id(\\\\d+)` was removed in Express 5 and would not change the value's type anyway."
+      }
+    },
+    {
+      "id": "express.routing.016",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "routing",
+      "level": "junior",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Với Express 5, client gọi `GET /v2/status`. Body JSON nhận được là gì?",
+        "en": "On Express 5, a client calls `GET /v2/status`. What JSON body does it get?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "const app = express();\n\napp.get(/^\\/v(\\d+)\\/status$/, (req, res) => {\n  res.json(req.params);\n});"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`{\"version\":\"2\"}`",
+            "en": "`{\"version\":\"2\"}`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`{\"0\":2}`",
+            "en": "`{\"0\":2}`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`{}`, vì route dạng RegExp không điền `req.params`",
+            "en": "`{}`, because RegExp routes do not populate `req.params`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`{\"0\":\"2\"}`",
+            "en": "`{\"0\":\"2\"}`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Khi path là RegExp literal, Express đưa các nhóm bắt (capture group) không tên vào `req.params` theo chỉ số `0`, `1`... và giá trị luôn là chuỗi. Express không biết đặt tên `version`; nếu muốn có tên, dùng named group `/^\\/v(?<version>\\d+)\\/status$/` thì key sẽ là `version`. RegExp literal là cách thay thế chính thức cho regex nhúng trong chuỗi path đã bị bỏ ở Express 5.",
+        "en": "When the path is a RegExp literal, Express puts unnamed capture groups into `req.params` under the indexes `0`, `1`..., and the values are always strings. Express cannot know the name `version`; for named keys use a named group `/^\\/v(?<version>\\d+)\\/status$/` and the key becomes `version`. RegExp literals are the official replacement for the in-string regexes removed in Express 5."
+      }
+    },
+    {
+      "id": "express.middleware.016",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "middleware",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Thỉnh thoảng `GET /me` trả `401` dù token hợp lệ, và đôi khi process còn crash vì `unhandledRejection`. Lỗi nằm ở đâu?",
+        "en": "Sometimes `GET /me` returns `401` despite a valid token, and occasionally the process crashes with an `unhandledRejection`. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "app.use((req, res, next) => {\n  findUserByToken(req.get('authorization')).then((user) => {\n    req.user = user;\n  });\n  next();\n});\n\napp.get('/me', (req, res) => {\n  if (!req.user) return res.sendStatus(401);\n  res.json(req.user);\n});"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`next()` được gọi trước khi promise xong, và lỗi của promise không được xử lý",
+            "en": "`next()` is called before the promise settles, and its rejection is unhandled"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`loadUser` phải được đăng ký bằng `app.get` chứ không phải `app.use`",
+            "en": "`loadUser` must be registered with `app.get`, not `app.use`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Các thuộc tính tự thêm như `req.user` bị Express xóa giữa các middleware, nên phải lưu vào `res.locals`",
+            "en": "Express wipes custom properties like `req.user` between middleware, so it must live in `res.locals`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Handler `/me` phải là hàm `async` thì mới đọc được `req.user`",
+            "en": "The `/me` handler must be `async` to be able to read `req.user`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`findUserByToken(...).then(...)` chỉ đăng ký callback rồi chạy tiếp, `next()` được gọi ngay nên handler thường chạy trước khi `req.user` được gán. Promise lỗi cũng không có ai bắt, gây `unhandledRejection` và crash process. Viết middleware dạng `async` và `await` trước khi gọi `next()`; Express 5 sẽ tự chuyển lỗi của promise bị reject sang error middleware.",
+        "en": "`findUserByToken(...).then(...)` only registers a callback and moves on, and `next()` runs immediately, so the handler usually executes before `req.user` is set. A rejected promise is also caught by nobody, causing an `unhandledRejection` and a crash. Make the middleware `async` and `await` before calling `next()`; Express 5 then forwards a rejected promise to the error middleware automatically."
+      }
+    },
+    {
+      "id": "express.middleware.017",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "middleware",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Sau khi thêm router riêng tư như dưới, `GET /health` (không gửi token) bắt đầu trả `401`. Vì sao?",
+        "en": "After adding the private router below, `GET /health` (sent without a token) starts returning `401`. Why?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "const privateApi = express.Router();\nprivateApi.use(requireAuth);\nprivateApi.get('/orders', listOrders);\n\napp.use('/', privateApi);\napp.get('/health', (req, res) => res.send('ok'));"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`router.use` trong router con được Express nâng lên thành middleware cấp app",
+            "en": "Express hoists a child router's `router.use` up to app-level middleware"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Router mount ở `/` nhận mọi request, nên `requireAuth` chạy trước cả `/health`",
+            "en": "A router mounted at `/` receives every request, so `requireAuth` runs before `/health`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`app.get('/health')` bị router âm thầm ghi đè vì cả hai cùng được khai báo trên path `/`",
+            "en": "The router silently overrides `app.get('/health')` since both end up declared on the `/` path"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`requireAuth` cần gọi `next('router')` để Express biết đó là route công khai",
+            "en": "`requireAuth` must call `next('router')` so Express knows the route is public"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Router là một middleware: mount ở `/` nghĩa là mọi request đều đi vào nó, và `privateApi.use(requireAuth)` chạy với mọi request vào router chứ không chỉ `/orders`. `requireAuth` trả `401` và không gọi `next()`, nên `/health` đăng ký phía sau không bao giờ được tới. Hãy mount router ở tiền tố riêng (`app.use('/api', privateApi)`), gắn `requireAuth` ngay trên từng route, hoặc đăng ký các route công khai trước.",
+        "en": "A router is middleware: mounting it at `/` means every request enters it, and `privateApi.use(requireAuth)` runs for every request entering the router, not just `/orders`. `requireAuth` responds `401` without calling `next()`, so the `/health` route registered afterwards is never reached. Mount the router under its own prefix (`app.use('/api', privateApi)`), attach `requireAuth` to individual routes, or register public routes first."
+      }
+    },
+    {
+      "id": "express.middleware.018",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "middleware",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Khi test một mình mọi thứ đều đúng, nhưng dưới tải thật thỉnh thoảng avatar của user này lại được lưu vào tài khoản user khác. Lỗi nằm ở đâu?",
+        "en": "Everything works when tested alone, but under real load a user's avatar occasionally gets saved to another user's account. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "let currentUser = null;\n\napp.use(async (req, res, next) => {\n  currentUser = await auth.getUser(req.get('authorization'));\n  next();\n});\n\napp.post('/me/avatar', async (req, res) => {\n  const url = await storage.upload(req.body.image);\n  await db.users.update(currentUser.id, { avatarUrl: url });\n  res.json({ avatarUrl: url });\n});"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`storage.upload` phải được gọi trong middleware trước khi tới handler",
+            "en": "`storage.upload` must be called in a middleware before reaching the handler"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Phải dùng `app.post('/me/avatar', auth, handler)` thay cho `app.use` cấp app",
+            "en": "It should use `app.post('/me/avatar', auth, handler)` instead of app-level `app.use`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`currentUser` là biến module dùng chung cho mọi request song song",
+            "en": "`currentUser` is a module variable shared by all concurrent requests"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`await` trong middleware làm Express gọi handler hai lần cho cùng một request",
+            "en": "The `await` in the middleware makes Express call the handler twice per request"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Node xử lý nhiều request xen kẽ trên một thread. Trong lúc request A đang `await storage.upload`, request B chạy middleware và gán đè `currentUser`, nên khi A chạy tiếp nó cập nhật nhầm user của B. Dữ liệu theo request phải gắn vào chính request (`req.user`, `res.locals.user`) hoặc dùng `AsyncLocalStorage`, không bao giờ dùng biến cấp module.",
+        "en": "Node interleaves many requests on one thread. While request A is at `await storage.upload`, request B runs the middleware and overwrites `currentUser`, so when A resumes it updates B's user. Per-request data must be attached to the request itself (`req.user`, `res.locals.user`) or kept in `AsyncLocalStorage`, never in a module-level variable."
+      }
+    },
+    {
+      "id": "express.request_response.016",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "request_response",
+      "level": "junior",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Client gọi `GET /debug`. Body response là gì?",
+        "en": "A client calls `GET /debug`. What is the response body?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "app.get('/debug', (req, res) => {\n  res.json({\n    when: new Date(0),\n    n: NaN,\n    u: undefined,\n    list: [undefined, 1],\n  });\n});"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`{\"when\":0,\"n\":null,\"list\":[null,1]}`",
+            "en": "`{\"when\":0,\"n\":null,\"list\":[null,1]}`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`{\"when\":{},\"n\":NaN,\"u\":undefined,\"list\":[undefined,1]}`",
+            "en": "`{\"when\":{},\"n\":NaN,\"u\":undefined,\"list\":[undefined,1]}`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`{\"when\":\"1970-01-01T00:00:00.000Z\",\"n\":null,\"u\":null,\"list\":[1]}`",
+            "en": "`{\"when\":\"1970-01-01T00:00:00.000Z\",\"n\":null,\"u\":null,\"list\":[1]}`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`{\"when\":\"1970-01-01T00:00:00.000Z\",\"n\":null,\"list\":[null,1]}`",
+            "en": "`{\"when\":\"1970-01-01T00:00:00.000Z\",\"n\":null,\"list\":[null,1]}`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`res.json` dùng `JSON.stringify`: `Date` được chuyển qua `toJSON()` thành chuỗi ISO, `NaN` và `Infinity` thành `null`, thuộc tính có giá trị `undefined` bị bỏ khỏi object, còn `undefined` trong mảng thành `null` để giữ vị trí. Vì vậy client không thể phân biệt \"thiếu field\" với \"field là undefined\", và cần cẩn thận khi trả số tính toán có thể ra `NaN`.",
+        "en": "`res.json` uses `JSON.stringify`: a `Date` goes through `toJSON()` and becomes an ISO string, `NaN` and `Infinity` become `null`, properties whose value is `undefined` are dropped from objects, and `undefined` inside arrays becomes `null` to keep positions. So clients cannot tell a missing field from an undefined one, and computed numbers that may be `NaN` need care."
+      }
+    },
+    {
+      "id": "express.request_response.017",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "request_response",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Endpoint `GET /logs/:day` đọc file log 2 GB bằng `await fs.promises.readFile(file)` rồi `res.send(data)`. RAM của server tăng vọt và thỉnh thoảng bị OOM. Cách sửa phù hợp nhất?",
+        "en": "`GET /logs/:day` reads a 2 GB log file with `await fs.promises.readFile(file)` and then calls `res.send(data)`. Server memory spikes and it sometimes gets OOM-killed. What is the best fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Stream file: `res.sendFile(file)` hoặc `pipeline(fs.createReadStream(file), res)`",
+            "en": "Stream the file: `res.sendFile(file)` or `pipeline(fs.createReadStream(file), res)`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chuyển sang `fs.readFileSync` để tránh nhiều bản copy của buffer",
+            "en": "Switch to `fs.readFileSync` to avoid multiple copies of the buffer"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Bật `compression()` để file 2 GB được nén và chiếm ít bộ nhớ hơn hẳn",
+            "en": "Enable `compression()` so the 2 GB file is gzipped and uses far less memory"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Tăng `--max-old-space-size` để Node có đủ heap chứa toàn bộ file",
+            "en": "Raise `--max-old-space-size` so Node has enough heap for the whole file"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`readFile` nạp toàn bộ file vào một buffer, nên mỗi request đồng thời tốn thêm 2 GB. Stream đọc và gửi từng chunk nhỏ, có backpressure: khi client nhận chậm thì việc đọc cũng chậm lại, bộ nhớ gần như cố định. `res.sendFile` còn tự xử lý `Content-Type`, `Range`, `ETag` và đóng file khi client hủy. Tăng heap chỉ dời điểm OOM, còn `readFileSync` tệ hơn vì chặn event loop.",
+        "en": "`readFile` loads the whole file into one buffer, so every concurrent request costs another 2 GB. Streaming reads and sends small chunks with backpressure: when the client reads slowly, reading slows too, and memory stays roughly flat. `res.sendFile` also handles `Content-Type`, `Range` and `ETag`, and closes the file when the client aborts. A bigger heap only moves the OOM point, and `readFileSync` is worse because it blocks the event loop."
+      }
+    },
+    {
+      "id": "express.request_response.018",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "request_response",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Client nhận `404` đúng như mong đợi khi user không tồn tại, nhưng mỗi lần như vậy log lại có `Error [ERR_HTTP_HEADERS_SENT]: Cannot set headers after they are sent to the client`. Lỗi nằm ở đâu?",
+        "en": "Clients correctly get `404` when the user does not exist, but each time the log shows `Error [ERR_HTTP_HEADERS_SENT]: Cannot set headers after they are sent to the client`. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "app.get('/users/:id', async (req, res) => {\n  const user = await db.users.findById(req.params.id);\n  if (!user) {\n    res.status(404).json({ error: 'User not found' });\n  }\n  res.json(user);\n});"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`res.status(404)` phải được gọi sau `.json()` thì header mới được ghi đúng",
+            "en": "`res.status(404)` must be called after `.json()` for the header to be written"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Thiếu `return` sau khi gửi `404`, nên code chạy tiếp tới `res.json(user)` và cố gửi response lần hai",
+            "en": "There is no `return` after sending `404`, so execution continues to `res.json(user)` and tries to respond a second time"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Handler `async` khiến Express tự gửi response trước khi `await` hoàn tất",
+            "en": "The `async` handler makes Express respond on its own before the `await` ends"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`res.json(null)` không hợp lệ, cần đổi thành `res.json({})` khi user rỗng",
+            "en": "`res.json(null)` is invalid JSON output; it must become `res.json({})` for an empty user"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Gửi response không làm hàm dừng lại. Sau `res.status(404).json(...)`, code tiếp tục tới `res.json(user)` và lần gửi thứ hai cố đặt header trên response đã gửi, nên ném `ERR_HTTP_HEADERS_SENT`. Ở Express 5 lỗi này đi vào error handling nhưng response đã gửi xong. Thêm `return res.status(404).json(...)` hoặc dùng `else` để mỗi nhánh chỉ gửi một lần.",
+        "en": "Sending a response does not stop the function. After `res.status(404).json(...)`, execution continues to `res.json(user)`, and the second send tries to set headers on a response already sent, throwing `ERR_HTTP_HEADERS_SENT`. On Express 5 that error goes into error handling, but the response is already out. Use `return res.status(404).json(...)` or an `else` so each branch sends exactly once."
+      }
+    },
+    {
+      "id": "express.errors.015",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "errors",
+      "level": "junior",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Ứng dụng chạy Express 5. Client gọi `GET /boom`. Client nhận được gì?",
+        "en": "The app runs Express 5. A client calls `GET /boom`. What does the client receive?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "const app = express();\n\napp.use((err, req, res, next) => {\n  res.status(500).json({ error: 'Something broke' });\n});\n\napp.get('/boom', (req, res) => {\n  throw new Error('boom');\n});"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`500` với JSON `{\"error\":\"Something broke\"}`",
+            "en": "`500` with the JSON `{\"error\":\"Something broke\"}`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Request bị treo vì error middleware không gọi `next`",
+            "en": "The request hangs because the error middleware never calls `next`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`500` với trang HTML lỗi mặc định có sẵn của Express",
+            "en": "`500` with Express's built-in default HTML error page"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Process crash với `Error: boom` vì không có ai bắt lỗi",
+            "en": "The process crashes with `Error: boom`, since nothing catches it"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Lỗi chỉ được chuyển tới các error middleware đứng sau vị trí phát sinh lỗi trong chuỗi. Error middleware ở đây được đăng ký trước route, nên khi `/boom` ném lỗi thì phía sau không còn handler nào và Express dùng final handler mặc định: `500` kèm trang HTML (có stack trace khi không ở production). Error middleware phải đăng ký sau tất cả route và middleware khác.",
+        "en": "Errors are only passed to error middleware that comes after the point where the error happened. Here the error middleware is registered before the route, so when `/boom` throws there is no handler left and Express uses its default final handler: `500` with an HTML page (including a stack trace outside production). Error middleware must be registered after every route and other middleware."
+      }
+    },
+    {
+      "id": "express.errors.016",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "errors",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Ứng dụng chạy Express 5. Khi DB lỗi, request `POST /orders` dưới đây bị treo tới khi client timeout. Cách sửa đúng là gì?",
+        "en": "The app runs Express 5. When the DB fails, the `POST /orders` request below hangs until the client times out. What is the right fix?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "app.post('/orders', (req, res) => {\n  orders.create(req.body)\n    .then((order) => res.status(201).json(order))\n    .catch((err) => console.error(err));\n});"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đổi `console.error` thành `throw err` để Express 5 tự bắt lỗi trong `.catch`",
+            "en": "Change `console.error` to `throw err` so Express 5 catches it from inside `.catch`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Thêm `res.setTimeout(5000)` để Express tự trả `500` khi DB quá chậm",
+            "en": "Add `res.setTimeout(5000)` so Express returns `500` when the DB is slow"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thêm `process.on('unhandledRejection')` để gửi `500` cho request đang chờ",
+            "en": "Add `process.on('unhandledRejection')` to send `500` to the waiting request"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Dùng `async`/`await` (hoặc `.catch(next)`) để lỗi tới error middleware",
+            "en": "Use `async`/`await` (or `.catch(next)`) so the error reaches error middleware"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`.catch` chỉ log lỗi rồi nuốt mất nó, không ai gửi response nên request treo. Express 5 chỉ bắt promise mà handler trả về; ở đây handler không trả promise, nên `throw err` trong `.catch` chỉ tạo `unhandledRejection`. Viết `async (req, res) => { const order = await orders.create(req.body); ... }` để Express 5 tự chuyển lỗi, hoặc `.catch(next)` một cách tường minh. Handler lỗi toàn cục của process không biết request nào đang chờ.",
+        "en": "The `.catch` logs the error and swallows it; nobody responds, so the request hangs. Express 5 only handles promises the handler returns; this handler returns nothing, so `throw err` inside `.catch` just creates an `unhandledRejection`. Write `async (req, res) => { const order = await orders.create(req.body); ... }` so Express 5 forwards the error, or call `.catch(next)` explicitly. A process-wide rejection handler has no idea which request is waiting."
+      }
+    },
+    {
+      "id": "express.validation.013",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "validation",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "`GET /orders/abc` trả `500` vì Postgres báo `invalid input syntax for type uuid: \"abc\"`, làm alert on-call kêu liên tục. Cách xử lý hợp lý nhất?",
+        "en": "`GET /orders/abc` returns `500` because Postgres raises `invalid input syntax for type uuid: \"abc\"`, and the on-call alert keeps firing. What is the most sensible fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Validate `req.params.id` là UUID bằng schema trước khi query, sai thì trả `400`",
+            "en": "Validate `req.params.id` as a UUID with a schema before querying; return `400` if not"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Đổi cột `id` sang kiểu `text` để Postgres chấp nhận mọi giá trị",
+            "en": "Change the `id` column to `text` so Postgres accepts any value"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Bọc query trong `try/catch` và trả `404` cho mọi lỗi mà database ném ra, bất kể nguyên nhân",
+            "en": "Wrap the query in `try/catch` and return `404` for every error the database throws back"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Tắt alert cho route này, vì lỗi là do client gửi dữ liệu sai chứ không phải do phía server",
+            "en": "Silence the alert for this route, since the client is at fault here and not the server itself"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Dữ liệu từ URL cũng là đầu vào cần validate như body. Kiểm tra `id` bằng `z.uuid()` (hoặc tương đương) ngay ở middleware giúp trả `400` rõ ràng, không tốn một round-trip DB và không biến lỗi client thành `500`. Bắt mọi lỗi DB rồi trả `404` sẽ che giấu sự cố thật như mất kết nối; đổi kiểu cột hay tắt alert chỉ né triệu chứng.",
+        "en": "URL data is input that needs validation just like the body. Checking `id` with `z.uuid()` (or similar) in middleware returns a clear `400`, saves a DB round trip and keeps client mistakes from becoming `500`s. Catching every DB error as `404` would hide real incidents such as lost connections; changing the column type or muting the alert only avoids the symptom."
+      }
+    },
+    {
+      "id": "express.validation.014",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "validation",
+      "level": "junior",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Đoạn code dưới dùng `zod` 4. `console.log` in ra gì?",
+        "en": "The code below uses `zod` 4. What does the `console.log` print?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "const { z } = require('zod');\n\nconst schema = z.object({\n  email: z.email(),\n  age: z.number().int().min(18),\n});\n\nconst result = schema.safeParse({ email: 'x', age: 16 });\nconsole.log(result.success, result.error.issues.map((i) => i.path.join('.')));"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`false [ 'email' ]`",
+            "en": "`false [ 'email' ]`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`false [ 'email', 'age' ]`",
+            "en": "`false [ 'email', 'age' ]`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Ném `ZodError` nên không in gì",
+            "en": "It throws a `ZodError`, so nothing prints"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`false [ 'age' ]`",
+            "en": "`false [ 'age' ]`"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`safeParse` không ném lỗi mà trả `{ success, data | error }`. Với object, zod kiểm tra mọi field và gom tất cả lỗi vào `error.issues` thay vì dừng ở lỗi đầu tiên, mỗi issue có `path` chỉ ra vị trí. Nhờ vậy API có thể trả về một lần tất cả field sai, ví dụ map `issues` thành `{ field: path.join('.'), message }`.",
+        "en": "`safeParse` does not throw; it returns `{ success, data | error }`. For objects, zod checks every field and collects all problems in `error.issues` instead of stopping at the first, and each issue has a `path` pointing at the location. This lets an API report every invalid field at once, for example by mapping `issues` to `{ field: path.join('.'), message }`."
+      }
+    },
+    {
+      "id": "express.validation.015",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "validation",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Hãy thiết kế một middleware `validate(schema)` dùng lại được cho body, params và query trong Express 5. Nó xử lý dữ liệu hợp lệ và không hợp lệ thế nào?",
+        "en": "Design a reusable `validate(schema)` middleware for body, params and query in Express 5. How does it handle valid and invalid input?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Factory `validate({ body, params, query })` trả về middleware, chạy `safeParse` cho từng phần có schema",
+          "en": "A factory `validate({ body, params, query })` returns middleware that runs `safeParse` for each part with a schema"
+        },
+        {
+          "vi": "Sai thì trả `400` (hoặc `next(err)` tới error handler) kèm danh sách field và message từ `issues`",
+          "en": "On failure respond `400` (or `next(err)` to the error handler) with fields and messages from `issues`"
+        },
+        {
+          "vi": "Đúng thì dùng dữ liệu đã parse (đã coerce, đã bỏ field lạ) thay cho dữ liệu thô",
+          "en": "On success use the parsed data (coerced, unknown fields stripped) instead of the raw input"
+        },
+        {
+          "vi": "Express 5: `req.query` là getter nên lưu kết quả vào `req.validated`/`res.locals`, không gán `req.query = ...`",
+          "en": "Express 5: `req.query` is a getter, so store results in `req.validated`/`res.locals`, never `req.query = ...`"
+        },
+        {
+          "vi": "Suy ra type bằng `z.infer` để controller có kiểu đúng mà không khai báo hai lần",
+          "en": "Infer types with `z.infer` so controllers are typed without declaring things twice"
+        }
+      ],
+      "explanation": {
+        "vi": "Middleware validate tập trung giúp controller chỉ nhận dữ liệu đã sạch và đúng kiểu, còn định dạng lỗi thống nhất trên toàn API. Điểm cần nhớ ở Express 5 là `req.query` chỉ có getter, nên kết quả parse phải lưu ở chỗ khác thay vì gán đè. Dùng chính schema để suy ra type giúp validate và code không lệch nhau.",
+        "en": "A central validation middleware lets controllers receive only clean, correctly typed data, and keeps the error format consistent across the API. The Express 5 detail to remember is that `req.query` is getter-only, so parsed results must be stored elsewhere instead of reassigned. Inferring types from the same schema keeps validation and code in sync."
+      }
+    },
+    {
+      "id": "express.auth.016",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "auth",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Middleware auth của dự án viết `req.user = jwt.decode(token)` rồi gọi `next()` nếu kết quả khác `null`. Vấn đề là gì?",
+        "en": "The project's auth middleware does `req.user = jwt.decode(token)` and calls `next()` when the result is not `null`. What is the problem?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`jwt.decode` chậm hơn `jwt.verify` nhiều nên không hợp với từng request",
+            "en": "`jwt.decode` is much slower than `jwt.verify`, so it is unfit for every request"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`jwt.decode` trả về chuỗi, nên `req.user.id` luôn là `undefined`",
+            "en": "`jwt.decode` returns a string, so `req.user.id` is always `undefined`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`jwt.decode` chỉ đọc payload, không kiểm tra chữ ký hay hạn: ai cũng giả mạo được token",
+            "en": "`jwt.decode` only reads the payload without checking signature or expiry: anyone can forge one"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`jwt.decode` chỉ dùng được với thuật toán RS256 và public key, còn mọi token của dự án đều ký bằng HS256",
+            "en": "`jwt.decode` only works with RS256 public keys, while all of the project's tokens are signed with HS256"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`jwt.decode` chỉ giải mã base64url, không kiểm tra chữ ký, `exp` hay `iss`. Kẻ tấn công tự tạo payload `{ \"sub\": 1, \"role\": \"admin\" }` với chữ ký bất kỳ là qua được. Hãy dùng `jwt.verify(token, key, { algorithms: ['HS256'], issuer, audience })` trong `try/catch` và trả `401` khi lỗi. `decode` chỉ dành cho việc đọc thử token đã được xác minh ở nơi khác, ví dụ để log.",
+        "en": "`jwt.decode` only decodes base64url; it does not check the signature, `exp` or `iss`. An attacker can craft `{ \"sub\": 1, \"role\": \"admin\" }` with any signature and get through. Use `jwt.verify(token, key, { algorithms: ['HS256'], issuer, audience })` in a `try/catch` and return `401` on failure. `decode` is only for peeking at tokens verified elsewhere, e.g. for logging."
+      }
+    },
+    {
+      "id": "express.auth.017",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "auth",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "SPA (React) cùng site với API Express cần giữ trạng thái đăng nhập. Cách lưu token/phiên nào thường được khuyến nghị nhất?",
+        "en": "A React SPA on the same site as an Express API needs to keep the user logged in. Which token/session storage is generally recommended?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Lưu JWT trong `localStorage` vì JavaScript đọc dễ dàng và không cần cấu hình thêm CORS",
+            "en": "Keep the JWT in `localStorage`, since JS reads it easily and no CORS setup is needed"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Lưu trong `sessionStorage`, vì storage này không bị script XSS truy cập",
+            "en": "Keep it in `sessionStorage`, since that storage is not reachable by XSS scripts"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đặt token trong query string của mọi request để không phụ thuộc cookie",
+            "en": "Put the token in every request's query string to avoid depending on cookies"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Cookie `httpOnly`, `Secure`, `SameSite` do server đặt, kèm biện pháp chống CSRF",
+            "en": "A server-set `httpOnly`, `Secure`, `SameSite` cookie, plus CSRF protection on top"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Script XSS đọc được mọi thứ trong `localStorage` và `sessionStorage` rồi gửi token ra ngoài. Cookie `httpOnly` không đọc được từ JavaScript nên giảm hẳn rủi ro này; `Secure` chỉ gửi qua HTTPS, `SameSite=Lax/Strict` chặn phần lớn CSRF, và với thao tác quan trọng nên thêm CSRF token hoặc kiểm tra `Origin`. Token trong URL bị lưu vào log, lịch sử trình duyệt và header `Referer`.",
+        "en": "An XSS script can read anything in `localStorage` or `sessionStorage` and exfiltrate the token. An `httpOnly` cookie is unreadable from JavaScript, which removes that risk; `Secure` limits it to HTTPS, `SameSite=Lax/Strict` blocks most CSRF, and sensitive actions should add a CSRF token or an `Origin` check. Tokens in URLs end up in logs, browser history and the `Referer` header."
+      }
+    },
+    {
+      "id": "express.auth.018",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "auth",
+      "level": "junior",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Token bên dưới đã hết hạn 60 giây. Vòng lặp in ra gì?",
+        "en": "The token below expired 60 seconds ago. What does the loop print?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "const jwt = require('jsonwebtoken');\n\nconst exp = Math.floor(Date.now() / 1000) - 60;\nconst token = jwt.sign({ sub: 1, exp }, 'k1');\n\nfor (const key of ['k1', 'k2']) {\n  try {\n    jwt.verify(token, key);\n    console.log('ok');\n  } catch (e) {\n    console.log(e.name);\n  }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`TokenExpiredError` rồi `JsonWebTokenError`",
+            "en": "`TokenExpiredError` then `JsonWebTokenError`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`TokenExpiredError` rồi `TokenExpiredError`",
+            "en": "`TokenExpiredError` then `TokenExpiredError`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`ok` rồi `JsonWebTokenError`",
+            "en": "`ok` then `JsonWebTokenError`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`JsonWebTokenError` rồi `JsonWebTokenError`",
+            "en": "`JsonWebTokenError` then `JsonWebTokenError`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`jwt.verify` kiểm tra chữ ký trước rồi mới tới các claim như `exp`. Với `k1`, chữ ký đúng nên tới bước kiểm tra hạn và ném `TokenExpiredError`. Với `k2`, chữ ký sai nên dừng ngay với `JsonWebTokenError: invalid signature`, chưa xét tới hạn. Phân biệt hai lỗi này giúp client biết khi nào nên refresh token và khi nào phải đăng nhập lại.",
+        "en": "`jwt.verify` checks the signature first and only then claims such as `exp`. With `k1` the signature is valid, so it reaches the expiry check and throws `TokenExpiredError`. With `k2` the signature is wrong, so it stops immediately with `JsonWebTokenError: invalid signature` before looking at expiry. Telling these apart lets the client know when to refresh and when to log in again."
+      }
+    },
+    {
+      "id": "express.security.014",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "security",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Endpoint đặt lại mật khẩu dùng MongoDB: `User.findOne({ resetToken: req.body.token })`. Kẻ tấn công gửi body `{ \"token\": { \"$ne\": null }, \"password\": \"x\" }`. Chuyện gì xảy ra và sửa thế nào?",
+        "en": "A MongoDB password-reset endpoint runs `User.findOne({ resetToken: req.body.token })`. An attacker sends `{ \"token\": { \"$ne\": null }, \"password\": \"x\" }`. What happens and how do you fix it?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Không sao, vì MongoDB không có SQL nên không thể bị injection",
+            "en": "Nothing, because MongoDB has no SQL and so cannot be injected"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Query khớp một user bất kỳ có token; phải validate `token` là chuỗi trước khi query",
+            "en": "The query matches any user with a token; validate that `token` is a string first"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`express.json()` tự loại bỏ mọi key bắt đầu bằng `$`, nên body bị từ chối với `400`",
+            "en": "`express.json()` strips keys starting with `$`, so the body is rejected with `400`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "MongoDB ném lỗi kiểu dữ liệu, nên client chỉ nhận `500` và không đổi được mật khẩu",
+            "en": "MongoDB throws a type error, so the client just gets `500` and nothing changes"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "JSON cho phép gửi object thay cho chuỗi, và `{ \"$ne\": null }` trở thành toán tử truy vấn của MongoDB: \"resetToken khác null\", khớp với bất kỳ user nào đang có token reset. Đây là NoSQL operator injection. Hãy validate kiểu bằng schema (`z.string()`), bật `sanitizeFilter` của Mongoose, hoặc ép `String(...)`. `express.json()` không lọc gì cả.",
+        "en": "JSON lets clients send an object instead of a string, and `{ \"$ne\": null }` becomes a MongoDB query operator: \"resetToken is not null\", which matches any user with a pending reset token. This is NoSQL operator injection. Validate types with a schema (`z.string()`), enable Mongoose's `sanitizeFilter`, or coerce with `String(...)`. `express.json()` does no filtering."
+      }
+    },
+    {
+      "id": "express.security.015",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "security",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Sau khi thêm `app.use(helmet())`, trang admin render bằng EJS có `<script>` inline và `onclick=\"...\"` ngừng hoạt động; console báo vi phạm Content Security Policy. Cách xử lý đúng?",
+        "en": "After adding `app.use(helmet())`, an EJS-rendered admin page with an inline `<script>` and `onclick=\"...\"` stops working; the console reports Content Security Policy violations. What is the right fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Gỡ `helmet()` khỏi các route trả HTML, chỉ giữ cho các route API",
+            "en": "Remove `helmet()` from HTML routes and keep it only for API routes"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Thêm `'unsafe-inline'` vào `script-src` để mọi script inline chạy lại",
+            "en": "Add `'unsafe-inline'` to `script-src` so all inline scripts run again"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chuyển script ra file `.js` cùng origin và gắn sự kiện bằng `addEventListener`",
+            "en": "Move scripts into same-origin `.js` files and bind events with `addEventListener`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đặt `helmet()` sau các route admin để header CSP không bao giờ được áp dụng cho trang đó",
+            "en": "Register `helmet()` after the admin routes so the CSP header is never applied to that page"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "CSP mặc định của helmet có `script-src 'self'` và `script-src-attr 'none'`, chặn script inline và thuộc tính sự kiện như `onclick`, chính là thứ giúp giảm tác hại của XSS. Cách đúng là đưa script ra file tĩnh cùng origin và gắn sự kiện bằng `addEventListener`; nếu buộc phải inline thì dùng nonce sinh cho từng request. Thêm `'unsafe-inline'` hay gỡ helmet là bỏ luôn lớp bảo vệ đó.",
+        "en": "Helmet's default CSP includes `script-src 'self'` and `script-src-attr 'none'`, which block inline scripts and event attributes like `onclick`, exactly what limits XSS damage. The right fix is to move scripts into same-origin static files and bind events with `addEventListener`; if something must stay inline, use a per-request nonce. Adding `'unsafe-inline'` or removing helmet throws that protection away."
+      }
+    },
+    {
+      "id": "express.production.013",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "production",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "App dùng `express-session` với store mặc định. Sau khi chuyển sang `pm2 start server.js -i 4` (cluster 4 process), user bị đăng xuất ngẫu nhiên giữa chừng. Nguyên nhân là gì?",
+        "en": "The app uses `express-session` with the default store. After switching to `pm2 start server.js -i 4` (a 4-process cluster), users get logged out at random. What is the cause?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "PM2 tạo `secret` mới cho mỗi process nên chữ ký cookie không còn khớp nhau",
+            "en": "PM2 creates a new `secret` per process, so cookie signatures stop matching"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Trình duyệt không gửi được cookie session khi request được chia ra cho nhiều process",
+            "en": "Session cookies cannot be sent by the browser when requests are spread across processes"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Cluster mode khiến `req.session` chỉ đọc được nên mọi thay đổi không được lưu",
+            "en": "Cluster mode makes `req.session` read-only, so changes are never saved"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`MemoryStore` chỉ ở RAM từng process; cần store chung như Redis",
+            "en": "`MemoryStore` is per-process RAM; use a shared store like Redis"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Store mặc định `MemoryStore` giữ session trong bộ nhớ của từng process. Với 4 process, request sau có thể rơi vào process không có session đó và user bị coi như chưa đăng nhập. Dùng store chung như `connect-redis` (hoặc DB) để mọi process đọc cùng dữ liệu. `MemoryStore` vốn cũng không dành cho production vì rò rỉ bộ nhớ và mất hết session khi restart.",
+        "en": "The default `MemoryStore` keeps sessions in each process's memory. With 4 processes, the next request may land on a process without that session, and the user looks logged out. Use a shared store such as `connect-redis` (or a DB) so every process reads the same data. `MemoryStore` is not meant for production anyway: it leaks memory and loses every session on restart."
+      }
+    },
+    {
+      "id": "express.production.014",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "production",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn sắp deploy một API Express lên VPS, phía trước là Nginx terminate HTTPS. Bạn cần cấu hình những gì để app chạy ổn định?",
+        "en": "You are about to deploy an Express API to a VPS behind Nginx, which terminates HTTPS. What do you configure so the app runs reliably?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Chạy với `NODE_ENV=production` dưới process manager (systemd, PM2) để tự restart khi crash hoặc reboot",
+          "en": "Run with `NODE_ENV=production` under a process manager (systemd, PM2) so it restarts after crashes or reboots"
+        },
+        {
+          "vi": "Đặt `app.set('trust proxy', 1)` để `req.ip`, `req.protocol` và cookie `secure` đúng sau Nginx",
+          "en": "Set `app.set('trust proxy', 1)` so `req.ip`, `req.protocol` and `secure` cookies are right behind Nginx"
+        },
+        {
+          "vi": "App chỉ listen trên `127.0.0.1`/mạng nội bộ, không mở port Node ra internet",
+          "en": "Listen only on `127.0.0.1`/the private network; never expose the Node port to the internet"
+        },
+        {
+          "vi": "Secret và cấu hình lấy từ biến môi trường, không commit `.env` lên repo",
+          "en": "Take secrets and config from environment variables; never commit `.env` to the repo"
+        },
+        {
+          "vi": "Log ra stdout có cấu trúc, thêm endpoint `/health` và xử lý `SIGTERM` để restart êm",
+          "en": "Log structured output to stdout, add a `/health` endpoint and handle `SIGTERM` for smooth restarts"
+        }
+      ],
+      "explanation": {
+        "vi": "Chạy production khác chạy local ở chỗ app phải tự khởi động lại khi crash, hiểu đúng thông tin từ proxy và để lại dấu vết khi có sự cố. Nginx lo TLS, nén và file tĩnh; Express nhận HTTP nội bộ nên cần `trust proxy` để `req.ip`, `req.secure` và cookie `secure` hoạt động đúng. Cấu hình bí mật qua biến môi trường và có health check giúp vận hành và deploy lại an toàn.",
+        "en": "Production differs from local runs: the app must restart after crashes, interpret proxy information correctly and leave a trail when things go wrong. Nginx handles TLS, compression and static files; Express receives internal HTTP, so it needs `trust proxy` for `req.ip`, `req.secure` and `secure` cookies to work. Secrets from environment variables and a health check make operating and redeploying safe."
+      }
+    },
+    {
+      "id": "express.routing.017",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "routing",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một API có khoảng 400 route đăng ký thẳng trên `app`. Profiling cho thấy thời gian khớp route đáng kể với những route được khai báo cuối. Nhận định và hướng cải thiện nào đúng?",
+        "en": "An API has about 400 routes registered directly on `app`. Profiling shows noticeable route-matching time for the routes declared last. Which assessment and improvement is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Express khớp tuần tự; dùng router theo tiền tố để bỏ qua nhóm không khớp",
+            "en": "Matching is linear; use prefix routers so non-matching groups are skipped"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Đổi các route sang `app.all` để Express bỏ qua bước so khớp method với từng route",
+            "en": "Switch the routes to `app.all` so Express skips the method check for each route"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Bật `strict routing` để Express tạo index cho path và tra cứu route trong O(1)",
+            "en": "Enable `strict routing` so Express indexes paths and looks routes up in O(1)"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Express dùng radix tree bên trong nên thứ tự route không ảnh hưởng; nút thắt chắc chắn nằm ở chỗ khác",
+            "en": "Express uses a radix tree internally, so route order does not matter; the bottleneck must be elsewhere"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Router của Express là danh sách layer được thử lần lượt theo thứ tự đăng ký, mỗi layer chạy regex của path. Với hàng trăm route phẳng, request tới route cuối phải thử gần hết danh sách. Mount router theo tiền tố (`/orders`, `/users`...) giúp một lần so tiền tố loại cả nhóm, và có thể đưa route nóng lên trước. Nếu routing thực sự là nút thắt sau khi đo đạc, framework dùng radix tree như Fastify mới là lựa chọn khác.",
+        "en": "Express's router is a list of layers tried one by one in registration order, each running its path regex. With hundreds of flat routes, a request for the last route tests almost the whole list. Mounting routers by prefix (`/orders`, `/users`...) lets one prefix check discard a whole group, and hot routes can be moved earlier. If measurement shows routing is truly the bottleneck, a radix-tree framework such as Fastify is the alternative."
+      }
+    },
+    {
+      "id": "express.routing.018",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "routing",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Sau khi migrate route `'/docs/*'` sang Express 5, `GET /docs/guide/intro.md` luôn trả `500` với `TypeError: path must be a string to res.sendFile`. Lỗi nằm ở đâu?",
+        "en": "After migrating the `'/docs/*'` route to Express 5, `GET /docs/guide/intro.md` always returns `500` with `TypeError: path must be a string to res.sendFile`. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "const DOCS = path.join(__dirname, 'docs');\n\n// Express 4: app.get('/docs/*', ...) với req.params[0]\napp.get('/docs/*path', (req, res) => {\n  res.sendFile(req.params.path, { root: DOCS });\n});"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`root` của `sendFile` phải là đường dẫn tương đối, ví dụ `'./docs'`",
+            "en": "`sendFile`'s `root` must be a relative path, such as `'./docs'`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`req.params.path` là mảng, cần `join('/')` trước khi dùng",
+            "en": "`req.params.path` is an array here; `join('/')` it first"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Wildcard `*path` chỉ khớp đúng một segment, nên với file lồng nhau `path` thực ra là `undefined`",
+            "en": "The `*path` wildcard matches only a single segment, so `path` is actually `undefined` for nested files"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Express 5 cấm dùng `sendFile` trong route có wildcard vì lý do bảo mật",
+            "en": "Express 5 forbids `sendFile` in wildcard routes for security reasons"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Ở Express 5, giá trị của wildcard có tên là mảng các segment, không phải chuỗi như `req.params[0]` ở Express 4. Truyền mảng vào `res.sendFile` làm nó ném `TypeError`. Sửa bằng `req.params.path.join('/')`, vẫn giữ `root` để `send` chặn path traversal (`..`). Đây là kiểu lỗi chỉ lộ ra lúc chạy, nên bộ test cho các route wildcard rất quan trọng khi nâng cấp.",
+        "en": "In Express 5 a named wildcard's value is an array of segments, not a string like `req.params[0]` in Express 4. Passing the array to `res.sendFile` makes it throw a `TypeError`. Fix it with `req.params.path.join('/')`, keeping `root` so `send` still blocks path traversal (`..`). This kind of bug only shows up at runtime, so tests for wildcard routes matter during an upgrade."
+      }
+    },
+    {
+      "id": "express.middleware.019",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "middleware",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Team muốn mọi dòng log, kể cả log ở sâu trong service và repository, đều có `requestId`, nhưng không muốn truyền `req` qua mọi hàm. Cách nào phù hợp nhất?",
+        "en": "The team wants every log line, including those deep inside services and repositories, to carry a `requestId`, without passing `req` through every function. What fits best?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Middleware gán `requestId` vào một biến module để logger đọc khi cần",
+            "en": "A middleware stores `requestId` in a module variable for the logger to read"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Gán `requestId` vào `app.locals` vì object này truy cập được ở mọi nơi, kể cả trong service chỉ import `app`",
+            "en": "Put `requestId` on `app.locals`, since that object is reachable everywhere, including services that only import `app`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Dùng `AsyncLocalStorage`: middleware gọi `als.run({ requestId }, next)`, logger đọc `als.getStore()`",
+            "en": "Use `AsyncLocalStorage`: middleware calls `als.run({ requestId }, next)`, the logger reads `als.getStore()`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Ghi `requestId` vào `process.env.REQUEST_ID` ở đầu mỗi request",
+            "en": "Write `requestId` to `process.env.REQUEST_ID` at the start of each request"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`AsyncLocalStorage` (module `node:async_hooks`) giữ một store đi theo chuỗi thao tác bất đồng bộ của từng request, nên dù nhiều request chạy xen kẽ, `getStore()` vẫn trả đúng context. Biến module, `app.locals` hay `process.env` đều là trạng thái dùng chung và sẽ bị request khác ghi đè. Các logger như pino có thể lấy context này qua `mixin`. Chi phí hiệu năng của ALS ở Node hiện tại là nhỏ.",
+        "en": "`AsyncLocalStorage` (from `node:async_hooks`) keeps a store that follows each request's chain of async operations, so even with interleaved requests `getStore()` returns the right context. Module variables, `app.locals` and `process.env` are shared state that other requests will overwrite. Loggers such as pino can pull this context in via `mixin`. ALS overhead on current Node versions is small."
+      }
+    },
+    {
+      "id": "express.middleware.020",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "middleware",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Chỉ endpoint `POST /imports` cần nhận JSON tới 20 MB. Một đồng nghiệp sửa thành `app.use(express.json({ limit: '20mb' }))` cho cả app. Đánh giá nào đúng nhất?",
+        "en": "Only `POST /imports` needs to accept JSON up to 20 MB. A teammate changes the whole app to `app.use(express.json({ limit: '20mb' }))`. Which assessment is most accurate?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Ổn, vì `limit` chỉ là giới hạn trên và các request nhỏ không tốn thêm tài nguyên nào",
+            "en": "Fine, since `limit` is just an upper bound and small requests cost nothing extra"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Nên thay bằng `express.raw()` vì parser raw không bị giới hạn kích thước",
+            "en": "Replace it with `express.raw()`, since the raw parser has no size limit"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Không chạy được, vì `express.json` chỉ cho phép `limit` tối đa là `1mb`",
+            "en": "It cannot work, because `express.json` caps `limit` at `1mb`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Rủi ro: mọi endpoint đều nhận và parse body 20 MB; nên chỉ dùng parser giới hạn lớn cho đúng route cần nó",
+            "en": "Risky: every endpoint now accepts and parses 20 MB bodies; use a larger-limit parser only on the route that needs it"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Giới hạn body là một lớp chống DoS: `JSON.parse` chạy đồng bộ trên event loop, và một body 20 MB có thể giữ CPU hàng trăm mili giây cùng nhiều bộ nhớ. Nâng limit toàn cục mở bề mặt tấn công đó cho mọi route, kể cả route không cần xác thực. Hãy giữ limit nhỏ ở cấp app và gắn `express.json({ limit: '20mb' })` ngay trên route `/imports` (sau middleware auth), hoặc chuyển sang upload file và xử lý dạng stream.",
+        "en": "The body limit is a DoS guard: `JSON.parse` runs synchronously on the event loop, and a 20 MB body can hold the CPU for hundreds of milliseconds and use a lot of memory. Raising the global limit opens that attack surface on every route, including unauthenticated ones. Keep the app-level limit small and attach `express.json({ limit: '20mb' })` directly on the `/imports` route (after auth), or switch to a file upload processed as a stream."
+      }
+    },
+    {
+      "id": "express.request_response.019",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "request_response",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "`GET /export` trả `res.json(rows)` với khoảng 200 nghìn bản ghi (~80 MB). Mỗi khi có người export, mọi request khác trên instance đó đều khựng lại vài giây. Nguyên nhân và hướng sửa?",
+        "en": "`GET /export` returns `res.json(rows)` with about 200k rows (~80 MB). Whenever someone exports, every other request on that instance stalls for seconds. What is the cause and fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`JSON.stringify` cả mảng chặn event loop; nên stream theo lô hoặc phân trang",
+            "en": "`JSON.stringify` on the whole array blocks the event loop; stream or paginate"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Thread pool của libuv bị đầy request; chỉ cần tăng `UV_THREADPOOL_SIZE` lên 64 là đủ",
+            "en": "libuv's thread pool is saturated; raising `UV_THREADPOOL_SIZE` to 64 is enough to fix it"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`res.json` bị giới hạn băng thông mặc định, nên cần bật `compression()` cho endpoint này",
+            "en": "`res.json` is bandwidth-throttled by default, so enable `compression()` for this endpoint"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đổi sang `res.send(rows)` vì `res.send` tuần tự hóa dữ liệu lớn trên một worker thread chạy nền riêng",
+            "en": "Switch to `res.send(rows)`, since `res.send` serializes large data on a background worker thread"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`res.json` gọi `JSON.stringify` trên toàn bộ dữ liệu trong một lần, đồng bộ trên thread chính; vài giây đó không request nào khác được xử lý, và bộ nhớ phải chứa cả mảng lẫn chuỗi 80 MB. Hãy đọc từ DB bằng cursor và ghi từng lô ra response (NDJSON/CSV có backpressure), phân trang, hoặc chuyển export thành job nền rồi trả link tải. `JSON.stringify` không chạy trên thread pool, còn `res.send` với object cũng gọi `res.json`.",
+        "en": "`res.json` calls `JSON.stringify` on all the data at once, synchronously on the main thread; for those seconds no other request is served, and memory must hold both the array and the 80 MB string. Read from the DB with a cursor and write batches to the response (NDJSON/CSV with backpressure), paginate, or turn the export into a background job that returns a download link. `JSON.stringify` does not use the thread pool, and `res.send` with an object just calls `res.json`."
+      }
+    },
+    {
+      "id": "express.request_response.020",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "request_response",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Middleware đo thời gian lắng nghe cả `finish` và `close`. Client gọi `GET /` và nhận đủ response. Mảng `log` cuối cùng là gì?",
+        "en": "A timing middleware listens to both `finish` and `close`. A client calls `GET /` and receives the full response. What does the `log` array end up as?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "const log = [];\n\napp.use((req, res, next) => {\n  res.on('close', () => log.push('close'));\n  res.on('finish', () => log.push('finish'));\n  next();\n});\n\napp.get('/', (req, res) => {\n  res.send('hi');\n  log.push('after send');\n});"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`['finish', 'close', 'after send']`",
+            "en": "`['finish', 'close', 'after send']`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`['after send', 'finish', 'close']`",
+            "en": "`['after send', 'finish', 'close']`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`['after send', 'close', 'finish']`",
+            "en": "`['after send', 'close', 'finish']`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`['finish', 'after send', 'close']`",
+            "en": "`['finish', 'after send', 'close']`"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`res.send` chỉ ghi dữ liệu và bắt đầu kết thúc response; các event được phát bất đồng bộ nên dòng code ngay sau nó chạy trước. `finish` phát khi toàn bộ response đã được giao cho hệ điều hành, sau đó mới tới `close`. Nếu client ngắt kết nối giữa chừng thì chỉ có `close` mà không có `finish`, vì vậy middleware log/metrics nên nghe `close` và kiểm tra `res.writableFinished` để phân biệt hoàn tất với bị hủy.",
+        "en": "`res.send` only writes the data and starts ending the response; events are emitted asynchronously, so the line right after it runs first. `finish` fires once the whole response has been handed to the OS, and `close` follows. If the client disconnects midway, only `close` fires without `finish`, so logging/metrics middleware should listen to `close` and check `res.writableFinished` to tell completed from aborted."
+      }
+    },
+    {
+      "id": "express.errors.017",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "errors",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Lớp service ném các lỗi nghiệp vụ như `OrderNotFoundError`, `InsufficientStockError`. Các lỗi này nên được chuyển thành HTTP status ở đâu?",
+        "en": "The service layer throws domain errors such as `OrderNotFoundError` and `InsufficientStockError`. Where should they be turned into HTTP statuses?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Trong service: truyền `res` vào để service tự gọi `res.status(404)` khi cần",
+            "en": "In the service: pass `res` in so the service calls `res.status(404)` itself"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Trong mỗi controller: `try/catch` rồi tự map từng loại lỗi sang status tương ứng",
+            "en": "In each controller: `try/catch` and map every error type to a status there"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Trong error middleware: map class lỗi sang status ở một chỗ, lỗi lạ thành `500`",
+            "en": "In error middleware: map error classes to statuses in one place, unknowns to `500`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Không map gì: trả mọi lỗi với `500` và đưa `err.message` cho client tự hiểu",
+            "en": "No mapping: return every error as `500` with the raw `err.message` for the client to read"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Service nên không biết gì về HTTP để còn dùng được từ job hay CLI, nên không nhận `res`. Lặp lại `try/catch` ở từng controller dễ lệch nhau và dễ quên. Một bảng map tập trung trong error middleware (ví dụ `OrderNotFoundError` → `404`, `InsufficientStockError` → `409`) giữ định dạng nhất quán, còn lỗi không nhận ra được log đầy đủ và trả `500` với thông điệp chung chung, không lộ chi tiết nội bộ.",
+        "en": "Services should know nothing about HTTP so they stay usable from jobs or CLIs, which rules out passing `res`. Repeating `try/catch` in every controller drifts and gets forgotten. A central mapping in error middleware (e.g. `OrderNotFoundError` → `404`, `InsufficientStockError` → `409`) keeps the format consistent, while unrecognized errors are logged in full and returned as a generic `500` without leaking internals."
+      }
+    },
+    {
+      "id": "express.errors.018",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "errors",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Khi SMTP gặp sự cố, cả process Express restart liên tục với `unhandledRejection`, làm rớt mọi request đang xử lý, dù user mới vẫn được tạo và nhận `201`. Lỗi nằm ở đâu?",
+        "en": "When SMTP has trouble, the whole Express process keeps restarting with `unhandledRejection`, dropping every in-flight request, even though new users are created and get `201`. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "app.post('/users', async (req, res) => {\n  const user = await users.create(req.body);\n  mailer.sendWelcome(user.email);\n  res.status(201).json(user);\n});"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`res.status(201)` phải được gọi trước `users.create`, nếu không sẽ xảy ra race condition",
+            "en": "`res.status(201)` must be called before `users.create`, otherwise there is a race condition"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Express 5 không hỗ trợ handler `async`, phải bọc bằng `asyncHandler`",
+            "en": "Express 5 does not support `async` handlers; wrap it in `asyncHandler`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Error middleware thiếu tham số `next` nên không bao giờ bắt được promise bị reject của mailer",
+            "en": "The error middleware lacks `next`, so it can never catch the mailer's rejected promise"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Promise của `sendWelcome` bị bỏ rơi, lỗi không ai bắt nên Node dừng process",
+            "en": "The `sendWelcome` promise is left floating; nobody catches it, so Node exits"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Promise không được `await` cũng không có `.catch` nằm ngoài tầm Express: handler đã trả xong và response đã gửi. Khi nó reject, Node (mặc định `--unhandled-rejections=throw`) dừng process. Nếu muốn \"gửi rồi quên\" thì phải bắt lỗi: `mailer.sendWelcome(user.email).catch((err) => logger.warn(...))`, hoặc tốt hơn là đẩy vào job queue có retry để email không mất khi SMTP chập chờn.",
+        "en": "A promise that is neither awaited nor given a `.catch` is outside Express's reach: the handler has returned and the response is sent. When it rejects, Node (by default `--unhandled-rejections=throw`) terminates the process. For fire-and-forget you must still catch: `mailer.sendWelcome(user.email).catch((err) => logger.warn(...))`, or better, push it to a job queue with retries so emails survive a flaky SMTP server."
+      }
+    },
+    {
+      "id": "express.validation.016",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "validation",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Ở một lần deploy, biến `JWT_SECRET` bị thiếu. App vẫn khởi động bình thường và chỉ lỗi khi có người đăng nhập, khiến sự cố bị phát hiện muộn 30 phút. Cách phòng tránh tốt nhất?",
+        "en": "In one deploy, `JWT_SECRET` was missing. The app still started normally and only failed when someone logged in, so the incident was noticed 30 minutes late. What is the best prevention?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Validate toàn bộ env bằng schema lúc khởi động; thiếu hay sai biến nào thì log rõ ràng và thoát ngay",
+            "en": "Validate all env vars with a schema at startup; if any is missing or invalid, log clearly and exit"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Bọc `jwt.sign` trong `try/catch` và trả `503` khi thiếu secret",
+            "en": "Wrap `jwt.sign` in `try/catch` and return `503` when the secret is missing"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đọc lại `process.env` ở mỗi request để nhận biến mới mà không cần restart",
+            "en": "Re-read `process.env` on every request to pick up new values without restarts"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đặt giá trị mặc định `process.env.JWT_SECRET || 'dev-secret'` để app luôn chạy được",
+            "en": "Default to `process.env.JWT_SECRET || 'dev-secret'` so the app always starts and works"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Cấu hình nên được kiểm tra một lần, ngay khi khởi động (fail fast): parse `process.env` bằng zod/envalid thành một object config có kiểu, thiếu hay sai thì in rõ biến nào rồi thoát với mã khác 0. Khi đó deploy thất bại ngay ở readiness probe và bản cũ vẫn phục vụ. Giá trị mặc định cho secret còn nguy hiểm hơn vì production âm thầm ký token bằng một chuỗi ai cũng biết.",
+        "en": "Configuration should be checked once, at startup (fail fast): parse `process.env` with zod/envalid into a typed config object, and if something is missing or invalid, print which variable and exit non-zero. The deploy then fails at the readiness probe while the old version keeps serving. A default for a secret is even worse, because production silently signs tokens with a string everyone knows."
+      }
+    },
+    {
+      "id": "express.validation.017",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "validation",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Hiện tại các module của app Express tự kết nối DB và tạo client SMTP ngay khi được `require`, nên test rất khó viết và chậm. Bạn sẽ tái cấu trúc thế nào để app dễ test và dễ cấu hình?",
+        "en": "Right now the Express app's modules connect to the DB and create an SMTP client as soon as they are `require`d, making tests slow and hard to write. How would you restructure the app to be testable and configurable?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Không tạo kết nối hay đọc env khi import module; mọi side effect dời vào hàm khởi tạo",
+          "en": "No connections or env reads at import time; move every side effect into setup functions"
+        },
+        {
+          "vi": "`createApp({ db, mailer, config })` dựng và trả về `app`, router/service nhận phụ thuộc qua tham số",
+          "en": "`createApp({ db, mailer, config })` builds and returns `app`; routers and services receive dependencies as parameters"
+        },
+        {
+          "vi": "`server.js` là composition root: đọc config, tạo kết nối thật, gọi `createApp` rồi `listen`",
+          "en": "`server.js` is the composition root: read config, create real connections, call `createApp`, then `listen`"
+        },
+        {
+          "vi": "Test truyền fake/in-memory hoặc DB test riêng, có thể chạy song song và không gửi email thật",
+          "en": "Tests pass fakes/in-memory or a dedicated test DB, can run in parallel and never send real emails"
+        },
+        {
+          "vi": "Vòng đời rõ ràng: hàm `close()` đóng pool, client để test và graceful shutdown dọn dẹp đúng",
+          "en": "Explicit lifecycle: a `close()` that ends pools and clients so tests and graceful shutdown clean up properly"
+        }
+      ],
+      "explanation": {
+        "vi": "Gốc vấn đề là side effect lúc import và phụ thuộc bị \"hard-code\". Khi gom việc tạo phụ thuộc về một composition root và truyền chúng vào qua factory, mỗi test có thể dựng app với DB test hoặc fake mailer, chạy song song, và vòng đời kết nối được quản lý rõ ràng. Không cần framework DI nặng; hàm factory và tham số là đủ cho đa số app Express.",
+        "en": "The root problem is side effects at import time and hard-coded dependencies. Gathering dependency creation into a composition root and passing dependencies in through factories lets each test build the app with a test DB or a fake mailer, run in parallel, and manage connection lifecycles explicitly. No heavy DI framework is needed; factory functions and parameters suffice for most Express apps."
+      }
+    },
+    {
+      "id": "express.auth.019",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "auth",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Hệ thống dùng refresh token có rotation: mỗi lần refresh sẽ cấp refresh token mới và vô hiệu token cũ. Server nhận được một refresh token đã bị dùng (đã rotate) trước đó. Cách xử lý an toàn nhất?",
+        "en": "The system uses rotating refresh tokens: each refresh issues a new refresh token and invalidates the old one. The server receives a refresh token that was already used (rotated) earlier. What is the safest response?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Cấp token mới như bình thường, vì có thể client chỉ gửi lại do lỗi mạng",
+            "en": "Issue new tokens as usual, since the client may have simply retried after a network error"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Coi là dấu hiệu token bị lộ: thu hồi toàn bộ họ token của phiên đó và buộc người dùng đăng nhập lại",
+            "en": "Treat it as a likely leak: revoke the whole token family for that session and force a re-login"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Từ chối request đó nhưng vẫn giữ nguyên hiệu lực token mới nhất của cùng phiên đăng nhập",
+            "en": "Reject that request but keep the latest token of the same login session valid"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Khóa vĩnh viễn tài khoản user cho tới khi bộ phận hỗ trợ mở khóa thủ công",
+            "en": "Permanently lock the user's account until support unlocks it manually"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Rotation có giá trị vì nó phát hiện được việc dùng lại: token cũ chỉ có thể xuất hiện lại nếu bị đánh cắp (hoặc client có lỗi). Server không biết bên nào là kẻ tấn công, nên thu hồi toàn bộ họ token (mọi token sinh ra từ lần đăng nhập đó) và yêu cầu đăng nhập lại. Để giảm báo động giả do retry mạng, có thể cho một khoảng ân hạn vài giây trả lại cùng cặp token vừa cấp. Khóa hẳn tài khoản là phản ứng quá mức.",
+        "en": "Rotation is valuable because it detects reuse: an old token can only reappear if it was stolen (or the client is buggy). The server cannot tell which party is the attacker, so it revokes the whole token family (every token derived from that login) and requires a new login. To reduce false alarms from network retries, a grace window of a few seconds can return the just-issued pair. Locking the account outright is an overreaction."
+      }
+    },
+    {
+      "id": "express.auth.020",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "auth",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Trên môi trường staging mới dựng, request không gửi header `x-api-key` nào vẫn đi qua middleware dưới đây. Lỗi nằm ở đâu?",
+        "en": "On a newly built staging environment, requests sending no `x-api-key` header at all still pass the middleware below. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "function requireApiKey(req, res, next) {\n  const key = req.get('x-api-key');\n  if (key !== process.env.PARTNER_API_KEY) {\n    return res.status(401).json({ error: 'Invalid API key' });\n  }\n  next();\n}\n\napp.use('/partner', requireApiKey, partnerRouter);"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`req.get` phân biệt hoa thường nên phải đọc tên header đúng chính xác là `'X-Api-Key'`",
+            "en": "`req.get` is case-sensitive, so it must read the header name exactly as `'X-Api-Key'`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Middleware phải được khai báo `async` thì `return res.status(401)` mới dừng được chuỗi",
+            "en": "The middleware must be `async` for `return res.status(401)` to actually stop the chain"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Staging thiếu `PARTNER_API_KEY` nên `undefined !== undefined` cho request lọt qua",
+            "en": "Staging has no `PARTNER_API_KEY`, so `undefined !== undefined` lets requests pass"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "API key phải gửi qua query `?api_key=`, vì các proxy thường tự động xóa header tùy chỉnh dạng `x-`",
+            "en": "API keys must go in the `?api_key=` query param, because proxies usually strip custom `x-` headers"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Khi biến môi trường chưa được đặt, cả hai vế đều là `undefined` nên điều kiện từ chối là `false` và middleware cho qua: kiểm tra bị \"fail open\". Hãy fail closed: validate config lúc khởi động, và trong middleware từ chối khi thiếu key ở bất kỳ phía nào. Nên so sánh bằng `crypto.timingSafeEqual` trên hash SHA-256 của hai giá trị (để độ dài bằng nhau) nhằm tránh lộ thông tin qua thời gian phản hồi.",
+        "en": "When the env var is unset, both sides are `undefined`, so the reject condition is `false` and the middleware lets the request through: the check fails open. Fail closed instead: validate config at startup, and in the middleware reject whenever either key is missing. Compare with `crypto.timingSafeEqual` on SHA-256 hashes of both values (so lengths match) to avoid leaking information through response timing."
+      }
+    },
+    {
+      "id": "express.security.016",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "security",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "API Express dùng session cookie cho web app. `csurf` đã ngừng phát triển. Bạn bảo vệ API khỏi CSRF thế nào?",
+        "en": "An Express API uses session cookies for a web app. `csurf` is deprecated. How do you protect the API against CSRF?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Cookie phiên đặt `SameSite=Lax` hoặc `Strict`, kèm `httpOnly` và `Secure`",
+          "en": "Set the session cookie to `SameSite=Lax` or `Strict`, plus `httpOnly` and `Secure`"
+        },
+        {
+          "vi": "Không bao giờ thay đổi dữ liệu qua `GET`; chỉ dùng `POST/PUT/PATCH/DELETE`",
+          "en": "Never change state through `GET`; only `POST/PUT/PATCH/DELETE`"
+        },
+        {
+          "vi": "Với request thay đổi dữ liệu, kiểm tra `Origin` (hoặc `Sec-Fetch-Site`) thuộc danh sách cho phép",
+          "en": "For state-changing requests, check that `Origin` (or `Sec-Fetch-Site`) is on the allowlist"
+        },
+        {
+          "vi": "Thêm CSRF token (synchronizer hoặc double-submit có ký) bằng thư viện còn bảo trì, gửi qua header",
+          "en": "Add a CSRF token (synchronizer or signed double-submit) via a maintained library, sent in a header"
+        },
+        {
+          "vi": "Hiểu CORS không chống CSRF; không dùng `origin: '*'` hay phản chiếu origin khi bật `credentials`",
+          "en": "Know that CORS does not stop CSRF; never use `origin: '*'` or reflect origins with `credentials`"
+        }
+      ],
+      "explanation": {
+        "vi": "CSRF xảy ra vì trình duyệt tự gửi cookie kèm request từ site khác. Phòng thủ tốt là nhiều lớp: `SameSite` chặn phần lớn trường hợp, kiểm tra nguồn gốc request (Origin hoặc Fetch Metadata) với các thao tác thay đổi dữ liệu, và CSRF token cho trường hợp còn lại. CORS chỉ kiểm soát việc đọc response, không ngăn request được gửi đi, nên không phải biện pháp chống CSRF.",
+        "en": "CSRF happens because browsers automatically attach cookies to cross-site requests. A good defense is layered: `SameSite` blocks most cases, checking request origin (Origin header or Fetch Metadata) guards state-changing requests, and a CSRF token covers the rest. CORS only controls reading responses, not whether requests are sent, so it is not a CSRF defense."
+      }
+    },
+    {
+      "id": "express.security.017",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "security",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Route `/login` dùng `express-rate-limit` với store mặc định, giới hạn 10 lần/15 phút mỗi IP. API chạy 8 instance sau load balancer. Pentest cho thấy một IP thử được khoảng 80 lần. Cách sửa đúng?",
+        "en": "`/login` uses `express-rate-limit` with the default store, allowing 10 attempts per 15 minutes per IP. The API runs 8 instances behind a load balancer. A pentest shows one IP gets about 80 attempts. What is the right fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Giảm giới hạn xuống 10/8 ≈ 1 lần mỗi instance để tổng vẫn là 10",
+            "en": "Lower the limit to 10/8 ≈ 1 per instance so the total stays at 10"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chuyển rate limit sang key theo `User-Agent` thay vì theo địa chỉ IP",
+            "en": "Key the rate limit on `User-Agent` instead of the IP address"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Bật sticky session ở load balancer để một IP luôn được đưa vào cùng một instance",
+            "en": "Enable sticky sessions on the load balancer so an IP hits one instance"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Dùng store dùng chung như Redis để mọi instance đếm trên cùng một bộ đếm",
+            "en": "Use a shared store such as Redis so every instance uses one counter"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Store mặc định là bộ nhớ của từng process, nên 8 instance có 8 bộ đếm độc lập và giới hạn thực tế nhân 8. Store dùng chung (Redis, Memcached) cho một bộ đếm toàn cục, giữ đúng khi scale hay restart. Chia nhỏ limit cho từng instance phụ thuộc vào cách cân bằng tải và dễ chặn nhầm user thật; sticky session dễ vỡ khi instance thay đổi; `User-Agent` do client tự đặt. Với login, nên đếm thêm theo tài khoản chứ không chỉ theo IP.",
+        "en": "The default store is per-process memory, so 8 instances have 8 independent counters and the effective limit is multiplied by 8. A shared store (Redis, Memcached) gives one global counter that stays correct across scaling and restarts. Splitting the limit per instance depends on load-balancer behavior and easily blocks real users; sticky sessions break when instances change; `User-Agent` is client-controlled. For login, also count per account, not only per IP."
+      }
+    },
+    {
+      "id": "express.production.015",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "production",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bộ nhớ (heap) của một API Express tăng đều sau mỗi lần deploy cho tới khi container bị OOM-kill sau khoảng 2 ngày. Bạn điều tra và xử lý memory leak này thế nào?",
+        "en": "An Express API's heap grows steadily after each deploy until the container gets OOM-killed after about two days. How do you investigate and fix this memory leak?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Xác nhận bằng metrics: heapUsed/RSS tăng đều theo thời gian hoặc số request, đối chiếu với lần deploy",
+          "en": "Confirm with metrics: heapUsed/RSS rising with time or request count, correlated with the deploy"
+        },
+        {
+          "vi": "Tái hiện ở staging bằng load test (autocannon, k6) để có leak trong vài phút thay vì vài ngày",
+          "en": "Reproduce on staging with a load test (autocannon, k6) so it leaks in minutes, not days"
+        },
+        {
+          "vi": "Chụp và so sánh nhiều heap snapshot (`--heapsnapshot-signal`, Chrome DevTools) để tìm object tăng và retainer",
+          "en": "Take and compare several heap snapshots (`--heapsnapshot-signal`, Chrome DevTools) to find growing objects and retainers"
+        },
+        {
+          "vi": "Nghi phạm thường gặp: Map/cache không giới hạn, listener `on()` mỗi request, closure giữ `req`, timer không clear, `MemoryStore`",
+          "en": "Usual suspects: unbounded Maps/caches, per-request `on()` listeners, closures holding `req`, uncleared timers, `MemoryStore`"
+        },
+        {
+          "vi": "Sửa kèm phòng ngừa: LRU có max/TTL, alert theo heap, đặt memory limit hợp lý và rà diff giữa các bản deploy",
+          "en": "Fix and guard: LRU with max/TTL, heap alerts, sensible memory limits and reviewing the diff between deploys"
+        }
+      ],
+      "explanation": {
+        "vi": "Điều tra leak cần dữ liệu chứ không đoán: xác nhận bằng metrics, tái hiện có kiểm soát, rồi so sánh heap snapshot để thấy object nào tăng và ai đang giữ tham chiếu tới chúng. Trong app Express, thủ phạm thường là trạng thái sống lâu hơn request: cache không giới hạn, listener đăng ký theo request, timer không được xóa. Sau khi sửa, thêm giới hạn và cảnh báo để lần sau phát hiện sớm hơn.",
+        "en": "Leak hunting needs data, not guesses: confirm with metrics, reproduce under control, then compare heap snapshots to see which objects grow and what retains them. In Express apps the culprit is usually state that outlives requests: unbounded caches, listeners registered per request, timers never cleared. After the fix, add limits and alerts so the next one is caught earlier."
+      }
+    },
+    {
+      "id": "express.routing.019",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "routing",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "API Express công khai của bạn có hàng trăm đối tác tích hợp. Bạn cần thay đổi phá vỡ tương thích cho resource `orders`. Bạn thiết kế chiến lược versioning và tổ chức route thế nào?",
+        "en": "Your public Express API has hundreds of integrating partners. You need a breaking change to the `orders` resource. How do you design the versioning strategy and route organization?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Chỉ tăng major version khi thật sự phá vỡ; thay đổi cộng thêm (field mới, endpoint mới) giữ trong version hiện tại",
+          "en": "Bump the major version only for real breaks; additive changes (new fields, endpoints) stay in the current version"
+        },
+        {
+          "vi": "Chọn một kiểu nhất quán, thường là tiền tố URL `/v1`, `/v2` mount bằng router riêng cho từng version",
+          "en": "Pick one consistent scheme, usually a URL prefix `/v1`, `/v2`, each mounted as its own router"
+        },
+        {
+          "vi": "Router và schema theo version chỉ là lớp adapter mỏng; service và domain dùng chung cho mọi version",
+          "en": "Versioned routers and schemas are thin adapters; services and domain logic are shared across versions"
+        },
+        {
+          "vi": "Theo dõi lưu lượng từng version theo đối tác, gửi header `Deprecation`/`Sunset` và thông báo lộ trình",
+          "en": "Track traffic per version and partner, send `Deprecation`/`Sunset` headers and announce the timeline"
+        },
+        {
+          "vi": "Có contract test cho từng version còn hỗ trợ để thay đổi ở v2 không vô tình làm vỡ v1",
+          "en": "Keep contract tests for each supported version so v2 changes never silently break v1"
+        }
+      ],
+      "explanation": {
+        "vi": "Với API công khai, versioning là cam kết với khách hàng chứ không chỉ là cú pháp URL. Điều quan trọng là tách phần dịch giao thức theo version khỏi nghiệp vụ dùng chung, để thêm v2 không nhân đôi codebase, đồng thời có số liệu và lịch trình rõ ràng để tắt v1 mà không bất ngờ với đối tác.",
+        "en": "For a public API, versioning is a promise to customers, not just URL syntax. What matters is separating per-version protocol translation from shared business logic, so adding v2 does not duplicate the codebase, while having data and a clear timeline to retire v1 without surprising partners."
+      }
+    },
+    {
+      "id": "express.errors.019",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "errors",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Công ty có 40 service Express 4 và muốn nâng lên Express 5. Chiến lược nào an toàn và thực tế nhất?",
+        "en": "The company has 40 Express 4 services and wants to move them to Express 5. Which strategy is safest and most practical?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Nâng từng service, sửa breaking change có test và log hỗ trợ, deploy canary rồi mới dọn wrapper",
+            "en": "Upgrade service by service, fix breaks with tests and logs, deploy canary, then drop wrappers"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Ép `path-to-regexp` về bản cũ bằng `overrides` để các service giữ cú pháp route cũ",
+            "en": "Pin `path-to-regexp` to the old version via `overrides` to keep the old route syntax"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Nhân dịp này viết lại toàn bộ sang framework khác, vì đằng nào cũng phải sửa route",
+            "en": "Rewrite everything on another framework, since routes need editing anyway"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Nâng cả 40 service trong một PR lớn để tránh tình trạng lệch version giữa các team",
+            "en": "Upgrade all 40 services in one big PR to avoid version drift between teams"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Nâng cấp từng service với các bước có thể kiểm chứng giữ rủi ro nhỏ: sửa cú pháp path (lỗi lộ ra ngay lúc khởi động), `req.query` chỉ đọc, `req.body` có thể `undefined`, các chữ ký bị bỏ như `res.send(status)` hay `res.redirect('back')`; chạy test, deploy canary theo dõi tỉ lệ lỗi, sau đó mới gỡ dần `asyncHandler`. Một PR khổng lồ khó review và khó rollback; ép dependency nội bộ về bản cũ tạo cấu hình không ai hỗ trợ; viết lại toàn bộ là một dự án khác hẳn.",
+        "en": "Upgrading service by service with verifiable steps keeps risk small: fix path syntax (errors surface at startup), the read-only `req.query`, a possibly `undefined` `req.body`, and removed signatures such as `res.send(status)` or `res.redirect('back')`; run tests, deploy a canary while watching error rates, and only then gradually remove `asyncHandler`. One giant PR is hard to review and roll back; forcing an internal dependency back creates an unsupported setup; a full rewrite is a different project altogether."
+      }
+    },
+    {
+      "id": "express.request_response.021",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "request_response",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Người dùng cần upload video tới 5 GB qua ứng dụng của bạn, hiện đi qua một endpoint Express dùng `multer` lưu vào disk rồi đẩy lên S3. Instance hay hết disk, request timeout và upload thất bại khi mạng chập chờn. Bạn thiết kế lại thế nào?",
+        "en": "Users need to upload videos up to 5 GB, currently through an Express endpoint that uses `multer` to save to disk and then pushes to S3. Instances run out of disk, requests time out and uploads fail on flaky networks. How do you redesign it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Express chỉ xác thực, kiểm tra quota/loại file rồi cấp presigned URL; client upload thẳng lên S3",
+          "en": "Express only authenticates, checks quota/file type and issues presigned URLs; clients upload directly to S3"
+        },
+        {
+          "vi": "Dùng multipart upload (phần 5–100 MB) để upload song song, tiếp tục được khi rớt mạng",
+          "en": "Use multipart upload (5–100 MB parts) for parallel, resumable transfers on flaky networks"
+        },
+        {
+          "vi": "Hoàn tất qua callback hoặc event của storage, server kiểm tra kích thước/checksum rồi mới ghi nhận",
+          "en": "Complete via a callback or storage event; the server verifies size/checksum before recording it"
+        },
+        {
+          "vi": "Xử lý sau upload (quét virus, transcode) bằng job queue, client theo dõi trạng thái qua API",
+          "en": "Post-upload work (virus scan, transcoding) runs on a job queue; clients poll status via the API"
+        },
+        {
+          "vi": "Đặt lifecycle rule xóa multipart dở dang, giới hạn kích thước trong policy và giữ app server không trạng thái",
+          "en": "Add lifecycle rules for incomplete multiparts, enforce size in the policy and keep app servers stateless"
+        }
+      ],
+      "explanation": {
+        "vi": "File lớn không nên đi qua app server nếu không cần: Express chỉ nên giữ vai trò cấp quyền và ghi nhận, còn dữ liệu đi thẳng tới object storage. Thiết kế lại phải tính tới khả năng tiếp tục upload, xác minh và xử lý bất đồng bộ, cùng với việc dọn dẹp các upload bỏ dở.",
+        "en": "Large files should not pass through the app server unless necessary: Express should authorize and record, while the bytes go straight to object storage. The redesign must account for resumable uploads, verification and asynchronous processing, plus cleanup of abandoned uploads."
+      }
+    },
+    {
+      "id": "express.errors.020",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "errors",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Lúc 2 giờ sáng, mọi pod của API Express lần lượt crash và restart liên tục. Log cho thấy cùng một request từ một đối tác (body JSON lồng rất sâu) làm process chết. Bạn xử lý sự cố này thế nào, ngay lúc đó và về lâu dài?",
+        "en": "At 2 a.m., every pod of an Express API crashes and restarts in a loop. Logs show the same request from one partner (a very deeply nested JSON body) killing the process. How do you handle this incident, right now and in the long run?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Cầm máu: chặn request đó ở WAF/gateway (theo key đối tác, path, kích thước) hoặc rollback nếu do bản deploy mới",
+          "en": "Mitigate: block the request at the WAF/gateway (by partner key, path, size) or roll back if a new deploy caused it"
+        },
+        {
+          "vi": "Giữ bằng chứng: lưu payload mẫu, stack trace, core dump hay log để tái hiện ở môi trường riêng",
+          "en": "Preserve evidence: save a sample payload, stack trace, core dump or logs to reproduce in isolation"
+        },
+        {
+          "vi": "Sửa gốc: giới hạn kích thước và độ sâu body, validate schema trước khi xử lý đệ quy, bắt lỗi đúng chỗ",
+          "en": "Fix the root: cap body size and depth, validate the schema before recursive processing, catch errors where they occur"
+        },
+        {
+          "vi": "Gia cố: error middleware đầy đủ, rate limit theo đối tác, readiness probe và backoff để tránh crash loop đồng loạt",
+          "en": "Harden: complete error middleware, per-partner rate limits, readiness probes and backoff to avoid fleet-wide crash loops"
+        },
+        {
+          "vi": "Postmortem không đổ lỗi, thêm test hồi quy với payload đó, alert sớm về restart rate và thông báo đối tác",
+          "en": "Run a blameless postmortem, add a regression test with that payload, alert early on restart rate and inform the partner"
+        }
+      ],
+      "explanation": {
+        "vi": "Sự cố poison request đòi hỏi cầm máu trước, tìm nguyên nhân sau: chặn nguồn gây lỗi ở tầng ngoài cùng nhanh nhất có thể, giữ lại bằng chứng, rồi mới sửa và gia cố. Về lâu dài, mục tiêu là một request xấu chỉ được phép làm hỏng chính nó, không bao giờ kéo sập cả process hay cả fleet.",
+        "en": "A poison-request incident means stop the bleeding first and find the cause later: block the source at the outermost layer as fast as possible, keep the evidence, then fix and harden. Long term, the goal is that one bad request can only fail itself, never take down the process or the whole fleet."
+      }
+    },
+    {
+      "id": "express.validation.018",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "validation",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "API công khai lâu nay validate rất lỏng: chấp nhận field lạ, kiểu sai được tự ép kiểu, chuỗi rỗng. Bạn cần siết validation bằng schema chặt chẽ mà không làm vỡ tích hợp của khách hàng. Bạn triển khai thế nào?",
+        "en": "A public API has long validated loosely: unknown fields accepted, wrong types silently coerced, empty strings allowed. You need to enforce strict schemas without breaking customers' integrations. How do you roll it out?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Viết schema chặt chẽ nhưng chạy chế độ shadow: validate song song, chỉ log và đo vi phạm, vẫn xử lý như cũ",
+          "en": "Write strict schemas but run in shadow mode: validate in parallel, only log and measure violations, behave as before"
+        },
+        {
+          "vi": "Phân tích vi phạm theo endpoint và theo client/API key để biết chính xác ai sẽ bị ảnh hưởng",
+          "en": "Break violations down by endpoint and client/API key to know exactly who would be affected"
+        },
+        {
+          "vi": "Liên hệ khách hàng bị ảnh hưởng, công bố lộ trình; với thay đổi lớn thì đưa vào version API mới",
+          "en": "Contact affected customers and publish a timeline; for larger changes ship them in a new API version"
+        },
+        {
+          "vi": "Bật thực thi dần bằng feature flag theo endpoint/client, có thể tắt ngay nếu tỉ lệ `400` tăng bất thường",
+          "en": "Enable enforcement gradually with feature flags per endpoint/client, ready to turn off if `400` rates spike"
+        },
+        {
+          "vi": "Trả lỗi `400` có cấu trúc rõ ràng (field, lý do) và cập nhật tài liệu/OpenAPI từ cùng một schema",
+          "en": "Return structured `400` errors (field, reason) and update docs/OpenAPI from the same schema"
+        }
+      ],
+      "explanation": {
+        "vi": "Siết validation trên API đang có người dùng là một thay đổi hành vi, cần được đo lường trước khi bật. Chạy song song ở chế độ chỉ quan sát cho bạn dữ liệu thật về ai sẽ bị ảnh hưởng, rồi tăng dần mức thực thi theo từng nhóm, có thông báo và lối thoát rõ ràng.",
+        "en": "Tightening validation on a live API is a behavior change that must be measured before it is enforced. Running in observe-only mode yields real data on who would break, after which enforcement grows step by step per segment, with notice and a clear escape hatch."
+      }
+    },
+    {
+      "id": "express.auth.021",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "auth",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Hệ thống có 5 triệu user với mật khẩu đang lưu bằng SHA-1 không salt. Bạn cần chuyển sang argon2id mà không bắt mọi người đặt lại mật khẩu. Kế hoạch migration của bạn là gì?",
+        "en": "The system has 5 million users whose passwords are stored as unsalted SHA-1. You need to move to argon2id without forcing everyone to reset. What is your migration plan?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Thêm cột thuật toán/version cho từng bản ghi để hệ thống biết hash nào thuộc dạng nào",
+          "en": "Add an algorithm/version column per record so the system knows which format each hash uses"
+        },
+        {
+          "vi": "Migration hàng loạt ngay: thay mỗi SHA-1 bằng `argon2id(sha1)`, không để hash yếu nào nằm lại trong DB",
+          "en": "Batch-migrate right away: replace each SHA-1 with `argon2id(sha1)` so no weak hash stays in the DB"
+        },
+        {
+          "vi": "Khi đăng nhập thành công, rehash mật khẩu gốc thành argon2id chuẩn và cập nhật version",
+          "en": "On successful login, rehash the plaintext as standard argon2id and update the version"
+        },
+        {
+          "vi": "Tinh chỉnh tham số argon2 (memory, iterations) theo đo đạc, giới hạn đồng thời để login không làm nghẽn CPU",
+          "en": "Tune argon2 parameters (memory, iterations) by measurement and cap concurrency so logins do not starve the CPU"
+        },
+        {
+          "vi": "Coi hash cũ có thể đã lộ: kiểm tra mật khẩu bị lộ, khuyến khích bật 2FA, sau một thời gian buộc reset user không hoạt động",
+          "en": "Assume old hashes may have leaked: check breached passwords, push 2FA, and eventually force resets for inactive users"
+        }
+      ],
+      "explanation": {
+        "vi": "Mục tiêu là không còn hash yếu nào nằm trong DB càng sớm càng tốt, chứ không chỉ chờ user đăng nhập lại. Kỹ thuật bọc hash cũ bằng argon2 cho phép nâng cấp toàn bộ ngay lập tức mà không cần mật khẩu gốc, sau đó nâng cấp dần lên dạng chuẩn khi user đăng nhập.",
+        "en": "The goal is to have no weak hash left in the DB as soon as possible, not just to wait for users to log in again. Wrapping the old hash with argon2 upgrades every record immediately without needing the original password, after which records move to the standard form as users log in."
+      }
+    },
+    {
+      "id": "express.security.018",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "security",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn phát hiện secret dùng để ký JWT (HS256) của API production đã bị commit lên một repository public từ 3 ngày trước. Bạn xử lý sự cố này thế nào?",
+        "en": "You discover that the secret used to sign JWTs (HS256) for the production API was committed to a public repository three days ago. How do you handle this incident?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Coi là sự cố nghiêm trọng: sinh secret mới và deploy ngay, mọi token ký bằng secret cũ đều bị từ chối",
+          "en": "Treat it as critical: generate a new secret and deploy at once, rejecting every token signed with the old one"
+        },
+        {
+          "vi": "Xóa secret khỏi repo và lịch sử git là cần nhưng chưa đủ, vì phải coi như nó đã bị sao chép",
+          "en": "Removing the secret from the repo and git history is necessary but not enough; assume it was copied"
+        },
+        {
+          "vi": "Rà log truy cập 3 ngày qua: token có `sub`/role bất thường, hành động admin lạ, rồi đánh giá dữ liệu bị lộ",
+          "en": "Review three days of access logs: tokens with odd `sub`/roles, unusual admin actions, then assess exposed data"
+        },
+        {
+          "vi": "Về lâu dài: secret nằm trong secret manager, hỗ trợ nhiều khóa theo `kid` để xoay khóa định kỳ không downtime",
+          "en": "Long term: secrets live in a secret manager, with multiple keys selected by `kid` for zero-downtime rotation"
+        },
+        {
+          "vi": "Cân nhắc chuyển sang khóa bất đối xứng (RS256/EdDSA) và bật secret scanning/pre-commit hook cho mọi repo",
+          "en": "Consider asymmetric keys (RS256/EdDSA) and enable secret scanning and pre-commit hooks on every repo"
+        }
+      ],
+      "explanation": {
+        "vi": "Lộ signing key nghĩa là bất kỳ ai cũng có thể tự tạo token hợp lệ với mọi quyền, nên thứ tự ưu tiên là thay khóa ngay, chấp nhận việc user phải đăng nhập lại. Sau đó mới điều tra phạm vi bị lạm dụng và sửa quy trình để lần sau có thể xoay khóa không gián đoạn, hoặc tốt hơn là không để lộ ngay từ đầu.",
+        "en": "A leaked signing key means anyone can mint valid tokens with any privileges, so the priority is to replace the key immediately, accepting that users must log in again. Only then investigate the scope of abuse and fix the process so future rotations are seamless, or better, leaks do not happen at all."
+      }
+    },
+    {
+      "id": "express.production.016",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "production",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "API Express hiện chạy một instance duy nhất, giữ session trong `MemoryStore`, cache bằng `Map`, chạy cron bằng `setInterval` và có WebSocket. Bạn cần scale ngang lên 10 instance. Những gì phải thay đổi và bạn làm theo thứ tự nào?",
+        "en": "An Express API runs as a single instance, keeps sessions in `MemoryStore`, caches in a `Map`, runs cron jobs via `setInterval` and serves WebSockets. You need to scale horizontally to 10 instances. What must change, and in what order?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Session chuyển sang store dùng chung (Redis) hoặc token không trạng thái, để request vào instance nào cũng được",
+          "en": "Move sessions to a shared store (Redis) or stateless tokens so any instance can serve any request"
+        },
+        {
+          "vi": "Cache in-process chỉ giữ dữ liệu chịu được lệch; dữ liệu cần nhất quán dùng Redis kèm chiến lược invalidate",
+          "en": "In-process caches only for data that tolerates staleness; consistent data goes to Redis with an invalidation strategy"
+        },
+        {
+          "vi": "Cron `setInterval` sẽ chạy 10 lần: tách thành worker riêng hoặc dùng job queue/lock phân tán",
+          "en": "`setInterval` cron would run 10 times: move it to a dedicated worker or use a job queue/distributed lock"
+        },
+        {
+          "vi": "WebSocket cần pub/sub chung (Redis adapter) để phát sự kiện tới client ở instance khác, LB hỗ trợ upgrade",
+          "en": "WebSockets need shared pub/sub (a Redis adapter) to reach clients on other instances, with an LB that supports upgrades"
+        },
+        {
+          "vi": "File upload, khóa và rate limit cũng đưa ra hạ tầng chung; load test và theo dõi trước khi tăng số instance",
+          "en": "Uploads, locks and rate limits also move to shared infrastructure; load-test and monitor before adding instances"
+        }
+      ],
+      "explanation": {
+        "vi": "Scale ngang chỉ an toàn khi instance không còn giữ trạng thái riêng mà các instance khác cần thấy. Mỗi loại trạng thái trong process cần được chuyển ra hạ tầng dùng chung hoặc được thiết kế lại cho môi trường nhiều bản sao, và nên làm từng bước có kiểm chứng, bắt đầu từ thứ ảnh hưởng tới tính đúng đắn.",
+        "en": "Horizontal scaling is only safe once an instance holds no private state that others need to see. Each kind of in-process state must move to shared infrastructure or be redesigned for many replicas, done step by step with verification, starting with whatever affects correctness."
+      }
+    },
+    {
+      "id": "express.production.017",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "production",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "API Express đang chạy `pm2 start server.js -i max` trên VM và sắp chuyển lên Kubernetes. Cách chạy nào được khuyến nghị nhất?",
+        "en": "An Express API runs `pm2 start server.js -i max` on VMs and is moving to Kubernetes. Which way of running it is generally recommended?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Giữ nguyên `pm2 -i max` trong container để tận dụng hết CPU của node mà không cần cấu hình gì thêm",
+            "en": "Keep `pm2 -i max` in the container to use every CPU on the node with no extra setup"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Mỗi container một process Node, scale bằng số replica/HPA, đặt CPU/memory requests và limits",
+            "en": "One Node process per container, scaled with replicas/HPA, with CPU/memory requests and limits"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chạy một replica duy nhất trên node lớn để tránh chi phí đồng bộ trạng thái giữa các pod",
+            "en": "Run a single replica on a large node to avoid the cost of syncing state between pods"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Dùng cả `node:cluster` lẫn PM2 trong mỗi pod để có hai lớp tự restart khi process bị crash",
+            "en": "Use both `node:cluster` and PM2 in each pod for two layers of restart when a Node process crashes"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Kubernetes đã lo việc restart, phân phối tải và scale, nên một process mỗi container giúp health check, metrics, log và giới hạn tài nguyên phản ánh đúng một đơn vị. `-i max` dựa trên số CPU mà process nhìn thấy, thường là CPU của cả node chứ không phải limit của container, dẫn tới quá tải và bị throttle. Process manager lồng nhau còn che mất crash khỏi Kubernetes. Một replica duy nhất thì không có tính sẵn sàng cao.",
+        "en": "Kubernetes already handles restarts, load distribution and scaling, so one process per container makes health checks, metrics, logs and resource limits map to a single unit. `-i max` is based on the CPUs the process sees, often the whole node rather than the container limit, leading to oversubscription and throttling. Nested process managers also hide crashes from Kubernetes. A single replica gives no high availability."
+      }
+    },
+    {
+      "id": "express.middleware.021",
+      "contentVersion": 1,
+      "trackId": "express",
+      "topicId": "middleware",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một số kỹ sư đề xuất chuyển toàn bộ backend Express (15 service) sang Fastify hoặc NestJS vì \"nhanh hơn và có cấu trúc hơn\". Với vai trò tech lead, bạn đánh giá và ra quyết định thế nào?",
+        "en": "Some engineers propose moving the whole Express backend (15 services) to Fastify or NestJS because it is \"faster and more structured\". As tech lead, how do you evaluate and decide?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Xác định vấn đề cụ thể (latency, lỗi lặp lại, onboarding chậm) và đo xem framework có phải nút thắt không",
+          "en": "Pin down the concrete problem (latency, recurring bugs, slow onboarding) and measure whether the framework is the bottleneck"
+        },
+        {
+          "vi": "Thường thời gian nằm ở DB và I/O; overhead router của Express hiếm khi chiếm phần đáng kể trong p99",
+          "en": "Time usually goes to the DB and I/O; Express router overhead rarely makes up a meaningful share of p99"
+        },
+        {
+          "vi": "So sánh với phương án tại chỗ: chuẩn hóa cấu trúc, middleware dùng chung, validate bằng schema, nâng Express 5",
+          "en": "Compare with fixing in place: standard structure, shared middleware, schema validation, upgrading to Express 5"
+        },
+        {
+          "vi": "Nếu chuyển: thử trên một service ít rủi ro, đo kết quả, chuyển dần (strangler) chứ không viết lại một lần",
+          "en": "If moving: pilot on one low-risk service, measure results, migrate incrementally (strangler), never a big-bang rewrite"
+        },
+        {
+          "vi": "Tính chi phí đào tạo, hệ sinh thái plugin, tuyển dụng; ghi lại bằng ADR và thống nhất với team",
+          "en": "Account for training, plugin ecosystem and hiring; record it in an ADR and align with the team"
+        }
+      ],
+      "explanation": {
+        "vi": "Quyết định đổi framework là quyết định kinh doanh và con người, không chỉ là benchmark. Cần làm rõ vấn đề thật đang gặp, đo xem framework có phải nguyên nhân không, so sánh với phương án cải thiện tại chỗ, và nếu chuyển thì chuyển dần có thể dừng giữa chừng, được ghi lại thành quyết định kiến trúc để team cùng hiểu.",
+        "en": "Changing frameworks is a business and people decision, not just a benchmark. Clarify the real problem, measure whether the framework causes it, compare with improving in place, and if you do move, do it incrementally so you can stop midway, recorded as an architecture decision the team shares."
+      }
     }
   ]
 }

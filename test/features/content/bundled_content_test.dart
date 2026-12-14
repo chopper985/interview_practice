@@ -30,7 +30,14 @@ void main() {
     expect(dom.appliesTo('backend'), isFalse);
     expect(
       parsed.catalog.positions.map((position) => position.id),
-      ['mobile', 'frontend', 'backend', 'tester'],
+      [
+        'mobile',
+        'frontend',
+        'backend',
+        'tester',
+        'data_analyst',
+        'business_analyst'
+      ],
     );
     expect(
       parsed.catalog.availableTracks.map((track) => track.id),
@@ -81,6 +88,8 @@ void main() {
         'system_design',
         'microservices',
         'security',
+        'data_analyst',
+        'business_analyst',
       ],
     );
   });

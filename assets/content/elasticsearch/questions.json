@@ -2190,6 +2190,732 @@
         "vi": "Nhiều vụ lộ dữ liệu lớn đến từ cluster Elasticsearch mở ra Internet không xác thực, nên ứng viên senior bắt đầu từ mạng và quyền truy cập. Với DR, họ gắn lựa chọn với RPO/RTO và chi phí: snapshot rẻ nhưng restore chậm, cross-cluster replication nhanh nhưng tốn gấp đôi hạ tầng (và cần license phù hợp), còn rebuild từ nguồn chỉ khả thi khi thời gian reindex chấp nhận được. Một bản backup chưa từng restore thử thì chưa đáng tin.",
         "en": "Many large data leaks came from Elasticsearch clusters exposed to the Internet without authentication, so a senior candidate starts with the network and access control. For DR, they tie the choice to RPO/RTO and cost: snapshots are cheap but slow to restore, cross-cluster replication is fast but doubles infrastructure (and needs a suitable licence), and rebuilding from the source only works if the reindex time is acceptable. A backup that has never been test-restored can't be trusted."
       }
+    },
+    {
+      "id": "elasticsearch.indexing.014",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "indexing",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn chạy `PUT products/_doc/1` kèm body mới, trong khi document có `_id` là 1 đã tồn tại. Điều gì xảy ra?",
+        "en": "You run `PUT products/_doc/1` with a new body while a document with `_id` 1 already exists. What happens?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Document bị thay toàn bộ, `_version` tăng 1",
+            "en": "The document is fully replaced and `_version` goes up by 1"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Request lỗi `409` vì `_id` 1 đã tồn tại trong index",
+            "en": "The request fails with a `409` because `_id` 1 already exists"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chỉ các field có trong body mới được gộp vào document cũ, field khác giữ nguyên",
+            "en": "Only the fields in the new body are merged; the other fields stay as they were"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Index lưu thêm một document thứ hai cùng `_id` 1, search sẽ trả về cả hai",
+            "en": "A second document with `_id` 1 is stored, so searches return both"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`PUT <index>/_doc/<id>` là thao tác index: chưa có thì tạo, có rồi thì ghi đè toàn bộ document, response trả `\"result\": \"updated\"` và `_version` tăng. Muốn lỗi khi `_id` đã tồn tại thì dùng `PUT products/_create/1` (hoặc `op_type=create`), còn muốn cập nhật một phần thì dùng API `_update` với `doc`. Trong một index, `_id` luôn là duy nhất.",
+        "en": "`PUT <index>/_doc/<id>` is an index operation: it creates the document if missing and otherwise replaces it entirely, returning `\"result\": \"updated\"` with a higher `_version`. To fail when the `_id` exists, use `PUT products/_create/1` (or `op_type=create`); for a partial change, use the `_update` API with `doc`. Within an index, `_id` is always unique."
+      }
+    },
+    {
+      "id": "elasticsearch.indexing.015",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "indexing",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Mỗi ngày một index mới như `logs-2026.12.14` được tạo tự động khi log đầu tiên tới. Làm sao để mọi index mới có đúng mapping và `number_of_shards` mà không phải tạo tay?",
+        "en": "Every day a new index such as `logs-2026.12.14` is created automatically when the first log arrives. How do you make every new index get the right mappings and `number_of_shards` without creating it by hand?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chạy `PUT logs-*/_mapping` một lần, nó sẽ áp dụng cho cả index tạo sau này",
+            "en": "Run `PUT logs-*/_mapping` once; it also applies to indices created later"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tạo index template có `index_patterns: [\"logs-*\"]` chứa settings và mappings",
+            "en": "Create an index template matching `logs-*` that holds the settings and mappings"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đặt `\"dynamic\": \"strict\"` trong `elasticsearch.yml` để mọi index dùng chung mapping",
+            "en": "Set `\"dynamic\": \"strict\"` in `elasticsearch.yml` so every index shares one mapping"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Tạo alias `logs` trỏ tới index đầu tiên, index mới sẽ kế thừa mapping qua alias",
+            "en": "Create a `logs` alias on the first index; new indices inherit its mapping through it"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Index template (`PUT _index_template/logs`) được áp dụng lúc một index mới được tạo mà tên khớp `index_patterns`, nên mọi index theo ngày đều có cùng settings và mappings. Sửa template không ảnh hưởng index đã tồn tại, và `PUT logs-*/_mapping` cũng chỉ tác động lên các index hiện có. Có thể tách phần dùng chung ra component template; data stream cũng dựa vào template.",
+        "en": "An index template (`PUT _index_template/logs`) is applied when a new index whose name matches `index_patterns` is created, so every daily index gets the same settings and mappings. Changing a template does not touch existing indices, and `PUT logs-*/_mapping` likewise only affects indices that already exist. Shared parts can go into component templates; data streams rely on templates too."
+      }
+    },
+    {
+      "id": "elasticsearch.search.014",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "search",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "`title` là field `text`. Bạn muốn tìm document chứa đúng cụm `new york` (hai từ đứng liền nhau, đúng thứ tự), không phải document chỉ nhắc `new` và `york` ở chỗ bất kỳ. Query nào phù hợp?",
+        "en": "`title` is a `text` field. You want documents containing the phrase `new york` (both words adjacent, in that order), not documents that merely mention `new` and `york` somewhere. Which query fits?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": "{\"match\": {\"title\": \"new york\"}}"
+        },
+        {
+          "id": "b",
+          "text": "{\"term\": {\"title\": \"new york\"}}"
+        },
+        {
+          "id": "c",
+          "text": "{\"match_phrase\": {\"title\": \"new york\"}}"
+        },
+        {
+          "id": "d",
+          "text": "{\"match\": {\"title\": {\"query\": \"new york\", \"operator\": \"and\"}}}"
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`match_phrase` phân tích chuỗi thành các token rồi yêu cầu chúng xuất hiện liền nhau theo đúng thứ tự (dựa vào position lưu trong inverted index); `slop` cho phép lệch vài vị trí. `match` mặc định là OR giữa các token, còn `operator: and` chỉ bắt buộc có đủ token ở bất kỳ đâu. `term` không phân tích chuỗi nên tìm một token `new york` không hề tồn tại.",
+        "en": "`match_phrase` analyzes the text into tokens and requires them to appear next to each other in order (using the positions stored in the inverted index); `slop` allows a little leeway. `match` ORs the tokens by default, and `operator: and` only requires all tokens anywhere. `term` skips analysis, so it looks for a single `new york` token that does not exist."
+      }
+    },
+    {
+      "id": "elasticsearch.search.015",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "search",
+      "level": "fresher",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "`price` là `integer`. Index `products` có 4 document như phần comment. Query sau trả về những sản phẩm nào?",
+        "en": "`price` is an `integer`. The `products` index holds the 4 documents in the comments. Which products does this query return?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "# {\"name\": \"pen\",  \"price\": 100}  {\"name\": \"book\", \"price\": 150}\n# {\"name\": \"lamp\", \"price\": 200}  {\"name\": \"desk\", \"price\": 250}\ncurl -s -X GET \"localhost:9200/products/_search\" \\\n  -H 'Content-Type: application/json' --data-binary @- <<'EOF'\n{\n  \"query\": {\n    \"range\": { \"price\": { \"gte\": 100, \"lt\": 200 } }\n  }\n}\nEOF"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`book`",
+            "en": "`book`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`pen`, `book`, `lamp`",
+            "en": "`pen`, `book`, `lamp`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`book`, `lamp`",
+            "en": "`book`, `lamp`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`pen`, `book`",
+            "en": "`pen`, `book`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`gte` nghĩa là lớn hơn hoặc bằng, `lt` là nhỏ hơn hẳn, nên khoảng là [100, 200): lấy `pen` (100) và `book` (150), bỏ `lamp` (200). Bốn toán tử là `gt`, `gte`, `lt`, `lte`. `range` đặt trong `filter` của `bool` khi chỉ cần lọc, vì khi đó không tính điểm và có thể được cache.",
+        "en": "`gte` means greater than or equal and `lt` strictly less than, so the interval is [100, 200): `pen` (100) and `book` (150) match, `lamp` (200) does not. The four operators are `gt`, `gte`, `lt` and `lte`. Put a `range` in a `bool` `filter` when you only need filtering, since it then skips scoring and can be cached."
+      }
+    },
+    {
+      "id": "elasticsearch.aggregations.013",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "aggregations",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn cần giá trị đơn hàng trung bình theo từng danh mục trong index `orders` (`category` là `keyword`, `amount` là `double`). Nên tổ chức aggregation thế nào?",
+        "en": "You need the average order value per category in the `orders` index (`category` is a `keyword`, `amount` a `double`). How do you structure the aggregations?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Một `terms` aggregation trên `category`, lồng thêm `avg` trên `amount` bên trong",
+            "en": "A `terms` aggregation on `category` with a nested `avg` on `amount`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Một `avg` trên `amount` và một `terms` trên `category` đặt ngang hàng nhau",
+            "en": "An `avg` on `amount` next to a sibling `terms` on `category`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Một `cardinality` trên `category`, lồng `avg` trên `amount` vào bên trong",
+            "en": "A `cardinality` on `category` with an `avg` on `amount` nested inside it"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Query `terms` theo `category` ở phần `query`, rồi thêm một aggregation `avg` duy nhất",
+            "en": "A `terms` query on `category` in the `query` section, then one `avg` aggregation"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Bucket aggregation (`terms`) chia document thành từng nhóm, và metric aggregation (`avg`) lồng bên trong được tính riêng cho mỗi bucket. Đặt hai aggregation ngang hàng chỉ cho một giá trị trung bình chung của toàn bộ kết quả. Metric aggregation như `cardinality` không chứa được sub-aggregation, còn lọc ở `query` chỉ thu hẹp tập document chứ không chia nhóm.",
+        "en": "A bucket aggregation (`terms`) splits documents into groups, and a metric aggregation (`avg`) nested inside is computed per bucket. Two sibling aggregations only give one overall average for all results. Metric aggregations such as `cardinality` cannot hold sub-aggregations, and filtering in `query` narrows the documents without grouping them."
+      }
+    },
+    {
+      "id": "elasticsearch.aggregations.014",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "aggregations",
+      "level": "fresher",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bucket, metric và pipeline aggregation khác nhau thế nào? Cho ví dụ mỗi loại và giải thích aggregation liên quan gì tới phần `query` trong cùng request.",
+        "en": "How do bucket, metric and pipeline aggregations differ? Give an example of each and explain how aggregations relate to the `query` in the same request."
+      },
+      "keyPoints": [
+        {
+          "vi": "Bucket aggregation chia document thành nhóm (`terms`, `date_histogram`, `range`); mỗi bucket có `doc_count` và có thể chứa sub-aggregation",
+          "en": "Bucket aggregations group documents (`terms`, `date_histogram`, `range`); each bucket has a `doc_count` and can hold sub-aggregations"
+        },
+        {
+          "vi": "Metric aggregation tính con số trên tập document (`avg`, `sum`, `max`, `cardinality`, `percentiles`)",
+          "en": "Metric aggregations compute numbers over documents (`avg`, `sum`, `max`, `cardinality`, `percentiles`)"
+        },
+        {
+          "vi": "Pipeline aggregation làm việc trên kết quả của aggregation khác, không phải document (`cumulative_sum`, `derivative`, `bucket_sort`)",
+          "en": "Pipeline aggregations work on other aggregations' output, not documents (`cumulative_sum`, `derivative`, `bucket_sort`)"
+        },
+        {
+          "vi": "Aggregation chạy trên tập document khớp `query`; `post_filter` chỉ lọc hits, không ảnh hưởng aggregation",
+          "en": "Aggregations run over the documents matched by `query`; `post_filter` only filters hits, not aggregations"
+        },
+        {
+          "vi": "Aggregation đọc `doc_values` nên dùng field `keyword`, số hoặc ngày, không dùng field `text`",
+          "en": "Aggregations read `doc_values`, so use `keyword`, numeric or date fields rather than `text`"
+        }
+      ],
+      "explanation": {
+        "vi": "Câu trả lời tốt phân biệt rõ ba loại và cho ví dụ thực tế, như \"doanh thu theo tháng\" là `date_histogram` lồng `sum`, còn \"doanh thu cộng dồn\" thêm `cumulative_sum`. Ứng viên nên biết phạm vi của aggregation là kết quả `query`, và biết dùng `post_filter` khi muốn lọc danh sách mà giữ nguyên số đếm của facet.",
+        "en": "A good answer separates the three kinds with concrete examples, e.g. \"revenue per month\" is a `date_histogram` with a nested `sum`, and \"running revenue\" adds a `cumulative_sum`. The candidate should know aggregations are scoped to the `query` results and that `post_filter` filters the list while keeping facet counts unchanged."
+      }
+    },
+    {
+      "id": "elasticsearch.operations.013",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "operations",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Index có `number_of_shards: 3` và `number_of_replicas: 1`, chạy trên cluster 3 node. Phát biểu nào đúng?",
+        "en": "An index has `number_of_shards: 3` and `number_of_replicas: 1` on a 3-node cluster. Which statement is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Có tất cả 3 bản shard; replica chỉ là bản backup trên đĩa và không bao giờ phục vụ search",
+            "en": "There are 3 shard copies in all; replicas are only on-disk backups and never serve searches"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "6 bản; replica không cùng node với primary và cũng phục vụ search",
+            "en": "6 copies; replicas never share their primary's node and serve searches"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Có 4 bản shard: 3 primary cộng 1 replica dùng chung cho cả ba primary",
+            "en": "There are 4 shard copies: 3 primaries plus 1 replica shared by all of them"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Mỗi node chứa toàn bộ index, nên mất bất kỳ node nào cũng không phải di chuyển dữ liệu",
+            "en": "Every node holds a full copy of the whole index, so losing any node moves no data"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`number_of_replicas: 1` nghĩa là mỗi primary có một bản sao, nên có 3 primary + 3 replica = 6 shard. Elasticsearch không đặt replica cùng node với primary của nó; khi primary mất, replica được nâng lên làm primary. Replica còn nhận request search, nên thêm replica có thể tăng throughput đọc (nếu đủ node).",
+        "en": "`number_of_replicas: 1` means each primary has one copy, so there are 3 primaries + 3 replicas = 6 shards. Elasticsearch never places a replica on the same node as its primary; when a primary is lost, a replica is promoted. Replicas also serve searches, so more replicas can raise read throughput (given enough nodes)."
+      }
+    },
+    {
+      "id": "elasticsearch.operations.014",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "operations",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Vì sao cluster production thường có 3 node master-eligible thay vì 2?",
+        "en": "Why does a production cluster usually have 3 master-eligible nodes rather than 2?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Mỗi master xử lý một phần ba lượng search, nên 3 master tăng gấp ba throughput",
+            "en": "Each master handles a third of the searches, so 3 masters triple query throughput"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Elasticsearch không khởi động nếu số node master-eligible là số chẵn",
+            "en": "Elasticsearch refuses to start with an even number of master-eligible nodes"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Bầu master cần đa số: 3 node mất 1 vẫn bầu được, 2 node thì không",
+            "en": "Electing a master needs a majority: 3 nodes survive losing one, 2 do not"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Cần master thứ ba để giữ bản replica thứ ba của mọi shard",
+            "en": "A third master is needed to hold the third replica of every shard"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Master quản lý cluster state (tạo index, phân bổ shard, theo dõi node) và mọi quyết định cần quorum là đa số node có quyền bầu. Với 3 node, quorum là 2 nên mất 1 node vẫn có master; với 2 node, mất 1 node có thể khiến cluster không còn master. Số chẵn vẫn chạy được nhưng không tăng khả năng chịu lỗi; cluster lớn thường dùng 3 dedicated master không phục vụ search.",
+        "en": "The master manages the cluster state (creating indices, allocating shards, tracking nodes), and decisions need a quorum of a majority of voting nodes. With 3 nodes the quorum is 2, so losing one still leaves a master; with 2 nodes, losing one can leave the cluster without a master. An even count works but adds no fault tolerance; large clusters often use 3 dedicated masters that serve no searches."
+      }
+    },
+    {
+      "id": "elasticsearch.indexing.016",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "indexing",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Index document dưới đây bị lỗi. Nguyên nhân và cách sửa đúng là gì?",
+        "en": "Indexing the document below fails. What is the cause and the right fix?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "curl -s -X PUT \"localhost:9200/events\" \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"mappings\": {\"properties\": {\"created_at\": {\"type\": \"date\"}}}}'\n\ncurl -s -X POST \"localhost:9200/events/_doc\" \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"created_at\": \"14/12/2026 09:30\"}'\n# => 400: failed to parse field [created_at] of type [date]"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Field `date` chỉ nhận epoch milliseconds; phải đổi giá trị sang số trước khi index",
+            "en": "`date` fields only accept epoch milliseconds; convert the value to a number before indexing"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Index phải tạo với `\"dynamic\": true` thì Elasticsearch mới nhận diện được ngày",
+            "en": "The index needs `\"dynamic\": true` for Elasticsearch to detect the date"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Giá trị `date` không được chứa dấu cách; chỉ cần thay dấu cách bằng `T` là đủ",
+            "en": "`date` values can't contain a space; just replacing it with `T` is enough"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Sai format mặc định; khai báo `\"format\": \"dd/MM/yyyy HH:mm\"` hoặc gửi ISO 8601",
+            "en": "Not a default `date` format; add `\"format\": \"dd/MM/yyyy HH:mm\"` or send ISO 8601"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Field `date` chỉ parse được các format khai báo trong mapping, mặc định là `strict_date_optional_time||epoch_millis` (ví dụ `2026-12-14T09:30:00+07:00` hoặc số millisecond). Chuỗi `14/12/2026 09:30` không khớp, kể cả khi thay dấu cách bằng `T`. Có thể khai báo nhiều format bằng `||`; nên gửi kèm múi giờ vì Elasticsearch lưu theo UTC và coi giá trị thiếu offset là UTC.",
+        "en": "A `date` field only parses the formats declared in its mapping, by default `strict_date_optional_time||epoch_millis` (e.g. `2026-12-14T09:30:00+07:00` or a millisecond number). `14/12/2026 09:30` matches neither, even with the space replaced by `T`. You can list several formats with `||`; include the time zone, since Elasticsearch stores UTC and treats values without an offset as UTC."
+      }
+    },
+    {
+      "id": "elasticsearch.indexing.017",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "indexing",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Mapping của `orders` đặt `\"dynamic\": \"strict\"`. Client gửi một document có thêm field `note` chưa có trong mapping. Điều gì xảy ra?",
+        "en": "The `orders` mapping sets `\"dynamic\": \"strict\"`. A client sends a document with an extra `note` field that is not in the mapping. What happens?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Document bị từ chối với lỗi `strict_dynamic_mapping_exception`",
+            "en": "The document is rejected with `strict_dynamic_mapping_exception`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Document được lưu, `note` nằm trong `_source` nhưng không được index nên không search được",
+            "en": "The document is stored; `note` stays in `_source` but is not indexed or searchable"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`note` được thêm vào mapping dưới dạng `text` kèm sub-field `keyword`",
+            "en": "`note` is added to the mapping as `text` with a `keyword` sub-field"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Document được index và `note` trở thành runtime field, tính lúc search",
+            "en": "The document is indexed and `note` becomes a runtime field computed at search time"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`dynamic` có bốn chế độ: `true` (mặc định) tự thêm field vào mapping, `runtime` thêm dưới dạng runtime field, `false` bỏ qua field lạ nhưng vẫn giữ trong `_source`, và `strict` từ chối cả document. `strict` hợp với index có schema được kiểm soát chặt, giúp phát hiện sớm lỗi gõ sai tên field thay vì để mapping phình ra âm thầm.",
+        "en": "`dynamic` has four modes: `true` (the default) adds fields to the mapping, `runtime` adds them as runtime fields, `false` ignores unknown fields but keeps them in `_source`, and `strict` rejects the whole document. `strict` suits tightly controlled schemas: typos in field names surface immediately instead of quietly growing the mapping."
+      }
+    },
+    {
+      "id": "elasticsearch.search.016",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "search",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Người dùng gõ `laptop` nhưng muốn thấy cả sản phẩm ghi `notebook`. Bạn cấu hình synonym trong Elasticsearch thế nào, nên áp dụng lúc index hay lúc search, và vì sao?",
+        "en": "Users type `laptop` but also expect products labelled `notebook`. How do you configure synonyms in Elasticsearch, should they apply at index time or search time, and why?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Dùng token filter `synonym_graph` (hoặc `synonym`) trong custom analyzer, với luật tương đương `laptop, notebook` hoặc một chiều `laptop => notebook`",
+          "en": "Use a `synonym_graph` (or `synonym`) token filter in a custom analyzer, with equivalent rules `laptop, notebook` or one-way rules `laptop => notebook`"
+        },
+        {
+          "vi": "Nên áp dụng lúc search qua `search_analyzer`: sửa synonym không cần reindex dữ liệu",
+          "en": "Prefer search time via `search_analyzer`: changing synonyms needs no reindex"
+        },
+        {
+          "vi": "`synonym_graph` xử lý đúng synonym nhiều từ (`ny, new york`) và chỉ dùng được ở analyzer lúc search",
+          "en": "`synonym_graph` handles multi-word synonyms (`ny, new york`) correctly and is only for search-time analyzers"
+        },
+        {
+          "vi": "Đặt `\"updateable\": true` rồi gọi `_reload_search_analyzers` (hoặc dùng Synonyms API từ 8.10) để cập nhật không downtime",
+          "en": "Set `\"updateable\": true` and call `_reload_search_analyzers` (or use the Synonyms API since 8.10) to update without downtime"
+        },
+        {
+          "vi": "Kiểm tra bằng `_analyze` và cẩn thận synonym quá rộng làm giảm độ chính xác",
+          "en": "Verify with `_analyze`, and watch out for overly broad synonyms that hurt precision"
+        }
+      ],
+      "explanation": {
+        "vi": "Câu trả lời tốt nêu được filter `synonym_graph`, lý do ưu tiên áp dụng lúc search (cập nhật dễ, không phải reindex, synonym nhiều từ đúng) và cách reload không downtime. Áp dụng lúc index làm index to hơn và mỗi lần đổi danh sách synonym là phải reindex toàn bộ.",
+        "en": "A good answer names the `synonym_graph` filter, explains why search time is preferred (easy updates, no reindex, correct multi-word synonyms) and how to reload without downtime. Index-time synonyms grow the index and force a full reindex whenever the list changes."
+      }
+    },
+    {
+      "id": "elasticsearch.search.017",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "search",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Ô tìm kiếm dùng `match` với `\"fuzziness\": \"AUTO\"` để chịu lỗi gõ. `AUTO` nghĩa là gì?",
+        "en": "The search box uses `match` with `\"fuzziness\": \"AUTO\"` to tolerate typos. What does `AUTO` mean?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Mọi term được sai tối đa 2 edit, bất kể độ dài của term",
+            "en": "Every term may be off by up to 2 edits, whatever its length"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Term 0–2 ký tự phải khớp đúng, 3–5 ký tự sai 1 edit, dài hơn sai 2 edit",
+            "en": "0–2 chars must match exactly, 3–5 allow 1 edit, longer terms allow 2"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Elasticsearch chọn số edit theo tần suất term đó xuất hiện trong index",
+            "en": "Elasticsearch sets the edit count by how often the term occurs"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Tối đa 20% số ký tự của mỗi term được phép khác đi",
+            "en": "Up to 20% of the characters in each term may differ"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`AUTO` (tương đương `AUTO:3,6`) chọn số edit theo độ dài term: ngắn thì phải khớp chính xác, trung bình cho 1 edit, dài cho 2 edit (tối đa của Elasticsearch). Mỗi edit là thêm, xoá, thay một ký tự hoặc đổi chỗ hai ký tự kề nhau. Có thể đặt `prefix_length` để vài ký tự đầu phải đúng, giúp query nhanh hơn và ít kết quả nhiễu.",
+        "en": "`AUTO` (same as `AUTO:3,6`) picks the edit distance by term length: short terms must match exactly, medium ones allow 1 edit and long ones 2 (Elasticsearch's maximum). An edit is inserting, deleting or substituting one character, or swapping two adjacent ones. Setting `prefix_length` forces the first few characters to match, which speeds queries up and reduces noise."
+      }
+    },
+    {
+      "id": "elasticsearch.aggregations.015",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "aggregations",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn cần doanh thu theo từng tháng của năm 2026 trên field `created_at`. Cấu hình `date_histogram` nào đúng?",
+        "en": "You need revenue per month for 2026 on `created_at`. Which `date_histogram` setting is right?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`\"fixed_interval\": \"30d\"`, vì tháng nào cũng xấp xỉ 30 ngày là đủ cho báo cáo",
+            "en": "`\"fixed_interval\": \"30d\"`, since every month is close enough to 30 days for a report"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`\"fixed_interval\": \"1M\"`, vì fixed interval chạy nhanh hơn calendar",
+            "en": "`\"fixed_interval\": \"1M\"`, because fixed intervals run faster"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`\"calendar_interval\": \"1M\"`, theo đúng ranh giới tháng",
+            "en": "`\"calendar_interval\": \"1M\"`, for real month boundaries"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`\"interval\": \"month\"`, tham số chung cho cả hai loại interval",
+            "en": "`\"interval\": \"month\"`, the shared parameter for both interval kinds"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`calendar_interval` hiểu lịch: tháng dài 28–31 ngày và tính cả giờ mùa hè, nên bucket bắt đầu đúng ngày 1. `fixed_interval` chỉ nhận đơn vị cố định (`ms`, `s`, `m`, `h`, `d`), nên `1M` bị từ chối và `30d` làm bucket trôi dần khỏi đầu tháng. Tham số `interval` cũ đã bị loại bỏ ở 8.x. Nhớ đặt `time_zone` (ví dụ `+07:00`) để tháng tính theo giờ địa phương.",
+        "en": "`calendar_interval` is calendar-aware: months are 28–31 days and DST is handled, so buckets start on the 1st. `fixed_interval` only takes fixed units (`ms`, `s`, `m`, `h`, `d`), so `1M` is rejected and `30d` buckets drift away from month starts. The old `interval` parameter was removed in 8.x. Set `time_zone` (e.g. `+07:00`) so months follow local time."
+      }
+    },
+    {
+      "id": "elasticsearch.aggregations.016",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "aggregations",
+      "level": "junior",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Index `orders` có 5 document với `price` lần lượt là 100, 150, 200, 250, 300. Ba bucket của aggregation sau có `doc_count` lần lượt là bao nhiêu?",
+        "en": "The `orders` index has 5 documents with `price` 100, 150, 200, 250 and 300. What `doc_count` do the three buckets of this aggregation have, in order?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "curl -s -X GET \"localhost:9200/orders/_search\" \\\n  -H 'Content-Type: application/json' --data-binary @- <<'EOF'\n{\n  \"size\": 0,\n  \"aggs\": {\n    \"price_ranges\": {\n      \"range\": {\n        \"field\": \"price\",\n        \"ranges\": [\n          { \"to\": 200 },\n          { \"from\": 200, \"to\": 300 },\n          { \"from\": 300 }\n        ]\n      }\n    }\n  }\n}\nEOF"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": "3, 2, 1"
+        },
+        {
+          "id": "b",
+          "text": "2, 3, 1"
+        },
+        {
+          "id": "c",
+          "text": "3, 3, 1"
+        },
+        {
+          "id": "d",
+          "text": "2, 2, 1"
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Trong `range` aggregation, `from` là bao gồm còn `to` là loại trừ. Bucket đầu (< 200) có 100 và 150; bucket hai [200, 300) có 200 và 250; bucket cuối (≥ 300) có 300. Quy ước này giống `gte`/`lt` của `range` query nên các bucket liền nhau không bao giờ đếm trùng một document.",
+        "en": "In a `range` aggregation, `from` is inclusive and `to` is exclusive. The first bucket (< 200) holds 100 and 150; the second [200, 300) holds 200 and 250; the last (≥ 300) holds 300. This mirrors `gte`/`lt` in a `range` query, so adjacent buckets never count a document twice."
+      }
+    },
+    {
+      "id": "elasticsearch.operations.015",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "operations",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Worker đồng bộ cần tạo document nếu nó chưa có, nhưng sản phẩm mới không bao giờ xuất hiện và lệnh trả lỗi như dưới. Cách sửa là gì?",
+        "en": "The sync worker should create the document when it does not exist yet, but new products never appear and the call returns the error below. What is the fix?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "# product 42 is not in the index yet\ncurl -s -X POST \"localhost:9200/products/_update/42\" \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"doc\": {\"name\": \"Mouse\", \"price\": 199000}}'\n# => 404 document_missing_exception"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thêm `\"doc_as_upsert\": true` để tạo document còn thiếu",
+            "en": "Add `\"doc_as_upsert\": true` so a missing doc is created"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Gọi kèm `?refresh=true` để document hiện ra trước khi update",
+            "en": "Add `?refresh=true` so the document becomes visible before the update"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đổi `doc` thành `script`, vì `_update` không gán được field thường",
+            "en": "Swap `doc` for a `script`, because `_update` can't set plain fields"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Khai báo `price` bằng `PUT products/_mapping`, vì field lạ gây ra lỗi 404 này",
+            "en": "Declare `price` via `PUT products/_mapping`, since unknown fields cause this 404"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "API `_update` với `doc` chỉ gộp field vào document đã tồn tại; nếu chưa có thì trả `document_missing_exception`. `doc_as_upsert: true` (hoặc truyền riêng một body `upsert`) cho phép tạo mới khi thiếu. Nếu worker luôn có đủ dữ liệu, dùng `PUT products/_doc/42` để ghi đè toàn bộ cũng là lựa chọn đơn giản và idempotent.",
+        "en": "The `_update` API with `doc` only merges fields into an existing document; if it is missing you get `document_missing_exception`. `doc_as_upsert: true` (or a separate `upsert` body) creates it instead. If the worker always has the full data, `PUT products/_doc/42` to replace the whole document is a simple, idempotent alternative."
+      }
+    },
+    {
+      "id": "elasticsearch.operations.016",
+      "contentVersion": 1,
+      "trackId": "elasticsearch",
+      "topicId": "operations",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Hai worker cùng đọc một document, mỗi worker sửa một field khác nhau trong bộ nhớ rồi ghi lại cả document bằng `PUT products/_doc/42`. Thỉnh thoảng một thay đổi bị mất. Cơ chế có sẵn nào ngăn được điều này?",
+        "en": "Two workers read the same document, each changes a different field in memory and writes the whole document back with `PUT products/_doc/42`. Sometimes one change is lost. Which built-in mechanism prevents this?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đặt `refresh=wait_for` cho cả hai lần ghi để lần sau thấy lần trước",
+            "en": "Use `refresh=wait_for` on both writes so the second one sees the first"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Ghi kèm `if_seq_no` và `if_primary_term` lúc đọc; lần ghi cũ nhận `409`",
+            "en": "Pass the `if_seq_no` and `if_primary_term` you read; a stale write gets a `409`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Tăng `number_of_replicas` để mỗi lần ghi được nhiều bản xác nhận hơn",
+            "en": "Raise `number_of_replicas` so more copies confirm each write"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Gửi cả hai lần ghi trong một request `_bulk` để document bị khoá",
+            "en": "Send both writes in one `_bulk` request so the document is locked"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Đây là lost update do read-modify-write. Elasticsearch dùng optimistic concurrency control: mỗi lần đọc trả `_seq_no` và `_primary_term`, và lần ghi kèm hai giá trị này sẽ bị từ chối với `409 version_conflict_engine_exception` nếu document đã bị sửa. Với cập nhật một phần, `_update` kèm `retry_on_conflict` cũng giải quyết được. Elasticsearch không có khoá document, kể cả trong `_bulk`.",
+        "en": "This is a lost update from read-modify-write. Elasticsearch uses optimistic concurrency control: each read returns `_seq_no` and `_primary_term`, and a write carrying them is rejected with `409 version_conflict_engine_exception` if the document changed in between. For partial changes, `_update` with `retry_on_conflict` also works. Elasticsearch has no document locks, not even inside `_bulk`."
+      }
     }
   ]
 }

@@ -2206,6 +2206,752 @@
         "vi": "Push được người dùng tin tưởng vì đến từ app thật, nên mọi hệ thống có quyền gửi push (công cụ marketing, CMS) đều là bề mặt tấn công. Gắn cookie phiên cho URL tuỳ ý có thể làm lộ phiên đăng nhập cho domain bên ngoài. Deep link nên là route nội bộ trong allowlist (vd. `app://order/123`), URL web chỉ mở domain của mình, credential không bao giờ gửi ra ngoài; công cụ gửi push cần MFA, phân quyền và duyệt nội dung.",
         "en": "Users trust pushes because they come from the real app, so every system allowed to send them (marketing tools, CMS) is attack surface. Attaching the session cookie to arbitrary URLs can leak the login session to outside domains. Deep links should be allowlisted internal routes (e.g. `app://order/123`), web URLs limited to your own domains and credentials never sent elsewhere; push tools need MFA, role-based access and content review."
       }
+    },
+    {
+      "id": "push.fcm_apns.014",
+      "contentVersion": 1,
+      "trackId": "push",
+      "topicId": "fcm_apns",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Khi backend gửi push tới iPhone thông qua FCM, APNs đóng vai trò gì?",
+        "en": "When the backend sends a push to an iPhone through FCM, what role does APNs play?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Không có vai trò gì, vì FCM giữ kết nối riêng tới mọi iPhone sau khi app cài Firebase SDK",
+            "en": "None, because FCM keeps its own connection to every iPhone once the app includes the Firebase SDK"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "FCM chuyển tiếp message sang APNs, kênh duy nhất giao push tới thiết bị iOS",
+            "en": "FCM forwards the message to APNs, the only channel that delivers pushes to iOS devices"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "APNs chỉ dùng cho push im lặng; push có banner do FCM tự vẽ trên máy mà không cần Apple",
+            "en": "APNs is only used for silent pushes; FCM draws banner pushes on the device all by itself"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "APNs chỉ dùng trên macOS",
+            "en": "APNs is only used on macOS"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Trên iOS, chỉ Apple Push Notification service được phép giao push tới thiết bị. FCM token của app iOS gắn với APNs device token; khi bạn gửi qua FCM, Google chuyển message sang APNs bằng APNs key (`.p8`) hoặc certificate bạn đã upload. Vì vậy thiếu cấu hình APNs thì Android vẫn nhận push còn iOS thì không.",
+        "en": "On iOS, only the Apple Push Notification service may deliver pushes to a device. An iOS app's FCM token is tied to its APNs device token; when you send via FCM, Google relays the message to APNs using the APNs key (`.p8`) or certificate you uploaded. That is why a missing APNs setup leaves Android receiving pushes while iOS gets nothing."
+      }
+    },
+    {
+      "id": "push.fcm_apns.015",
+      "contentVersion": 1,
+      "trackId": "push",
+      "topicId": "fcm_apns",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một bạn đề xuất cho app tự gửi push trực tiếp tới FCM (ví dụ khi nhắn tin cho bạn bè) để khỏi cần backend. Vấn đề là gì?",
+        "en": "Someone suggests the app send pushes straight to FCM (e.g. when messaging a friend) so no backend is needed. What is the problem?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "FCM chặn mọi request đến từ thiết bị di động dựa trên địa chỉ IP, nên lời gọi từ app luôn thất bại",
+            "en": "FCM blocks every request coming from mobile devices by IP address, so calls from the app always fail"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Hoàn toàn không có vấn đề gì, vì chỉ riêng FCM token của người nhận đã đủ để xác thực người gửi",
+            "en": "No problem at all; the recipient's FCM token on its own is enough to authenticate the sender"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chỉ chậm hơn một chút",
+            "en": "It is only a bit slower"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Gửi cần credential service account; nhúng vào app là ai cũng push được tới mọi user",
+            "en": "Sending needs service-account credentials; shipping them lets anyone push to every user"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "API gửi FCM HTTP v1 yêu cầu OAuth access token lấy từ service account của project. Ai có credential này có thể gửi bất kỳ nội dung gì tới mọi token và topic của app, nên nó chỉ được nằm trên server. Đúng cách: app gọi API của backend (đã xác thực user), backend kiểm tra quyền rồi mới gửi qua Admin SDK hoặc Cloud Functions.",
+        "en": "The FCM HTTP v1 send API requires an OAuth access token obtained from the project's service account. Anyone holding that credential can send anything to every token and topic of the app, so it must live only on a server. The right way: the app calls your backend API (with the user authenticated), and the backend checks permissions before sending via the Admin SDK or Cloud Functions."
+      }
+    },
+    {
+      "id": "push.payload.014",
+      "contentVersion": 1,
+      "trackId": "push",
+      "topicId": "payload",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trên Android, người dùng vào Settings và bấm Force stop app. Điều gì xảy ra với push FCM gửi tới app sau đó?",
+        "en": "On Android, the user goes to Settings and taps Force stop on the app. What happens to FCM pushes sent to the app afterwards?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "App không nhận được message nào cho tới khi người dùng tự mở lại app",
+            "en": "The app receives no messages until the user opens it again"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Mọi message vẫn hiển thị bình thường vì thông báo do Google Play services vẽ chứ không phải app",
+            "en": "Every message still shows normally, because Google Play services draws the notification rather than the app"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chỉ data message được giao, còn notification message bị huỷ cho tới khi người dùng cài lại app",
+            "en": "Only data messages are delivered; notification messages are dropped until the app is reinstalled"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "FCM token bị xoá vĩnh viễn",
+            "en": "The FCM token is deleted permanently"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Force stop đưa app vào trạng thái stopped: hệ thống không giao broadcast nào cho app, kể cả message FCM, cho tới khi người dùng chủ động mở lại. Điều này khác với việc vuốt app khỏi danh sách đa nhiệm (trạng thái terminated thông thường), khi đó push vẫn tới. Một số ROM (Xiaomi, Oppo...) xử lý \"dọn RAM\" giống force stop, gây mất push.",
+        "en": "Force stop puts the app into the stopped state: the system delivers no broadcasts to it, FCM messages included, until the user opens it again. This differs from swiping the app away from recents (the usual terminated state), where pushes still arrive. Some ROMs (Xiaomi, Oppo...) treat \"clearing RAM\" like a force stop, which loses pushes."
+      }
+    },
+    {
+      "id": "push.payload.015",
+      "contentVersion": 1,
+      "trackId": "push",
+      "topicId": "payload",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong Flutter với `firebase_messaging`, API nào nhận message khi app đang mở ở foreground?",
+        "en": "In Flutter with `firebase_messaging`, which API receives a message while the app is open in the foreground?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "FirebaseMessaging.onMessageOpenedApp.listen(...)",
+            "en": "FirebaseMessaging.onMessageOpenedApp.listen(...)"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "FirebaseMessaging.onBackgroundMessage(handler)",
+            "en": "FirebaseMessaging.onBackgroundMessage(handler)"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "FirebaseMessaging.onMessage.listen(...)",
+            "en": "FirebaseMessaging.onMessage.listen(...)"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "FirebaseMessaging.instance.getInitialMessage()",
+            "en": "FirebaseMessaging.instance.getInitialMessage()"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`onMessage` phát mỗi message tới khi app ở foreground; với notification message, Android không tự hiện banner nên app thường hiển thị bằng `flutter_local_notifications`. `onMessageOpenedApp` chạy khi người dùng bấm thông báo lúc app ở background, `getInitialMessage()` trả về message đã mở app từ trạng thái terminated, còn `onBackgroundMessage` xử lý message khi app ở background/terminated.",
+        "en": "`onMessage` emits each message while the app is in the foreground; for notification messages, Android shows no banner by itself, so apps usually display one with `flutter_local_notifications`. `onMessageOpenedApp` fires when the user taps a notification while the app is in the background, `getInitialMessage()` returns the message that launched the app from terminated, and `onBackgroundMessage` handles messages while the app is in the background/terminated."
+      }
+    },
+    {
+      "id": "push.delivery.013",
+      "contentVersion": 1,
+      "trackId": "push",
+      "topicId": "delivery",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Phát biểu nào về FCM topic là đúng?",
+        "en": "Which statement about FCM topics is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Topic phải được tạo trên Firebase console và phê duyệt trước khi thiết bị có thể subscribe",
+            "en": "A topic must be created in the Firebase console and approved before devices can subscribe"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Server phải gửi kèm danh sách token khi gửi tới topic, vì FCM không lưu thông tin subscriber",
+            "en": "The server must send the token list along with a topic message, since FCM stores no subscribers"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Topic không cần tạo trước và app nào cũng tự subscribe được, nên không dùng cho nội dung riêng tư",
+            "en": "Topics need no setup and any app can subscribe, so never use them for private content"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Mỗi topic giới hạn 100 thiết bị",
+            "en": "Each topic is limited to 100 devices"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Topic được tạo ngầm khi thiết bị đầu tiên subscribe, và FCM lưu danh sách subscriber giúp bạn. Vì client tự `subscribeToTopic` mà không cần xác thực, ai biết tên topic cũng nghe được, nên topic chỉ hợp với nội dung công khai (tin tức, khuyến mãi). Topic được tối ưu cho số lượng lớn chứ không cho độ trễ thấp; với thông báo cá nhân hãy gửi theo token.",
+        "en": "A topic is created implicitly when the first device subscribes, and FCM keeps the subscriber list for you. Because clients call `subscribeToTopic` without any authorisation, anyone who knows the topic name can listen, so topics only suit public content (news, promotions). Topics are optimised for throughput rather than latency; send personal notifications by token."
+      }
+    },
+    {
+      "id": "push.delivery.014",
+      "contentVersion": 1,
+      "trackId": "push",
+      "topicId": "delivery",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Với Firebase Admin SDK (Node.js), cách nào gửi cùng một message tới danh sách token các thiết bị của một user?",
+        "en": "With the Firebase Admin SDK (Node.js), how do you send the same message to a list of a user's device tokens?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`sendEachForMulticast({ tokens, ... })`, tối đa 500 token mỗi lần gọi",
+            "en": "`sendEachForMulticast({ tokens, ... })`, up to 500 tokens per call"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`send({ token: tokens.join(','), ... })`, vì FCM tự tách chuỗi token cách nhau bởi dấu phẩy",
+            "en": "`send({ token: tokens.join(','), ... })`, since FCM splits comma-separated tokens itself"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Tạo một topic riêng cho từng lần gửi rồi gửi tới topic đó ngay, không cần chờ subscribe xong",
+            "en": "Create a new topic per send and message it right away, without waiting for subscriptions"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Không làm được, phải gọi API REST",
+            "en": "Not possible; use the REST API"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`sendEachForMulticast` nhận tối đa 500 token, gửi từng message qua HTTP v1 và trả về `BatchResponse` có kết quả theo đúng thứ tự token, nhờ đó bạn biết token nào lỗi để xử lý. API cũ `sendMulticast` dùng batch endpoint đã bị khai tử. Với nhiều hơn 500 token, chia thành nhiều lô.",
+        "en": "`sendEachForMulticast` takes up to 500 tokens, sends each message via HTTP v1 and returns a `BatchResponse` with results in the same order as the tokens, so you know which tokens failed. The old `sendMulticast` relied on the batch endpoint that has been shut down. For more than 500 tokens, split them into batches."
+      }
+    },
+    {
+      "id": "push.ux.013",
+      "contentVersion": 1,
+      "trackId": "push",
+      "topicId": "ux",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Biểu tượng app trên iPhone hiển thị badge số 5. Con số này do đâu quyết định?",
+        "en": "The app icon on an iPhone shows a badge of 5. What decides this number?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "iOS tự đếm số thông báo chưa đọc trong Notification Center và cập nhật badge cho mọi app",
+            "en": "iOS counts unread notifications in Notification Center and updates the badge for every app"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "APNs cộng thêm 1 mỗi khi có push mới và tự trừ đi mỗi khi người dùng xoá một thông báo",
+            "en": "APNs adds 1 for each new push and subtracts one whenever the user clears a notification"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Do số lần mở app",
+            "en": "The number of app launches"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Giá trị `aps.badge` trong payload (số tuyệt đối) hoặc do app tự đặt",
+            "en": "The `aps.badge` value in the payload (an absolute number) or the app setting it itself"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Badge iOS là con số tuyệt đối do server gửi trong `aps.badge` hoặc do app đặt (ví dụ qua `UNUserNotificationCenter.setBadgeCount`). iOS và APNs không tự đếm. Vì vậy server cần biết số mục chưa đọc của user để gửi đúng, và app phải cập nhật hoặc đặt về `0` khi người dùng đã đọc; nếu không badge sẽ \"kẹt\" mãi.",
+        "en": "The iOS badge is an absolute number sent by the server in `aps.badge` or set by the app (e.g. via `UNUserNotificationCenter.setBadgeCount`). Neither iOS nor APNs counts anything. So the server needs to know the user's unread count to send the right value, and the app must update it or reset it to `0` once things are read; otherwise the badge gets \"stuck\"."
+      }
+    },
+    {
+      "id": "push.ux.014",
+      "contentVersion": 1,
+      "trackId": "push",
+      "topicId": "ux",
+      "level": "fresher",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Notification channel trên Android là gì và bạn thiết kế các channel cho app như thế nào?",
+        "en": "What are Android notification channels, and how do you design them for an app?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Từ Android 8.0 mọi thông báo phải thuộc một channel; thiếu channel thì thông báo không hiện",
+          "en": "Since Android 8.0 every notification must belong to a channel; without one it is not shown"
+        },
+        {
+          "vi": "Người dùng bật/tắt, đổi âm thanh và mức quan trọng theo từng channel trong Settings",
+          "en": "Users turn each channel on/off and change its sound and importance in Settings"
+        },
+        {
+          "vi": "Chia channel theo loại nội dung (đơn hàng, chat, khuyến mãi) để người dùng tắt quảng cáo mà vẫn giữ thông báo quan trọng",
+          "en": "Split channels by content type (orders, chat, promotions) so users can mute marketing but keep important alerts"
+        },
+        {
+          "vi": "Sau khi tạo, app không đổi được importance hay âm thanh; muốn đổi phải tạo channel id mới",
+          "en": "Once created, the app cannot change its importance or sound; changing them requires a new channel id"
+        },
+        {
+          "vi": "Tạo channel khi app khởi động với id ổn định, tên dịch theo ngôn ngữ, và chỉ định `channel_id` trong payload",
+          "en": "Create channels at startup with stable ids and localised names, and set `channel_id` in the payload"
+        }
+      ],
+      "explanation": {
+        "vi": "Channel là cơ chế để người dùng kiểm soát chi tiết từng loại thông báo. Thiết kế tốt giúp giảm tỉ lệ tắt toàn bộ thông báo: tách khuyến mãi khỏi thông báo giao dịch, đặt importance phù hợp (chat có thể HIGH, khuyến mãi LOW hoặc DEFAULT). Vì cài đặt channel thuộc về người dùng sau khi tạo, hãy chọn cẩn thận ngay từ đầu và chỉ tạo channel mới khi thật sự cần.",
+        "en": "Channels let users control each kind of notification separately. A good design lowers the rate of users disabling everything: keep promotions apart from transactional notifications and pick suitable importance (chat may be HIGH, promotions LOW or DEFAULT). Since channel settings belong to the user once created, choose carefully up front and only create a new channel when truly needed."
+      }
+    },
+    {
+      "id": "push.fcm_apns.016",
+      "contentVersion": 1,
+      "trackId": "push",
+      "topicId": "fcm_apns",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Trên iOS, đoạn code chạy lúc khởi động đôi khi ném `[firebase_messaging/apns-token-not-set]` và token không được lưu. Lỗi nằm ở đâu?",
+        "en": "On iOS, this startup code sometimes throws `[firebase_messaging/apns-token-not-set]` and the token is never saved. Where is the bug?"
+      },
+      "code": {
+        "language": "dart",
+        "source": "Future<void> registerPush() async {\n  final token = await FirebaseMessaging.instance.getToken();\n  await api.saveToken(token!);\n}\n\n// called in main() right after Firebase.initializeApp()"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`getToken()` chỉ chạy được trong `onBackgroundMessage`, vì token chỉ được cấp khi có message đầu tiên đến",
+            "en": "`getToken()` only works inside `onBackgroundMessage`, because a token is issued only when the first message arrives"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Gọi `getToken()` khi chưa có APNs token; xin quyền, chờ `getAPNSToken()` có giá trị trước",
+            "en": "`getToken()` runs before an APNs token exists; request permission, await `getAPNSToken()` first"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thiếu `await` trước `FirebaseMessaging.instance`, nên instance chưa sẵn sàng khi gọi `getToken()`",
+            "en": "`FirebaseMessaging.instance` lacks an `await`, so the instance is not ready when `getToken()` runs"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Phải gọi `deleteToken()` trước",
+            "en": "It must call `deleteToken()` first"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Trên iOS, FCM token được tạo từ APNs token, mà APNs token chỉ có sau khi app đăng ký remote notification thành công (thường sau `requestPermission`). Gọi `getToken()` quá sớm sẽ gặp `apns-token-not-set`. Hãy xin quyền, đợi `getAPNSToken()` trả về giá trị (có thể retry ngắn), rồi mới `getToken()`; đồng thời lắng nghe `onTokenRefresh` để cập nhật token về sau. Dấu `!` cũng nên thay bằng xử lý `null`.",
+        "en": "On iOS the FCM token is derived from the APNs token, which only exists after the app has registered for remote notifications (usually after `requestPermission`). Calling `getToken()` too early gives `apns-token-not-set`. Request permission, wait until `getAPNSToken()` returns a value (a short retry is fine), then call `getToken()`; also listen to `onTokenRefresh` for later changes. The `!` should be replaced by proper `null` handling too."
+      }
+    },
+    {
+      "id": "push.fcm_apns.017",
+      "contentVersion": 1,
+      "trackId": "push",
+      "topicId": "fcm_apns",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Sau khi thêm flavor `dev` với `applicationIdSuffix \".dev\"`, build Android báo `No matching client found for package name 'com.example.app.dev'`. Cần làm gì?",
+        "en": "After adding a `dev` flavor with `applicationIdSuffix \".dev\"`, the Android build fails with `No matching client found for package name 'com.example.app.dev'`. What should you do?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đăng ký app Android `com.example.app.dev` trong Firebase rồi tải `google-services.json` mới (hoặc file riêng cho flavor)",
+            "en": "Register the `com.example.app.dev` Android app in Firebase and download a new `google-services.json` (or a per-flavor file)"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Sửa tay tên package trong `google-services.json` thành `com.example.app.dev`, vì file chỉ được kiểm tra lúc build",
+            "en": "Edit the package name in `google-services.json` to `com.example.app.dev` by hand; it is only checked at build time"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Xoá plugin `com.google.gms.google-services` khỏi Gradle, vì FCM vẫn chạy được mà không cần plugin này",
+            "en": "Remove the `com.google.gms.google-services` plugin from Gradle, since FCM works fine without it"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Bỏ `applicationIdSuffix` đi",
+            "en": "Drop `applicationIdSuffix`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Plugin Google Services tìm trong `google-services.json` một client có đúng package name của biến thể đang build. Mỗi package name (kể cả có hậu tố) phải được đăng ký là một app Android trong Firebase; cách gọn là dùng project Firebase riêng cho dev và đặt `google-services.json` vào `src/dev/`. Sửa tay file sẽ làm app id và API key không khớp, khiến FCM đăng ký thất bại.",
+        "en": "The Google Services plugin looks in `google-services.json` for a client whose package name matches the variant being built. Every package name (suffixes included) must be registered as an Android app in Firebase; a tidy approach is a separate Firebase project for dev with its `google-services.json` in `src/dev/`. Hand-editing the file leaves the app id and API key mismatched, so FCM registration fails."
+      }
+    },
+    {
+      "id": "push.fcm_apns.018",
+      "contentVersion": 1,
+      "trackId": "push",
+      "topicId": "fcm_apns",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn test push notification trong quá trình phát triển như thế nào?",
+        "en": "How do you test push notifications during development?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Màn hình debug hiển thị và cho copy FCM token; gửi thử bằng \"Send test message\" trên Firebase console",
+          "en": "A debug screen that shows and copies the FCM token; send a test from \"Send test message\" in the Firebase console"
+        },
+        {
+          "vi": "Gửi bằng script Admin SDK hoặc HTTP v1 (`curl` với access token từ service account) để test đúng payload server sẽ gửi",
+          "en": "Send with an Admin SDK script or HTTP v1 (`curl` with an access token from a service account) to test the exact payload the server will send"
+        },
+        {
+          "vi": "Thử cả ba trạng thái foreground, background, terminated và việc bấm thông báo mở đúng màn hình",
+          "en": "Try all three states (foreground, background, terminated) and check that tapping opens the right screen"
+        },
+        {
+          "vi": "iOS: test trên máy thật với cấu hình APNs đúng; `xcrun simctl push` chỉ giả lập payload cục bộ, không đi qua APNs/FCM",
+          "en": "iOS: test on a real device with APNs configured; `xcrun simctl push` only simulates a payload locally, not via APNs/FCM"
+        },
+        {
+          "vi": "Xem log (`adb logcat`, Console.app) và kiểm tra quyền thông báo, channel, chế độ tiết kiệm pin",
+          "en": "Read logs (`adb logcat`, Console.app) and check notification permission, channels and battery-saver modes"
+        }
+      ],
+      "explanation": {
+        "vi": "Push đi qua nhiều tầng (server, FCM, APNs, OS, app) nên cần test từng tầng. Console giúp kiểm tra nhanh token và cấu hình, nhưng payload thật từ server (data, `apns`, `android`) mới quyết định hành vi, nên cần script gửi giống production. Hành vi khác nhau rõ rệt giữa các trạng thái app và giữa Android/iOS, nên phải có checklist đầy đủ, và luôn kiểm tra trên thiết bị thật trước khi phát hành.",
+        "en": "Pushes pass through many layers (server, FCM, APNs, OS, app), so test each one. The console quickly validates the token and setup, but the real server payload (data, `apns`, `android`) decides the behaviour, so you need a script that sends like production. Behaviour differs a lot between app states and between Android/iOS, so keep a full checklist, and always verify on real devices before release."
+      }
+    },
+    {
+      "id": "push.payload.016",
+      "contentVersion": 1,
+      "trackId": "push",
+      "topicId": "payload",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Từ khi backend chuyển push chat sang data-only message, app ném `Null check operator used on a null value` mỗi khi có tin nhắn lúc app đang mở. Lỗi nằm ở đâu?",
+        "en": "Since the backend switched chat pushes to data-only messages, the app throws `Null check operator used on a null value` whenever a message arrives while it is open. Where is the bug?"
+      },
+      "code": {
+        "language": "dart",
+        "source": "FirebaseMessaging.onMessage.listen((RemoteMessage message) {\n  final title = message.notification!.title!;\n  final body = message.notification!.body ?? '';\n  showInAppBanner(title, body, route: message.data['route']);\n});"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`onMessage` không bao giờ nhận data-only message, nên `message` ở đây luôn chỉ là một object rỗng giữ chỗ",
+            "en": "`onMessage` never receives data-only messages, so `message` here is always an empty placeholder object"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`message.data['route']` trả về `int`, nên phải ép kiểu sang `String` trước khi truyền vào banner",
+            "en": "`message.data['route']` returns an `int`, so it must be cast to `String` before reaching the banner"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Data-only message có `notification == null`; phải đọc từ `message.data` và xử lý trường hợp thiếu",
+            "en": "A data-only message has `notification == null`; read from `message.data` and handle missing fields"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Phải `await` bên trong `listen`",
+            "en": "It must `await` inside `listen`"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Message chỉ có `data` (không có block `notification`) vẫn tới `onMessage` khi app ở foreground, nhưng `message.notification` là `null`, nên `!` ném lỗi. Hãy lấy tiêu đề, nội dung từ `message.data` (giá trị luôn là string) với giá trị mặc định, và không dùng `!` với dữ liệu từ server. Code xử lý push nên chịu được cả notification message lẫn data message.",
+        "en": "A message with only `data` (no `notification` block) still reaches `onMessage` in the foreground, but `message.notification` is `null`, so `!` throws. Read the title and body from `message.data` (whose values are always strings) with defaults, and never use `!` on server data. Push handling code should cope with both notification and data messages."
+      }
+    },
+    {
+      "id": "push.delivery.015",
+      "contentVersion": 1,
+      "trackId": "push",
+      "topicId": "delivery",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một thiết bị offline vài ngày trong khi server gửi tới nó hơn 100 message không có collapse key. Điều gì xảy ra theo tài liệu FCM?",
+        "en": "A device stays offline for days while the server sends it more than 100 messages without collapse keys. What happens according to the FCM docs?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "FCM giữ tất cả message không giới hạn và giao lần lượt theo đúng thứ tự gửi khi thiết bị online trở lại",
+            "en": "FCM keeps every message without limit and delivers them in send order when the device comes back online"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "FCM huỷ mọi message đang lưu; khi online, app nhận `onDeletedMessages()` và nên đồng bộ lại",
+            "en": "FCM discards all stored messages; on reconnect the app gets `onDeletedMessages()` and should resync"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "FCM chỉ giữ 100 message mới nhất và bỏ đi các message cũ hơn mà không báo gì cho app",
+            "en": "FCM keeps the 100 newest messages and silently drops the older ones"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Server nhận lỗi `QUOTA_EXCEEDED`",
+            "en": "The server gets a `QUOTA_EXCEEDED` error"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "FCM lưu tối đa 100 message non-collapsible đang chờ cho mỗi thiết bị (mỗi app). Vượt ngưỡng này, FCM xoá hết message đang lưu và báo cho app qua `FirebaseMessagingService.onDeletedMessages()` khi thiết bị kết nối lại. App nên coi đó là tín hiệu để gọi API đồng bộ toàn bộ. Đây là lý do nên dùng collapse key cho các cập nhật ghi đè được và không dùng push làm kênh dữ liệu chính.",
+        "en": "FCM stores at most 100 pending non-collapsible messages per device (per app). Past that, FCM deletes all stored messages and tells the app via `FirebaseMessagingService.onDeletedMessages()` when the device reconnects. The app should treat that as a signal to call a full sync API. This is why you use collapse keys for updates that supersede each other, and why push should not be your primary data channel."
+      }
+    },
+    {
+      "id": "push.delivery.016",
+      "contentVersion": 1,
+      "trackId": "push",
+      "topicId": "delivery",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "App cho người dùng nhận tin theo thành phố. Với người dùng ở Hà Nội, việc subscribe luôn thất bại. Lỗi nằm ở đâu?",
+        "en": "The app lets users follow news for their city. For users in Hanoi, subscribing always fails. Where is the bug?"
+      },
+      "code": {
+        "language": "dart",
+        "source": "Future<void> followCity(User user) async {\n  // user.city is a display name, e.g. 'Hà Nội' or 'Đà Nẵng'\n  final topic = 'city_${user.city}';\n  await FirebaseMessaging.instance.subscribeToTopic(topic);\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Phải tạo topic `city_Hà Nội` trên Firebase console trước, nếu không client không được phép subscribe",
+            "en": "The `city_Hà Nội` topic must be created in the Firebase console first, otherwise clients may not subscribe"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`subscribeToTopic` chỉ gọi được từ server qua Admin SDK",
+            "en": "`subscribeToTopic` can only be called from a server via the Admin SDK"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Topic phải có tiền tố `/topics/` khi subscribe từ client, nếu không FCM không tìm thấy topic",
+            "en": "Topics need a `/topics/` prefix when subscribing from the client, or FCM cannot find them"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Tên topic chỉ được chứa `[a-zA-Z0-9-_.~%]`; dấu cách và chữ có dấu không hợp lệ, nên dùng mã như `city_hanoi`",
+            "en": "Topic names may only contain `[a-zA-Z0-9-_.~%]`; spaces and accented letters are invalid, so use codes like `city_hanoi`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "FCM chỉ chấp nhận tên topic khớp `[a-zA-Z0-9-_.~%]+`; chuỗi `city_Hà Nội` có dấu cách và ký tự có dấu nên SDK từ chối (lỗi invalid topic name). Hãy dùng định danh ổn định, không dấu, như `city_hanoi` hoặc id thành phố, thay vì tên hiển thị vốn có thể đổi theo ngôn ngữ. Topic không cần tạo trước và client được phép tự subscribe.",
+        "en": "FCM only accepts topic names matching `[a-zA-Z0-9-_.~%]+`; `city_Hà Nội` contains a space and accented characters, so the SDK rejects it (invalid topic name). Use a stable ASCII identifier such as `city_hanoi` or a city id, rather than a display name that may change with the language. Topics need no setup and clients may subscribe themselves."
+      }
+    },
+    {
+      "id": "push.ux.015",
+      "contentVersion": 1,
+      "trackId": "push",
+      "topicId": "ux",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trên iOS, gọi `requestPermission(provisional: true)` (provisional authorization) có tác dụng gì?",
+        "en": "On iOS, what does calling `requestPermission(provisional: true)` (provisional authorization) do?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Cấp quyền đầy đủ (banner, âm thanh, lock screen) trong 7 ngày đầu rồi tự hỏi lại người dùng bằng hộp thoại hệ thống",
+            "en": "Grants full permission (banners, sounds, lock screen) for the first 7 days, then asks the user again with the system dialog"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chỉ cho phép push im lặng (`content-available`) để đồng bộ nền, không bao giờ hiển thị gì cho người dùng",
+            "en": "Only allows silent pushes (`content-available`) for background sync, without ever showing anything to the user"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chỉ có tác dụng trên iPad",
+            "en": "It only works on iPad"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Không hỏi; thông báo vào thẳng Notification Center một cách lặng lẽ, người dùng chọn giữ hay tắt sau",
+            "en": "No prompt; notifications go quietly to Notification Center, and the user later keeps or turns them off"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Provisional authorization (iOS 12+) cấp quyền tạm mà không hiện hộp thoại. Thông báo chỉ xuất hiện trong Notification Center, không banner, không âm thanh, kèm nút để người dùng giữ (Keep) hoặc tắt. Đây là cách để người dùng thấy giá trị của thông báo trước khi quyết định, hữu ích với app có nội dung hữu ích ngay từ đầu; muốn banner đầy đủ vẫn phải xin quyền thường.",
+        "en": "Provisional authorization (iOS 12+) grants a trial permission without showing a prompt. Notifications appear only in Notification Center, with no banner or sound, plus buttons to Keep them or turn them off. It lets users see the value of your notifications before deciding, which suits apps that are useful from day one; full banners still require a regular permission request."
+      }
+    },
+    {
+      "id": "push.ux.016",
+      "contentVersion": 1,
+      "trackId": "push",
+      "topicId": "ux",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trên Android, thông báo push của app hiện small icon là một ô vuông trắng (hoặc xám). Nguyên nhân và cách sửa?",
+        "en": "On Android, the app's push notifications show the small icon as a white (or grey) square. What is the cause and the fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Icon PNG phải đúng 512×512 px, nếu không Android hiện ô vuông trắng mặc định",
+            "en": "The PNG icon must be exactly 512×512 px, or Android shows a default white square"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Small icon chỉ dùng kênh alpha; cần icon trắng nền trong suốt, đặt làm `default_notification_icon`",
+            "en": "The small icon uses only alpha; use a white-on-transparent icon set as `default_notification_icon`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thông báo không có `image` URL, nên Android hiển thị một ô trống ở vị trí của ảnh lớn",
+            "en": "The notification has no `image` URL, so Android shows an empty box where the big picture goes"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Lỗi của emulator, máy thật hiển thị đúng",
+            "en": "An emulator bug; real devices are fine"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Từ Android 5.0, small icon trên thanh trạng thái được vẽ chỉ dựa trên kênh alpha, nên một icon màu, không trong suốt (như icon launcher) thành ô vuông đặc. Cần icon đơn sắc (trắng trên nền trong suốt), đặt trong `res/drawable`, và khai báo meta-data `com.google.firebase.messaging.default_notification_icon` (và `default_notification_color` nếu muốn màu nhấn) để notification message của FCM dùng đúng icon.",
+        "en": "Since Android 5.0, the status-bar small icon is drawn from the alpha channel only, so a coloured opaque icon (like the launcher icon) becomes a solid square. Use a monochrome icon (white on transparent) in `res/drawable` and declare the `com.google.firebase.messaging.default_notification_icon` meta-data (plus `default_notification_color` for an accent) so FCM notification messages use it."
+      }
     }
   ]
 }

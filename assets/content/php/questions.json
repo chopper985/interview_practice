@@ -6304,6 +6304,1097 @@
         "vi": "Transaction là ranh giới của một use case nghiệp vụ, nên thuộc về tầng application chứ không phải từng repository: ba transaction nhỏ nối tiếp không cho tính nguyên tử khi bước thứ ba lỗi. Đặt ở controller làm logic nhất quán phụ thuộc vào HTTP, và use case gọi từ queue hay CLI sẽ thiếu transaction. Đưa vào entity thì domain dính vào hạ tầng; một interface `TransactionManager` giữ use case độc lập và dễ test.",
         "en": "A transaction is the boundary of a business use case, so it belongs in the application layer, not in each repository: three small consecutive transactions are not atomic when the third step fails. Putting it in the controller ties consistency to HTTP, and the same use case called from a queue or CLI would run without one. Putting it in the entity couples the domain to infrastructure; a `TransactionManager` interface keeps the use case independent and testable."
       }
+    },
+    {
+      "id": "php.basics.017",
+      "contentVersion": 1,
+      "trackId": "php",
+      "topicId": "basics",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Mã giảm giá là chuỗi số có thể có số 0 ở đầu. Khách nhập `00123` thì bị báo \"mã đã dùng\", dù chỉ có mã `123` từng được dùng. Lỗi nằm ở đâu?",
+        "en": "Coupon codes are numeric strings that may have leading zeros. A customer enters `00123` and is told it was already used, even though only `123` was ever used. Where is the bug?"
+      },
+      "code": {
+        "language": "php",
+        "source": "function isUsed(string $code, array $usedCodes): bool\n{\n    return in_array($code, $usedCodes);\n}\n\n$usedCodes = ['123', '4500'];\nvar_dump(isUsed('00123', $usedCodes)); // bool(true)"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Kiểu khai báo `string` ép `'00123'` thành số nguyên `123` trước khi thân hàm bắt đầu chạy",
+            "en": "The `string` type declaration casts `'00123'` to the integer `123` before the function body even runs"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Mảng literal tự đổi các giá trị là chuỗi số thành `int`, nên `'123'` được lưu thành `123` và khớp với mọi biến thể",
+            "en": "Array literals convert numeric-string values to `int`, so `'123'` is stored as `123` and matches every variant"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`in_array()` so sánh lỏng nên `'00123'` == `'123'`; truyền `strict: true`",
+            "en": "`in_array()` compares loosely, so `'00123'` == `'123'`; pass `strict: true`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`in_array()` tự cắt các số 0 ở đầu của mọi phần tử trước khi so sánh giá trị",
+            "en": "`in_array()` strips leading zeros from every element before comparing values"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Khi cả hai vế đều là chuỗi số, PHP 8 so sánh `==` theo giá trị số, nên `'00123' == '123'` (tương tự `'1e3' == '1000'`). `in_array()`, `array_search()` và `switch` đều dùng so sánh lỏng nếu không yêu cầu khác. Truyền `strict: true` (hoặc dùng `isset($set[$code])` với mã làm khóa string) để so sánh chính xác; chỉ khóa mảng mới bị đổi sang int, giá trị thì không.",
+        "en": "When both sides are numeric strings, PHP 8 compares `==` by numeric value, so `'00123' == '123'` (likewise `'1e3' == '1000'`). `in_array()`, `array_search()` and `switch` all compare loosely unless told otherwise. Pass `strict: true` (or use `isset($set[$code])` with the codes as string keys) for exact matching; only array keys are converted to int, values are not."
+      }
+    },
+    {
+      "id": "php.basics.018",
+      "contentVersion": 1,
+      "trackId": "php",
+      "topicId": "basics",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Script chạy đêm import một file CSV 5GB và chết với `Allowed memory size exhausted`, kể cả khi đã nâng `memory_limit` lên 2GB. Bạn phân tích và viết lại thế nào để script chạy với bộ nhớ gần như không đổi?",
+        "en": "A nightly script imports a 5GB CSV and dies with `Allowed memory size exhausted`, even after raising `memory_limit` to 2GB. How do you analyse it and rewrite it to run in roughly constant memory?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`file()`/`file_get_contents()` + `explode` nạp cả file; mảng PHP (hashtable + zval mỗi phần tử) tốn gấp nhiều lần kích thước dữ liệu thô",
+          "en": "`file()`/`file_get_contents()` + `explode` load the whole file; PHP arrays (a hashtable plus a zval per element) cost several times the raw data size"
+        },
+        {
+          "vi": "Đọc dạng stream từng dòng với `fopen`/`fgetcsv` hoặc `SplFileObject`, bọc trong generator (`yield`) để cả pipeline phía sau cũng lazy",
+          "en": "Stream line by line with `fopen`/`fgetcsv` or `SplFileObject`, wrapped in a generator (`yield`) so the rest of the pipeline stays lazy"
+        },
+        {
+          "vi": "Ghi theo lô (ví dụ 1.000 dòng mỗi transaction hoặc insert nhiều dòng) và bỏ tham chiếu tới lô đã xử lý",
+          "en": "Write in batches (e.g. 1,000 rows per transaction or multi-row inserts) and drop references to processed batches"
+        },
+        {
+          "vi": "Đo bằng `memory_get_usage()`/`memory_get_peak_usage()` theo lô; tìm mảng tích lũy, cache static, query log đang bật",
+          "en": "Measure with `memory_get_usage()`/`memory_get_peak_usage()` per batch; look for accumulating arrays, static caches or an enabled query log"
+        },
+        {
+          "vi": "Tham chiếu vòng có thể cần `gc_collect_cycles()`; tăng `memory_limit` chỉ che giấu vấn đề",
+          "en": "Reference cycles may need `gc_collect_cycles()`; raising `memory_limit` only hides the problem"
+        }
+      ],
+      "explanation": {
+        "vi": "Mảng PHP rất tiện nhưng tốn bộ nhớ, nên mọi cách \"đọc hết rồi xử lý\" sẽ vỡ khi dữ liệu lớn. Ứng viên tốt chuyển sang streaming bằng file handle và generator, ghi theo lô, và chứng minh bằng số đo peak memory thay vì đoán. Nên nhắc thêm các nguồn rò rỉ ẩn như query log hay cache tĩnh trong thư viện.",
+        "en": "PHP arrays are convenient but memory-hungry, so any \"read everything, then process\" approach breaks on large data. A good candidate switches to streaming with file handles and generators, writes in batches and proves it with peak-memory measurements rather than guesses. It is worth mentioning hidden leaks such as query logs or static caches inside libraries."
+      }
+    },
+    {
+      "id": "php.oop.026",
+      "contentVersion": 1,
+      "trackId": "php",
+      "topicId": "oop",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Trên PHP 8.3, chạy đoạn code sau thì điều gì xảy ra?",
+        "en": "On PHP 8.3, what happens when the following code runs?"
+      },
+      "code": {
+        "language": "php",
+        "source": "final class Money\n{\n    public function __construct(\n        public readonly int $amount,\n        public readonly string $currency,\n    ) {}\n\n    public function withAmount(int $amount): static\n    {\n        $copy = clone $this;\n        $copy->amount = $amount;\n        return $copy;\n    }\n}\n\n$a = new Money(100, 'VND');\n$b = $a->withAmount(200);\necho $a->amount, ' ', $b->amount;"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Ném `Error: Cannot modify readonly property Money::$amount`",
+            "en": "Throws `Error: Cannot modify readonly property Money::$amount`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "In ra `100 200`",
+            "en": "Prints `100 200`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "In ra `200 200`, vì `clone` tạo bản sao nông nên hai object dùng chung property readonly",
+            "en": "Prints `200 200`, because `clone` makes a shallow copy and both objects share readonly properties"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "In ra `100 100`: phép gán bị bỏ qua lặng lẽ vì property đã được khởi tạo",
+            "en": "Prints `100 100`: the assignment is silently ignored because the property is already initialised"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Từ PHP 8.3, property readonly chỉ được khởi tạo lại trong lúc clone, tức là bên trong `__clone()`; gán sau khi `clone` đã xong vẫn ném `Error`. Cách đơn giản cho value object là `return new self($amount, $this->currency);`. Nếu cần \"wither\" dùng clone, chỉ có thể sửa property trong `__clone()`, nên constructor mới vẫn là lựa chọn rõ ràng nhất.",
+        "en": "Since PHP 8.3, readonly properties can be re-initialised only during cloning, that is, inside `__clone()`; assigning after `clone` has finished still throws an `Error`. The simple approach for a value object is `return new self($amount, $this->currency);`. A clone-based \"wither\" can only modify properties inside `__clone()`, so calling the constructor remains the clearest option."
+      }
+    },
+    {
+      "id": "php.oop.027",
+      "contentVersion": 1,
+      "trackId": "php",
+      "topicId": "oop",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Codebase truyền tiền qua lại bằng `float $amount` kèm `string $currency`, gây lỗi làm tròn và cộng nhầm hai loại tiền. Bạn thiết kế value object `Money` trên PHP 8.3 như thế nào?",
+        "en": "The codebase passes money around as `float $amount` plus `string $currency`, causing rounding errors and mixed-currency sums. How would you design a `Money` value object in PHP 8.3?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Lưu đơn vị nhỏ nhất bằng `int` (hoặc chuỗi thập phân với `bcmath`), không bao giờ dùng `float`",
+          "en": "Store minor units as `int` (or a decimal string with `bcmath`), never `float`"
+        },
+        {
+          "vi": "Bất biến: `readonly class`/property `readonly`, mọi phép toán trả về instance mới",
+          "en": "Immutable: a `readonly class` or `readonly` properties, with every operation returning a new instance"
+        },
+        {
+          "vi": "Kiểm tra bất biến trong constructor/named constructor (`Money::of()`, `fromMinor()`), currency là backed enum",
+          "en": "Enforce invariants in the constructor or named constructors (`Money::of()`, `fromMinor()`), with the currency as a backed enum"
+        },
+        {
+          "vi": "So sánh theo giá trị (`equals()`), phép cộng/trừ từ chối khác currency bằng domain exception",
+          "en": "Value equality (`equals()`), and arithmetic that rejects mismatched currencies with a domain exception"
+        },
+        {
+          "vi": "Quy tắc làm tròn rõ ràng khi chia/phân bổ (dồn phần dư), và map sang DB/JSON ở biên hệ thống",
+          "en": "Explicit rounding when splitting or allocating (distribute the remainder), and mapping to DB/JSON at the system boundary"
+        }
+      ],
+      "explanation": {
+        "vi": "Câu hỏi kiểm tra khả năng mô hình hóa domain bằng type thay vì primitive. `float` không biểu diễn chính xác số thập phân nên tiền phải dùng số nguyên đơn vị nhỏ hoặc thư viện decimal. Value object bất biến, tự kiểm tra hợp lệ và có so sánh theo giá trị giúp loại bỏ cả một nhóm bug ngay từ lúc biên dịch/review.",
+        "en": "The question checks whether you model the domain with types instead of primitives. `float` cannot represent decimals exactly, so money should use integer minor units or a decimal library. An immutable, self-validating value object with value equality removes a whole class of bugs at review time."
+      }
+    },
+    {
+      "id": "php.modern.015",
+      "contentVersion": 1,
+      "trackId": "php",
+      "topicId": "modern",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Một đồng nghiệp cho rằng hàm generator chạy thân hàm ngay khi được gọi. Đoạn code sau in ra gì?",
+        "en": "A colleague assumes a generator function runs its body as soon as it is called. What does the following code print?"
+      },
+      "code": {
+        "language": "php",
+        "source": "function steps(): Generator\n{\n    echo \"start \";\n    yield 1;\n    echo \"middle \";\n    yield 2;\n    echo \"end \";\n}\n\n$gen = steps();\necho \"created \";\nforeach ($gen as $value) {\n    echo \"$value \";\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`start middle end created 1 2`",
+            "en": "`start middle end created 1 2`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`start created 1 middle 2 end`",
+            "en": "`start created 1 middle 2 end`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`created start middle end 1 2`",
+            "en": "`created start middle end 1 2`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`created start 1 middle 2 end`",
+            "en": "`created start 1 middle 2 end`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Gọi `steps()` chỉ tạo object `Generator`, chưa chạy dòng nào trong thân hàm, nên `created` in trước. `foreach` khởi động generator: chạy tới `yield 1` (in `start`), nhận giá trị, rồi tiếp tục tới `yield 2` (in `middle`), cuối cùng chạy nốt phần còn lại (in `end`). Tính lazy này là lý do generator xử lý được dữ liệu lớn với bộ nhớ nhỏ, nhưng cũng có nghĩa lỗi hay side effect bên trong chỉ xảy ra khi bắt đầu duyệt.",
+        "en": "Calling `steps()` only creates a `Generator` object without running any of its body, so `created` prints first. `foreach` starts the generator: it runs up to `yield 1` (printing `start`), receives the value, continues to `yield 2` (printing `middle`), and finally runs the rest (printing `end`). This laziness is why generators handle large data in little memory, but it also means errors and side effects inside only happen once iteration begins."
+      }
+    },
+    {
+      "id": "php.modern.016",
+      "contentVersion": 1,
+      "trackId": "php",
+      "topicId": "modern",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Team bạn duy trì một package Composer nội bộ dùng bởi 12 service. Một PR chỉ đổi tên tham số của method public từ `$userId` thành `$id`, không đổi gì khác. Từ PHP 8.0, đánh giá nào đúng?",
+        "en": "Your team maintains an internal Composer package used by 12 services. A PR only renames a public method parameter from `$userId` to `$id`, with no other change. Since PHP 8.0, which assessment is right?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "An toàn: tên tham số không thuộc chữ ký hàm, chỉ thứ tự và kiểu mới quan trọng",
+            "en": "Safe: parameter names are not part of the signature, only order and types matter"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Breaking: lời gọi named argument như `find(userId: 5)` sẽ ném `Unknown named parameter`",
+            "en": "Breaking: named-argument calls such as `find(userId: 5)` now throw `Unknown named parameter`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "An toàn, vì PHP tự ánh xạ tên cũ sang tên mới qua reflection khi kiểu tham số giữ nguyên",
+            "en": "Safe, because PHP maps the old name to the new one through reflection when the type is unchanged"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chỉ gây lỗi ở các file có `declare(strict_types=1)`, các nơi gọi khác vẫn chạy bình thường như trước",
+            "en": "It only breaks files with `declare(strict_types=1)`; all other callers keep working as before"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Named argument khiến tên tham số trở thành một phần của public API: đổi tên làm vỡ mọi lời gọi dùng tên cũ, với lỗi runtime chứ không phải compile time. Với package dùng chung cần coi đây là thay đổi major theo semver, hoặc giữ tên cũ. Khi override method, PHP cũng cho phép đổi tên tham số nhưng lời gọi named qua kiểu cha có thể lỗi, nên nên giữ tên nhất quán trong cả hệ phân cấp.",
+        "en": "Named arguments make parameter names part of the public API: renaming one breaks every call that uses the old name, at runtime rather than compile time. For a shared package, treat it as a major version change under semver, or keep the old name. PHP also lets overriding methods rename parameters, but named calls through the parent type can then fail, so keep names consistent across the hierarchy."
+      }
+    },
+    {
+      "id": "php.errors.016",
+      "contentVersion": 1,
+      "trackId": "php",
+      "topicId": "errors",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Review bảo mật: hệ thống hash mật khẩu bằng `password_hash($password, PASSWORD_BCRYPT)` và cho phép passphrase dài tới 200 ký tự. Vấn đề là gì?",
+        "en": "Security review: the system hashes passwords with `password_hash($password, PASSWORD_BCRYPT)` and allows passphrases of up to 200 characters. What is the issue?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Độ dài hash tăng theo input, nên mật khẩu 200 ký tự làm tràn cột `VARCHAR(255)`",
+            "en": "The hash length grows with the input, so 200-character passwords overflow a `VARCHAR(255)` column"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "bcrypt tự chuyển input dài hơn 64 ký tự sang chữ thường, làm giảm độ mạnh của hash",
+            "en": "bcrypt lowercases any input longer than 64 characters, weakening the hash"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "bcrypt chỉ dùng 72 byte đầu, hai passphrase trùng phần đó đều đăng nhập được; giới hạn độ dài hoặc dùng Argon2id",
+            "en": "bcrypt only uses the first 72 bytes, so two passphrases sharing that prefix both verify; cap the length or use `PASSWORD_ARGON2ID`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`password_verify()` chậm hẳn với mật khẩu dài, tạo ra timing attack làm lộ độ dài mật khẩu",
+            "en": "`password_verify()` slows down for long passwords, creating a timing attack that leaks password length"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Thuật toán bcrypt bỏ qua mọi byte sau byte thứ 72, nên phần đuôi của passphrase dài không đóng góp gì (với UTF-8, 72 byte có thể ít hơn 72 ký tự). Có thể giới hạn độ dài, dùng Argon2id (nếu PHP build có hỗ trợ), hoặc pre-hash bằng HMAC rồi base64 để tránh byte null. Kết hợp `password_needs_rehash()` sau khi đăng nhập để nâng cấp hash cũ dần dần.",
+        "en": "bcrypt ignores everything after the 72nd byte, so the tail of a long passphrase contributes nothing (with UTF-8, 72 bytes may be fewer than 72 characters). You can cap the length, use Argon2id (if the PHP build supports it), or pre-hash with an HMAC and base64 it to avoid null bytes. Combine this with `password_needs_rehash()` after login to upgrade old hashes gradually."
+      }
+    },
+    {
+      "id": "php.errors.017",
+      "contentVersion": 1,
+      "trackId": "php",
+      "topicId": "errors",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một worker CLI chạy lâu (queue consumer) viết bằng PHP thuần đôi khi xử lý sai message sau một warning như `Undefined array key`, và vài ngày sau mới phát hiện. Bạn thiết kế xử lý lỗi cho worker thế nào?",
+        "en": "A long-running plain-PHP CLI worker (a queue consumer) sometimes mishandles a message after a warning such as `Undefined array key`, and nobody notices for days. How do you design error handling for the worker?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Hiểu hệ phân cấp `Throwable` của PHP 8: `Exception` và `Error` (`TypeError`, `ValueError`...); chỉ bắt `Throwable` ở biên xử lý từng message",
+          "en": "Know PHP 8's `Throwable` hierarchy: `Exception` versus `Error` (`TypeError`, `ValueError`...); catch `Throwable` only at the per-message boundary"
+        },
+        {
+          "vi": "Chuyển warning/notice thành exception bằng `set_error_handler` ném `ErrorException` (tôn trọng `error_reporting()`), để dữ liệu sai làm fail rõ ràng",
+          "en": "Turn warnings/notices into exceptions with a `set_error_handler` that throws `ErrorException` (respecting `error_reporting()`), so bad data fails loudly"
+        },
+        {
+          "vi": "Mỗi message: bắt lỗi, log kèm context (message id, số lần thử), quyết định retry hay đưa vào dead-letter; không để worker tiếp tục trong trạng thái hỏng",
+          "en": "Per message: catch, log with context (message id, attempt), decide retry versus dead-letter; never let the worker continue in a corrupt state"
+        },
+        {
+          "vi": "Fatal error (hết bộ nhớ, timeout) không bắt được: dùng `register_shutdown_function`, supervisor tự khởi động lại, giới hạn số job/bộ nhớ rồi tự restart",
+          "en": "Fatal errors (memory, timeouts) cannot be caught: use `register_shutdown_function`, a supervisor restart, and max-jobs/memory limits before a self-restart"
+        },
+        {
+          "vi": "Fail sớm: `declare(strict_types=1)`, `JSON_THROW_ON_ERROR`, validate payload trước khi xử lý",
+          "en": "Fail early: `declare(strict_types=1)`, `JSON_THROW_ON_ERROR`, and validating the payload before processing"
+        }
+      ],
+      "explanation": {
+        "vi": "Mặc định PHP chỉ phát warning rồi chạy tiếp với giá trị `null`, rất nguy hiểm trong worker vì lỗi âm thầm lan sang dữ liệu. Câu trả lời tốt biến mọi bất thường thành exception, cô lập lỗi theo từng message và có chiến lược retry/dead-letter rõ ràng. Ứng viên middle cũng nên biết giới hạn: fatal error không bắt được nên cần cơ chế restart bên ngoài.",
+        "en": "By default PHP emits a warning and carries on with `null`, which is dangerous in a worker because errors silently spread into data. A good answer turns every anomaly into an exception, isolates failures per message and has a clear retry/dead-letter strategy. A middle candidate should also know the limits: fatal errors cannot be caught, so an external restart mechanism is needed."
+      }
+    },
+    {
+      "id": "php.performance.016",
+      "contentVersion": 1,
+      "trackId": "php",
+      "topicId": "performance",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Sau khi nâng lên PHP 8.3, đồng nghiệp đề xuất bật OPcache JIT (`opcache.jit_buffer_size=128M`, `opcache.jit=tracing`) cho một API CRUD mà phần lớn thời gian là chờ MySQL và Redis. Kỳ vọng nào chính xác nhất?",
+        "en": "After upgrading to PHP 8.3, a teammate proposes enabling OPcache JIT (`opcache.jit_buffer_size=128M`, `opcache.jit=tracing`) for a CRUD API that spends most of its time waiting on MySQL and Redis. What is the most accurate expectation?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Cải thiện nhỏ: JIT tăng tốc code PHP nặng CPU, còn API này chủ yếu chờ I/O; hãy benchmark trước khi bật",
+            "en": "Little gain: JIT speeds up CPU-bound PHP code, while this API mostly waits on I/O; benchmark before enabling it"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Throughput tăng 3–5 lần, vì JIT biên dịch sẵn mọi request và bỏ qua OPcache",
+            "en": "A 3–5x throughput gain, because JIT precompiles every request and bypasses OPcache"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "JIT thay thế OPcache, nên có thể tắt `opcache.enable` để tiết kiệm bộ nhớ",
+            "en": "JIT replaces OPcache, so `opcache.enable` can be turned off to save memory"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Truy vấn DB nhanh hơn vì JIT biên dịch câu lệnh PDO sang mã máy và cache tập kết quả",
+            "en": "DB calls speed up because JIT compiles PDO statements to native code and caches result sets"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "JIT biên dịch opcode thành mã máy, có lợi rõ với tác vụ tính toán (xử lý ảnh, thuật toán, vòng lặp số học). Ứng dụng web điển hình bị giới hạn bởi I/O nên thời gian chờ DB/mạng không đổi, lợi ích thường chỉ vài phần trăm. JIT chạy trên nền OPcache chứ không thay thế nó; quyết định nên dựa trên benchmark với tải thực tế.",
+        "en": "JIT compiles opcodes into machine code, which clearly helps compute-heavy work (image processing, algorithms, numeric loops). A typical web app is I/O-bound, so time spent waiting on the DB or network does not change and the gain is usually a few percent. JIT runs on top of OPcache rather than replacing it; decide based on benchmarks under realistic load."
+      }
+    },
+    {
+      "id": "php.performance.017",
+      "contentVersion": 1,
+      "trackId": "php",
+      "topicId": "performance",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Hàm tính ngày hết hạn gói thuê bao gọi trực tiếp `new DateTimeImmutable()` và `random_int()`, nên test PHPUnit hay fail ngẫu nhiên quanh nửa đêm và cuối tháng. Bạn refactor và viết test thế nào?",
+        "en": "The function that computes subscription expiry calls `new DateTimeImmutable()` and `random_int()` directly, so its PHPUnit tests fail randomly around midnight and at month ends. How do you refactor and test it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Inject clock (PSR-20 `ClockInterface`) thay vì gọi `new DateTimeImmutable()`; test dùng clock cố định",
+          "en": "Inject a clock (PSR-20 `ClockInterface`) instead of calling `new DateTimeImmutable()`; tests use a frozen clock"
+        },
+        {
+          "vi": "Đưa nguồn ngẫu nhiên vào sau interface, hoặc dùng `Random\\Randomizer` với engine có seed (PHP 8.2+) để test xác định",
+          "en": "Put randomness behind an interface, or use `Random\\Randomizer` with a seeded engine (PHP 8.2+), so tests are deterministic"
+        },
+        {
+          "vi": "Data provider cho các ca biên: cuối tháng, năm nhuận, timezone/DST, đúng mốc hết hạn",
+          "en": "Data providers for edge cases: month ends, leap years, time zones/DST, the exact expiry boundary"
+        },
+        {
+          "vi": "Chỉ định timezone rõ ràng (`DateTimeZone`), dùng date bất biến để tránh bị sửa chung",
+          "en": "Set the time zone explicitly (`DateTimeZone`) and use immutable dates to avoid shared mutation"
+        },
+        {
+          "vi": "Giữ vài integration test với clock thật; không dùng `sleep()` trong test",
+          "en": "Keep a few integration tests with the real clock; never `sleep()` in tests"
+        }
+      ],
+      "explanation": {
+        "vi": "Code phụ thuộc ngầm vào thời gian và ngẫu nhiên là nguồn flaky test kinh điển. Biến chúng thành dependency được inject giúp test kiểm soát hoàn toàn đầu vào và bao phủ các ca biên có chủ đích. Ứng viên nên nêu cả cách chọn ca biên (cuối tháng `+1 month`, DST) chứ không chỉ kỹ thuật mock.",
+        "en": "Code with hidden dependencies on time and randomness is a classic source of flaky tests. Turning them into injected dependencies gives tests full control of the inputs and lets them cover edge cases deliberately. A candidate should also explain which edge cases to pick (month-end `+1 month`, DST), not just the mocking technique."
+      }
+    },
+    {
+      "id": "php.performance.018",
+      "contentVersion": 1,
+      "trackId": "php",
+      "topicId": "performance",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Một queue consumer viết bằng PHP thuần xử lý khoảng 2 triệu message mỗi ngày. Bộ nhớ của nó tăng đều cho tới khi bị kill sau vài giờ. Nguyên nhân rò rỉ khả dĩ nhất là gì?",
+        "en": "A plain-PHP queue consumer processes about 2 million messages a day. Its memory grows steadily until it is killed every few hours. What is the most likely leak?"
+      },
+      "code": {
+        "language": "php",
+        "source": "final class CustomerLookup\n{\n    private static array $cache = [];\n\n    public function __construct(private PDO $db) {}\n\n    public function find(int $id): array\n    {\n        return self::$cache[$id] ??= $this->load($id);\n    }\n\n    private function load(int $id): array\n    {\n        $stmt = $this->db->prepare('SELECT * FROM customers WHERE id = ?');\n        $stmt->execute([$id]);\n        return $stmt->fetch(PDO::FETCH_ASSOC) ?: [];\n    }\n}\n\nwhile ($msg = $queue->pop()) {\n    $customer = (new CustomerLookup($db))->find($msg->customerId);\n    handle($msg, $customer);\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Tạo `new CustomerLookup` mỗi vòng lặp gây rò rỉ, vì object PHP chỉ được giải phóng khi script kết thúc",
+            "en": "Creating `new CustomerLookup` on each iteration leaks, because PHP objects are only freed when the script ends"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`$stmt` không bao giờ được đóng, nên mọi prepared statement nằm lại trong bộ nhớ cho tới khi kết nối PDO bị hủy hoàn toàn",
+            "en": "`$stmt` is never closed, so every prepared statement stays in memory until the PDO connection itself is destroyed"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Toán tử `??=` sao chép cả mảng `$cache` mỗi lần gọi",
+            "en": "The `??=` operator copies the whole `$cache` array on every call"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Cache `static` sống lâu hơn mọi message và lớn dần theo khách hàng; giới hạn (LRU/TTL) hoặc reset",
+            "en": "The `static` cache outlives every message and grows per customer; bound it (LRU/TTL) or reset it"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Property `static` thuộc về class chứ không thuộc object, nên tạo object mới mỗi vòng không làm mất cache; trong mô hình PHP-FPM điều này vô hại vì process reset sau request, nhưng worker chạy lâu thì cache phình mãi. Object và statement được giải phóng nhờ reference counting ngay khi hết tham chiếu. Cách sửa: cache có giới hạn kích thước/TTL, reset trạng thái giữa các message, và đặt ngưỡng tự restart theo bộ nhớ.",
+        "en": "A `static` property belongs to the class, not the object, so creating a new object each iteration does not drop the cache; under PHP-FPM this is harmless because the process resets after each request, but in a long-running worker the cache grows forever. Objects and statements are freed by reference counting as soon as nothing refers to them. The fix is a size- or TTL-bounded cache, resetting state between messages, and a memory-based self-restart threshold."
+      }
+    },
+    {
+      "id": "php.eloquent.017",
+      "contentVersion": 1,
+      "trackId": "php",
+      "topicId": "eloquent",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Dùng PDO với MySQL và cấu hình mặc định, `$pdo->prepare('SELECT * FROM posts LIMIT ?')->execute([(int) $limit])` lỗi cú pháp SQL gần `'20'`. Nguyên nhân và cách sửa đúng?",
+        "en": "Using PDO with MySQL and default settings, `$pdo->prepare('SELECT * FROM posts LIMIT ?')->execute([(int) $limit])` fails with an SQL syntax error near `'20'`. What is the cause and the right fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "MySQL không hỗ trợ placeholder trong `LIMIT`; phải nối giá trị vào chuỗi SQL sau khi ép kiểu sang int",
+            "en": "MySQL does not support placeholders in `LIMIT`; concatenate the value into the SQL string after casting it to int"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Prepare giả lập bind giá trị `execute()` thành chuỗi (`LIMIT '20'`); bind bằng `PDO::PARAM_INT`",
+            "en": "Emulated prepares bind `execute()` values as strings (`LIMIT '20'`); bind with `PDO::PARAM_INT`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "PDO cache statement theo kết nối nên câu SQL cũ được dùng lại cho tới khi gọi `closeCursor()` để làm mới statement",
+            "en": "PDO caches statements per connection, so the old SQL is reused until you call `closeCursor()` to refresh the statement"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Phép ép `(int)` bị mất vì mảng PHP lưu nội bộ mọi số dưới dạng chuỗi; hãy dùng `intval()` thay thế",
+            "en": "The `(int)` cast is lost because PHP arrays store every number as a string internally; use `intval()` instead"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Driver `pdo_mysql` mặc định bật `PDO::ATTR_EMULATE_PREPARES`, và `execute($params)` coi mọi tham số là `PDO::PARAM_STR`, nên PDO chèn `'20'` có dấu nháy vào câu SQL. Bind tường minh với `PDO::PARAM_INT` hoặc tắt emulation để dùng prepared statement thật của server. Tắt emulation còn giúp kiểu dữ liệu trả về chính xác hơn, nhưng cần kiểm tra lại các câu dùng lại cùng một named placeholder nhiều lần.",
+        "en": "The `pdo_mysql` driver enables `PDO::ATTR_EMULATE_PREPARES` by default, and `execute($params)` treats every parameter as `PDO::PARAM_STR`, so PDO splices a quoted `'20'` into the SQL. Bind explicitly with `PDO::PARAM_INT` or disable emulation to use real server-side prepared statements. Disabling emulation also gives more accurate result types, but recheck queries that reuse the same named placeholder several times."
+      }
+    },
+    {
+      "id": "php.api.015",
+      "contentVersion": 1,
+      "trackId": "php",
+      "topicId": "api",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một endpoint export 2 triệu đơn hàng ra CSV. Code hiện tại ghép toàn bộ CSV vào một chuỗi rồi mới `echo`, nên hết bộ nhớ và client phải chờ 60 giây mới nhận byte đầu tiên. Bạn thiết kế lại bằng PHP thuần thế nào?",
+        "en": "An endpoint exports 2 million orders as CSV. The current code builds the whole CSV in a string and then `echo`es it, so it runs out of memory and the client waits 60 seconds for the first byte. How would you redesign it in plain PHP?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Streaming: gửi header (`Content-Type`, `Content-Disposition`) trước, rồi ghi từng dòng vào `php://output` bằng `fputcsv`",
+          "en": "Stream: send the headers (`Content-Type`, `Content-Disposition`) first, then write each row to `php://output` with `fputcsv`"
+        },
+        {
+          "vi": "Đọc DB không buffer hoặc theo chunk (`PDO::MYSQL_ATTR_USE_BUFFERED_QUERY => false`, keyset pagination), bọc trong generator",
+          "en": "Read from the DB unbuffered or in chunks (`PDO::MYSQL_ATTR_USE_BUFFERED_QUERY => false`, keyset pagination), wrapped in a generator"
+        },
+        {
+          "vi": "Flush định kỳ (`flush()`), tắt output buffering/nén ở proxy (ví dụ header `X-Accel-Buffering: no` với Nginx)",
+          "en": "Flush periodically (`flush()`) and disable output buffering/compression in the proxy (e.g. `X-Accel-Buffering: no` for Nginx)"
+        },
+        {
+          "vi": "Chú ý timeout (`max_execution_time`, `request_terminate_timeout` của FPM, read timeout của proxy) và client ngắt kết nối (`connection_aborted()`)",
+          "en": "Watch timeouts (`max_execution_time`, FPM's `request_terminate_timeout`, the proxy read timeout) and client disconnects (`connection_aborted()`)"
+        },
+        {
+          "vi": "Export rất lớn hoặc thường xuyên: tạo file bất đồng bộ bằng job nền, lưu lên storage và gửi link tải có chữ ký",
+          "en": "For very large or frequent exports: build the file asynchronously in a background job, upload it to storage and send a signed download link"
+        }
+      ],
+      "explanation": {
+        "vi": "Điểm mấu chốt là không bao giờ giữ toàn bộ dữ liệu trong bộ nhớ: đọc theo luồng từ DB và ghi theo luồng ra client. Ứng viên tốt cũng biết các lớp buffer trung gian (output buffering của PHP, gzip, proxy) có thể làm mất hiệu quả streaming. Với dữ liệu thật lớn, chuyển sang xử lý bất đồng bộ thường là thiết kế bền vững hơn giữ một request mở nhiều phút.",
+        "en": "The key point is never holding all the data in memory: stream from the DB and stream to the client. A good candidate also knows that intermediate buffers (PHP output buffering, gzip, the proxy) can defeat streaming. For truly large data, moving to asynchronous generation is usually more robust than keeping a request open for minutes."
+      }
+    },
+    {
+      "id": "php.clean_architecture.012",
+      "contentVersion": 1,
+      "trackId": "php",
+      "topicId": "clean_architecture",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong app PHP chia tầng (Domain, Application, Infrastructure), `PlaceOrderHandler` cần thu tiền qua Stripe. Interface `PaymentGateway` và class `StripePaymentGateway` nên đặt ở đâu để tuân thủ dependency rule?",
+        "en": "In a layered PHP app (Domain, Application, Infrastructure), `PlaceOrderHandler` needs to charge cards via Stripe. Where should the `PaymentGateway` interface and the `StripePaymentGateway` class live to respect the dependency rule?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Cả hai ở Infrastructure, vì interface mô tả API của Stripe nên phải nằm ngay cạnh SDK của nó",
+            "en": "Both in Infrastructure, because the interface describes Stripe's API and belongs right next to its SDK"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Interface ở Infrastructure cạnh SDK; Application import nó vì đó chỉ là interface",
+            "en": "The interface in Infrastructure next to the SDK; Application imports it since it is only an interface"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Interface ở Domain/Application (phía dùng sở hữu); bản cài đặt Stripe ở Infrastructure",
+            "en": "Interface in Domain/Application, owned by the consumer; the Stripe implementation in Infrastructure"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Cả hai ở Domain, để domain tự khởi tạo Stripe client mà không cần container",
+            "en": "Both in Domain, so the domain can build the Stripe client itself without a container"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Dependency rule yêu cầu phụ thuộc trong mã nguồn hướng vào trong: tầng trong định nghĩa interface theo nhu cầu của nó, tầng ngoài implement. Đặt interface ở Infrastructure khiến Application phụ thuộc ngược ra ngoài, dù chỉ là một interface. Interface cũng nên mô tả nhu cầu nghiệp vụ (`charge(Money, PaymentToken)`) chứ không sao chép API của Stripe, để đổi nhà cung cấp không ảnh hưởng tầng trong.",
+        "en": "The dependency rule requires source dependencies to point inwards: inner layers define interfaces for their own needs and outer layers implement them. Placing the interface in Infrastructure makes Application depend outwards, even if it is only an interface. The interface should also express the business need (`charge(Money, PaymentToken)`) rather than mirror Stripe's API, so switching providers does not touch the inner layers."
+      }
+    },
+    {
+      "id": "php.clean_architecture.013",
+      "contentVersion": 1,
+      "trackId": "php",
+      "topicId": "clean_architecture",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Unit test của tầng application mock mọi repository bằng `createMock()` của PHPUnit kèm `expects($this->once())`. Mỗi lần refactor, hàng chục test vỡ dù hành vi không đổi. Bạn tổ chức lại chiến lược test thế nào?",
+        "en": "The application-layer unit tests mock every repository with PHPUnit's `createMock()` and `expects($this->once())`. Every refactor breaks dozens of tests even when behaviour is unchanged. How would you restructure the testing strategy?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Mock kiểm tra chuỗi lời gọi làm test dính vào cách cài đặt; ưu tiên kiểm tra kết quả/trạng thái",
+          "en": "Mocks that assert call sequences couple tests to the implementation; prefer verifying outcomes and state"
+        },
+        {
+          "vi": "Dùng fake in-memory viết tay cho repository (ví dụ `InMemoryOrderRepository`), dùng lại giữa các test",
+          "en": "Use hand-written in-memory fakes for repositories (e.g. `InMemoryOrderRepository`), shared across tests"
+        },
+        {
+          "vi": "Chỉ mock ở biên có side effect thật (gửi email, gọi payment), qua interface do mình sở hữu",
+          "en": "Mock only boundaries with real side effects (sending email, charging payments), through interfaces you own"
+        },
+        {
+          "vi": "Contract test chạy cùng một bộ test cho fake và implementation thật (DB) để chúng luôn đồng bộ",
+          "en": "Contract tests run the same suite against the fake and the real (DB) implementation to keep them in sync"
+        },
+        {
+          "vi": "Kim tự tháp test: nhiều unit test nhanh cho domain, ít integration test cho infrastructure, vài test end-to-end",
+          "en": "A test pyramid: many fast unit tests for the domain, fewer integration tests for infrastructure, a handful of end-to-end tests"
+        }
+      ],
+      "explanation": {
+        "vi": "Test giòn thường do kiểm tra \"code gọi gì\" thay vì \"code làm ra gì\". Fake in-memory giữ test nhanh mà vẫn cho phép refactor tự do, còn contract test đảm bảo fake không lệch khỏi thực tế. Ứng viên middle nên phân biệt được stub, mock và fake, và biết khi nào mock là lựa chọn đúng.",
+        "en": "Brittle tests usually check \"what the code calls\" instead of \"what the code produces\". In-memory fakes keep tests fast while allowing free refactoring, and contract tests ensure the fakes do not drift from reality. A middle candidate should distinguish stubs, mocks and fakes, and know when a mock is the right choice."
+      }
+    },
+    {
+      "id": "php.modern.017",
+      "contentVersion": 1,
+      "trackId": "php",
+      "topicId": "modern",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn vào một team có codebase PHP 8.3 300k dòng, ít test và thường xuyên có `TypeError` trên production. Bạn muốn đưa PHPStan (hoặc Psalm) vào mà không chặn việc làm tính năng. Kế hoạch triển khai của bạn là gì?",
+        "en": "You join a team with a 300k-line PHP 8.3 codebase, few tests and frequent production `TypeError`s. You want to introduce PHPStan (or Psalm) without blocking feature work. What is your rollout plan?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Bắt đầu ở level thấp kèm file baseline chứa lỗi hiện có, để CI chỉ fail với lỗi mới",
+          "en": "Start at a low level with a baseline file of existing errors, so CI fails only on new errors"
+        },
+        {
+          "vi": "Nâng level dần và thu nhỏ baseline như một chỉ số được theo dõi (theo sprint, quy tắc boy-scout)",
+          "en": "Raise levels gradually and shrink the baseline as a tracked metric (per sprint, boy-scout rule)"
+        },
+        {
+          "vi": "Bổ sung type nơi có lợi: `declare(strict_types=1)` cho file mới, generics trong PHPDoc (`@template`, `list<Order>`), array shape",
+          "en": "Add types where they pay off: `declare(strict_types=1)` in new files, PHPDoc generics (`@template`, `list<Order>`), array shapes"
+        },
+        {
+          "vi": "Tự động hóa sửa lỗi cơ học bằng Rector; dùng extension cho framework/thư viện để giảm false positive",
+          "en": "Automate mechanical fixes with Rector; use framework/library extensions to reduce false positives"
+        },
+        {
+          "vi": "Thống nhất quy ước với team, giải thích lý do, review các chỗ ignore (`@phpstan-ignore` kèm lý do), tránh tranh cãi level",
+          "en": "Agree conventions with the team, explain the why, review ignores (`@phpstan-ignore` with a reason) and avoid level wars"
+        }
+      ],
+      "explanation": {
+        "vi": "Với codebase lớn, đưa static analysis vào một lần sẽ tạo hàng nghìn lỗi và bị team từ chối. Baseline cho phép \"chặn lỗi mới\" ngay lập tức, rồi trả nợ dần có đo lường. Ở cấp senior, phần quan trọng không kém là thuyết phục team và biến công cụ thành thói quen, không chỉ cấu hình CI.",
+        "en": "On a large codebase, enabling static analysis in one go produces thousands of errors and the team rejects it. A baseline lets you \"stop new errors\" immediately and pay down the debt gradually and measurably. At senior level, convincing the team and turning the tool into a habit matters as much as the CI configuration."
+      }
+    },
+    {
+      "id": "php.oop.028",
+      "contentVersion": 1,
+      "trackId": "php",
+      "topicId": "oop",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Trạng thái đơn hàng lưu dạng `int` trong DB và rải khắp codebase bằng hằng số class (`Order::STATUS_PAID = 2`) và magic number. Bạn muốn chuyển sang backed enum của PHP 8.1+ trong một codebase lớn vẫn deploy hằng ngày. Bạn lập kế hoạch thế nào?",
+        "en": "Order status is stored as an `int` in the DB and spread across the codebase as class constants (`Order::STATUS_PAID = 2`) and magic numbers. You want to migrate to PHP 8.1+ backed enums in a large codebase that still deploys daily. How do you plan it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Tạo `enum OrderStatus: int` với cùng giá trị để dữ liệu DB không đổi; đưa hành vi (`label()`, `canTransitionTo()`) vào enum",
+          "en": "Create `enum OrderStatus: int` with the same values so DB data does not change; move behaviour (`label()`, `canTransitionTo()`) onto the enum"
+        },
+        {
+          "vi": "Chuyển đổi ở biên: `OrderStatus::from()` khi hydrate (hoặc `tryFrom()` + log cho giá trị cũ lạ), `->value` khi lưu/serialize",
+          "en": "Convert at the boundaries: `OrderStatus::from()` when hydrating (or `tryFrom()` plus logging for unknown legacy values), `->value` when persisting/serialising"
+        },
+        {
+          "vi": "Di chuyển từng bước: giữ hằng số cũ làm alias deprecated (`const STATUS_PAID = OrderStatus::Paid->value;`, PHP 8.2+), đổi dần nơi dùng",
+          "en": "Migrate incrementally: keep the old constants as deprecated aliases (`const STATUS_PAID = OrderStatus::Paid->value;`, PHP 8.2+) and switch call sites gradually"
+        },
+        {
+          "vi": "Dùng static analysis/Rector để tìm magic number và so sánh `=== 2`; `match` không `default` để lộ các case chưa xử lý",
+          "en": "Use static analysis/Rector to find magic numbers and `=== 2` comparisons; `match` without `default` surfaces unhandled cases"
+        },
+        {
+          "vi": "Cẩn thận hợp đồng API, payload trong queue/cache vẫn chứa int; deploy tương thích theo từng giai đoạn",
+          "en": "Watch API contracts and queued/cached payloads that still hold ints; deploy compatibly in stages"
+        }
+      ],
+      "explanation": {
+        "vi": "Migration kiểu này thành công nhờ giữ biểu diễn lưu trữ không đổi và chỉ thay đổi mô hình trong code, nên không cần downtime hay migrate dữ liệu. Alias deprecated cho phép nhiều team chuyển đổi song song mà không vỡ build. Ứng viên senior cần nghĩ tới cả dữ liệu \"đang bay\" như job trong queue và cache đã serialize.",
+        "en": "This kind of migration succeeds by keeping the storage representation unchanged and only changing the model in code, so no downtime or data migration is needed. Deprecated aliases let several teams switch in parallel without breaking the build. A senior candidate must also consider data \"in flight\" such as queued jobs and serialised cache entries."
+      }
+    },
+    {
+      "id": "php.errors.018",
+      "contentVersion": 1,
+      "trackId": "php",
+      "topicId": "errors",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một đợt audit bảo mật phát hiện `unserialize()` được gọi trên dữ liệu lấy từ cookie và từ một cache dùng chung với service khác, ở hàng chục chỗ trong codebase PHP cũ. Bạn đánh giá rủi ro và khắc phục thế nào?",
+        "en": "A security audit finds `unserialize()` called on data from cookies and from a cache shared with another service, in dozens of places in a legacy PHP codebase. How do you assess the risk and remediate it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Rủi ro: PHP object injection, dữ liệu do attacker kiểm soát khởi tạo class và kích hoạt magic method (`__wakeup`, `__destruct`) tạo gadget chain tới RCE",
+          "en": "Risk: PHP object injection; attacker-controlled data instantiates classes and triggers magic methods (`__wakeup`, `__destruct`) forming gadget chains up to RCE"
+        },
+        {
+          "vi": "Giảm thiểu ngay: `unserialize($data, ['allowed_classes' => false])` (hoặc danh sách rõ ràng), ký dữ liệu bằng HMAC và kiểm tra bằng `hash_equals` trước khi giải mã",
+          "en": "Immediate mitigation: `unserialize($data, ['allowed_classes' => false])` (or an explicit list), and sign data with an HMAC checked via `hash_equals` before decoding"
+        },
+        {
+          "vi": "Lâu dài: thay bằng `json_encode`/`json_decode` + map DTO tường minh; migrate kiểu dual-read (đọc định dạng cũ, ghi định dạng mới) cho cookie/cache hiện có",
+          "en": "Long term: replace with `json_encode`/`json_decode` plus explicit DTO mapping; migrate with dual-read (read the old format, write the new one) for existing cookies/cache"
+        },
+        {
+          "vi": "Tìm mọi call site (grep, rule static analysis, Semgrep) và chặn call site mới trong CI",
+          "en": "Find every call site (grep, static analysis rules, Semgrep) and block new ones in CI"
+        },
+        {
+          "vi": "Xử lý như sự cố: kiểm tra log dấu hiệu khai thác, xoay vòng secret, cập nhật thư viện có gadget chain đã biết",
+          "en": "Treat it as an incident: check logs for exploitation, rotate secrets, update dependencies with known gadget chains"
+        }
+      ],
+      "explanation": {
+        "vi": "`unserialize()` trên dữ liệu không tin cậy là lỗ hổng nghiêm trọng vì autoload cho phép kích hoạt code của bất kỳ class nào trong vendor. Cache dùng chung cũng là dữ liệu không tin cậy nếu service kia bị chiếm quyền. Câu trả lời senior cân bằng giữa vá khẩn cấp, lộ trình loại bỏ hẳn và cơ chế ngăn tái phát.",
+        "en": "`unserialize()` on untrusted data is a critical vulnerability because autoloading lets an attacker trigger code from any class in `vendor`. A shared cache is untrusted data too if the other service is compromised. A senior answer balances an emergency patch, a roadmap to remove it entirely and a mechanism to prevent regressions."
+      }
+    },
+    {
+      "id": "php.performance.019",
+      "contentVersion": 1,
+      "trackId": "php",
+      "topicId": "performance",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Trong đợt sale, site trả 502/504 hàng loạt. Nginx log `connect() to unix:/run/php-fpm.sock failed (11: Resource temporarily unavailable)`, log FPM báo `server reached pm.max_children`. Cùng lúc đó nhà cung cấp thanh toán phản hồi rất chậm. Bạn xử lý sự cố và thay đổi gì sau đó?",
+        "en": "During a sale the site returns 502/504 en masse. Nginx logs `connect() to unix:/run/php-fpm.sock failed (11: Resource temporarily unavailable)` and the FPM log says `server reached pm.max_children`. At the same time the payment provider has become very slow. How do you handle the incident and what do you change afterwards?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Chẩn đoán: worker bị chặn khi chờ provider chậm (I/O) chứ không phải thiếu CPU; xác nhận qua trang status FPM (`pm.status_path`) và slowlog (`request_slowlog_timeout`)",
+          "en": "Diagnose: workers are blocked waiting on the slow provider (I/O), not short of CPU; confirm via the FPM status page (`pm.status_path`) and the slowlog (`request_slowlog_timeout`)"
+        },
+        {
+          "vi": "Ngắn hạn: đặt timeout chặt cho HTTP gọi ra ngoài (`CURLOPT_CONNECTTIMEOUT`, `CURLOPT_TIMEOUT`), tắt/giảm cấp tính năng không quan trọng",
+          "en": "Short term: set tight timeouts on outbound HTTP (`CURLOPT_CONNECTTIMEOUT`, `CURLOPT_TIMEOUT`) and switch off or degrade non-critical features"
+        },
+        {
+          "vi": "Tính `pm.max_children` theo bộ nhớ mỗi worker và tài nguyên DB, không tăng mù quáng vì sẽ làm quá tải DB/RAM",
+          "en": "Size `pm.max_children` from per-worker memory and DB capacity, not by raising it blindly, which overloads the DB/RAM"
+        },
+        {
+          "vi": "Đưa lời gọi chậm ra khỏi request path (queue/xử lý bất đồng bộ) và thêm circuit breaker để fail nhanh khi provider sập",
+          "en": "Move slow external calls off the request path (queue/async processing) and add a circuit breaker to fail fast while the provider is down"
+        },
+        {
+          "vi": "Postmortem: cảnh báo theo số worker active/hàng đợi listen, pool riêng cho endpoint quan trọng, load test lại kịch bản",
+          "en": "Postmortem: alerts on FPM active workers/listen queue, separate pools for critical endpoints, and load-testing the scenario"
+        }
+      ],
+      "explanation": {
+        "vi": "Mô hình mỗi request một worker của PHP-FPM khiến một dependency chậm có thể chiếm hết worker và kéo sập cả các trang không liên quan. Senior cần phân biệt nhanh nghẽn I/O với nghẽn CPU, ưu tiên khôi phục dịch vụ rồi mới sửa gốc. Bài học thiết kế là luôn có timeout, cô lập tài nguyên (bulkhead) và đưa tác vụ chậm ra nền.",
+        "en": "PHP-FPM's one-worker-per-request model means a single slow dependency can occupy every worker and take down unrelated pages too. A senior engineer must quickly tell I/O saturation from CPU saturation, restore service first and fix the root cause afterwards. The design lessons are: always set timeouts, isolate resources (bulkheads) and push slow work to the background."
+      }
+    },
+    {
+      "id": "php.performance.020",
+      "contentVersion": 1,
+      "trackId": "php",
+      "topicId": "performance",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bộ test PHPUnit có 6.000 test và mất 40 phút trên CI; developer bắt đầu bỏ chạy test ở máy và merge cả khi build đỏ. Là tech lead, bạn đưa nó về dưới 10 phút thế nào?",
+        "en": "The PHPUnit suite has 6,000 tests and takes 40 minutes in CI; developers have stopped running it locally and merge with red builds. As tech lead, how do you get it under 10 minutes?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Đo trước: dùng log JUnit/thời gian từng test để tìm test và nhóm chậm nhất (DB, HTTP, `sleep`)",
+          "en": "Measure first: use the JUnit log/per-test timings to find the slowest tests and categories (DB, HTTP, `sleep`)"
+        },
+        {
+          "vi": "Chạy song song (ParaTest) với database tách biệt cho từng process; chia shard trên CI",
+          "en": "Parallelise (ParaTest) with a separate database per process; shard across CI runners"
+        },
+        {
+          "vi": "Tăng tốc test DB: transaction rollback sau mỗi test, không migrate lại từ đầu mỗi test, fake in-memory cho unit test",
+          "en": "Speed up DB tests: roll back a transaction per test, avoid re-migrating per test, use in-memory fakes for unit tests"
+        },
+        {
+          "vi": "Bỏ gọi mạng thật và `sleep()`; tắt Xdebug, dùng PCOV hoặc chỉ đo coverage trong job hằng đêm",
+          "en": "Remove real network calls and `sleep()`; disable Xdebug, use PCOV or measure coverage only in a nightly job"
+        },
+        {
+          "vi": "Khôi phục kỷ luật: bắt buộc check xanh mới merge, cách ly test flaky có người phụ trách và hạn sửa",
+          "en": "Restore discipline: require a green check to merge, quarantine flaky tests with an owner and a deadline"
+        }
+      ],
+      "explanation": {
+        "vi": "Bộ test chậm là vấn đề kỹ thuật lẫn văn hóa: khi phản hồi quá chậm, team sẽ lách quy trình. Senior cần đo để tìm điểm nghẽn thật thay vì đoán, rồi kết hợp song song hóa với sửa các test tốn kém. Phần quy trình (bắt buộc CI xanh, xử lý flaky test) quyết định việc cải thiện có bền vững hay không.",
+        "en": "A slow suite is both a technical and a cultural problem: when feedback is too slow, the team works around the process. A senior engineer measures to find the real bottlenecks rather than guessing, then combines parallelism with fixing expensive tests. The process side (mandatory green CI, handling flaky tests) decides whether the improvement lasts."
+      }
+    },
+    {
+      "id": "php.clean_architecture.014",
+      "contentVersion": 1,
+      "trackId": "php",
+      "topicId": "clean_architecture",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một app PHP 10 năm tuổi gồm 400 trang `.php` `include` lẫn nhau, dùng biến global và trộn SQL với HTML. Business vẫn cần tính năng mới mỗi tuần. Bạn hiện đại hóa nó thế nào mà không viết lại toàn bộ một lần?",
+        "en": "A 10-year-old PHP app consists of 400 `.php` pages that `include` each other, use globals and mix SQL with HTML. The business still wants new features every week. How do you modernise it without a big-bang rewrite?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Strangler fig: đặt front controller/router phía trước; route mới đi vào code mới, route chưa biết rơi về trang legacy",
+          "en": "Strangler fig: put a front controller/router in front; new routes go to new code, unknown routes fall back to the legacy pages"
+        },
+        {
+          "vi": "Đưa Composer + autoload PSR-4 và DI container vào song song với các `include` cũ",
+          "en": "Introduce Composer with PSR-4 autoloading and a DI container alongside the legacy includes"
+        },
+        {
+          "vi": "Viết characterisation test (snapshot ở mức HTTP) trước khi chạm vào hành vi legacy",
+          "en": "Write characterisation tests (HTTP-level snapshots) before touching legacy behaviour"
+        },
+        {
+          "vi": "Tách các phần dùng chung trước (truy cập DB qua PDO prepared statement, auth/session, config) sau interface cho cả hai thế giới dùng",
+          "en": "Extract shared concerns first (DB access via PDO prepared statements, auth/session, config) behind interfaces both worlds use"
+        },
+        {
+          "vi": "Ưu tiên theo giá trị business và tần suất thay đổi; đo tiến độ, xóa code legacy khi route đã chuyển, thống nhất ranh giới với team",
+          "en": "Prioritise by business value and change frequency; track progress, delete legacy code once routes move, agree boundaries with the team"
+        }
+      ],
+      "explanation": {
+        "vi": "Viết lại toàn bộ thường thất bại vì phải đuổi theo tính năng mới trong khi hệ cũ vẫn thay đổi. Strangler fig cho phép giao giá trị liên tục và giảm rủi ro theo từng route. Senior cần thể hiện cả kỹ thuật (test bảo vệ, tách dependency) lẫn cách ưu tiên và truyền đạt kế hoạch cho business.",
+        "en": "Big-bang rewrites usually fail because they must chase new features while the old system keeps changing. The strangler fig pattern delivers value continuously and reduces risk route by route. A senior candidate should show both the technique (safety-net tests, extracting dependencies) and how to prioritise and communicate the plan to the business."
+      }
+    },
+    {
+      "id": "php.eloquent.018",
+      "contentVersion": 1,
+      "trackId": "php",
+      "topicId": "eloquent",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một batch chạy đêm và API checkout cùng cập nhật các dòng trong bảng `inventory`. MySQL InnoDB thỉnh thoảng trả `SQLSTATE[40001]: Serialization failure: 1213 Deadlock found`. Cách xử lý nào phù hợp nhất?",
+        "en": "A nightly batch and the checkout API both update rows in `inventory`. MySQL InnoDB intermittently returns `SQLSTATE[40001]: Serialization failure: 1213 Deadlock found`. Which response is most appropriate?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Khóa các dòng theo thứ tự nhất quán (sắp xếp SKU), giữ transaction ngắn, retry cả transaction khi gặp 1213",
+            "en": "Lock rows in a consistent order (sort SKUs), keep transactions short, and retry the whole transaction on 1213"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Đổi isolation level sang `READ UNCOMMITTED` để transaction không còn lấy khóa",
+            "en": "Switch to `READ UNCOMMITTED` so transactions no longer take locks"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Bắt exception rồi chỉ chạy lại câu lệnh bị lỗi bên trong cùng transaction đó",
+            "en": "Catch the exception and re-run only the failed statement inside the same transaction"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Bọc cả hai luồng code bằng `LOCK TABLES inventory WRITE` để deadlock không xảy ra được",
+            "en": "Wrap both code paths in `LOCK TABLES inventory WRITE` so deadlocks cannot happen"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Deadlock thường xuất hiện khi hai transaction khóa cùng tập dòng theo thứ tự khác nhau; khóa theo thứ tự cố định loại bỏ phần lớn trường hợp. InnoDB rollback toàn bộ transaction bị chọn làm nạn nhân, nên phải retry cả transaction (giới hạn số lần, có backoff), không chỉ câu lệnh. `READ UNCOMMITTED` không bỏ được khóa ghi, còn `LOCK TABLES` hết deadlock nhưng giết concurrency của checkout.",
+        "en": "Deadlocks usually appear when two transactions lock the same rows in different orders; locking in a fixed order removes most cases. InnoDB rolls back the entire victim transaction, so you must retry the whole transaction (bounded, with backoff), not just the statement. `READ UNCOMMITTED` does not remove write locks, and `LOCK TABLES` ends deadlocks but kills checkout concurrency."
+      }
+    },
+    {
+      "id": "php.api.016",
+      "contentVersion": 1,
+      "trackId": "php",
+      "topicId": "api",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Sau một đợt refactor, app iOS crash khi decode `GET /users/{id}`: field `settings` đôi khi là `[]` thay vì `{}`. Backend dựng response từ mảng PHP rồi `json_encode`. Cách sửa nào phù hợp nhất trên toàn API?",
+        "en": "After a refactor, the iOS app crashes while decoding `GET /users/{id}`: the `settings` field is sometimes `[]` instead of `{}`. The backend builds responses from PHP arrays and calls `json_encode`. Which fix is most appropriate across the API?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Encode mọi response với `JSON_FORCE_OBJECT` để tất cả mảng, kể cả mảng rỗng, luôn được serialize thành JSON object",
+            "en": "Encode every response with `JSON_FORCE_OBJECT` so that all arrays, including empty ones, are always serialised as JSON objects"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Yêu cầu team iOS chấp nhận cả hai dạng, vì PHP không phân biệt được list rỗng với map rỗng nên backend không thể sửa triệt để",
+            "en": "Ask the iOS team to accept both shapes, since PHP cannot tell an empty list from an empty map and the backend cannot fix it properly"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Dùng cờ `JSON_PRESERVE_ZERO_FRACTION` để mảng kết hợp rỗng giữ dạng `{}`",
+            "en": "Use `JSON_PRESERVE_ZERO_FRACTION` so empty associative arrays stay encoded as `{}`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Mô hình hóa rõ field dạng object (DTO, `(object) $settings` khi rỗng) kèm contract test theo schema",
+            "en": "Model object fields explicitly (DTOs, `(object) $settings` when empty) plus schema contract tests"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Mảng PHP rỗng không mang thông tin là list hay map, nên `json_encode([])` luôn ra `[]`. `JSON_FORCE_OBJECT` sửa field này nhưng làm hỏng mọi list thật, còn `JSON_PRESERVE_ZERO_FRACTION` chỉ liên quan tới số thực. Ở quy mô toàn API, cách bền vững là mô hình hóa response bằng kiểu rõ ràng và kiểm tra bằng contract test (OpenAPI/JSON Schema) để client có kiểu tĩnh không bị vỡ.",
+        "en": "An empty PHP array carries no information about being a list or a map, so `json_encode([])` always produces `[]`. `JSON_FORCE_OBJECT` fixes this field but breaks every real list, and `JSON_PRESERVE_ZERO_FRACTION` only concerns floats. Across a whole API, the durable fix is modelling responses with explicit types and verifying them with contract tests (OpenAPI/JSON Schema) so statically typed clients do not break."
+      }
+    },
+    {
+      "id": "php.errors.019",
+      "contentVersion": 1,
+      "trackId": "php",
+      "topicId": "errors",
+      "level": "senior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Tính năng \"lấy avatar từ URL\" chạy trên VM cloud. Pentester đã lấy được IAM credential của instance thông qua nó. Lỗ hổng nằm ở đâu và cách sửa hợp lý là gì?",
+        "en": "An \"import avatar from URL\" feature runs on a cloud VM. Pentesters obtained the instance's IAM credentials through it. Where is the vulnerability and what is a sound fix?"
+      },
+      "code": {
+        "language": "php",
+        "source": "function importAvatar(string $url): string\n{\n    if (!filter_var($url, FILTER_VALIDATE_URL)) {\n        throw new InvalidArgumentException('Invalid URL');\n    }\n\n    $image = file_get_contents($url);\n    $path = '/var/app/avatars/' . bin2hex(random_bytes(16));\n    file_put_contents($path, $image);\n\n    return $path;\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`random_bytes()` dễ đoán trên máy ảo, nên attacker đoán được đường dẫn file avatar",
+            "en": "`random_bytes()` is predictable on virtual machines, so attackers can guess the avatar file path"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "SSRF: mọi URL đều qua, kể cả endpoint metadata `169.254.169.254`; chỉ cho `https`, chặn IP nội bộ, không theo redirect",
+            "en": "SSRF: any URL passes, including the `169.254.169.254` metadata endpoint; allow only `https`, block internal IPs, no redirects"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Path traversal: `$url` có thể chứa `../` và đi vào `$path` được ghi xuống đĩa",
+            "en": "Path traversal: `$url` can contain `../`, which ends up in the `$path` written to disk"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`FILTER_VALIDATE_URL` từ chối URL dùng IP, nên attacker chắc chắn đã dùng DNS rebinding với một domain riêng; chỉ cần chặn domain đó là đủ",
+            "en": "`FILTER_VALIDATE_URL` rejects IP-based URLs, so the attacker must have used DNS rebinding on their own domain; blocking that domain is enough"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`FILTER_VALIDATE_URL` chỉ kiểm tra cú pháp, nên `http://169.254.169.254/latest/meta-data/...` hợp lệ và server tự gọi vào dịch vụ metadata nội bộ. Phòng chống SSRF cần allowlist scheme, resolve DNS rồi chặn dải private/link-local/loopback (và kiểm tra lại IP thực khi kết nối để tránh DNS rebinding), tắt redirect, giới hạn kích thước/timeout. Ở tầng hạ tầng, bật IMDSv2 hoặc egress proxy giảm thiệt hại khi code có lỗ hổng.",
+        "en": "`FILTER_VALIDATE_URL` only checks syntax, so `http://169.254.169.254/latest/meta-data/...` is valid and the server calls its own metadata service. SSRF defence needs a scheme allowlist, resolving DNS and blocking private/link-local/loopback ranges (re-checking the actual IP at connect time to stop DNS rebinding), disabling redirects, and size/time limits. At the infrastructure level, IMDSv2 or an egress proxy limits the damage when code is vulnerable."
+      }
+    },
+    {
+      "id": "php.performance.021",
+      "contentVersion": 1,
+      "trackId": "php",
+      "topicId": "performance",
+      "level": "senior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Cron `daily-report` chạy trên 3 server và dùng lock Redis để chỉ một server chạy. Thế nhưng đôi khi report được tạo hai lần, và có lần lock bị kẹt mãi cho tới khi có người xóa key thủ công. Lỗi nằm ở đâu?",
+        "en": "The `daily-report` cron runs on 3 servers and uses a Redis lock so only one of them runs it. Yet the report is sometimes generated twice, and once the lock stayed stuck until someone deleted the key by hand. Where is the bug?"
+      },
+      "code": {
+        "language": "php",
+        "source": "$redis = new Redis();\n$redis->connect('redis', 6379);\n\nif ($redis->setnx('lock:daily-report', '1')) {\n    $redis->expire('lock:daily-report', 60);\n\n    generateDailyReport(); // usually 30s, sometimes 90s\n\n    $redis->del('lock:daily-report');\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`setnx()` trả về chuỗi `'OK'` thay vì `true`, nên điều kiện `if` luôn đúng",
+            "en": "`setnx()` returns the string `'OK'` instead of `true`, so the `if` is always true"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Key Redis chứa `:` được coi là namespace, nên mỗi server ghi vào một namespace `lock` riêng",
+            "en": "Redis treats keys containing `:` as namespaces, so each server writes to its own `lock` namespace"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`SETNX` + `EXPIRE` không atomic, và `DEL` có thể xóa lock của server khác sau khi TTL hết; dùng `SET` với `NX`/`EX` kèm token",
+            "en": "`SETNX` + `EXPIRE` is not atomic, and `DEL` may remove another server's lock after the TTL; use `SET` with `NX`/`EX` and a token"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`expire()` được làm mới mỗi khi key bị đọc, nên khi các server còn kiểm tra thì lock không bao giờ hết hạn",
+            "en": "`expire()` is refreshed whenever the key is read, so while servers keep checking it the lock never expires"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Nếu process chết giữa `setnx` và `expire`, key tồn tại mãi không có TTL: lock kẹt. Khi job chạy 90 giây mà TTL chỉ 60 giây, server khác lấy được lock, rồi server đầu `DEL` mất lock của server sau, nên có hai bản report. Cách đúng là `$redis->set($key, $token, ['nx', 'ex' => 120])` với token ngẫu nhiên, giải phóng bằng script Lua so sánh token rồi mới xóa, và chọn TTL lớn hơn thời gian chạy (hoặc gia hạn định kỳ); job cũng nên idempotent.",
+        "en": "If the process dies between `setnx` and `expire`, the key lives forever without a TTL: a stuck lock. When the job runs 90 seconds with a 60-second TTL, another server acquires the lock, then the first server's `DEL` removes the second server's lock, giving two reports. The right approach is `$redis->set($key, $token, ['nx', 'ex' => 120])` with a random token, releasing via a Lua script that compares the token before deleting, and a TTL longer than the run time (or periodic renewal); the job should also be idempotent."
+      }
     }
   ]
 }

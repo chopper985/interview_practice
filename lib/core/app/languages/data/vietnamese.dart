@@ -79,6 +79,7 @@ Map<String, String> vietnamese = {
   Strings.categoryBackend: "Backend Core",
   Strings.categoryGeneral: "Kiến thức chung",
   Strings.categoryTesting: "Kiểm thử",
+  Strings.categoryAnalysis: "Phân tích (Data & BA)",
   Strings.trackQuestionsTagline: "%d câu hỏi • %s",
   Strings.completedOfTotal: "%d / %d hoàn thành",
   Strings.dailyChallenge: "Thử thách hôm nay",

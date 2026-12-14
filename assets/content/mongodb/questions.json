@@ -2202,6 +2202,752 @@
         "vi": "Replica set bảo vệ khỏi hỏng phần cứng, không bảo vệ khỏi lỗi con người hay bug ứng dụng: một lệnh `deleteMany` sai sẽ có mặt trên mọi member trong vài mili giây. PITR cho phép quay về đúng thời điểm ngay trước sự cố, điều mà snapshot hằng ngày không làm được. Với 3 TB, `mongodump`/`mongorestore` có thể mất cả ngày và gây tải lớn, nên RTO phải tính theo phương pháp restore thực tế. Dữ liệu thanh toán còn kéo theo yêu cầu compliance về mã hoá, phân quyền truy cập backup và thời gian lưu giữ.",
         "en": "A replica set protects against hardware failure, not against human error or application bugs: a wrong `deleteMany` reaches every member within milliseconds. PITR lets you return to the moment just before an incident, which daily snapshots can't. At 3 TB, `mongodump`/`mongorestore` can take a full day and add heavy load, so RTO must be based on the actual restore method. Payment data also brings compliance requirements around encryption, access to backups and retention periods."
       }
+    },
+    {
+      "id": "mongodb.modeling.014",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "modeling",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn chạy `db.users.insertOne({ name: 'An' })` mà không truyền `_id`. Nhận định nào đúng?",
+        "en": "You run `db.users.insertOne({ name: 'An' })` without passing `_id`. Which statement is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Document được lưu không có `_id` và không thể truy vấn theo id",
+            "en": "The document is stored without an `_id` and can't be queried by id"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "MongoDB gán `_id` là số tự tăng 1, 2, 3… giống `AUTO_INCREMENT` trong MySQL",
+            "en": "MongoDB assigns an auto-incrementing `_id` (1, 2, 3…) like MySQL's `AUTO_INCREMENT`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Lệnh lỗi vì luôn phải tự truyền `_id`",
+            "en": "The insert fails because you must always supply `_id`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Driver tự sinh một `ObjectId` làm `_id`, trong đó có chứa timestamp của thời điểm tạo",
+            "en": "The driver generates an `ObjectId` as `_id`, which embeds a timestamp of the creation time"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Mọi document đều phải có `_id` duy nhất, và nếu bạn không truyền thì driver (hoặc server) tự sinh một `ObjectId`. ObjectId gồm 12 byte: 4 byte timestamp lúc tạo, 5 byte ngẫu nhiên theo process và 3 byte bộ đếm, nên gần như tăng dần theo thời gian và không cần điều phối giữa các máy. MongoDB không có kiểu số tự tăng như `AUTO_INCREMENT`; mỗi collection có sẵn unique index trên `_id`.",
+        "en": "Every document must have a unique `_id`, and if you don't pass one, the driver (or server) generates an `ObjectId`. An ObjectId is 12 bytes: a 4-byte creation timestamp, 5 random bytes per process and a 3-byte counter, so it roughly increases over time and needs no coordination between machines. MongoDB has no `AUTO_INCREMENT`-style counter; every collection gets a unique index on `_id` automatically."
+      }
+    },
+    {
+      "id": "mongodb.modeling.015",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "modeling",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Vì sao nên lưu `createdAt` bằng kiểu BSON `Date` thay vì chuỗi như `'14/12/2026'`?",
+        "en": "Why should `createdAt` be stored as a BSON `Date` rather than a string like `'14/12/2026'`?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chuỗi tốn ít bộ nhớ hơn nhưng MongoDB không cho index trên trường chuỗi",
+            "en": "Strings use less space, but MongoDB doesn't allow indexes on string fields"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Truy vấn khoảng thời gian, sort, TTL index và toán tử ngày đều đúng",
+            "en": "Range queries, sorts, TTL indexes and date operators work"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "BSON `Date` tự chuyển sang múi giờ của từng người dùng khi đọc",
+            "en": "A BSON `Date` is converted to each user's local time zone on read"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chỉ trường kiểu `Date` mới dùng làm shard key được",
+            "en": "Only `Date` fields can be used as a shard key"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Chuỗi được so sánh theo thứ tự ký tự, nên `'14/12/2026'` lớn hơn `'02/01/2027'` và các truy vấn khoảng thời gian hay sort đều sai. `Date` lưu số mili giây kể từ epoch theo UTC, nên `$gte`/`$lt`, sort, TTL index và các toán tử như `$dateTrunc`, `$dateToString` hoạt động đúng. `Date` không tự đổi múi giờ: hãy chuyển đổi ở ứng dụng hoặc truyền `timezone` vào các toán tử ngày tháng. Index trên chuỗi vẫn tạo được bình thường.",
+        "en": "Strings compare character by character, so `'14/12/2026'` sorts after `'02/01/2027'` and range queries and sorts come out wrong. A `Date` stores milliseconds since the epoch in UTC, so `$gte`/`$lt`, sorting, TTL indexes and operators such as `$dateTrunc` and `$dateToString` all work correctly. A `Date` doesn't shift time zones by itself: convert in the application or pass `timezone` to the date operators. Strings can be indexed just fine."
+      }
+    },
+    {
+      "id": "mongodb.queries.014",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "queries",
+      "level": "fresher",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Chạy đoạn mongosh sau trên một collection trống. Dòng cuối trả về gì?",
+        "en": "Run this mongosh snippet on an empty collection. What does the last line return?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "db.posts.insertOne({ _id: 1, title: 'Hi' });\ndb.posts.updateOne({ _id: 1 }, { $inc: { views: 1 } });\ndb.posts.updateOne({ _id: 2 }, { $inc: { views: 1 } });\ndb.posts.find().toArray();"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`[ { _id: 1, title: 'Hi', views: 1 } ]`",
+            "en": "`[ { _id: 1, title: 'Hi', views: 1 } ]`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`[ { _id: 1, title: 'Hi' } ]`",
+            "en": "`[ { _id: 1, title: 'Hi' } ]`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`[ { _id: 1, title: 'Hi', views: 1 }, { _id: 2, views: 1 } ]`",
+            "en": "`[ { _id: 1, title: 'Hi', views: 1 }, { _id: 2, views: 1 } ]`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Lỗi, vì `views` chưa tồn tại nên không thể `$inc`",
+            "en": "An error, because `views` doesn't exist yet and can't be `$inc`ed"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`$inc` trên trường chưa tồn tại sẽ tạo trường đó với giá trị bằng số được cộng, nên document `_id: 1` có `views: 1`. Lệnh update thứ hai không khớp document nào (`matchedCount: 0`) và vì không có `upsert: true` nên không tạo document mới, cũng không báo lỗi. Muốn tạo khi chưa có thì phải truyền `{ upsert: true }`.",
+        "en": "`$inc` on a missing field creates it with the increment as its value, so the `_id: 1` document gets `views: 1`. The second update matches nothing (`matchedCount: 0`), and without `upsert: true` it neither inserts a document nor raises an error. To create a document when none matches, pass `{ upsert: true }`."
+      }
+    },
+    {
+      "id": "mongodb.queries.015",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "queries",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "`db.users.find({}, { name: 1 })` trả về những trường nào trong mỗi document?",
+        "en": "Which fields does `db.users.find({}, { name: 1 })` return in each document?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chỉ `name`",
+            "en": "Only `name`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Mọi trường trừ `name`",
+            "en": "Every field except `name`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`_id` và `name`",
+            "en": "`_id` and `name`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Mọi trường, projection chỉ ảnh hưởng thứ tự các trường",
+            "en": "All fields; the projection only changes their order"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Projection `{ name: 1 }` là kiểu inclusion: chỉ trả về các trường được liệt kê, cộng thêm `_id` vì `_id` luôn được trả về trừ khi bạn ghi rõ `_id: 0`. Không thể trộn inclusion và exclusion trong cùng một projection, ngoại trừ `_id`. Chỉ lấy đúng trường cần giúp giảm dữ liệu truyền qua mạng, và nếu index chứa đủ các trường đó thì truy vấn có thể là covered query.",
+        "en": "The projection `{ name: 1 }` is an inclusion: only the listed fields come back, plus `_id`, which is always returned unless you write `_id: 0`. You can't mix inclusion and exclusion in one projection, except for `_id`. Fetching only the fields you need reduces network traffic, and if an index holds all of them the query can be a covered query."
+      }
+    },
+    {
+      "id": "mongodb.indexes.013",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "indexes",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn tạo `db.products.createIndex({ tags: 1 })`, trong đó `tags` là mảng chuỗi như `['office', 'gift']`. Nhận định nào đúng?",
+        "en": "You create `db.products.createIndex({ tags: 1 })`, where `tags` is an array of strings such as `['office', 'gift']`. Which statement is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Multikey index: mỗi phần tử một entry, nên `{ tags: 'gift' }` dùng được",
+            "en": "A multikey index: one entry per element, so `{ tags: 'gift' }` uses it"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Index lưu cả mảng như một giá trị duy nhất nên chỉ hỗ trợ so khớp nguyên mảng",
+            "en": "It stores the whole array as one value, so only exact array matches use it"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Không thể index trường kiểu mảng, nên `createIndex` sẽ báo lỗi",
+            "en": "Array fields can't be indexed at all, so `createIndex` throws an error"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Index chỉ lấy phần tử đầu tiên của mảng",
+            "en": "The index only uses the first element of the array"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Khi trường được index chứa mảng, MongoDB tự tạo multikey index: mỗi phần tử của mảng có một entry riêng trỏ tới document. Nhờ vậy `find({ tags: 'gift' })` hay `$in` đều dùng được index. Cái giá là mảng lớn làm index phình to, và compound index không được chứa hai trường cùng là mảng trong một document. Bạn không cần khai báo gì đặc biệt để có multikey index.",
+        "en": "When an indexed field holds an array, MongoDB automatically builds a multikey index: each array element gets its own entry pointing to the document. So `find({ tags: 'gift' })` and `$in` queries can use the index. The cost is that large arrays bloat the index, and a compound index can't include two fields that are both arrays in the same document. No special declaration is needed to get a multikey index."
+      }
+    },
+    {
+      "id": "mongodb.indexes.014",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "indexes",
+      "level": "fresher",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Index trong MongoDB là gì và vì sao nó giúp truy vấn nhanh hơn? Index có những cái giá nào?",
+        "en": "What is an index in MongoDB, and why does it make queries faster? What does an index cost?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Index là B-tree lưu giá trị của trường theo thứ tự, kèm con trỏ tới document",
+          "en": "An index is a B-tree holding field values in order, with pointers to the documents"
+        },
+        {
+          "vi": "Có index, truy vấn đi thẳng tới khoảng giá trị cần (`IXSCAN`) thay vì quét cả collection (`COLLSCAN`)",
+          "en": "With an index a query jumps to the matching range (`IXSCAN`) instead of scanning the whole collection (`COLLSCAN`)"
+        },
+        {
+          "vi": "Index còn giúp sort không cần sắp xếp trong bộ nhớ và thực thi ràng buộc `unique`",
+          "en": "Indexes also serve sorts without in-memory sorting and enforce `unique` constraints"
+        },
+        {
+          "vi": "Mỗi insert/update/delete phải cập nhật mọi index liên quan, nên ghi chậm hơn và tốn thêm đĩa, RAM",
+          "en": "Every insert/update/delete must update the affected indexes, so writes slow down and disk/RAM usage grows"
+        },
+        {
+          "vi": "Mọi collection có sẵn index `_id`; index khác nên tạo theo truy vấn thực tế",
+          "en": "Every collection has an `_id` index; other indexes should follow real query patterns"
+        }
+      ],
+      "explanation": {
+        "vi": "Index là cấu trúc B-tree lưu giá trị của một hoặc vài trường theo thứ tự, kèm con trỏ tới document. Nhờ đó truy vấn đi thẳng tới khoảng giá trị cần (`IXSCAN`) thay vì đọc từng document (`COLLSCAN`), và sort theo trường được index không phải sắp xếp trong bộ nhớ. Đổi lại, mỗi lần ghi phải cập nhật mọi index liên quan, và index tốn thêm đĩa lẫn RAM (working set). Mỗi collection có sẵn index `_id`; các index khác nên tạo theo truy vấn thực tế.",
+        "en": "An index is a B-tree that keeps the values of one or more fields in order, with pointers to the documents. A query can then jump straight to the matching range (`IXSCAN`) instead of reading every document (`COLLSCAN`), and sorting on an indexed field needs no in-memory sort. In return, every write must update all affected indexes, and indexes consume disk and RAM (the working set). Every collection has an `_id` index; others should follow real query patterns."
+      }
+    },
+    {
+      "id": "mongodb.operations.013",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "operations",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Oplog trong một replica set MongoDB là gì?",
+        "en": "What is the oplog in a MongoDB replica set?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "File log lỗi của `mongod`, dùng để debug khi server bị crash",
+            "en": "The `mongod` error log file, used to debug server crashes"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Log có giới hạn ghi mọi thao tác ghi trên primary, để secondary áp dụng lại và đồng bộ",
+            "en": "A capped log of every write on the primary, which secondaries replay to stay in sync"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Bản backup đầy đủ mà MongoDB tự chụp lại vào mỗi đêm",
+            "en": "A full backup that MongoDB takes automatically every night"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Bảng thống kê các truy vấn chạy chậm hơn 100 ms",
+            "en": "A table of queries that ran slower than 100 ms"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Oplog (`local.oplog.rs`) là một capped collection trên primary ghi lại mọi thao tác thay đổi dữ liệu dưới dạng có thể áp dụng lại nhiều lần mà không sai (idempotent). Các secondary liên tục đọc oplog và áp dụng lại để giữ dữ liệu đồng bộ. Vì oplog có kích thước giới hạn, nếu một secondary dừng lâu hơn \"cửa sổ oplog\" thì nó phải initial sync lại từ đầu. Change streams cũng được xây dựng dựa trên oplog. Log lỗi hay danh sách truy vấn chậm (profiler) là những thứ khác.",
+        "en": "The oplog (`local.oplog.rs`) is a capped collection on the primary that records every data-changing operation in a form that can be safely reapplied (idempotent). Secondaries continuously read and replay it to stay in sync. Because it has a fixed size, a secondary that is down longer than the \"oplog window\" must do a full initial sync. Change streams are also built on the oplog. The error log and the slow-query profiler are different things."
+      }
+    },
+    {
+      "id": "mongodb.operations.014",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "operations",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Vì sao replica set thường có 3 node (hoặc 2 node data cộng một arbiter) thay vì chỉ 2 node?",
+        "en": "Why does a replica set usually have 3 nodes (or 2 data nodes plus an arbiter) rather than just 2?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "MongoDB không cho khởi động replica set có số thành viên chẵn",
+            "en": "MongoDB refuses to start a replica set with an even number of members"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Node thứ ba dùng để chia đôi dữ liệu (sharding)",
+            "en": "The third node is used to split the data (sharding)"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "3 node giúp ghi nhanh gấp 3 lần nhờ ghi song song",
+            "en": "3 nodes make writes 3x faster by writing in parallel"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Primary cần đa số phiếu, mà 1 trong 2 node thì không đủ đa số",
+            "en": "A primary needs a majority vote, which 1 of 2 nodes can't get"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Để được bầu và giữ vai trò primary, một node cần phiếu của đa số thành viên có quyền bầu. Với 2 node, khi một node chết thì node còn lại chỉ có 1/2 phiếu, không đủ đa số, nên nó lùi về secondary và cả hệ thống không nhận ghi. Với 3 node, mất 1 node vẫn còn 2/3 nên bầu được primary mới. MongoDB vẫn khởi động được với số node chẵn; chỉ là bạn không có khả năng chịu lỗi. Thêm node không làm ghi nhanh hơn vì mọi lệnh ghi đều đi qua primary.",
+        "en": "To be elected and remain primary, a node needs votes from a majority of voting members. With 2 nodes, if one dies the survivor has only 1 of 2 votes, not a majority, so it steps down to secondary and the system stops accepting writes. With 3 nodes, losing one still leaves 2 of 3, so a new primary can be elected. MongoDB does start with an even number of nodes; you just get no fault tolerance. Adding nodes doesn't speed up writes, since all writes go through the primary."
+      }
+    },
+    {
+      "id": "mongodb.modeling.016",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "modeling",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Sinh viên đăng ký khoá học: mỗi sinh viên học tối đa khoảng 10 khoá, nhưng một khoá có thể có hàng chục nghìn sinh viên. Màn hình chính cần hiển thị các khoá học của một sinh viên. Mô hình nào hợp lý nhất?",
+        "en": "Students enrol in courses: each student takes at most about 10 courses, but a course can have tens of thousands of students. The main screen shows a student's courses. Which model fits best?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Mảng `studentIds` trong document của mỗi khoá học, liệt kê mọi sinh viên",
+            "en": "A `studentIds` array inside each course document, listing everyone"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Embed toàn bộ document sinh viên vào mỗi khoá học mà sinh viên đó đăng ký",
+            "en": "Embed full student documents in every course the student enrols in"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Mảng `courseIds` trong document sinh viên, index nó để truy vấn ngược",
+            "en": "A `courseIds` array in each student, indexed for reverse lookups"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Tạo một collection riêng cho mỗi khoá học",
+            "en": "Create a separate collection for each course"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Quan hệ nhiều-nhiều nên đặt mảng tham chiếu ở phía có số lượng bị giới hạn: mảng `courseIds` trong sinh viên chỉ có khoảng 10 phần tử, đọc một document là đủ cho màn hình chính. Index multikey trên `courseIds` còn cho phép truy vấn ngược \"sinh viên của khoá Y\". Mảng `studentIds` trong khoá học thì phình không giới hạn, còn embed nguyên document sinh viên gây trùng lặp dữ liệu. Nếu việc đăng ký có thêm thuộc tính (điểm, ngày đăng ký) thì tách thành collection `enrollments` riêng.",
+        "en": "For many-to-many, put the reference array on the bounded side: a `courseIds` array in the student has only about 10 entries, and one document read serves the main screen. A multikey index on `courseIds` also supports the reverse query \"students of course Y\". A `studentIds` array in each course grows without bound, and embedding whole student documents duplicates data. If an enrolment carries its own attributes (grade, date), move it to a separate `enrollments` collection."
+      }
+    },
+    {
+      "id": "mongodb.modeling.017",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "modeling",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Service thanh toán lưu `amount` kiểu double. Báo cáo cộng `0.1 + 0.2` ra `0.30000000000000004`, và tổng doanh thu lệch vài cent. Nên lưu tiền thế nào?",
+        "en": "A payment service stores `amount` as a double. Reports add `0.1 + 0.2` and get `0.30000000000000004`, and total revenue is off by a few cents. How should money be stored?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Dùng `Decimal128`, hoặc số nguyên theo đơn vị nhỏ nhất (cent)",
+            "en": "Use `Decimal128`, or an integer in the smallest unit (cents)"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Lưu tiền dạng chuỗi như `'0.10'` để giữ nguyên chính xác từng chữ số",
+            "en": "Store money as strings like `'0.10'` so that every digit is kept exactly"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chỉ cần làm tròn 2 chữ số thập phân khi hiển thị cho người dùng",
+            "en": "Rounding to 2 decimals when displaying values to users is enough"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Ghi với `writeConcern: 'majority'` để giá trị được lưu chính xác hơn",
+            "en": "Write with `writeConcern: 'majority'` so values are stored more precisely"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Double là số dấu phẩy động nhị phân nên không biểu diễn chính xác được các giá trị như 0.1; sai số tích luỹ qua phép cộng. `Decimal128` (`NumberDecimal` trong mongosh) lưu số thập phân chính xác và được `$sum` hỗ trợ; cách phổ biến khác là lưu số nguyên theo đơn vị nhỏ nhất (cent) kèm mã tiền tệ. Chuỗi không cộng được trong aggregation, làm tròn khi hiển thị chỉ che giấu sai số, còn write concern không liên quan đến độ chính xác của số.",
+        "en": "A double is binary floating point, so values like 0.1 can't be represented exactly and errors accumulate across additions. `Decimal128` (`NumberDecimal` in mongosh) stores exact decimals and works with `$sum`; another common approach is an integer in the smallest unit (cents) plus a currency code. Strings can't be summed in aggregations, rounding on display only hides the error, and write concern has nothing to do with numeric precision."
+      }
+    },
+    {
+      "id": "mongodb.queries.016",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "queries",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Gọi `GET /users/6650c1f2a1b2c3d4e5f60718` luôn trả 404, dù user với `_id` đó có trong database. Lỗi nằm ở đâu?",
+        "en": "`GET /users/6650c1f2a1b2c3d4e5f60718` always returns 404, even though a user with that `_id` exists. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "app.get('/users/:id', async (req, res) => {\n  const user = await db.collection('users').findOne({ _id: req.params.id });\n  if (!user) return res.status(404).end();\n  res.json(user);\n});"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`findOne` phải có projection thì mới trả về document",
+            "en": "`findOne` needs a projection to return a document"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`_id` là `ObjectId` nhưng query truyền chuỗi; cần `new ObjectId(req.params.id)`",
+            "en": "`_id` is an `ObjectId` but the query passes a string; use `new ObjectId(id)`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Phải dùng `find(...).toArray()` vì `findOne` không tìm theo `_id`",
+            "en": "Use `find(...).toArray()`, since `findOne` never searches by `_id`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Thiếu `await client.connect()` bên trong handler",
+            "en": "`await client.connect()` is missing inside the handler"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`_id` được lưu kiểu `ObjectId`, còn `req.params.id` là chuỗi. MongoDB so sánh theo cả kiểu BSON, nên chuỗi `'6650c1f2...'` không bao giờ bằng `ObjectId('6650c1f2...')` và `findOne` trả về `null`. Cần chuyển đổi bằng `new ObjectId(req.params.id)`; với input không hợp lệ hàm này ném lỗi, nên hãy kiểm tra `ObjectId.isValid` và trả 400. `findOne` không cần projection, và driver tự kết nối khi `MongoClient` được tạo và connect lúc app khởi động.",
+        "en": "`_id` is stored as an `ObjectId`, while `req.params.id` is a string. MongoDB compares BSON types too, so the string `'6650c1f2...'` never equals `ObjectId('6650c1f2...')`, and `findOne` returns `null`. Convert it with `new ObjectId(req.params.id)`; it throws on invalid input, so check `ObjectId.isValid` and return 400. `findOne` needs no projection, and the driver is connected once when the `MongoClient` is created at startup."
+      }
+    },
+    {
+      "id": "mongodb.queries.017",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "queries",
+      "level": "junior",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Chạy đoạn mongosh sau trên một collection trống. Dòng cuối trả về gì?",
+        "en": "Run this mongosh snippet on an empty collection. What does the last line return?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "db.orders.insertMany([\n  { _id: 1, items: ['pen', 'book'] },\n  { _id: 2, items: ['bag'] },\n  { _id: 3, items: [] },\n  { _id: 4 }\n]);\n\ndb.orders.aggregate([\n  { $unwind: '$items' },\n  { $count: 'n' }\n]).toArray();"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`[ { n: 4 } ]`",
+            "en": "`[ { n: 4 } ]`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`[ { n: 5 } ]`",
+            "en": "`[ { n: 5 } ]`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`[ { n: 2 } ]`",
+            "en": "`[ { n: 2 } ]`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`[ { n: 3 } ]`",
+            "en": "`[ { n: 3 } ]`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`$unwind` tách mỗi phần tử của mảng thành một document riêng: đơn 1 cho 2 document, đơn 2 cho 1 document. Đơn 3 (mảng rỗng) và đơn 4 (không có trường `items`) bị loại hẳn khỏi pipeline theo mặc định, nên `$count` ra 3. Nếu muốn giữ các document này (ví dụ để đếm cả đơn không có sản phẩm), dùng `{ $unwind: { path: '$items', preserveNullAndEmptyArrays: true } }`, khi đó kết quả là 5.",
+        "en": "`$unwind` turns each array element into its own document: order 1 yields 2 documents and order 2 yields 1. Order 3 (empty array) and order 4 (no `items` field) are dropped from the pipeline by default, so `$count` gives 3. To keep them (e.g. to count orders with no items too), use `{ $unwind: { path: '$items', preserveNullAndEmptyArrays: true } }`, which gives 5."
+      }
+    },
+    {
+      "id": "mongodb.indexes.015",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "indexes",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Đăng nhập tìm user bằng `find({ email: { $regex: '^' + input + '$', $options: 'i' } })`. Collection có index `{ email: 1 }` nhưng truy vấn ngày càng chậm khi dữ liệu lớn lên. Cách xử lý tốt nhất?",
+        "en": "Login looks users up with `find({ email: { $regex: '^' + input + '$', $options: 'i' } })`. There is an `{ email: 1 }` index, yet the query gets slower as data grows. What is the best fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thêm `$options: 'm'` để regex dùng được index",
+            "en": "Add `$options: 'm'` so the regex can use the index"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tạo thêm index `{ email: -1 }` để regex không phân biệt hoa thường duyệt theo chiều ngược lại",
+            "en": "Create a second index `{ email: -1 }` so case-insensitive scans go the other way"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Lưu email ở dạng chữ thường và truy vấn bằng so khớp bằng nhau",
+            "en": "Save emails in lowercase and query them by exact match"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đổi sang `$where` và gọi `toLowerCase()` cho từng email trong JavaScript",
+            "en": "Switch to `$where` and call `toLowerCase()` on each email in JavaScript"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Regex không phân biệt hoa thường không tận dụng index hiệu quả: MongoDB phải duyệt toàn bộ khoá trong index để so khớp. Cách đơn giản nhất là chuẩn hoá email về chữ thường khi ghi và truy vấn bằng so khớp bằng nhau, vốn dùng index tối ưu; hoặc tạo index có collation `{ locale: 'en', strength: 2 }` và truy vấn với cùng collation. Đưa thẳng input vào regex còn có rủi ro injection (ký tự đặc biệt). `$where` chạy JavaScript trên từng document nên còn chậm hơn.",
+        "en": "A case-insensitive regex can't use the index efficiently: MongoDB has to scan every key in it to test the pattern. The simplest fix is to lowercase emails on write and query by equality, which uses the index optimally; alternatively create an index with collation `{ locale: 'en', strength: 2 }` and query with the same collation. Putting raw input into a regex also risks injection via special characters. `$where` runs JavaScript per document and is even slower."
+      }
+    },
+    {
+      "id": "mongodb.indexes.016",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "indexes",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Truy vấn `find({ status: 'active' }).sort({ createdAt: -1 }).limit(20)` chậm; `explain()` cho thấy stage `SORT` sắp xếp trong bộ nhớ hàng trăm nghìn document. Collection chỉ có index `{ status: 1 }`. Cách sửa tận gốc là gì?",
+        "en": "The query `find({ status: 'active' }).sort({ createdAt: -1 }).limit(20)` is slow; `explain()` shows a `SORT` stage sorting hundreds of thousands of documents in memory. The only index is `{ status: 1 }`. What is the root-cause fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thêm `allowDiskUse(true)` là đủ để giải quyết tận gốc",
+            "en": "Adding `allowDiskUse(true)` is the root-cause fix"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tạo index `{ status: 1, createdAt: -1 }` để kết quả ra đúng thứ tự từ index",
+            "en": "Create `{ status: 1, createdAt: -1 }` so results come pre-sorted from the index"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Tăng RAM của server lên gấp đôi",
+            "en": "Double the server's RAM"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Bỏ `sort` khỏi truy vấn và tự sắp xếp toàn bộ kết quả ở phía ứng dụng",
+            "en": "Drop the `sort` from the query and sort all the results in the application"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Index `{ status: 1 }` chỉ lọc được, còn thứ tự `createdAt` phải sắp xếp trong bộ nhớ trên toàn bộ kết quả khớp (blocking sort) trước khi `limit(20)` có tác dụng. Index compound `{ status: 1, createdAt: -1 }` trả ra document theo đúng thứ tự cần, nên MongoDB chỉ đọc 20 entry đầu rồi dừng. `allowDiskUse` chỉ cho phép sort tràn xuống đĩa, không bỏ được việc sort; còn sort phía ứng dụng buộc phải kéo toàn bộ dữ liệu về.",
+        "en": "The `{ status: 1 }` index only filters, so ordering by `createdAt` needs an in-memory blocking sort over every match before `limit(20)` can apply. A compound `{ status: 1, createdAt: -1 }` index returns documents already in the needed order, so MongoDB reads the first 20 entries and stops. `allowDiskUse` only lets the sort spill to disk without removing it, and sorting in the application means pulling all the data over."
+      }
+    },
+    {
+      "id": "mongodb.operations.015",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "operations",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một lệnh ghi với `writeConcern: { w: 'majority', wtimeout: 5000 }` ném lỗi write concern timeout. Dữ liệu đã được ghi hay chưa?",
+        "en": "A write with `writeConcern: { w: 'majority', wtimeout: 5000 }` throws a write concern timeout error. Was the data written?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Có thể đã ghi: MongoDB không rollback, nên retry phải idempotent",
+            "en": "Maybe: it isn't rolled back, so any retry must be idempotent"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chắc chắn chưa, MongoDB tự rollback khi hết `wtimeout`",
+            "en": "Definitely not; MongoDB rolls it back when `wtimeout` expires"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chắc chắn đã có trên đa số node, lỗi chỉ là một cảnh báo có thể bỏ qua",
+            "en": "It is definitely on a majority of nodes; the error is a harmless warning"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Dữ liệu chỉ nằm trong cache của driver",
+            "en": "The data only sits in the driver's cache"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`wtimeout` chỉ giới hạn thời gian chờ xác nhận, không huỷ thao tác ghi. Khi lỗi xảy ra, primary đã áp dụng lệnh ghi và nó có thể vẫn đang được sao chép sang secondary; MongoDB không rollback nó vì timeout. Vì vậy app không biết chắc kết quả, và nếu retry thì thao tác phải idempotent (ví dụ upsert theo khoá duy nhất) để tránh ghi trùng. Lỗi này thường báo hiệu secondary bị lag hoặc không đủ node khoẻ để đạt majority.",
+        "en": "`wtimeout` only limits how long to wait for acknowledgement; it doesn't cancel the write. When it fires, the primary has applied the write and it may still be replicating to secondaries; MongoDB doesn't roll it back because of the timeout. The app therefore can't be sure of the outcome, and any retry must be idempotent (e.g. an upsert on a unique key) to avoid duplicates. The error usually signals lagging secondaries or too few healthy nodes to reach a majority."
+      }
+    },
+    {
+      "id": "mongodb.operations.016",
+      "contentVersion": 1,
+      "trackId": "mongodb",
+      "topicId": "operations",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Khi nào bạn thực sự cần multi-document transaction trong MongoDB, và khi nào một lệnh update trên một document là đủ?",
+        "en": "When do you really need a multi-document transaction in MongoDB, and when is a single-document update enough?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Thao tác ghi trên một document luôn atomic, kể cả khi sửa nhiều trường hay mảng lồng nhau",
+          "en": "Writes to a single document are always atomic, even across many fields or nested arrays"
+        },
+        {
+          "vi": "Embed dữ liệu thay đổi cùng nhau vào một document giúp tránh phần lớn nhu cầu transaction",
+          "en": "Embedding data that changes together in one document avoids most needs for transactions"
+        },
+        {
+          "vi": "Cần transaction khi nhiều document/collection phải cùng thành công hoặc cùng thất bại, như chuyển tiền",
+          "en": "Use a transaction when several documents/collections must change all-or-nothing, like a money transfer"
+        },
+        {
+          "vi": "Transaction cần replica set hoặc sharded cluster, tốn chi phí hơn và mặc định bị huỷ sau 60 giây nên phải giữ ngắn",
+          "en": "Transactions need a replica set or sharded cluster, cost more and are aborted after 60 s by default, so keep them short"
+        },
+        {
+          "vi": "Phải retry khi gặp `TransientTransactionError`, ví dụ dùng `session.withTransaction`",
+          "en": "Retry on `TransientTransactionError`, e.g. by using `session.withTransaction`"
+        }
+      ],
+      "explanation": {
+        "vi": "Mọi thao tác ghi trên một document đều atomic, kể cả khi sửa nhiều trường hay mảng lồng nhau, nên một schema embed những dữ liệu thay đổi cùng nhau (ví dụ đơn hàng kèm items) loại bỏ phần lớn nhu cầu transaction. Transaction cần khi nhiều document hoặc collection phải cùng thành công hoặc cùng thất bại, như chuyển tiền giữa hai tài khoản. Nó yêu cầu replica set hoặc sharded cluster, tốn chi phí hơn, mặc định bị huỷ sau 60 giây, và cần retry khi gặp `TransientTransactionError` (`session.withTransaction` làm sẵn việc này).",
+        "en": "Every write to a single document is atomic, even across many fields or nested arrays, so a schema that embeds data changing together (e.g. an order with its items) removes most needs for transactions. You need a transaction when several documents or collections must change all-or-nothing, like moving money between two accounts. It requires a replica set or sharded cluster, costs more, is aborted after 60 seconds by default, and must be retried on `TransientTransactionError` (`session.withTransaction` does this for you)."
+      }
     }
   ]
 }

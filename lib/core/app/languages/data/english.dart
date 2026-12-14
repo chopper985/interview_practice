@@ -80,6 +80,7 @@ Map<String, String> english = {
   Strings.categoryBackend: "Backend Core",
   Strings.categoryGeneral: "Core skills",
   Strings.categoryTesting: "Testing",
+  Strings.categoryAnalysis: "Analysis (Data & BA)",
   Strings.trackQuestionsTagline: "%d questions • %s",
   Strings.completedOfTotal: "%d / %d completed",
   Strings.dailyChallenge: "Today's challenge",

@@ -17,6 +17,8 @@ class PositionIconBox extends StatelessWidget {
         'frontend' => Icons.web,
         'backend' => Icons.dns_outlined,
         'tester' => Icons.bug_report_outlined,
+        'data_analyst' => Icons.insights_outlined,
+        'business_analyst' => Icons.assignment_outlined,
         _ => Icons.work_outline,
       };
 

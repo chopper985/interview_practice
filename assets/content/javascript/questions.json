@@ -6112,6 +6112,1097 @@
         "vi": "Mục tiêu là lỗi dự kiến được xử lý có chủ đích, còn lỗi bất ngờ thì nổi lên đầy đủ thông tin để sửa. Dùng lớp lỗi có `code` giúp caller phân nhánh mà không phải so chuỗi message, và `cause` giữ stack gốc khi bọc lỗi qua nhiều tầng. Bắt lỗi tập trung ở ranh giới cộng handler toàn cục gửi về monitoring đảm bảo không lỗi nào bị nuốt im lặng. Quy ước chỉ bền khi được tự động hoá bằng lint rule và checklist review.",
         "en": "The goal is that expected errors are handled deliberately while unexpected ones surface with enough information to fix. Error classes with a `code` let callers branch without matching message strings, and `cause` keeps the original stack when wrapping across layers. Catching centrally at boundaries plus global handlers reporting to monitoring ensures no error is silently swallowed. Conventions only last when automated through lint rules and review checklists."
       }
+    },
+    {
+      "id": "javascript.basics.016",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "basics",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Cần sắp xếp 50.000 tên khách hàng tiếng Việt (có dấu) theo đúng thứ tự từ điển. Cách nào vừa đúng vừa nhanh?",
+        "en": "You need to sort 50,000 Vietnamese customer names (with diacritics) in proper dictionary order. Which approach is both correct and fast?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`names.sort()` mặc định là đủ, vì JavaScript so sánh chuỗi theo Unicode",
+            "en": "The default `names.sort()` is enough, since JavaScript compares strings by Unicode"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`names.sort((a, b) => a.localeCompare(b, 'vi'))`, vì mỗi lần so sánh đều tạo collator mới nên kết quả luôn đúng locale",
+            "en": "`names.sort((a, b) => a.localeCompare(b, 'vi'))`, since each comparison builds a fresh collator and is always locale-correct"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Tạo một `Intl.Collator('vi')` dùng chung rồi `names.sort(collator.compare)`",
+            "en": "Create one shared `Intl.Collator('vi')` and use `names.sort(collator.compare)`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Bỏ dấu bằng `normalize('NFD')` và regex rồi mới `sort()`",
+            "en": "Strip diacritics with `normalize('NFD')` and a regex, then `sort()`"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`sort()` mặc định so sánh theo mã UTF-16, nên `Ân`, `Ăn`, `Đức` bị đẩy xuống sau `Zara`. `localeCompare` với tham số locale cho kết quả đúng, nhưng engine có thể phải dựng lại dữ liệu collation ở mỗi lần so sánh, và với 50.000 phần tử (khoảng 800.000 lần so sánh) thì chậm rõ rệt. Tạo `Intl.Collator` một lần rồi dùng `collator.compare` vừa đúng thứ tự tiếng Việt vừa nhanh. Bỏ dấu làm mất thứ tự giữa `a`, `ă`, `â` và giữa `d`, `đ`.",
+        "en": "The default `sort()` compares UTF-16 code units, so `Ân`, `Ăn` and `Đức` end up after `Zara`. `localeCompare` with a locale argument gives the right result, but the engine may rebuild collation data on every comparison, and with 50,000 items (about 800,000 comparisons) that is noticeably slow. Creating an `Intl.Collator` once and using `collator.compare` is both correct for Vietnamese and fast. Stripping diacritics loses the ordering between `a`, `ă`, `â` and between `d` and `đ`."
+      }
+    },
+    {
+      "id": "javascript.basics.017",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "basics",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "App thương mại điện tử của bạn tính tổng tiền, giảm giá theo phần trăm và chia hoá đơn bằng `number`, và thỉnh thoảng lệch 1 đơn vị so với backend. Bạn xử lý tiền trong JavaScript thế nào cho đúng?",
+        "en": "Your e-commerce app computes totals, percentage discounts and bill splits with `number`, and occasionally differs from the backend by one unit. How do you handle money correctly in JavaScript?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Không dùng số thực dấu phẩy động cho tiền; lưu bằng số nguyên theo đơn vị nhỏ nhất (cent, đồng)",
+          "en": "Never use floating point for money; store integers in the smallest unit (cents, đồng)"
+        },
+        {
+          "vi": "Số tiền có thể vượt `Number.MAX_SAFE_INTEGER` thì dùng `BigInt` hoặc thư viện decimal; API trả tiền dạng chuỗi",
+          "en": "If amounts can exceed `Number.MAX_SAFE_INTEGER`, use `BigInt` or a decimal library; APIs send money as strings"
+        },
+        {
+          "vi": "Thống nhất với backend quy tắc làm tròn (half-up, banker's) và thời điểm làm tròn",
+          "en": "Agree with the backend on the rounding rule (half-up, banker's) and when rounding happens"
+        },
+        {
+          "vi": "Chia tiền phải phân bổ phần dư để tổng các phần bằng đúng tổng ban đầu",
+          "en": "Splitting money must allocate the remainder so the parts add up exactly to the total"
+        },
+        {
+          "vi": "Chỉ định dạng khi hiển thị bằng `Intl.NumberFormat` với `currency`; backend là nguồn sự thật cho số tiền cuối",
+          "en": "Format only for display with `Intl.NumberFormat` and a `currency`; the backend is the source of truth for final amounts"
+        }
+      ],
+      "explanation": {
+        "vi": "`number` là số thực nhị phân, nên các phép như `0.1 + 0.2` hay nhân phần trăm sinh sai số nhỏ, và khi làm tròn ở thời điểm khác backend thì lệch 1 đơn vị. Lưu số nguyên theo đơn vị nhỏ nhất loại bỏ phần lớn vấn đề, còn số rất lớn cần `BigInt` hoặc thư viện decimal. Quy tắc làm tròn phải giống hệt backend, và khi chia 100.000 đồng cho 3 người cần phân bổ phần dư (33.334 + 33.333 + 33.333) thay vì làm tròn từng phần. Định dạng hiển thị là bước cuối, không bao giờ tính toán trên chuỗi đã định dạng.",
+        "en": "`number` is binary floating point, so operations like `0.1 + 0.2` or percentage multiplication produce tiny errors, and rounding at a different moment than the backend yields a one-unit difference. Storing integers in the smallest unit removes most of the problem, while very large amounts need `BigInt` or a decimal library. The rounding rule must match the backend exactly, and splitting 100,000 đồng among 3 people requires allocating the remainder (33,334 + 33,333 + 33,333) rather than rounding each share. Display formatting is the final step; never compute on formatted strings."
+      }
+    },
+    {
+      "id": "javascript.scope.017",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "scope",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một service Node.js (Express) khai báo `let currentUser` ở cấp module và gán nó trong middleware xác thực. Khi tải cao, thỉnh thoảng người dùng A thấy dữ liệu của người dùng B. Giải thích nguyên nhân và cách thiết kế đúng.",
+        "en": "A Node.js (Express) service declares `let currentUser` at module level and assigns it in the auth middleware. Under load, user A occasionally sees user B's data. Explain the cause and the right design."
+      },
+      "keyPoints": [
+        {
+          "vi": "Module chỉ được nạp một lần và cache lại, nên biến cấp module được dùng chung cho mọi request trong process",
+          "en": "A module is loaded once and cached, so module-level variables are shared by every request in the process"
+        },
+        {
+          "vi": "Khi một request đang `await`, request khác chạy và ghi đè `currentUser`; request đầu tiếp tục với giá trị sai",
+          "en": "While one request is `await`ing, another runs and overwrites `currentUser`; the first resumes with the wrong value"
+        },
+        {
+          "vi": "Gắn ngữ cảnh vào từng request (`req.user`, `res.locals`) và truyền tường minh xuống các tầng dưới",
+          "en": "Attach context to each request (`req.user`, `res.locals`) and pass it explicitly to lower layers"
+        },
+        {
+          "vi": "Cần ngữ cảnh ngầm (logging, trace id) thì dùng `AsyncLocalStorage`",
+          "en": "For implicit context (logging, trace ids) use `AsyncLocalStorage`"
+        },
+        {
+          "vi": "Biến cấp module chỉ nên giữ thứ bất biến hoặc dùng chung an toàn (config, connection pool); bổ sung review và test đồng thời",
+          "en": "Module-level variables should only hold immutable or safely shared things (config, connection pools); add review and concurrency tests"
+        }
+      ],
+      "explanation": {
+        "vi": "Node.js chạy mọi request trên cùng một event loop và cùng một bản module đã cache, nên `currentUser` thực chất là biến toàn cục của process. Lúc tải thấp, các request hiếm khi xen kẽ nên lỗi không lộ ra; khi tải cao, request A đang chờ database thì request B gán đè, và A đọc nhầm dữ liệu của B, một lỗi rò rỉ dữ liệu nghiêm trọng. Ngữ cảnh phải gắn với từng request và được truyền xuống, còn `AsyncLocalStorage` giữ ngữ cảnh theo chuỗi async cho các mối quan tâm xuyên suốt như logging.",
+        "en": "Node.js serves every request on the same event loop with the same cached module instance, so `currentUser` is effectively a process-wide global. At low load requests rarely interleave, so the bug stays hidden; under high load request A waits on the database while request B overwrites the variable, and A reads B's data, a serious data leak. Context must be attached to each request and passed down, while `AsyncLocalStorage` keeps context per async chain for cross-cutting concerns such as logging."
+      }
+    },
+    {
+      "id": "javascript.this_prototype.018",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "this_prototype",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Codebase có chuỗi kế thừa class sâu 5 tầng (`BaseComponent → FormComponent → ValidatedForm → ...`), sửa lớp cha thường làm vỡ lớp con ở những chỗ không ngờ. Khi nào nên dùng kế thừa class trong JavaScript, và bạn tái cấu trúc thế nào?",
+        "en": "A codebase has a five-level class hierarchy (`BaseComponent → FormComponent → ValidatedForm → ...`), and changes to a parent often break subclasses in unexpected places. When should you use class inheritance in JavaScript, and how would you refactor?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Kế thừa phù hợp với quan hệ \"is-a\" ổn định và nông, ví dụ `class HttpError extends Error`",
+          "en": "Inheritance fits stable, shallow \"is-a\" relationships, e.g. `class HttpError extends Error`"
+        },
+        {
+          "vi": "Chuỗi sâu gây fragile base class: lớp con phụ thuộc chi tiết nội bộ, override và thứ tự gọi `super`",
+          "en": "Deep chains cause the fragile base class problem: subclasses depend on internals, overrides and `super` call order"
+        },
+        {
+          "vi": "Ưu tiên composition: ghép các object/hàm nhỏ (validator, formatter) truyền vào qua constructor hoặc tham số",
+          "en": "Prefer composition: combine small objects/functions (validators, formatters) passed via the constructor or parameters"
+        },
+        {
+          "vi": "Mixin hay gán prototype động khó truy vết và dễ trùng tên; nếu dùng thì giới hạn và có kiểu rõ ràng",
+          "en": "Mixins or dynamic prototype assignment are hard to trace and prone to name clashes; if used, keep them limited and well typed"
+        },
+        {
+          "vi": "Tái cấu trúc dần: viết test hành vi, tách từng phần thành module độc lập, làm phẳng hierarchy từng bước",
+          "en": "Refactor incrementally: add behavior tests, extract pieces into standalone modules, flatten the hierarchy step by step"
+        }
+      ],
+      "explanation": {
+        "vi": "Class trong JavaScript là cú pháp trên prototype chain, và kế thừa tạo ra ràng buộc chặt nhất có thể giữa hai đoạn code. Khi chuỗi dài, lớp con vô tình dựa vào việc lớp cha gọi phương thức nào, theo thứ tự nào, nên một thay đổi tưởng vô hại ở tầng trên phá hỏng tầng dưới. Composition cho phép thay từng mảnh hành vi độc lập và test riêng. Việc tái cấu trúc nên có lưới an toàn là test hành vi, rồi tách dần thay vì viết lại cùng lúc.",
+        "en": "Classes in JavaScript are syntax over the prototype chain, and inheritance creates the tightest possible coupling between two pieces of code. In long chains, subclasses silently rely on which methods the parent calls and in what order, so a seemingly harmless change at the top breaks things below. Composition lets you swap and test each piece of behavior independently. The refactor needs behavior tests as a safety net, then gradual extraction rather than a rewrite."
+      }
+    },
+    {
+      "id": "javascript.this_prototype.019",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "this_prototype",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Đoạn code sau in ra gì (theo thứ tự)?",
+        "en": "What does the following code print (in order)?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "class Base {\n  constructor() {\n    this.init();\n  }\n  init() {\n    console.log('base init');\n  }\n}\n\nclass Child extends Base {\n  name = 'child';\n  init() {\n    console.log('child init', this.name);\n  }\n}\n\nconst c = new Child();\nconsole.log(c.name);"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`child init child` | `child`",
+            "en": "`child init child` | `child`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`base init` | `child`",
+            "en": "`base init` | `child`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`child init undefined` | `child`",
+            "en": "`child init undefined` | `child`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`TypeError` vì `this` chưa được khởi tạo",
+            "en": "`TypeError` because `this` is not initialized yet"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`new Child()` gọi constructor mặc định của `Child`, constructor này gọi `super()`, và `Base` gọi `this.init()`. Vì `this` là instance của `Child`, lời gọi tìm theo prototype chain và chạy `Child.prototype.init`. Tuy nhiên class field `name` của `Child` chỉ được khởi tạo ngay sau khi `super()` trả về, nên lúc đó `this.name` vẫn là `undefined`. Sau khi khởi tạo xong, `c.name` là `'child'`. Bài học: tránh gọi phương thức có thể bị override trong constructor.",
+        "en": "`new Child()` runs `Child`'s default constructor, which calls `super()`, and `Base` calls `this.init()`. Since `this` is a `Child` instance, the call goes through the prototype chain to `Child.prototype.init`. However, `Child`'s class field `name` is only initialized right after `super()` returns, so `this.name` is still `undefined` at that moment. After construction, `c.name` is `'child'`. Lesson: avoid calling overridable methods from a constructor."
+      }
+    },
+    {
+      "id": "javascript.async.020",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "async",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Đoạn code sau in ra gì (theo thứ tự)?",
+        "en": "What does the following code print (in order)?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "async function save() {\n  try {\n    return Promise.reject(new Error('timeout'));\n  } catch {\n    return 'fallback';\n  } finally {\n    console.log('finally');\n  }\n}\n\nsave().then(\n  (v) => console.log('resolved', v),\n  (e) => console.log('rejected', e.message),\n);"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`finally` | `resolved fallback`",
+            "en": "`finally` | `resolved fallback`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`resolved fallback` | `finally`",
+            "en": "`resolved fallback` | `finally`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`rejected timeout` | `finally`",
+            "en": "`rejected timeout` | `finally`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`finally` | `rejected timeout`",
+            "en": "`finally` | `rejected timeout`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`return Promise.reject(...)` không có `await` nên hàm trả promise bị reject ra ngoài ngay, khối `try` không hề thấy lỗi và `catch` không chạy. `finally` vẫn chạy khi hàm thoát, in `finally` trước, sau đó promise của `save()` reject và handler thứ hai in `rejected timeout`. Nếu viết `return await Promise.reject(...)`, lỗi được ném bên trong `try`, `catch` bắt được và kết quả là `resolved fallback`. Đây là lý do nên dùng `return await` bên trong `try/catch`.",
+        "en": "`return Promise.reject(...)` without `await` hands the rejected promise straight out, so the `try` block never sees the error and `catch` does not run. `finally` still runs as the function exits, printing `finally` first; then `save()`'s promise rejects and the second handler prints `rejected timeout`. With `return await Promise.reject(...)`, the error is thrown inside `try`, `catch` handles it, and the result is `resolved fallback`. This is why you should use `return await` inside `try/catch`."
+      }
+    },
+    {
+      "id": "javascript.async.021",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "async",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một endpoint Node.js phải tạo file Excel khoảng 50.000 dòng (nặng CPU, mất khoảng 2 giây). Trong lúc đó mọi request khác tới process đều bị treo. Hướng xử lý phù hợp nhất?",
+        "en": "A Node.js endpoint must generate an Excel file of about 50,000 rows (CPU-heavy, about 2 seconds). Meanwhile every other request to the process hangs. What is the most suitable approach?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Bọc phần tạo file trong một `async` function rồi `await` nó để event loop không bị chặn",
+            "en": "Wrap the generation in an `async` function and `await` it so the event loop is not blocked"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chuyển việc sang pool `worker_threads` hoặc job nền; endpoint trả về job id",
+            "en": "Move the work to a `worker_threads` pool or a background job; return a job id"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Tăng `UV_THREADPOOL_SIZE` để libuv chạy code JavaScript trên nhiều thread",
+            "en": "Raise `UV_THREADPOOL_SIZE` so libuv runs the JavaScript on more threads"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chạy thêm process bằng cluster là đủ, không cần đổi gì ở endpoint vì mỗi process có event loop riêng nên request khác sẽ không còn phải chờ",
+            "en": "Running more processes with cluster is enough with no endpoint changes, since each process has its own event loop and other requests stop waiting"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Code JavaScript đồng bộ luôn chạy trên thread chính, nên 2 giây tính toán chặn event loop dù có bọc trong `async` hay không: `async` chỉ thay đổi cách trả kết quả chứ không chuyển việc sang thread khác. `UV_THREADPOOL_SIZE` chỉ ảnh hưởng tới các tác vụ native của libuv như file system, crypto, không chạy JS của bạn. Cluster giúp phân tán nhưng mỗi process vẫn bị treo khi đang tạo file. Đưa việc nặng sang worker thread hoặc job nền giữ event loop rảnh để phục vụ request khác, và với file lớn, mô hình job bất đồng bộ còn tránh timeout HTTP.",
+        "en": "Synchronous JavaScript always runs on the main thread, so 2 seconds of computation blocks the event loop whether or not it is wrapped in `async`: `async` only changes how the result is returned, not which thread does the work. `UV_THREADPOOL_SIZE` only affects libuv's native tasks such as file system and crypto, not your JS. Cluster spreads load, but each process still hangs while generating a file. Moving heavy work to a worker thread or background job keeps the event loop free for other requests, and for large files an async job model also avoids HTTP timeouts."
+      }
+    },
+    {
+      "id": "javascript.arrays_objects.018",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "arrays_objects",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một store tự viết cập nhật state bằng cách `const next = structuredClone(state)` rồi sửa trực tiếp `next`. Với state lớn (vài nghìn item), nhận định nào đúng nhất?",
+        "en": "A homegrown store updates state with `const next = structuredClone(state)` and then mutates `next` directly. With a large state (thousands of items), which statement is most accurate?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Copy cả cây mỗi lần, phá memo selector; nên dùng structural sharing",
+            "en": "Full copies on every update break selector memoization; use structural sharing"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Đây là cách tối ưu vì `structuredClone` chạy native nên gần như không tốn chi phí, kể cả khi state có hàng chục nghìn object lồng nhau",
+            "en": "This is optimal because `structuredClone` runs natively and costs almost nothing, even when the state has tens of thousands of nested objects"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Sai, vì `structuredClone` chỉ copy nông một cấp, giống hệt cú pháp spread",
+            "en": "Wrong, because `structuredClone` copies only one level deep, just like spread syntax"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chỉ cần gọi `Object.freeze(next)` sau khi sửa là vấn đề hiệu năng sẽ được khắc phục",
+            "en": "Calling `Object.freeze(next)` after mutating it is enough to fix the performance problem"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`structuredClone` copy sâu toàn bộ cây, nên mỗi lần đổi một trường nhỏ cũng tốn thời gian tỉ lệ với kích thước state. Tệ hơn, mọi object đều có tham chiếu mới, nên selector, `React.memo` hay so sánh `===` đều coi như mọi thứ đã thay đổi và render lại tất cả. Structural sharing (spread đúng nhánh bị đổi, hoặc dùng Immer) chỉ tạo object mới dọc đường đi tới chỗ thay đổi và giữ nguyên phần còn lại. `Object.freeze` không làm copy nhanh hơn, còn `structuredClone` là copy sâu chứ không phải copy nông.",
+        "en": "`structuredClone` deep-copies the whole tree, so even changing one small field costs time proportional to the state size. Worse, every object gets a new reference, so selectors, `React.memo` or `===` checks all treat everything as changed and re-render it all. Structural sharing (spreading only the changed branch, or using Immer) creates new objects only along the path to the change and keeps the rest. `Object.freeze` does not make copying faster, and `structuredClone` is a deep copy, not a shallow one."
+      }
+    },
+    {
+      "id": "javascript.arrays_objects.019",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "arrays_objects",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Hàm đếm tần suất từ chạy đúng với hầu hết văn bản, nhưng với bài viết có chữ `constructor` thì kết quả cho từ này là `'function Object() { [native code] }1'`. Lỗi nằm ở đâu?",
+        "en": "This word-frequency function works for most texts, but for an article containing the word `constructor` the result for that word is `'function Object() { [native code] }1'`. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "function countWords(words) {\n  const counts = {};\n  for (const w of words) {\n    counts[w] = (counts[w] || 0) + 1;\n  }\n  return counts;\n}\n\ncountWords(['constructor', 'map', 'map']);"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`for...of` trả về index chứ không phải phần tử, cần đổi thành `for...in` để duyệt đúng giá trị của mảng `words`",
+            "en": "`for...of` yields indexes rather than elements; it must become `for...in` to iterate the values of `words`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`counts` kế thừa `Object.prototype` nên `counts['constructor']` đọc ra hàm `Object`; nên dùng `Map` hoặc `Object.create(null)`",
+            "en": "`counts` inherits `Object.prototype`, so `counts['constructor']` reads the `Object` function; use a `Map` or `Object.create(null)`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`|| 0` sai với số 0, phải dùng `?? 0`",
+            "en": "`|| 0` is wrong for zero; use `?? 0`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`constructor` là từ khoá dành riêng nên không thể làm key của object",
+            "en": "`constructor` is a reserved word and cannot be an object key"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Object literal `{}` kế thừa từ `Object.prototype`, nên `counts.constructor` ban đầu không phải `undefined` mà là hàm `Object`. Hàm đó truthy nên `counts[w] || 0` trả về chính nó, và `+ 1` nối chuỗi thành `'function Object() { [native code] }1'`. Đổi sang `?? 0` cũng không giúp gì vì giá trị không phải `null`/`undefined`. Với dữ liệu là key tuỳ ý từ người dùng, hãy dùng `Map` hoặc object không có prototype (`Object.create(null)`), điều này cũng tránh được rủi ro prototype pollution qua key `__proto__`.",
+        "en": "The object literal `{}` inherits from `Object.prototype`, so `counts.constructor` starts out not as `undefined` but as the `Object` function. That function is truthy, so `counts[w] || 0` returns it, and `+ 1` concatenates it into `'function Object() { [native code] }1'`. Switching to `?? 0` does not help because the value is not `null`/`undefined`. For arbitrary user-supplied keys, use a `Map` or a prototype-less object (`Object.create(null)`), which also avoids prototype pollution through a `__proto__` key."
+      }
+    },
+    {
+      "id": "javascript.es6.017",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "es6",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn cần xử lý toàn bộ đơn hàng từ một API phân trang theo cursor (hàng trăm trang). Hãy giải thích cách dùng async generator cho việc này và các đánh đổi so với tải hết vào một mảng.",
+        "en": "You need to process every order from a cursor-paginated API (hundreds of pages). Explain how you would use an async generator for this and the trade-offs versus loading everything into one array."
+      },
+      "keyPoints": [
+        {
+          "vi": "`async function*` gọi từng trang và `yield` từng item; bên dùng duyệt bằng `for await...of`",
+          "en": "An `async function*` fetches page by page and `yield`s each item; callers iterate with `for await...of`"
+        },
+        {
+          "vi": "Lazy và có backpressure tự nhiên: trang sau chỉ được tải khi bên dùng xử lý xong, bộ nhớ không phình",
+          "en": "Lazy with natural backpressure: the next page loads only when the consumer is ready, so memory stays flat"
+        },
+        {
+          "vi": "Dừng sớm bằng `break` sẽ gọi `return()` của generator và chạy `finally` để dọn dẹp; có thể kết hợp `AbortSignal`",
+          "en": "Breaking early calls the generator's `return()` and runs `finally` for cleanup; it can be combined with an `AbortSignal`"
+        },
+        {
+          "vi": "Đánh đổi: chạy tuần tự nên chậm hơn khi cần song song; có thể prefetch trang kế hoặc xử lý theo batch",
+          "en": "Trade-off: it runs sequentially, so it is slower when parallelism is needed; prefetch the next page or process in batches"
+        },
+        {
+          "vi": "Lỗi giữa chừng cần retry theo trang và lưu cursor để có thể tiếp tục từ chỗ dừng",
+          "en": "Mid-stream errors need per-page retries and a saved cursor so processing can resume where it stopped"
+        }
+      ],
+      "explanation": {
+        "vi": "Tải hết hàng trăm trang vào một mảng tốn bộ nhớ, bắt người dùng chờ đến trang cuối mới bắt đầu xử lý, và một lỗi ở trang 150 có thể làm mất tất cả. Async generator biến việc phân trang thành một luồng item: bên dùng chỉ viết `for await (const order of fetchOrders())` mà không cần biết cursor. Vì generator chỉ chạy tiếp khi được gọi `next()`, tốc độ tải tự khớp với tốc độ xử lý. Đổi lại, các trang được tải tuần tự, nên nếu cần nhanh hơn thì prefetch trang kế tiếp trong lúc xử lý trang hiện tại.",
+        "en": "Loading hundreds of pages into one array wastes memory, makes the caller wait for the last page before processing starts, and an error on page 150 can lose everything. An async generator turns pagination into a stream of items: callers just write `for await (const order of fetchOrders())` without knowing about cursors. Because the generator only resumes when `next()` is called, the fetch rate matches the processing rate automatically. In exchange, pages load sequentially, so if you need more speed, prefetch the next page while processing the current one."
+      }
+    },
+    {
+      "id": "javascript.es6.018",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "es6",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một đồng nghiệp đề xuất dùng `WeakRef` và `FinalizationRegistry` để đóng kết nối WebSocket khi object `Session` bị garbage collect. Nhận định nào đúng?",
+        "en": "A colleague proposes using `WeakRef` and `FinalizationRegistry` to close a WebSocket connection when a `Session` object is garbage collected. Which statement is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Nên dùng, vì callback của `FinalizationRegistry` chạy ngay khi object hết tham chiếu",
+            "en": "Use it: the `FinalizationRegistry` callback runs as soon as the object is unreachable"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`WeakRef` chỉ giữ được giá trị nguyên thuỷ",
+            "en": "`WeakRef` can only hold primitive values"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Callback chạy đồng bộ ngay trong lệnh `session = null`",
+            "en": "The callback runs synchronously on `session = null`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Không nên: thời điểm GC không xác định và callback có thể không bao giờ chạy; cần `close()` tường minh",
+            "en": "Avoid it: GC timing is unpredictable and the callback may never run; provide an explicit `close()`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Đặc tả không đảm bảo khi nào, hay thậm chí có hay không, object được thu hồi và callback finalization được gọi; trên một trang hay process ít áp lực bộ nhớ, kết nối có thể mở mãi. Tài nguyên quan trọng như socket, file handle phải được giải phóng tường minh bằng `close()`/`dispose()` (hoặc `using` với `Symbol.dispose` ở runtime hỗ trợ). `FinalizationRegistry` chỉ nên là lưới an toàn để ghi log rò rỉ. `WeakRef` chỉ nhận object (hoặc symbol không đăng ký), và callback luôn chạy bất đồng bộ.",
+        "en": "The spec gives no guarantee about when, or even whether, an object is collected and its finalization callback runs; in a page or process with little memory pressure, the connection may stay open forever. Critical resources such as sockets and file handles must be released explicitly with `close()`/`dispose()` (or `using` with `Symbol.dispose` where supported). `FinalizationRegistry` should only be a safety net for logging leaks. `WeakRef` only accepts objects (or non-registered symbols), and the callback always runs asynchronously."
+      }
+    },
+    {
+      "id": "javascript.dom.016",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "dom",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn làm trang feed cuộn vô hạn trên web. Trình bày cách phát hiện khi nào cần tải thêm, và các vấn đề về hiệu năng, bộ nhớ, trải nghiệm cần xử lý.",
+        "en": "You build an infinite-scrolling feed on the web. Describe how you detect when to load more, and which performance, memory and UX issues you must handle."
+      },
+      "keyPoints": [
+        {
+          "vi": "Dùng `IntersectionObserver` trên một phần tử sentinel cuối danh sách thay vì nghe `scroll` rồi gọi `getBoundingClientRect` liên tục",
+          "en": "Use an `IntersectionObserver` on a sentinel element at the end instead of listening to `scroll` and calling `getBoundingClientRect` repeatedly"
+        },
+        {
+          "vi": "Đặt `rootMargin` để tải trước; cờ loading và cursor để không gọi trùng trang; `disconnect()` khi rời trang",
+          "en": "Set `rootMargin` to prefetch early; a loading flag and cursor prevent duplicate pages; `disconnect()` on teardown"
+        },
+        {
+          "vi": "Danh sách dài thì virtualize hoặc gỡ bớt node ngoài màn hình để DOM và bộ nhớ không phình",
+          "en": "For long lists, virtualize or remove off-screen nodes so the DOM and memory do not balloon"
+        },
+        {
+          "vi": "Khôi phục vị trí cuộn khi quay lại, đặt sẵn kích thước ảnh để tránh layout shift (CLS)",
+          "en": "Restore scroll position on back navigation and reserve image dimensions to avoid layout shift (CLS)"
+        },
+        {
+          "vi": "Trợ năng và lối thoát: thông báo nội dung mới cho screen reader, footer vẫn truy cập được hoặc có nút \"Tải thêm\"",
+          "en": "Accessibility and escape hatches: announce new content to screen readers, keep the footer reachable or offer a \"Load more\" button"
+        }
+      ],
+      "explanation": {
+        "vi": "Nghe sự kiện `scroll` rồi đo vị trí phần tử ở mỗi lần cuộn gây layout liên tục trên main thread, còn `IntersectionObserver` để trình duyệt báo khi sentinel sắp xuất hiện mà không tốn chi phí đó. Sau vài chục trang, DOM có hàng nghìn node làm cuộn và style recalculation chậm dần, nên cần virtualization hoặc gỡ bớt phần đã cuộn qua. Trải nghiệm hay bị bỏ quên: quay lại từ trang chi tiết mất vị trí cuộn, ảnh chưa có kích thước làm nội dung nhảy, và footer không bao giờ chạm tới được. Người dùng bàn phím và screen reader cũng cần biết có nội dung mới.",
+        "en": "Listening to `scroll` and measuring elements on every event forces continuous layout on the main thread, whereas `IntersectionObserver` lets the browser report when the sentinel is about to appear without that cost. After a few dozen pages the DOM holds thousands of nodes and scrolling and style recalculation slow down, so you need virtualization or removal of content already scrolled past. Often-forgotten UX issues: coming back from a detail page loses the scroll position, images without dimensions make content jump, and the footer can never be reached. Keyboard and screen reader users also need to know new content arrived."
+      }
+    },
+    {
+      "id": "javascript.dom.017",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "dom",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trên điện thoại, trang cuộn bị khựng và Chrome DevTools cảnh báo về một listener `touchstart` gắn trên vùng nội dung chính, dùng để gửi analytics. Cách sửa phù hợp?",
+        "en": "On phones the page scrolls with stutter, and Chrome DevTools warns about a `touchstart` listener on the main content area used to send analytics. What is the appropriate fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đăng ký với `{ passive: true }` vì handler không cần gọi `preventDefault()`",
+            "en": "Register it with `{ passive: true }`, since the handler never calls `preventDefault()`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chuyển sang `{ capture: true }` để handler chạy sớm hơn",
+            "en": "Switch to `{ capture: true }` so the handler runs earlier"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Gọi `e.preventDefault()` ở đầu handler để trình duyệt không phải chờ handler chạy xong mới cuộn trang",
+            "en": "Call `e.preventDefault()` at the top of the handler so the browser does not wait for it to finish before scrolling"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Bọc handler trong `requestAnimationFrame` để dời công việc sang frame kế tiếp, giữ nguyên cách đăng ký listener",
+            "en": "Wrap the handler in `requestAnimationFrame` to defer the work to the next frame, keeping the registration as is"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Với listener `touchstart`/`wheel` không passive, trình duyệt phải chờ handler chạy xong mới biết có bị `preventDefault()` hay không, nên không thể bắt đầu cuộn ngay. Khai báo `{ passive: true }` cam kết không chặn cuộn, cho phép trình duyệt cuộn trên compositor thread song song với JS. `capture` chỉ đổi pha lan truyền, `requestAnimationFrame` không bỏ được việc chờ, còn `preventDefault()` thì chặn hẳn thao tác cuộn.",
+        "en": "With a non-passive `touchstart`/`wheel` listener, the browser must wait for the handler to finish to know whether it calls `preventDefault()`, so it cannot start scrolling right away. Declaring `{ passive: true }` promises not to block scrolling, letting the browser scroll on the compositor thread in parallel with JS. `capture` only changes the propagation phase, `requestAnimationFrame` does not remove the wait, and `preventDefault()` would block scrolling entirely."
+      }
+    },
+    {
+      "id": "javascript.patterns.016",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "patterns",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Module tính phí trễ hạn phụ thuộc `Date.now()`, `Math.random()` (sinh mã) và `setTimeout` (nhắc nhở). Test của nó hay fail ngẫu nhiên vào cuối tháng. Bạn thiết kế lại code và test thế nào?",
+        "en": "A late-fee module depends on `Date.now()`, `Math.random()` (code generation) and `setTimeout` (reminders). Its tests fail randomly at the end of the month. How would you redesign the code and its tests?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Tách lõi tính toán thành hàm thuần nhận `now` làm tham số, để I/O ở rìa",
+          "en": "Extract the calculation core into pure functions that take `now` as a parameter, keeping I/O at the edges"
+        },
+        {
+          "vi": "Inject phụ thuộc (clock, random, scheduler) qua tham số hoặc constructor để test truyền bản giả có kiểm soát",
+          "en": "Inject dependencies (clock, random, scheduler) via parameters or the constructor so tests pass controlled fakes"
+        },
+        {
+          "vi": "Dùng fake timers (`jest.useFakeTimers`, `vi.useFakeTimers`) cùng `setSystemTime` để cố định thời điểm",
+          "en": "Use fake timers (`jest.useFakeTimers`, `vi.useFakeTimers`) with `setSystemTime` to pin the current time"
+        },
+        {
+          "vi": "Test các ca biên: cuối tháng, năm nhuận, đổi múi giờ/DST, và cố định `TZ` trong CI",
+          "en": "Test edge cases: month end, leap years, timezone/DST changes, and pin `TZ` in CI"
+        },
+        {
+          "vi": "Với random, dùng seed cố định hoặc assert theo tính chất (độ dài, định dạng) thay vì giá trị cụ thể",
+          "en": "For randomness, use a fixed seed or assert properties (length, format) instead of exact values"
+        }
+      ],
+      "explanation": {
+        "vi": "Test fail theo ngày là dấu hiệu code đọc thời gian thực ở bên trong, nên kết quả phụ thuộc vào lúc chạy test. Khi lõi nghiệp vụ là hàm thuần nhận `now`, bạn có thể test mọi ngày trong năm một cách tất định. Các phụ thuộc không tất định khác như random và timer cũng nên được inject hoặc giả lập. Những ca như ngày 31, tháng 2 năm nhuận hay chuyển giờ mùa hè là nơi lỗi hay ẩn nấp, nên cần test riêng và cố định múi giờ của máy CI.",
+        "en": "Tests that fail depending on the date signal that the code reads real time internally, so results depend on when the test runs. When the business core is a pure function taking `now`, you can test any day of the year deterministically. Other non-deterministic dependencies such as randomness and timers should also be injected or faked. Cases like the 31st, February in a leap year or daylight saving changes are where bugs hide, so test them explicitly and pin the CI machine's timezone."
+      }
+    },
+    {
+      "id": "javascript.patterns.017",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "patterns",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Màn hình cần hiện \"Không tìm thấy\" khi API trả 404, nhưng nó luôn hiện thông báo lỗi chung. Lỗi nằm ở đâu?",
+        "en": "The screen should show \"Not found\" when the API returns 404, but it always shows the generic error message. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "class HttpError extends Error {\n  constructor(status, message) {\n    super(message);\n    this.status = status;\n  }\n}\n\nasync function loadUser(id) {\n  const res = await fetch(`/api/users/${id}`);\n  if (!res.ok) throw new HttpError(res.status, 'Request failed');\n  return res.json();\n}\n\ntry {\n  await loadUser(42);\n} catch (e) {\n  if (e.name === 'HttpError' && e.status === 404) showNotFound();\n  else showGenericError();\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`throw` trong hàm `async` không làm promise reject nên `catch` nhận `undefined`",
+            "en": "A `throw` in an `async` function does not reject, so `catch` gets `undefined`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`super(message)` phải được gọi sau khi đã gán `this.status`, nếu không `status` sẽ bị constructor của `Error` ghi đè",
+            "en": "`super(message)` must be called after assigning `this.status`, otherwise the `Error` constructor overwrites `status`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`e.name` kế thừa từ `Error.prototype` nên vẫn là `'Error'`; cần gán `this.name` hoặc kiểm tra bằng `instanceof`",
+            "en": "`e.name` is inherited from `Error.prototype` and stays `'Error'`; set `this.name` or check with `instanceof`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`fetch` tự ném lỗi với mã 404 trước khi tới dòng `if (!res.ok)`",
+            "en": "`fetch` throws on a 404 by itself before reaching `if (!res.ok)`"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Lớp con của `Error` không tự đặt `name`; thuộc tính này được đọc từ `Error.prototype.name`, tức `'Error'`. Vì vậy điều kiện `e.name === 'HttpError'` luôn sai và code rơi vào nhánh lỗi chung. Sửa bằng `this.name = 'HttpError'` trong constructor (hoặc class field `name = 'HttpError'`), hoặc kiểm tra bằng `e instanceof HttpError`. `fetch` không reject với mã HTTP lỗi, `throw` trong `async` làm promise reject bình thường, và `super()` bắt buộc phải gọi trước khi dùng `this`.",
+        "en": "Subclasses of `Error` do not set `name` automatically; the property is read from `Error.prototype.name`, which is `'Error'`. So `e.name === 'HttpError'` is always false and the code falls into the generic branch. Fix it with `this.name = 'HttpError'` in the constructor (or a `name = 'HttpError'` class field), or check `e instanceof HttpError`. `fetch` does not reject on HTTP error codes, a `throw` in an `async` function rejects the promise normally, and `super()` must be called before using `this`."
+      }
+    },
+    {
+      "id": "javascript.basics.018",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "basics",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn dẫn dắt việc đưa TypeScript vào một codebase JavaScript 200.000 dòng mà 4 team vẫn phát triển tính năng hằng ngày. Bạn lập kế hoạch thế nào?",
+        "en": "You lead the adoption of TypeScript in a 200,000-line JavaScript codebase that 4 teams keep shipping features in every day. How do you plan it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Bắt đầu với `allowJs` + `checkJs`/JSDoc ở chế độ lỏng để có lợi ích ngay mà không phải đổi đuôi file",
+          "en": "Start with `allowJs` plus `checkJs`/JSDoc in a loose mode to get value without renaming files"
+        },
+        {
+          "vi": "Ưu tiên chuyển module lá và phần dùng chung nhiều nhất (API client, model, util) để kiểu lan toả lên trên",
+          "en": "Convert leaf modules and the most shared code (API client, models, utils) first so types propagate upward"
+        },
+        {
+          "vi": "Quy tắc: file mới bắt buộc `.ts`; siết dần độ strict và theo dõi số lỗi, số `any` trong CI",
+          "en": "Rules: new files must be `.ts`; ratchet up strictness and track error and `any` counts in CI"
+        },
+        {
+          "vi": "Dữ liệu từ bên ngoài (API, storage) cần validate lúc runtime (ví dụ Zod) vì kiểu chỉ tồn tại lúc compile",
+          "en": "External data (APIs, storage) needs runtime validation (e.g. Zod) because types exist only at compile time"
+        },
+        {
+          "vi": "Đào tạo, guideline và người hỗ trợ trong từng team; tránh PR \"big bang\" gây conflict với công việc đang chạy",
+          "en": "Training, guidelines and a champion in each team; avoid big-bang PRs that conflict with ongoing work"
+        }
+      ],
+      "explanation": {
+        "vi": "Với codebase lớn đang phát triển liên tục, chuyển đổi một lần là không khả thi; mục tiêu là mỗi tuần an toàn hơn một chút mà không chặn tính năng. `checkJs` và JSDoc cho phép bắt lỗi ngay trên file `.js`, còn việc chuyển các module dùng chung trước giúp những file khác hưởng lợi từ kiểu mà chưa cần chuyển. Cơ chế \"ratchet\" (chỉ cho số lỗi giảm, không cho tăng) biến tiến độ thành số liệu nhìn thấy được. Cuối cùng, TypeScript không kiểm tra dữ liệu lúc chạy, nên các ranh giới với thế giới bên ngoài vẫn cần validate.",
+        "en": "In a large codebase under constant development, a one-shot conversion is not feasible; the goal is to get a little safer every week without blocking features. `checkJs` and JSDoc catch errors directly in `.js` files, and converting shared modules first lets other files benefit from types before they are converted. A ratchet (the error count may only go down) turns progress into a visible metric. Finally, TypeScript does not check data at runtime, so boundaries with the outside world still need validation."
+      }
+    },
+    {
+      "id": "javascript.scope.018",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "scope",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Sản phẩm SaaS của bạn muốn cho khách hàng viết plugin JavaScript chạy trong trang dashboard. Bạn cô lập code của bên thứ ba thế nào để nó không đọc được token, DOM hay biến toàn cục của app?",
+        "en": "Your SaaS product wants to let customers write JavaScript plugins that run inside the dashboard page. How would you isolate third-party code so it cannot read the app's tokens, DOM or globals?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Không chạy bằng `eval`/`new Function` trong cùng realm: plugin sẽ chạm được `window`, cookie không HttpOnly, localStorage",
+          "en": "Do not run it with `eval`/`new Function` in the same realm: the plugin would reach `window`, non-HttpOnly cookies and localStorage"
+        },
+        {
+          "vi": "Chạy trong iframe `sandbox` khác origin (hoặc Web Worker) để có global riêng; giao tiếp qua `postMessage` có kiểm tra `origin`",
+          "en": "Run it in a cross-origin `sandbox` iframe (or a Web Worker) for separate globals; communicate via `postMessage` with `origin` checks"
+        },
+        {
+          "vi": "Cung cấp API hẹp theo capability (chỉ những thao tác được cấp quyền) và validate mọi message",
+          "en": "Expose a narrow, capability-based API (only permitted operations) and validate every message"
+        },
+        {
+          "vi": "CSP chặt cho frame plugin, giới hạn tài nguyên và thời gian chạy, có thể huỷ plugin bị treo",
+          "en": "A strict CSP for the plugin frame, resource and time limits, and the ability to kill hung plugins"
+        },
+        {
+          "vi": "Cân nhắc giải pháp mạnh hơn như SES/Compartment hoặc chạy phía server trong isolate; review và kiểm duyệt plugin",
+          "en": "Consider stronger options such as SES/Compartments or server-side isolates; review and vet plugins"
+        }
+      ],
+      "explanation": {
+        "vi": "Mọi code chạy trong cùng realm đều dùng chung global object, nên đóng gói bằng closure hay `with` không phải là ranh giới bảo mật: plugin luôn tìm được đường tới `window`, `document` và dữ liệu nhạy cảm. Ranh giới thật sự là một realm khác, tốt nhất ở origin khác, ví dụ iframe `sandbox` trên domain riêng hoặc Worker. Plugin chỉ nói chuyện với app qua kênh message với API tối thiểu do bạn định nghĩa, nên app quyết định chính xác plugin được làm gì. Kết hợp CSP, giới hạn tài nguyên và quy trình duyệt plugin để giảm rủi ro còn lại.",
+        "en": "All code in the same realm shares one global object, so wrapping it in closures or `with` is not a security boundary: a plugin can always find its way to `window`, `document` and sensitive data. A real boundary is a different realm, ideally on a different origin, such as a `sandbox` iframe on its own domain or a Worker. The plugin talks to the app only through a message channel with a minimal API you define, so the app decides exactly what a plugin may do. Combine CSP, resource limits and a plugin review process to reduce the remaining risk."
+      }
+    },
+    {
+      "id": "javascript.this_prototype.020",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "this_prototype",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong ứng dụng micro-frontend, shell bắt lỗi bằng `err instanceof ApiError` (từ package nội bộ `acme-http`), nhưng với lỗi do một micro-frontend ném ra thì luôn trả `false`, dù tên class giống hệt. Nguyên nhân và cách khắc phục bền vững nhất?",
+        "en": "In a micro-frontend app, the shell catches errors with `err instanceof ApiError` (from the internal `acme-http` package), but it always returns `false` for errors thrown by one micro-frontend, even though the class name is identical. What is the cause and the most robust fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`instanceof` không hoạt động với class kế thừa `Error`; phải dùng `Object.getPrototypeOf(err) === Error.prototype`",
+            "en": "`instanceof` does not work with classes extending `Error`; use `Object.getPrototypeOf(err) === Error.prototype`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Hai bản `acme-http` trong hai bundle tạo ra hai class `ApiError`; kiểm tra theo brand và share package",
+            "en": "Two bundled copies of `acme-http` mean two `ApiError` classes; use a brand check and share the package"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`ApiError` khai báo bằng `class` nên `instanceof` chỉ đúng trong module đã khai báo nó",
+            "en": "`ApiError` is declared with `class`, so `instanceof` only works in its own module"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Lỗi đi qua ranh giới micro-frontend bị serialize nên mất prototype; viết `toJSON` riêng cho `ApiError` là khắc phục được hoàn toàn",
+            "en": "Errors crossing the micro-frontend boundary are serialized and lose their prototype; a custom `toJSON` on `ApiError` fixes it completely"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`instanceof` so sánh với đúng object `ApiError.prototype` cụ thể. Khi micro-frontend đóng gói một bản `acme-http` riêng (hoặc khác phiên bản), nó có một class `ApiError` khác với của shell, nên lỗi của nó không nằm trên prototype chain mà shell kiểm tra. Cách bền vững là kiểm tra theo dấu hiệu không phụ thuộc danh tính class, như thuộc tính `code`/`kind` hoặc một brand `Symbol.for('acme.ApiError')`, đồng thời khai báo package là shared singleton (ví dụ trong Module Federation) để giảm trùng lặp. Lỗi không bị serialize trong cùng một trang, và `instanceof` hoạt động bình thường với class kế thừa `Error`.",
+        "en": "`instanceof` checks against one specific `ApiError.prototype` object. When a micro-frontend bundles its own copy (or a different version) of `acme-http`, it has a different `ApiError` class from the shell, so its errors are not on the prototype chain the shell checks. The robust fix is a check that does not depend on class identity, such as a `code`/`kind` property or a `Symbol.for('acme.ApiError')` brand, while declaring the package as a shared singleton (e.g. in Module Federation) to reduce duplication. Errors are not serialized within the same page, and `instanceof` works fine with classes extending `Error`."
+      }
+    },
+    {
+      "id": "javascript.async.022",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "async",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Service Node.js của bạn thỉnh thoảng có p99 latency tăng từ 50 ms lên 3 giây trong vài phút, CPU một core chạm 100%, rồi tự hết. Bạn điều tra và khắc phục thế nào trên production?",
+        "en": "Your Node.js service occasionally sees p99 latency jump from 50 ms to 3 seconds for a few minutes, with one core at 100% CPU, then it recovers on its own. How do you investigate and fix it in production?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Đo event loop delay/utilization (`monitorEventLoopDelay`, `eventLoopUtilization` trong `perf_hooks`) và GC pause để xác nhận event loop bị chặn",
+          "en": "Measure event loop delay/utilization (`monitorEventLoopDelay`, `eventLoopUtilization` in `perf_hooks`) and GC pauses to confirm the loop is blocked"
+        },
+        {
+          "vi": "Thu CPU profile đúng lúc sự cố (`--cpu-prof`, inspector bật theo yêu cầu, continuous profiler) để tìm hàm nóng",
+          "en": "Capture CPU profiles during the incident (`--cpu-prof`, an on-demand inspector, a continuous profiler) to find hot functions"
+        },
+        {
+          "vi": "Đối chiếu log/trace với request cụ thể: payload rất lớn, regex backtracking (ReDoS), `JSON.parse` hoặc vòng lặp đồng bộ",
+          "en": "Correlate logs/traces with specific requests: huge payloads, catastrophic regex backtracking (ReDoS), `JSON.parse` or synchronous loops"
+        },
+        {
+          "vi": "Khắc phục: giới hạn kích thước input, sửa thuật toán/regex, chuyển việc nặng sang worker hoặc stream",
+          "en": "Fix: cap input size, fix the algorithm/regex, move heavy work to workers or streams"
+        },
+        {
+          "vi": "Phòng ngừa: alert theo event loop lag, load test với dữ liệu xấu nhất, postmortem có action item",
+          "en": "Prevent: alert on event loop lag, load test with worst-case data, and run a postmortem with action items"
+        }
+      ],
+      "explanation": {
+        "vi": "Một core 100% kèm latency của mọi request cùng tăng là dấu hiệu điển hình của event loop bị chặn bởi code đồng bộ, khác với trường hợp chờ database (CPU thấp). Bước đầu là có số liệu: event loop delay và GC cho biết thời gian bị chặn, còn CPU profile thu đúng lúc sự cố chỉ ra hàm gây ra. Thủ phạm hay gặp là một request bất thường: JSON hàng chục MB, regex bị backtracking theo hàm mũ với input đặc biệt, hoặc thuật toán O(n²) với khách hàng lớn. Sửa gốc rễ rồi thêm giới hạn input, alert và load test với dữ liệu xấu nhất để không lặp lại.",
+        "en": "One core at 100% while latency rises for every request is the classic sign of an event loop blocked by synchronous code, unlike waiting on a database (low CPU). Start with data: event loop delay and GC show how long the loop is blocked, and a CPU profile captured during the incident points to the culprit function. Typical offenders are unusual requests: JSON payloads of tens of MB, a regex with exponential backtracking on a crafted input, or an O(n²) algorithm hit by a large customer. Fix the root cause, then add input limits, alerts and worst-case load tests so it does not recur."
+      }
+    },
+    {
+      "id": "javascript.async.023",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "async",
+      "level": "senior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Sau một sự cố 30 giây của config service, một số tenant tiếp tục gặp lỗi 500 hàng giờ liền cho tới khi restart pod, dù config service đã ổn định lại. Lỗi nằm ở đâu?",
+        "en": "After a 30-second outage of the config service, some tenants keep getting 500 errors for hours until the pods are restarted, even though the config service recovered. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "const cache = new Map();\n\nexport function getConfig(tenantId) {\n  if (!cache.has(tenantId)) {\n    cache.set(tenantId, fetchConfig(tenantId));\n  }\n  return cache.get(tenantId);\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Promise bị reject vẫn nằm mãi trong cache nên các lần gọi sau nhận lại lỗi cũ; cần xoá khi reject và đặt TTL",
+            "en": "The rejected promise stays cached forever, so later calls get the old error; evict it on rejection and add a TTL"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`Map` không an toàn khi có nhiều request đồng thời, cần thêm lock",
+            "en": "A `Map` is not safe under concurrent requests; it needs a lock"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Nên cache giá trị đã `await` thay vì promise, vì cache promise khiến `fetchConfig` bị gọi trùng lặp mỗi khi có nhiều request cùng lúc",
+            "en": "Cache the awaited value instead of the promise, because caching promises makes `fetchConfig` run repeatedly whenever requests arrive at once"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`fetchConfig` thiếu timeout nên request treo vĩnh viễn",
+            "en": "`fetchConfig` lacks a timeout, so the request hangs forever"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Cache promise là kỹ thuật tốt để gộp các request đồng thời, nhưng code này lưu cả promise bị reject. Những tenant gọi `getConfig` lần đầu trong 30 giây sự cố nhận một promise lỗi, và vì `cache.has` vẫn đúng, mọi lần gọi sau đều trả lại chính promise đó cho tới khi process khởi động lại. Cách sửa: gắn `.catch` để `cache.delete(tenantId)` khi reject, thêm TTL để config được làm mới, và cân nhắc phục vụ giá trị cũ khi nguồn lỗi. Cache giá trị đã `await` mới thực sự gây gọi trùng, còn JavaScript đơn luồng nên `Map` không cần lock.",
+        "en": "Caching promises is a good way to coalesce concurrent requests, but this code also stores rejected promises. Tenants whose first `getConfig` call happened during the 30-second outage got a failed promise, and since `cache.has` stays true, every later call returns that same promise until the process restarts. The fix: attach a `.catch` that calls `cache.delete(tenantId)` on rejection, add a TTL so config refreshes, and consider serving stale values when the source fails. Caching awaited values is what actually causes duplicate calls, and single-threaded JavaScript needs no lock around a `Map`."
+      }
+    },
+    {
+      "id": "javascript.arrays_objects.020",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "arrays_objects",
+      "level": "senior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Báo cáo thống kê chạy tốt ở staging, nhưng trên production với khách hàng lớn nhất (khoảng 300.000 giao dịch) endpoint trả lỗi `RangeError: Maximum call stack size exceeded`. Lỗi nằm ở đâu?",
+        "en": "A statistics report works fine on staging, but in production for the largest customer (about 300,000 transactions) the endpoint fails with `RangeError: Maximum call stack size exceeded`. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "function summarize(transactions) {\n  const amounts = transactions.map((t) => t.amount);\n  return {\n    max: Math.max(...amounts),\n    min: Math.min(...amounts),\n    total: amounts.reduce((sum, a) => sum + a, 0),\n  };\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`reduce` thiếu giá trị khởi tạo đúng nên đệ quy vô hạn",
+            "en": "`reduce` lacks a proper initial value, so it recurses forever"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`map` tạo ra mảng mới quá lớn làm tràn heap, cần thay bằng vòng `for` để tiết kiệm bộ nhớ khi xử lý dữ liệu lớn",
+            "en": "`map` creates a new array too large for the heap; replace it with a `for` loop to save memory on large data"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đặc tả ECMAScript giới hạn `Math.max` tối đa 65.535 đối số",
+            "en": "The ECMAScript spec caps `Math.max` at 65,535 arguments"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Spread 300.000 phần tử làm đối số của `Math.max`/`Math.min` vượt giới hạn stack; hãy tìm max/min bằng vòng lặp",
+            "en": "Spreading 300,000 elements as `Math.max`/`Math.min` arguments exceeds the stack limit; find max/min with a loop"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`Math.max(...amounts)` truyền từng phần tử như một đối số riêng, và các đối số được đặt lên stack khi gọi hàm. Engine có giới hạn số đối số tuỳ kích thước stack (với V8 thường vào khoảng hơn 100.000), nên dữ liệu staging nhỏ thì chạy được nhưng khách hàng lớn thì vỡ. Đặc tả không đặt con số cố định, giới hạn này phụ thuộc engine. Dùng một vòng lặp hoặc `reduce` để tìm max/min với bộ nhớ không đổi, và đưa dữ liệu kích thước production vào test hiệu năng để bắt các giới hạn kiểu này sớm.",
+        "en": "`Math.max(...amounts)` passes every element as a separate argument, and arguments are placed on the stack for the call. Engines limit the argument count based on stack size (in V8 typically somewhat above 100,000), so small staging data works while the largest customer breaks it. The spec sets no fixed number; the limit is engine-dependent. Use a loop or `reduce` to find max/min in constant memory, and include production-sized data in performance tests to catch limits like this early."
+      }
+    },
+    {
+      "id": "javascript.es6.019",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "es6",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn phụ trách chuyển một monorepo Node.js lớn (hàng trăm package nội bộ) từ CommonJS sang ES modules. Bạn lên kế hoạch thế nào và lường trước những vấn đề gì?",
+        "en": "You are in charge of moving a large Node.js monorepo (hundreds of internal packages) from CommonJS to ES modules. How do you plan it and which problems do you anticipate?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Chuyển theo thứ tự đồ thị phụ thuộc, từ package lá lên; dùng `exports` trong `package.json` để định nghĩa entry rõ ràng",
+          "en": "Migrate in dependency-graph order, leaves first; use `exports` in `package.json` to define explicit entry points"
+        },
+        {
+          "vi": "Tương tác: ESM import được CJS; CJS chỉ `require()` được ESM đồng bộ trên Node mới (không có top-level await), nếu không phải dùng `import()`",
+          "en": "Interop: ESM can import CJS; CJS can `require()` synchronous ESM only on recent Node (no top-level await), otherwise it needs `import()`"
+        },
+        {
+          "vi": "Thay thứ chỉ có ở CJS: `__dirname` → `import.meta.dirname`, `require.resolve` → `import.meta.resolve`, import JSON, đuôi file bắt buộc",
+          "en": "Replace CJS-only features: `__dirname` → `import.meta.dirname`, `require.resolve` → `import.meta.resolve`, JSON imports, mandatory extensions"
+        },
+        {
+          "vi": "Cẩn thận dual package hazard nếu publish cả hai định dạng: hai bản module, state/singleton bị nhân đôi",
+          "en": "Beware the dual package hazard when publishing both formats: two module copies and duplicated state/singletons"
+        },
+        {
+          "vi": "Cập nhật tooling (Jest/Vitest, TypeScript `module: nodenext`, bundler), có codemod và CI kiểm tra để làm dần mà không chặn các team",
+          "en": "Update tooling (Jest/Vitest, TypeScript `module: nodenext`, bundlers), with codemods and CI checks so the work is incremental and does not block teams"
+        }
+      ],
+      "explanation": {
+        "vi": "Chuyển từ lá lên gốc giúp mỗi package chỉ phụ thuộc vào thứ đã ổn định, và trường `exports` khoá lại các entry công khai để việc đổi cấu trúc bên trong không làm vỡ ai. Điểm vướng lớn nhất thường là tương tác hai chiều: ESM dùng CJS dễ dàng, nhưng CJS chỉ `require()` được ESM đồng bộ trên các bản Node gần đây, còn module có top-level await thì vẫn phải `import()`. Các tiện ích chỉ có trong CJS cần thay thế, và nếu publish cả hai định dạng thì có thể có hai bản module chạy song song với state riêng. Codemod, CI và tooling đồng bộ giúp các team chuyển dần mà vẫn ship tính năng.",
+        "en": "Going from leaves to roots means each package only depends on things that are already settled, and the `exports` field locks down public entry points so internal restructuring breaks nobody. The biggest snag is usually two-way interop: ESM consumes CJS easily, but CJS can only `require()` synchronous ESM on recent Node versions, and modules with top-level await still need `import()`. CJS-only utilities need replacements, and publishing both formats can leave two copies of a module running side by side with separate state. Codemods, CI and aligned tooling let teams migrate gradually while still shipping features."
+      }
+    },
+    {
+      "id": "javascript.es6.020",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "es6",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Sau mỗi lần deploy SPA (dùng dynamic `import()` để chia chunk theo route), Sentry ghi nhận hàng loạt lỗi `Failed to fetch dynamically imported module` trong khoảng một giờ. Nguyên nhân và cách xử lý tốt nhất?",
+        "en": "After every deploy of the SPA (which uses dynamic `import()` to split chunks per route), Sentry records a burst of `Failed to fetch dynamically imported module` errors for about an hour. What is the cause and the best fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "CDN nén gzip làm hỏng file chunk; cần tắt nén cho file `.js`",
+            "en": "The CDN's gzip corrupts chunks; disable compression for `.js`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Dynamic `import()` không ổn định trên trình duyệt cũ, nên gộp tất cả về một bundle duy nhất để tránh lỗi tải chunk",
+            "en": "Dynamic `import()` is unreliable in older browsers, so merge everything into a single bundle to avoid chunk loading errors"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Tab cũ xin chunk hash cũ đã bị xoá khi deploy; giữ asset cũ và reload khi lỗi",
+            "en": "Old tabs request old-hash chunks deleted by the deploy; keep old assets, reload on error"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Thêm `Cache-Control: no-store` cho mọi file JS để trình duyệt luôn tải bản mới nhất",
+            "en": "Add `Cache-Control: no-store` to every JS file so browsers always fetch the latest version"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Người dùng đang mở tab trước khi deploy vẫn chạy bundle cũ, và khi họ chuyển route, bundle đó xin các chunk có hash cũ. Nếu deploy xoá asset cũ, request trả 404 (hoặc trả về `index.html`) và `import()` thất bại; lỗi giảm dần khi các tab cũ được đóng hoặc tải lại. Cách sửa là giữ asset của vài bản trước trên CDN một thời gian, và bắt lỗi tải chunk để reload trang một cách có kiểm soát (tránh vòng lặp reload). `no-store` không giúp gì vì file đã bị xoá, còn gộp một bundle thì đánh mất lợi ích của code splitting.",
+        "en": "Users who opened a tab before the deploy are still running the old bundle, and when they change routes it requests chunks with old hashes. If the deploy deletes old assets, those requests get a 404 (or `index.html`) and `import()` fails; the errors fade as old tabs are closed or reloaded. The fix is to keep a few previous builds' assets on the CDN for a while, and catch chunk load failures to reload the page in a controlled way (avoiding reload loops). `no-store` does not help because the files are gone, and a single bundle throws away the benefits of code splitting."
+      }
+    },
+    {
+      "id": "javascript.dom.018",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "dom",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Trang thương mại điện tử của bạn có hơn 15 script bên thứ ba (analytics, chat, A/B test, pixel quảng cáo) do nhiều team thêm vào, làm INP và LCP xấu đi rõ rệt. Bạn đề xuất quy trình và giải pháp kỹ thuật gì?",
+        "en": "Your e-commerce site has over 15 third-party scripts (analytics, chat, A/B testing, ad pixels) added by different teams, noticeably hurting INP and LCP. Which process and technical measures do you propose?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Kiểm kê: mỗi script có owner, mục đích và chi phí đo được (thời gian main thread, dung lượng); gỡ script không còn dùng",
+          "en": "Inventory: every script has an owner, a purpose and a measured cost (main-thread time, bytes); remove unused ones"
+        },
+        {
+          "vi": "Chiến lược tải: `defer`/`async`, tải sau tương tác hoặc khi rảnh, dùng facade cho widget chat (chỉ tải khi bấm)",
+          "en": "Loading strategy: `defer`/`async`, load after interaction or when idle, and facades for chat widgets (load on click)"
+        },
+        {
+          "vi": "Cô lập khi có thể: chạy trong iframe hoặc Web Worker (kiểu Partytown), chuyển tag sang server-side",
+          "en": "Isolate when possible: run in iframes or a Web Worker (Partytown-style), move tags server-side"
+        },
+        {
+          "vi": "Bảo mật: CSP, Subresource Integrity cho script tĩnh, hạn chế quyền truy cập dữ liệu người dùng",
+          "en": "Security: CSP, Subresource Integrity for static scripts, limited access to user data"
+        },
+        {
+          "vi": "Quy trình: performance budget trong CI, RUM theo dõi Core Web Vitals, bắt buộc review trước khi thêm script mới",
+          "en": "Process: performance budgets in CI, RUM tracking Core Web Vitals, and mandatory review before adding a new script"
+        }
+      ],
+      "explanation": {
+        "vi": "Script bên thứ ba chạy trên cùng main thread với app, nên mỗi script thêm vào đều cạnh tranh với tương tác của người dùng, và thường không ai chịu trách nhiệm về chi phí đó. Bước đầu là làm cho chi phí hiện ra: ai sở hữu, mang lại gì, tốn bao nhiêu mili giây. Sau đó áp dụng kỹ thuật tải muộn, facade và cô lập để phần lớn script không chặn đường tới LCP và INP. Quan trọng nhất là quy trình: budget trong CI và review bắt buộc ngăn tình trạng tái diễn khi team khác thêm script mới.",
+        "en": "Third-party scripts run on the same main thread as the app, so each one competes with user interactions, and usually nobody owns that cost. The first step is to make the cost visible: who owns it, what it delivers, how many milliseconds it takes. Then apply late loading, facades and isolation so most scripts stay off the critical path to LCP and INP. Most important is the process: CI budgets and mandatory review stop the problem from coming back when another team adds a script."
+      }
+    },
+    {
+      "id": "javascript.patterns.018",
+      "contentVersion": 1,
+      "trackId": "javascript",
+      "topicId": "patterns",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Thư viện tiện ích nội bộ có API kiểu callback được gọi ở khoảng 1.500 chỗ trong monorepo của 8 team. Bạn muốn thay bằng API trả về Promise và cuối cùng xoá API cũ. Bạn lên kế hoạch thế nào?",
+        "en": "An internal utility library has a callback-style API called from about 1,500 places in a monorepo shared by 8 teams. You want to replace it with a Promise-returning API and eventually delete the old one. How do you plan it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Thêm API mới song song; API cũ trở thành lớp bọc mỏng gọi API mới để chỉ còn một implementation",
+          "en": "Add the new API alongside; the old one becomes a thin wrapper over the new one so there is a single implementation"
+        },
+        {
+          "vi": "Đánh dấu `@deprecated` (JSDoc), thêm lint rule chặn chỗ dùng mới, có tài liệu migrate kèm ví dụ",
+          "en": "Mark it `@deprecated` (JSDoc), add a lint rule blocking new usages, and publish a migration guide with examples"
+        },
+        {
+          "vi": "Viết codemod (jscodeshift/ts-morph) tự chuyển phần lớn chỗ gọi, phần khó để team sở hữu tự xử lý",
+          "en": "Write a codemod (jscodeshift/ts-morph) to migrate most call sites automatically, leaving the hard ones to owning teams"
+        },
+        {
+          "vi": "Đo tiến độ bằng số chỗ dùng còn lại, đặt mốc thời gian đã thống nhất với các team",
+          "en": "Track progress by the remaining usage count and set deadlines agreed with the teams"
+        },
+        {
+          "vi": "Chú ý khác biệt ngữ nghĩa (lỗi ném đồng bộ so với reject, callback bị gọi nhiều lần) và chạy test hồi quy trước khi xoá hẳn",
+          "en": "Watch for semantic differences (synchronous throws vs rejections, callbacks firing more than once) and run regression tests before deleting"
+        }
+      ],
+      "explanation": {
+        "vi": "Với 1.500 chỗ gọi, không thể đổi trong một lần, nên hai API phải cùng tồn tại một thời gian, và để API cũ gọi API mới giúp tránh hai bản logic lệch nhau. Lint rule đảm bảo số chỗ dùng chỉ giảm chứ không tăng, codemod lo phần cơ học, còn các trường hợp đặc biệt do team hiểu code tự xử lý. Ngữ nghĩa giữa callback và Promise không hoàn toàn giống nhau, ví dụ callback có thể bị gọi hai lần hoặc lỗi được ném đồng bộ, nên cần test để không đổi hành vi. Một con số theo dõi công khai và deadline thống nhất giúp việc xoá API cũ thực sự xảy ra.",
+        "en": "With 1,500 call sites a one-shot change is impossible, so both APIs must coexist for a while, and having the old API call the new one avoids two diverging copies of the logic. A lint rule ensures usage only goes down, codemods handle the mechanical part, and edge cases go to the teams who know the code. Callback and Promise semantics are not identical, for example a callback may fire twice or errors may be thrown synchronously, so tests are needed to keep behavior unchanged. A publicly tracked number and agreed deadlines make sure the old API actually gets deleted."
+      }
     }
   ]
 }

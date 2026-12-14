@@ -2218,6 +2218,760 @@
         "vi": "Việc toàn bộ Pod cùng crash cho thấy rollout không có cổng chặn: với `maxUnavailable: 0` và readiness probe đúng, Pod mới không bao giờ Ready thì rollout dừng lại và Pod cũ vẫn phục vụ. Tốt hơn nữa là canary: đưa một phần nhỏ traffic vào bản mới, tự so sánh error rate/latency và rollback khi xấu đi, giới hạn thiệt hại trong vài phần trăm người dùng. Rollback nhanh cần image tham chiếu theo digest và quy trình một bước, không phải build lại. Feature flag và migration tương thích ngược giúp rollback code không kéo theo sự cố dữ liệu, còn alert theo SLO giúp phát hiện trong vài phút thay vì chờ người dùng báo.",
         "en": "Every Pod crashing at once shows the rollout had no gate: with `maxUnavailable: 0` and a correct readiness probe, new Pods that never become Ready stall the rollout while the old Pods keep serving. Better still is a canary: send a small share of traffic to the new version, automatically compare error rate/latency and roll back if it degrades, limiting damage to a few percent of users. Fast rollback needs images referenced by digest and a one-step procedure, not a rebuild. Feature flags and backward-compatible migrations let you roll back code without data problems, and SLO-based alerts detect issues within minutes instead of waiting for user reports."
       }
+    },
+    {
+      "id": "docker.images.014",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "images",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong Dockerfile, `RUN npm ci` và `CMD [\"node\", \"server.js\"]` khác nhau thế nào?",
+        "en": "In a Dockerfile, how do `RUN npm ci` and `CMD [\"node\", \"server.js\"]` differ?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Cả hai đều chạy mỗi khi container khởi động, theo thứ tự xuất hiện trong Dockerfile, và output của chúng hiện trong `docker logs`",
+            "en": "Both run every time a container starts, in the order they appear in the Dockerfile, and their output shows in `docker logs`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`RUN` dành cho lệnh shell, còn `CMD` chỉ dùng cho file thực thi",
+            "en": "`RUN` is for shell commands, while `CMD` only works with executables"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`CMD` chạy lúc build sau mọi lệnh `RUN`, kết quả được lưu vào image để container dùng lại mà không phải chạy lại, giúp khởi động nhanh hơn",
+            "en": "`CMD` runs at build time after every `RUN`, and its result is stored in the image so containers reuse it instead of re-running it"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`RUN` chạy lúc build và lưu kết quả thành layer; `CMD` là lệnh mặc định khi container khởi động",
+            "en": "`RUN` executes at build time and saves the result as a layer; `CMD` is the default command when a container starts"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`RUN` thực thi trong quá trình `docker build`, và thay đổi trên filesystem được lưu thành một layer mới của image (vì vậy cài dependency bằng `RUN`). `CMD` không chạy lúc build; nó chỉ khai báo lệnh mặc định cho process chính khi container khởi động, và có thể bị ghi đè bằng tham số của `docker run`. Mỗi Dockerfile chỉ có một `CMD` có hiệu lực (cái cuối cùng).",
+        "en": "`RUN` executes during `docker build`, and its filesystem changes are saved as a new image layer (which is why dependencies are installed with `RUN`). `CMD` does not run at build time; it only declares the default command for the main process when a container starts, and `docker run` arguments can override it. Only one `CMD` takes effect per Dockerfile (the last one)."
+      }
+    },
+    {
+      "id": "docker.images.015",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "images",
+      "level": "fresher",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Đoạn script dưới đây build một image rồi chạy nó. Lệnh `docker run` cuối cùng in ra gì?",
+        "en": "The script below builds an image and runs it. What does the final `docker run` print?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "cat > Dockerfile <<'EOF'\nFROM alpine:3.20\nWORKDIR /app\nWORKDIR src\nRUN touch main.txt\nCMD [\"sh\", \"-c\", \"pwd && ls\"]\nEOF\n\ndocker build -t wd . > /dev/null\ndocker run --rm wd"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`/app/src` rồi `main.txt`",
+            "en": "`/app/src`, then `main.txt`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`/src` rồi `main.txt`",
+            "en": "`/src`, then `main.txt`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`/` rồi `app`",
+            "en": "`/`, then `app`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Build lỗi vì `WORKDIR src` không phải đường dẫn tuyệt đối",
+            "en": "The build fails because `WORKDIR src` is not an absolute path"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`WORKDIR` với đường dẫn tương đối được tính từ `WORKDIR` trước đó, nên thư mục làm việc trở thành `/app/src`; Docker tự tạo thư mục nếu chưa có. `WORKDIR` áp dụng cho các lệnh `RUN`, `COPY`, `CMD` phía sau, nên `main.txt` được tạo trong `/app/src` và container khởi động ở đó. Nên dùng `WORKDIR` thay vì `RUN cd ...`, vì `cd` chỉ có tác dụng trong chính lệnh `RUN` đó.",
+        "en": "A relative `WORKDIR` resolves against the previous `WORKDIR`, so the working directory becomes `/app/src`; Docker creates the directory if it is missing. `WORKDIR` applies to subsequent `RUN`, `COPY` and `CMD` instructions, so `main.txt` is created in `/app/src` and the container starts there. Prefer `WORKDIR` over `RUN cd ...`, since `cd` only lasts for that one `RUN` instruction."
+      }
+    },
+    {
+      "id": "docker.containers.014",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "containers",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn chạy `docker run --name job my-script` (script in kết quả rồi kết thúc). Sau đó `docker ps` không hiện container `job`. Vì sao?",
+        "en": "You run `docker run --name job my-script` (the script prints its output and finishes). Afterwards, `docker ps` doesn't list `job`. Why?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Docker tự xoá container ngay khi process chính kết thúc, kể cả khi lệnh `docker run` không có cờ `--rm`",
+            "en": "Docker deletes a container as soon as its main process ends, even when `docker run` has no `--rm` flag"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`docker ps` chỉ liệt kê container chạy ở chế độ detached với `-d`, nên container chạy foreground bị ẩn",
+            "en": "`docker ps` only lists containers started in detached mode with `-d`, so foreground runs are hidden"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Container dừng khi process chính kết thúc, vẫn còn ở trạng thái `Exited`, xem qua `docker ps -a`",
+            "en": "It stops when its main process ends but remains as `Exited`, shown by `docker ps -a`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Container vẫn chạy ngầm nhưng bị ẩn khỏi `docker ps` vì không publish port nào; cần thêm cờ `--all-ports` để thấy nó",
+            "en": "The container still runs in the background but is hidden from `docker ps` since it publishes no ports; add `--all-ports` to see it"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Vòng đời container gắn với process chính (PID 1): process kết thúc thì container chuyển sang `Exited`, kèm exit code. `docker ps` mặc định chỉ hiện container đang chạy; `docker ps -a` hiện cả container đã dừng, và `docker logs job` vẫn đọc được output. Container đã dừng vẫn chiếm chỗ cho tới khi bị xoá, nên với job chạy một lần hãy dùng `--rm`.",
+        "en": "A container's lifecycle is tied to its main process (PID 1): when the process ends, the container becomes `Exited` with an exit code. `docker ps` shows only running containers by default; `docker ps -a` includes stopped ones, and `docker logs job` can still read the output. Stopped containers take up space until removed, so use `--rm` for one-off jobs."
+      }
+    },
+    {
+      "id": "docker.containers.015",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "containers",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Container `api` đang chạy. Bạn muốn mở shell bên trong nó để xem file cấu hình. Lệnh nào đúng?",
+        "en": "The `api` container is running. You want to open a shell inside it to look at a config file. Which command is right?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`docker run -it api sh`, vào lại đúng container `api` đang chạy và mở thêm một shell trong đó",
+            "en": "`docker run -it api sh`, which reattaches to the already running `api` container with a shell"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`docker exec -it api sh`, chạy thêm một process trong container đang chạy",
+            "en": "`docker exec -it api sh`, which starts an extra process in the running container"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`docker attach api sh`",
+            "en": "`docker attach api sh`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`docker start -i api sh`, khởi động lại container với shell thay cho lệnh chính và giữ nguyên dữ liệu đang có",
+            "en": "`docker start -i api sh`, which restarts the container with a shell instead of its main command and keeps its data"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`docker exec` chạy thêm một process trong container đang chạy; `-it` cấp stdin và TTY để dùng shell tương tác, và thoát shell không làm dừng container. `docker run` luôn tạo container mới từ một image (ở đây là image tên `api`, nếu có), không phải container đang chạy. `docker attach` chỉ nối vào stdio của process chính. Với image không có shell (distroless) thì cần cách debug khác.",
+        "en": "`docker exec` starts an extra process inside a running container; `-it` provides stdin and a TTY for an interactive shell, and exiting the shell doesn't stop the container. `docker run` always creates a new container from an image (here an image named `api`, if one exists), not the running container. `docker attach` only connects to the main process's stdio. Images without a shell (distroless) need other debugging approaches."
+      }
+    },
+    {
+      "id": "docker.compose.013",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "compose",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong `compose.yaml`, service `db` (Postgres) không khai báo `ports`. Service `api` trong cùng project kết nối tới `db:5432`. Điều nào đúng?",
+        "en": "In `compose.yaml`, the `db` service (Postgres) declares no `ports`. The `api` service in the same project connects to `db:5432`. Which is true?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`api` vẫn kết nối được qua network mặc định của project; chỉ máy host không vào được qua `localhost:5432`",
+            "en": "`api` still connects over the project's default network; only the host can't use `localhost:5432`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`api` không kết nối được; service nào được service khác gọi tới đều phải khai báo `ports` trong định nghĩa của nó",
+            "en": "`api` can't connect; every service that other services call must declare `ports` in its definition"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Compose tự publish `5432` ra host vì image Postgres có `EXPOSE 5432`, nên mọi máy trên host hoặc mạng LAN đều truy cập được",
+            "en": "Compose publishes `5432` to the host automatically because the Postgres image has `EXPOSE 5432`, so the host and LAN can reach it"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`api` phải dùng IP container của `db` thay cho tên service",
+            "en": "`api` must use the `db` container's IP instead of the service name"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Compose tạo một network mặc định cho project và gắn mọi service vào đó; các container gọi nhau bằng tên service qua DNS nội bộ, trên port mà process lắng nghe trong container. `ports` chỉ dùng để publish port ra máy host. `EXPOSE` trong image chỉ mang tính tài liệu, không publish gì. Không publish port của DB khi không cần là cách làm an toàn hơn.",
+        "en": "Compose creates a default network for the project and attaches every service to it; containers reach each other by service name through internal DNS, on the port the process listens on inside the container. `ports` only publishes a port to the host machine. `EXPOSE` in an image is documentation only and publishes nothing. Not publishing the DB port when you don't need it is the safer setup."
+      }
+    },
+    {
+      "id": "docker.compose.014",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "compose",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Service `worker` trong Compose có `restart: unless-stopped`. Hành vi nào đúng?",
+        "en": "The `worker` service in Compose has `restart: unless-stopped`. Which behavior is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chỉ khởi động lại khi exit code khác 0, tối đa 3 lần",
+            "en": "It restarts only on a non-zero exit code, at most 3 times"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Không bao giờ tự khởi động lại; chỉ ngăn `docker compose down` xoá container",
+            "en": "It never restarts on its own; it only stops `docker compose down` removing the container"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Khởi động lại container mỗi khi healthcheck báo `unhealthy`",
+            "en": "It restarts the container whenever its healthcheck reports `unhealthy`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Tự khởi động lại khi process thoát hoặc Docker daemon khởi động lại, trừ khi bạn đã chủ động stop nó",
+            "en": "It restarts when its process exits or the Docker daemon restarts, unless you stopped it yourself"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Các restart policy: `no` (mặc định), `always`, `on-failure[:max-retries]` (chỉ khi exit code khác 0) và `unless-stopped` (như `always` nhưng không tự chạy lại sau khi bạn đã stop thủ công, kể cả khi daemon khởi động lại). Docker Engine thường không tự restart container chỉ vì healthcheck `unhealthy`; việc đó do orchestrator như Swarm hay Kubernetes đảm nhận.",
+        "en": "The restart policies are `no` (default), `always`, `on-failure[:max-retries]` (only on a non-zero exit code) and `unless-stopped` (like `always`, but it won't come back after you stopped it manually, even when the daemon restarts). Plain Docker Engine does not restart a container just because its healthcheck is `unhealthy`; orchestrators like Swarm or Kubernetes handle that."
+      }
+    },
+    {
+      "id": "docker.production.013",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "production",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong Kubernetes, các Pod của API được tạo lại liên tục với IP mới. Đối tượng nào cho các service khác một tên DNS và IP ổn định để gọi tới các Pod này?",
+        "en": "In Kubernetes, the API's Pods are recreated all the time with new IPs. Which object gives other services a stable DNS name and IP to reach these Pods?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "ConfigMap chứa danh sách IP hiện tại của các Pod, được kubelet ghi lại mỗi khi Pod được lập lịch lại",
+            "en": "A ConfigMap holding the current Pod IPs, which kubelet rewrites every time a Pod is rescheduled"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Namespace",
+            "en": "A Namespace"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Service, chọn Pod theo label selector và cân bằng tải giữa chúng",
+            "en": "A Service, which selects Pods by label and load-balances across them"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "PersistentVolume, vì nó giữ địa chỉ mạng cố định cho Pod qua các lần khởi động lại",
+            "en": "A PersistentVolume, since it keeps a fixed network address for the Pod across restarts"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Service có một ClusterIP ổn định và tên DNS (vd `api.default.svc.cluster.local`, hoặc gọi ngắn `api` trong cùng namespace). Nó chọn Pod qua label selector, và danh sách endpoint (EndpointSlice) được cập nhật tự động khi Pod thay đổi, nên client không cần biết IP của Pod. Namespace chỉ để phân nhóm tài nguyên; PersistentVolume là lưu trữ, không liên quan tới địa chỉ mạng.",
+        "en": "A Service has a stable ClusterIP and DNS name (e.g. `api.default.svc.cluster.local`, or just `api` within the same namespace). It selects Pods through a label selector, and its endpoint list (EndpointSlice) updates automatically as Pods change, so clients never need Pod IPs. A Namespace only groups resources; a PersistentVolume is storage and has nothing to do with network addresses."
+      }
+    },
+    {
+      "id": "docker.production.014",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "production",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Vì sao nhiều team dùng `node:22-slim` hoặc `node:22-alpine` làm base image thay cho `node:22`?",
+        "en": "Why do many teams use `node:22-slim` or `node:22-alpine` as the base image instead of `node:22`?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chúng chạy JavaScript nhanh hơn nhờ một bản Node.js được tối ưu riêng",
+            "en": "They run JavaScript faster thanks to a specially optimized Node.js build"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Image nhỏ hơn: pull nhanh hơn, ít package hơn nên ít CVE hơn (alpine dùng musl thay vì glibc)",
+            "en": "Smaller images: faster pulls and fewer packages, hence fewer CVEs (alpine uses musl, not glibc)"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chỉ các tag này mới chạy được với user non-root",
+            "en": "Only these tags can run as a non-root user"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chúng tự vá lỗ hổng bảo mật bên trong các container đang chạy, nên không bao giờ phải build lại hay deploy lại image",
+            "en": "They apply security patches inside already-running containers, so you never need to rebuild or redeploy the image"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Tag đầy đủ `node:22` dựa trên Debian kèm nhiều công cụ build, nặng hàng trăm MB hơn. Bản `slim` bỏ bớt package, còn `alpine` dùng Alpine Linux rất nhỏ. Image nhỏ giúp pull/deploy nhanh và giảm bề mặt tấn công. Lưu ý alpine dùng musl libc, nên một số native module hoặc binary build cho glibc có thể lỗi; khi đó `slim` là lựa chọn an toàn. Image không tự vá: vẫn phải build lại định kỳ để nhận bản vá.",
+        "en": "The full `node:22` tag is Debian-based with many build tools and is hundreds of MB larger. The `slim` variant drops packages, and `alpine` uses the tiny Alpine Linux. Smaller images pull and deploy faster and shrink the attack surface. Note that alpine uses musl libc, so some native modules or glibc-built binaries can break; `slim` is the safe choice then. Images never patch themselves: you still rebuild regularly to pick up fixes."
+      }
+    },
+    {
+      "id": "docker.images.016",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "images",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Repo có `services/api/Dockerfile` và thư viện dùng chung ở `libs/shared`. Chạy lệnh dưới đây trong thư mục `services/api` thì build lỗi ở bước `COPY` đầu tiên. Nguyên nhân là gì?",
+        "en": "The repo has `services/api/Dockerfile` and a shared library in `libs/shared`. Running the commands below inside `services/api` fails at the first `COPY` step. What is the cause?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "cat Dockerfile\n# FROM node:22-alpine\n# WORKDIR /app\n# COPY ../../libs/shared ./libs/shared\n# COPY package*.json ./\n# RUN npm ci\n# COPY . .\n# CMD [\"node\", \"server.js\"]\n\ndocker build -t api ."
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`COPY` không hỗ trợ thư mục, chỉ copy được từng file, nên mỗi file phải có một dòng `COPY` riêng",
+            "en": "`COPY` doesn't support directories, only individual files, so each file needs its own `COPY` line"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Phải dùng `ADD` thay cho `COPY` khi nguồn nằm ngoài thư mục hiện tại, vì `ADD` đọc đường dẫn theo filesystem của host thay vì build context",
+            "en": "Use `ADD` instead of `COPY` when the source is outside the current directory, since `ADD` resolves paths on the host filesystem, not the build context"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`WORKDIR /app` phải đặt sau các lệnh `COPY`, nếu không đường dẫn copy sẽ bị tính theo sai thư mục",
+            "en": "`WORKDIR /app` must come after the `COPY` instructions, or copied paths resolve against the wrong directory"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`COPY` chỉ thấy file trong build context; build từ root với `-f services/api/Dockerfile`",
+            "en": "`COPY` only sees the build context; build from the repo root with `-f services/api/Dockerfile`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`docker build .` gửi thư mục hiện tại làm build context; `COPY` và `ADD` chỉ đọc được file trong context, nên `../../libs/shared` nằm ngoài và bị từ chối. Cách sửa: chạy từ root repo `docker build -f services/api/Dockerfile .` và đổi đường dẫn `COPY` theo root (kèm `.dockerignore` để context không phình to), hoặc dùng named build context của BuildKit: `--build-context shared=../../libs/shared` và `COPY --from=shared . ./libs/shared`. `ADD` cũng bị giới hạn bởi context như `COPY`.",
+        "en": "`docker build .` sends the current directory as the build context; `COPY` and `ADD` can only read files inside it, so `../../libs/shared` is outside and rejected. Fix: run from the repo root with `docker build -f services/api/Dockerfile .` and make `COPY` paths root-relative (with a `.dockerignore` to keep the context small), or use a BuildKit named context: `--build-context shared=../../libs/shared` and `COPY --from=shared . ./libs/shared`. `ADD` is bound by the context just like `COPY`."
+      }
+    },
+    {
+      "id": "docker.images.017",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "images",
+      "level": "junior",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Đoạn script dưới đây build image với `--build-arg` rồi chạy với `-e`. Lệnh `docker run` cuối cùng in ra gì?",
+        "en": "The script below builds an image with `--build-arg` and runs it with `-e`. What does the final `docker run` print?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "cat > Dockerfile <<'EOF'\nFROM alpine:3.20\nARG BUILD_ENV=dev\nENV APP_ENV=prod\nRUN echo \"build-time: $BUILD_ENV\" > /info.txt\nCMD [\"sh\", \"-c\", \"cat /info.txt; echo \\\"runtime: $BUILD_ENV/$APP_ENV\\\"\"]\nEOF\n\ndocker build --build-arg BUILD_ENV=staging -t envtest . > /dev/null\ndocker run --rm -e APP_ENV=qa envtest"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`build-time: staging` rồi `runtime: staging/qa`",
+            "en": "`build-time: staging`, then `runtime: staging/qa`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`build-time: dev` rồi `runtime: dev/prod`",
+            "en": "`build-time: dev`, then `runtime: dev/prod`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`build-time: staging` rồi `runtime: /qa`",
+            "en": "`build-time: staging`, then `runtime: /qa`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`build-time: staging` rồi `runtime: staging/prod`",
+            "en": "`build-time: staging`, then `runtime: staging/prod`"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`ARG` chỉ tồn tại trong lúc build: lệnh `RUN` thấy `BUILD_ENV=staging` (giá trị từ `--build-arg` ghi đè mặc định), nên `/info.txt` chứa `build-time: staging`. Khi container chạy, `BUILD_ENV` không còn, nên in ra chuỗi rỗng. `ENV` được lưu vào image và có thể bị `-e` ghi đè lúc chạy, nên `APP_ENV` là `qa`. Cũng vì vậy không nên truyền secret qua `ARG`: giá trị có thể lộ trong lịch sử build.",
+        "en": "`ARG` exists only during the build: the `RUN` step sees `BUILD_ENV=staging` (the `--build-arg` value overrides the default), so `/info.txt` contains `build-time: staging`. At container runtime `BUILD_ENV` is gone, so it prints as an empty string. `ENV` is stored in the image and can be overridden with `-e` at runtime, so `APP_ENV` is `qa`. This is also why secrets shouldn't go through `ARG`: the value can leak into the build history."
+      }
+    },
+    {
+      "id": "docker.containers.016",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "containers",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "API chạy trong container cần gọi Postgres đang chạy trực tiếp trên máy dev (không chạy trong Docker). Với `DB_HOST=localhost`, API báo `ECONNREFUSED`. Cách sửa đúng là gì?",
+        "en": "An API in a container must call Postgres running directly on the dev machine (not in Docker). With `DB_HOST=localhost`, the API gets `ECONNREFUSED`. What is the right fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Trong container, `localhost` là chính container; dùng `host.docker.internal` (trên Linux thêm `--add-host=host.docker.internal:host-gateway`)",
+            "en": "Inside a container, `localhost` is the container itself; use `host.docker.internal` (on Linux add `--add-host=host.docker.internal:host-gateway`)"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Thêm `-p 5432:5432` vào lệnh `docker run` của API",
+            "en": "Add `-p 5432:5432` to the API's `docker run` command"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đổi `DB_HOST` thành `127.0.0.1`, vì Docker chỉ phân giải sai cái tên `localhost`",
+            "en": "Switch `DB_HOST` to `127.0.0.1`, since Docker only mis-resolves the name `localhost`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đặt `DB_HOST=postgres`, vì Docker tự tạo tên DNS cho mọi process trên host",
+            "en": "Set `DB_HOST=postgres`, because Docker creates DNS names for every process on the host"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Mỗi container có network namespace riêng, nên `localhost`/`127.0.0.1` trỏ vào chính container chứ không phải máy host. Docker Desktop cung cấp sẵn tên `host.docker.internal`; trên Linux cần thêm `--add-host=host.docker.internal:host-gateway` (hoặc `extra_hosts` trong Compose). Postgres trên host cũng phải lắng nghe trên interface đó (`listen_addresses`) và cho phép trong `pg_hba.conf`. `-p` chỉ publish port của container ra ngoài, không giúp container gọi vào host.",
+        "en": "Each container has its own network namespace, so `localhost`/`127.0.0.1` points at the container itself, not the host. Docker Desktop provides the `host.docker.internal` name out of the box; on Linux add `--add-host=host.docker.internal:host-gateway` (or `extra_hosts` in Compose). Postgres on the host must also listen on that interface (`listen_addresses`) and allow it in `pg_hba.conf`. `-p` only publishes a container port outward; it doesn't help the container reach the host."
+      }
+    },
+    {
+      "id": "docker.containers.017",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "containers",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Để có hot reload khi dev, bạn mount source vào container như dưới đây. Image build thành công (đã chạy `npm ci` trong image), nhưng container lỗi `Error: Cannot find module 'express'`. Vì sao?",
+        "en": "For hot reload in development, you mount the source into the container as below. The image builds fine (it runs `npm ci`), but the container fails with `Error: Cannot find module 'express'`. Why?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "# Dockerfile: WORKDIR /app, COPY package*.json ./, RUN npm ci, COPY . .\n# The host folder has no node_modules (npm install was never run locally)\n\ndocker build -t api-dev .\ndocker run --rm -p 3000:3000 -v \"$PWD\":/app api-dev npm run dev"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`npm ci` không cài dependency khi build image; việc cài đặt bị hoãn tới lần đầu tiên container chạy",
+            "en": "`npm ci` doesn't install dependencies during the build; installation is deferred until the container's first run"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Bind mount `$PWD:/app` che toàn bộ `/app` của image, kể cả `node_modules` đã cài lúc build",
+            "en": "The `$PWD:/app` bind mount hides the image's whole `/app`, including the `node_modules` installed at build time"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`-v` phải đặt sau tên image",
+            "en": "`-v` must come after the image name"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`$PWD` không được mở rộng trong dấu ngoặc kép, nên Docker mount một thư mục rỗng tên `$PWD` và mọi file của ứng dụng biến mất",
+            "en": "`$PWD` isn't expanded inside double quotes, so Docker mounts an empty folder literally named `$PWD` and every app file disappears"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Bind mount đặt thư mục host lên trên `/app` và che hoàn toàn nội dung image ở đường dẫn đó, gồm cả `node_modules` đã cài lúc build. Thư mục host không có `node_modules` nên Node không tìm thấy `express`. Cách sửa: thêm anonymous volume `-v /app/node_modules` (Docker khởi tạo nó từ nội dung image), hoặc dùng `develop.watch` của Compose để sync file thay vì mount cả thư mục. Shell vẫn mở rộng `$PWD` trong dấu ngoặc kép.",
+        "en": "A bind mount places the host directory over `/app` and completely hides the image's content at that path, including the `node_modules` installed during the build. The host folder has no `node_modules`, so Node can't find `express`. Fix: add an anonymous volume `-v /app/node_modules` (Docker seeds it from the image content), or use Compose's `develop.watch` to sync files instead of mounting the whole folder. The shell does expand `$PWD` inside double quotes."
+      }
+    },
+    {
+      "id": "docker.compose.015",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "compose",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Môi trường dev dưới đây đã có named volume `pgdata`, nhưng sau `docker compose down` rồi `docker compose up -d` (không có `-v`), mọi dữ liệu Postgres đều mất. Lỗi nằm ở đâu?",
+        "en": "The dev setup below has a named volume `pgdata`, yet after `docker compose down` and then `docker compose up -d` (no `-v`), all Postgres data is gone. Where is the bug?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "cat > compose.yaml <<'EOF'\nservices:\n  db:\n    image: postgres:17\n    environment:\n      POSTGRES_PASSWORD: devpass\n    volumes:\n      - pgdata:/var/lib/postgres/data\n\nvolumes:\n  pgdata:\nEOF\n\ndocker compose up -d"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`docker compose down` luôn xoá named volume, nên phải dùng bind mount",
+            "en": "`docker compose down` always deletes named volumes, so you need a bind mount"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Thiếu `POSTGRES_DB`, nên Postgres tạo lại database mỗi lần khởi động",
+            "en": "`POSTGRES_DB` is missing, so Postgres recreates the database on every start"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Top-level `volumes:` phải khai báo `driver: local`",
+            "en": "The top-level `volumes:` must declare `driver: local`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Volume mount sai đường dẫn; Postgres ghi vào `/var/lib/postgresql/data` nên dữ liệu vẫn nằm trong anonymous volume của container",
+            "en": "The volume targets the wrong path; Postgres writes to `/var/lib/postgresql/data`, so data still lands in the container's anonymous volume"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Với image `postgres:17`, thư mục dữ liệu là `/var/lib/postgresql/data` (image khai báo `VOLUME` ở đó). Volume `pgdata` bị mount vào `/var/lib/postgres/data`, một thư mục Postgres không dùng, nên dữ liệu thật nằm trong anonymous volume do `VOLUME` tạo ra. `docker compose down` xoá container, lần `up` sau tạo container mới với anonymous volume mới, nên dữ liệu như mất. Named volume chỉ bị xoá khi dùng `down -v`. Sửa đường dẫn mount; kiểm tra bằng `docker volume ls` và `docker inspect`.",
+        "en": "For the `postgres:17` image, the data directory is `/var/lib/postgresql/data` (the image declares a `VOLUME` there). The `pgdata` volume is mounted at `/var/lib/postgres/data`, a directory Postgres never uses, so the real data lives in the anonymous volume created by `VOLUME`. `docker compose down` removes the container, and the next `up` creates a new container with a fresh anonymous volume, so the data seems lost. Named volumes are only removed with `down -v`. Fix the mount path; verify with `docker volume ls` and `docker inspect`."
+      }
+    },
+    {
+      "id": "docker.compose.016",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "compose",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Trong môi trường Compose, service `api` khởi động rồi thoát ngay. Bạn điều tra theo những bước và lệnh nào?",
+        "en": "In a Compose environment, the `api` service starts and exits immediately. Which steps and commands do you use to investigate?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`docker compose ps -a` để xem trạng thái và exit code",
+          "en": "`docker compose ps -a` to see the state and exit code"
+        },
+        {
+          "vi": "`docker compose logs api` (thêm `-f`, `--tail`) để đọc lỗi lúc khởi động",
+          "en": "`docker compose logs api` (with `-f`, `--tail`) to read the startup error"
+        },
+        {
+          "vi": "`docker compose config` để xem file đã merge và biến môi trường đã được nội suy",
+          "en": "`docker compose config` to see the merged file and the interpolated variables"
+        },
+        {
+          "vi": "`docker compose run --rm api sh` để vào container với shell thay cho lệnh chính và thử tay",
+          "en": "`docker compose run --rm api sh` to get a shell instead of the main command and try things by hand"
+        },
+        {
+          "vi": "Kiểm tra dependency chưa sẵn sàng, biến môi trường thiếu, port bị chiếm",
+          "en": "Check for dependencies not yet ready, missing environment variables and ports already in use"
+        }
+      ],
+      "explanation": {
+        "vi": "Bắt đầu từ trạng thái: `docker compose ps -a` cho biết exit code (vd `1` là lỗi ứng dụng, `137` là bị kill, thường do OOM). Tiếp theo đọc log của service để thấy stack trace. `docker compose config` giúp phát hiện biến môi trường rỗng hoặc file override làm thay đổi cấu hình. Nếu container thoát quá nhanh, chạy `docker compose run --rm api sh` để vào trong, kiểm tra file, biến môi trường và chạy lệnh khởi động bằng tay. Nguyên nhân thường gặp: DB chưa sẵn sàng (cần healthcheck), thiếu biến môi trường, lệnh `command` sai hoặc port đã bị chiếm.",
+        "en": "Start with the state: `docker compose ps -a` shows the exit code (e.g. `1` for an app error, `137` for a kill, often OOM). Next, read the service logs to find the stack trace. `docker compose config` reveals empty variables or override files changing the configuration. If the container exits too quickly, run `docker compose run --rm api sh` to get inside, check files and environment variables, and run the start command by hand. Common causes: the DB not ready yet (needs a healthcheck), missing environment variables, a wrong `command`, or a port already in use."
+      }
+    },
+    {
+      "id": "docker.production.015",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "production",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Container trong một Pod có `resources.requests.cpu: 250m`, `limits.cpu: 500m` và `limits.memory: 256Mi`. Khi tải tăng, điều gì xảy ra nếu nó vượt giới hạn CPU, và nếu nó vượt giới hạn memory?",
+        "en": "A container in a Pod has `resources.requests.cpu: 250m`, `limits.cpu: 500m` and `limits.memory: 256Mi`. Under load, what happens when it exceeds the CPU limit, and when it exceeds the memory limit?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Vượt CPU thì bị throttle (chạy chậm lại); vượt memory thì bị OOMKilled và khởi động lại",
+            "en": "Over the CPU limit it gets throttled; over the memory limit it gets OOMKilled and restarted"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Cả hai trường hợp container đều bị kill ngay và Pod chuyển sang node khác",
+            "en": "In both cases the container is killed at once and the Pod moves to another node"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Vượt CPU thì bị kill; vượt memory thì bị swap ra đĩa nên chỉ chậm đi",
+            "en": "Over CPU it gets killed; over memory it is swapped to disk and only slows down"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Kubernetes tự nâng limit lên gấp đôi request cho tới khi node hết tài nguyên rồi mới bắt đầu throttle",
+            "en": "Kubernetes raises the limit to double the request until the node runs out of resources, then starts throttling"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`requests` là mức scheduler dùng để chọn node và là phần tài nguyên được đảm bảo; `limits` là trần. CPU là tài nguyên \"nén được\": vượt limit thì bị CFS throttle, app chậm đi nhưng không chết. Memory không nén được: vượt limit thì kernel OOM-kill container (exit code 137, lý do `OOMKilled`), rồi kubelet khởi động lại theo `restartPolicy`. Pod không tự chuyển node vì vượt limit.",
+        "en": "`requests` is what the scheduler uses to place the Pod and is the guaranteed share; `limits` is the ceiling. CPU is \"compressible\": exceeding the limit causes CFS throttling, so the app slows down but survives. Memory isn't compressible: exceeding the limit makes the kernel OOM-kill the container (exit code 137, reason `OOMKilled`), and kubelet restarts it per `restartPolicy`. A Pod doesn't move to another node for exceeding its limits."
+      }
+    },
+    {
+      "id": "docker.production.016",
+      "contentVersion": 1,
+      "trackId": "docker",
+      "topicId": "production",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "CI cần build image rồi đẩy lên registry riêng (ECR hoặc GHCR) để server production kéo về. Mô tả các bước và cách xác thực ở mỗi phía.",
+        "en": "CI must build an image and push it to a private registry (ECR or GHCR) for production servers to pull. Describe the steps and how authentication works on each side."
+      },
+      "keyPoints": [
+        {
+          "vi": "Tag image theo registry/repo và một tag bất biến (git SHA, version), vd `ghcr.io/org/api:3f2c1a9`",
+          "en": "Tag with the registry/repo and an immutable tag (git SHA, version), e.g. `ghcr.io/org/api:3f2c1a9`"
+        },
+        {
+          "vi": "CI đăng nhập bằng credential ngắn hạn: `GITHUB_TOKEN` cho GHCR, OIDC cùng `aws ecr get-login-password` cho ECR",
+          "en": "CI logs in with short-lived credentials: `GITHUB_TOKEN` for GHCR, OIDC plus `aws ecr get-login-password` for ECR"
+        },
+        {
+          "vi": "`docker push` (hoặc `docker buildx build --push`), có thể push thêm tag phụ như số version",
+          "en": "`docker push` (or `docker buildx build --push`), optionally adding extra tags such as the version"
+        },
+        {
+          "vi": "Phía chạy: IAM role của node/task cho ECR, `imagePullSecrets` trong Kubernetes cho registry khác",
+          "en": "Runtime side: the node/task IAM role for ECR, `imagePullSecrets` in Kubernetes for other registries"
+        },
+        {
+          "vi": "Không commit mật khẩu registry; deploy theo tag hoặc digest cụ thể để rollback được",
+          "en": "Never commit registry passwords; deploy a specific tag or digest so you can roll back"
+        }
+      ],
+      "explanation": {
+        "vi": "Tên image phải chứa host registry (vd `123456789012.dkr.ecr.ap-southeast-1.amazonaws.com/api` hoặc `ghcr.io/org/api`) và tag bất biến để biết chính xác bản nào đang chạy. Trên CI, tránh lưu key dài hạn: GitHub Actions dùng `GITHUB_TOKEN` với `packages: write` cho GHCR, hoặc OIDC để assume role rồi `aws ecr get-login-password | docker login --password-stdin` cho ECR. Phía production, ECS/EKS kéo từ ECR bằng IAM role của task/node; với registry khác, Kubernetes dùng `imagePullSecrets`. Deploy bằng tag cụ thể giúp rollback chỉ là trỏ lại tag cũ.",
+        "en": "The image name must include the registry host (e.g. `123456789012.dkr.ecr.ap-southeast-1.amazonaws.com/api` or `ghcr.io/org/api`) and an immutable tag so you know exactly which build is running. On CI, avoid long-lived keys: GitHub Actions uses `GITHUB_TOKEN` with `packages: write` for GHCR, or OIDC to assume a role and then `aws ecr get-login-password | docker login --password-stdin` for ECR. In production, ECS/EKS pull from ECR with the task/node IAM role; for other registries Kubernetes uses `imagePullSecrets`. Deploying specific tags makes rollback a matter of pointing back to the old tag."
+      }
     }
   ]
 }

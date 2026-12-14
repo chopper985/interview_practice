@@ -2210,6 +2210,703 @@
         "vi": "PSP bên ngoài không tham gia 2PC và tiền đã thực sự bị trừ, nên rollback DB nội bộ không đảo được giao dịch. Saga chia luồng thành các bước local, mỗi bước có hành động bù; orchestrator lưu trạng thái để tiếp tục sau crash, và mọi bước lẫn hành động bù phải idempotent vì có thể bị gọi lại. Thiết kế tốt hơn còn sắp thứ tự bước để giảm phải bù: giữ hàng (có hạn) trước, trừ tiền sau. Retry vô hạn để khách chờ không có hồi kết.",
         "en": "An external PSP doesn't take part in 2PC and the money has really been charged, so rolling back an internal DB can't undo it. A saga splits the flow into local steps, each with a compensating action; the orchestrator persists state to resume after crashes, and every step and compensation must be idempotent because they may run again. A better design also orders steps to reduce compensation: reserve stock (with expiry) first, charge afterwards. Retrying forever leaves the customer waiting indefinitely."
       }
+    },
+    {
+      "id": "system_design.fundamentals.014",
+      "contentVersion": 1,
+      "trackId": "system_design",
+      "topicId": "fundamentals",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Hệ thống gồm: 1 load balancer → 3 app server giống nhau → 1 PostgreSQL primary có standby tự động failover. Thành phần nào là single point of failure (SPOF)?",
+        "en": "The setup: 1 load balancer → 3 identical app servers → 1 PostgreSQL primary with a standby that fails over automatically. Which component is a single point of failure (SPOF)?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Load balancer, vì chỉ có một và không gì thay thế khi nó chết",
+            "en": "The load balancer: there is only one, and nothing replaces it"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Các app server, vì mỗi server đang gánh một phần traffic",
+            "en": "The app servers, since each carries part of the traffic"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "PostgreSQL standby, vì nó không phục vụ request nào trong lúc bình thường",
+            "en": "The PostgreSQL standby, since it serves no requests during normal operation"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Không có SPOF nào, vì database đã có failover tự động rồi",
+            "en": "There is no SPOF, because the database already fails over automatically"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "SPOF là thành phần mà khi hỏng thì cả hệ thống ngừng. Ba app server dự phòng cho nhau, database có standby, nhưng load balancer chỉ có một nên chết là mọi request đều thất bại. Cách khắc phục: cặp load balancer active-passive dùng chung IP ảo (VRRP/keepalived), dùng load balancer managed của cloud vốn đã chạy nhiều node, hoặc nhiều điểm vào qua DNS.",
+        "en": "A SPOF is a component whose failure stops the whole system. The three app servers back each other up and the database has a standby, but there is only one load balancer, so if it dies every request fails. Fixes: an active-passive load balancer pair sharing a virtual IP (VRRP/keepalived), a managed cloud load balancer that already runs on many nodes, or several entry points via DNS."
+      }
+    },
+    {
+      "id": "system_design.fundamentals.015",
+      "contentVersion": 1,
+      "trackId": "system_design",
+      "topicId": "fundamentals",
+      "level": "fresher",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Mô tả ở mức hệ thống điều gì xảy ra từ lúc gõ `https://shop.example.com` vào trình duyệt đến khi thấy trang web.",
+        "en": "Describe at a system level what happens from typing `https://shop.example.com` into the browser to seeing the page."
+      },
+      "keyPoints": [
+        {
+          "vi": "Phân giải DNS (cache của trình duyệt/OS → resolver → authoritative server) ra địa chỉ IP, thường là của CDN hoặc load balancer",
+          "en": "DNS resolution (browser/OS cache → resolver → authoritative server) returns an IP, often a CDN or load balancer"
+        },
+        {
+          "vi": "Bắt tay TCP rồi TLS (kiểm tra certificate, thống nhất khoá phiên); HTTP/3 dùng QUIC trên UDP thay cho TCP",
+          "en": "A TCP handshake, then TLS (certificate check, session keys); HTTP/3 uses QUIC over UDP instead of TCP"
+        },
+        {
+          "vi": "Request HTTP đi qua CDN/load balancer tới app server, server có thể gọi cache/DB rồi trả HTML",
+          "en": "The HTTP request passes the CDN/load balancer to an app server, which may hit a cache or DB and returns HTML"
+        },
+        {
+          "vi": "Trình duyệt parse HTML, tải CSS/JS/ảnh (nhiều file từ CDN hoặc cache trình duyệt) rồi render",
+          "en": "The browser parses the HTML, fetches CSS/JS/images (many from a CDN or its own cache) and renders"
+        },
+        {
+          "vi": "Mỗi bước đều tốn latency; cache, giữ kết nối (keep-alive) và CDN giúp giảm thời gian tải",
+          "en": "Every step adds latency; caching, connection reuse (keep-alive) and CDNs cut load time"
+        }
+      ],
+      "explanation": {
+        "vi": "Câu trả lời tốt đi theo thứ tự DNS → kết nối (TCP/TLS) → request qua các lớp hạ tầng → phản hồi → render, và chỉ ra chỗ nào có cache. Ứng viên nổi bật biết nối các bước với latency, ví dụ mỗi round trip tới server xa tốn hàng trăm ms, nên CDN và tái sử dụng kết nối có ý nghĩa lớn.",
+        "en": "A good answer follows DNS → connection (TCP/TLS) → request through the infrastructure layers → response → rendering, and points out where caching happens. Strong candidates tie the steps to latency, e.g. each round trip to a distant server costs hundreds of milliseconds, which is why CDNs and connection reuse matter so much."
+      }
+    },
+    {
+      "id": "system_design.building_blocks.014",
+      "contentVersion": 1,
+      "trackId": "system_design",
+      "topicId": "building_blocks",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Request tới một service có chi phí rất chênh lệch: có cái xong trong 10 ms, báo cáo thì mất 5 s. Với round robin, vài server bị dồn request chậm trong khi server khác rảnh. Thuật toán cân bằng tải nào phù hợp hơn?",
+        "en": "Requests to a service vary wildly in cost: some finish in 10 ms, reports take 5 s. With round robin, some servers pile up slow requests while others sit idle. Which load-balancing algorithm fits better?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "IP hash, để mỗi client luôn được đưa về cùng một server",
+            "en": "IP hash, so each client always lands on the same backend server"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Least connections, gửi request tới server đang xử lý ít request nhất",
+            "en": "Least connections: pick the server with the fewest requests in flight"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chọn ngẫu nhiên, vì về lâu dài chi phí các request sẽ tự cân bằng",
+            "en": "Random choice, because request costs even out over time"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Weighted round robin với trọng số bằng nhau cho mọi server trong nhóm",
+            "en": "Weighted round robin, giving every server in the pool exactly the same weight"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Round robin chia đều số request nhưng không biết request nào nặng, nên server xui có thể ôm nhiều báo cáo 5 s. Least connections nhìn số request đang xử lý ở mỗi server nên tự né server đang bận. Weighted round robin với trọng số bằng nhau chính là round robin; IP hash phục vụ sticky session chứ không cân bằng tải theo chi phí.",
+        "en": "Round robin spreads request counts evenly but cannot tell heavy requests apart, so an unlucky server can collect several 5 s reports. Least connections looks at in-flight requests per server and avoids busy ones. Weighted round robin with equal weights is just round robin; IP hash serves sticky sessions, not cost-aware balancing."
+      }
+    },
+    {
+      "id": "system_design.building_blocks.015",
+      "contentVersion": 1,
+      "trackId": "system_design",
+      "topicId": "building_blocks",
+      "level": "fresher",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Một cache LRU tối giản với sức chứa 2. Đoạn code sau in ra gì?",
+        "en": "A minimal LRU cache with capacity 2. What does this code print?"
+      },
+      "code": {
+        "language": "python",
+        "source": "from collections import OrderedDict\n\ncache, CAP = OrderedDict(), 2\n\ndef get(k):\n    if k in cache:\n        cache.move_to_end(k)\n        return cache[k]\n    return None\n\ndef put(k, v):\n    cache[k] = v\n    cache.move_to_end(k)\n    if len(cache) > CAP:\n        cache.popitem(last=False)\n\nput(\"a\", 1); put(\"b\", 2); get(\"a\"); put(\"c\", 3)\nprint(list(cache))"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": "['b', 'c']"
+        },
+        {
+          "id": "b",
+          "text": "['a', 'b']"
+        },
+        {
+          "id": "c",
+          "text": "['a', 'c']"
+        },
+        {
+          "id": "d",
+          "text": "['a', 'b', 'c']"
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Sau hai lần `put`, thứ tự là `a, b`. `get(\"a\")` đưa `a` lên cuối (mới dùng nhất) nên thứ tự thành `b, a`. Khi `put(\"c\")` vượt sức chứa, `popitem(last=False)` bỏ phần tử ít được dùng gần đây nhất là `b`, còn lại `a, c`. Đây chính là chính sách LRU mà Redis (`allkeys-lru`) hay Memcached áp dụng gần đúng.",
+        "en": "After two `put` calls the order is `a, b`. `get(\"a\")` moves `a` to the end (most recently used), giving `b, a`. When `put(\"c\")` exceeds the capacity, `popitem(last=False)` evicts the least recently used key, `b`, leaving `a, c`. This is the LRU policy that Redis (`allkeys-lru`) and Memcached approximate."
+      }
+    },
+    {
+      "id": "system_design.case_studies.013",
+      "contentVersion": 1,
+      "trackId": "system_design",
+      "topicId": "case_studies",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một client gọi vượt giới hạn rate limit của API. Theo quy ước, server nên trả về gì?",
+        "en": "A client exceeds the API's rate limit. By convention, what should the server return?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`403 Forbidden`, vì client không còn được phép gọi nữa",
+            "en": "`403 Forbidden`, as the client is no longer allowed to call"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`503 Service Unavailable`, để client tưởng server đang quá tải và tự giảm tốc độ",
+            "en": "`503 Service Unavailable`, so the client thinks the server is overloaded and slows down"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`200 OK` với body rỗng, để client không retry",
+            "en": "`200 OK` with an empty body, so clients do not retry"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`429 Too Many Requests`, kèm header `Retry-After` (nếu có thể) cho biết khi nào client được thử lại",
+            "en": "`429 Too Many Requests`, ideally with a `Retry-After` header saying when the client may retry"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`429 Too Many Requests` (RFC 6585) là mã dành riêng cho việc vượt rate limit, và `Retry-After` cho client biết khi nào thử lại. Nhiều API còn trả các header như `RateLimit-Limit`, `RateLimit-Remaining` để client tự điều tiết. `403` nói về quyền truy cập, `503` nói server có vấn đề, còn `200` rỗng làm client hiểu sai và khó debug.",
+        "en": "`429 Too Many Requests` (RFC 6585) is the dedicated code for exceeding a rate limit, and `Retry-After` tells the client when to try again. Many APIs also return headers like `RateLimit-Limit` and `RateLimit-Remaining` so clients can pace themselves. `403` is about permissions, `503` says the server has a problem, and an empty `200` misleads clients and hampers debugging."
+      }
+    },
+    {
+      "id": "system_design.case_studies.014",
+      "contentVersion": 1,
+      "trackId": "system_design",
+      "topicId": "case_studies",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Ứng dụng chat hiển thị chấm xanh \"đang online\" cạnh mỗi người dùng. Trạng thái online (presence) thường được theo dõi thế nào?",
+        "en": "A chat app shows a green \"online\" dot next to each user. How is this presence status usually tracked?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Client gửi heartbeat; quá timeout không thấy thì coi là offline",
+            "en": "Clients send heartbeats; no heartbeat in time means offline"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Server xem thời điểm đăng nhập gần nhất; ai đăng nhập trong ngày thì coi là online",
+            "en": "The server checks the last login time; anyone who logged in today counts as online"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Mỗi client tự hỏi trực tiếp thiết bị của từng người bạn xem họ có online không",
+            "en": "Each client directly asks every friend's device whether it is online"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Database ghi `online = true` khi đăng nhập và `false` khi bấm đăng xuất",
+            "en": "The database sets `online = true` at login and `false` on logout"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Người dùng hiếm khi bấm đăng xuất; họ tắt app, mất mạng hoặc hết pin, nên cờ chỉ đổi lúc login/logout sẽ sai mãi. Heartbeat (hoặc sự kiện kết nối/ngắt WebSocket) làm mới một key có TTL, ví dụ trong Redis; key hết hạn nghĩa là offline. Thay đổi trạng thái được đẩy tới bạn bè đang online, thường có gom nhóm để tránh bão sự kiện.",
+        "en": "Users rarely press log out; they close the app, lose signal or run out of battery, so a flag changed only at login/logout stays wrong. A heartbeat (or WebSocket connect/disconnect events) refreshes a key with a TTL, e.g. in Redis; an expired key means offline. Status changes are pushed to online friends, usually batched to avoid event storms."
+      }
+    },
+    {
+      "id": "system_design.tradeoffs.013",
+      "contentVersion": 1,
+      "trackId": "system_design",
+      "topicId": "tradeoffs",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Danh mục sản phẩm có thuộc tính rất khác nhau giữa các loại (laptop: CPU, RAM; áo: size, màu), chủ yếu đọc theo ID sản phẩm và hiếm khi cần JOIN. Lựa chọn lưu trữ nào thường phù hợp?",
+        "en": "A product catalog has very different attributes per category (laptops: CPU, RAM; shirts: size, color), is mostly read by product ID and rarely needs joins. Which storage choice usually fits?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Graph database, vì danh mục và sản phẩm tạo thành các mối quan hệ",
+            "en": "A graph database, because categories and products form relationships"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Document store (như MongoDB), mỗi sản phẩm là một document JSON linh hoạt",
+            "en": "A document store (e.g. MongoDB), one JSON document per product"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Time-series database, vì sản phẩm được tạo ra vào những thời điểm khác nhau",
+            "en": "A time-series database, since products are created at different times"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Một bảng quan hệ có sẵn một cột cho mọi thuộc tính của tất cả danh mục",
+            "en": "One relational table with a column for every attribute of every category"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Dữ liệu có schema thay đổi theo từng loại, truy cập theo khoá và ít JOIN là trường hợp điển hình của document store. Một bảng với hàng trăm cột hầu hết rỗng khó bảo trì. Lưu ý PostgreSQL với cột `JSONB` cũng là lựa chọn tốt nếu vẫn cần transaction và quan hệ cho phần còn lại; graph DB hợp khi truy vấn chính là duyệt quan hệ nhiều bước.",
+        "en": "Data whose shape varies per type, accessed by key with few joins, is the textbook case for a document store. One table with hundreds of mostly empty columns is hard to maintain. PostgreSQL with a `JSONB` column is also a good option if you still want transactions and relations for the rest; graph databases suit queries that mainly traverse multi-hop relationships."
+      }
+    },
+    {
+      "id": "system_design.tradeoffs.014",
+      "contentVersion": 1,
+      "trackId": "system_design",
+      "topicId": "tradeoffs",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Để trang feed khỏi phải JOIN, team chép `author_name` vào từng dòng của bảng `posts`. Đánh đổi chính là gì?",
+        "en": "To avoid a JOIN on the feed page, the team copies `author_name` into every row of `posts`. What is the main trade-off?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Ghi nhanh hơn, nhưng mỗi lần đọc lại phải JOIN hai bảng thay vì một bảng",
+            "en": "Writes get faster, but every read must now join two tables instead of just one table"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tiết kiệm dung lượng đĩa, nhưng database không còn dùng được index trên `posts`",
+            "en": "It saves disk space, but the database can no longer use indexes on `posts`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đọc nhanh hơn, nhưng đổi tên tác giả phải sửa nhiều post và có lúc lệch nhau",
+            "en": "Faster reads, but renaming an author touches many posts that can briefly disagree"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Không mất gì, vì database tự động đồng bộ các bản sao tên tác giả này",
+            "en": "Nothing is lost, because the database keeps the copied names in sync automatically"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Denormalization đổi chi phí ghi và rủi ro không nhất quán lấy tốc độ đọc. Mỗi khi tên tác giả đổi, hệ thống phải cập nhật mọi post (thường bằng job nền hoặc event), và trong lúc đó một số post còn tên cũ. Nó cũng tốn thêm dung lượng. Hợp lý khi đọc nhiều hơn ghi rất nhiều và dữ liệu chép ít thay đổi.",
+        "en": "Denormalization trades write cost and inconsistency risk for faster reads. Whenever an author's name changes, every post must be updated (often by a background job or event), and some posts show the old name meanwhile. It also uses more storage. It pays off when reads vastly outnumber writes and the copied data rarely changes."
+      }
+    },
+    {
+      "id": "system_design.fundamentals.016",
+      "contentVersion": 1,
+      "trackId": "system_design",
+      "topicId": "fundamentals",
+      "level": "junior",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Ước lượng băng thông cho dịch vụ ảnh. Đoạn code sau in ra gì?",
+        "en": "Estimating bandwidth for an image service. What does this code print?"
+      },
+      "code": {
+        "language": "python",
+        "source": "views_per_day = 50_000_000\navg_image_bytes = 200_000      # 200 KB\n\nbytes_per_sec = views_per_day * avg_image_bytes / 86_400\nmb_per_sec = bytes_per_sec / 1_000_000\ngbps = bytes_per_sec * 8 / 1_000_000_000\nprint(round(mb_per_sec), round(gbps, 2))"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": "116 0.12"
+        },
+        {
+          "id": "b",
+          "text": "1157 9.26"
+        },
+        {
+          "id": "c",
+          "text": "2 0.02"
+        },
+        {
+          "id": "d",
+          "text": "116 0.93"
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "50 triệu × 200 KB = 10 TB mỗi ngày; chia cho 86.400 giây được khoảng 116 MB/s. Đổi sang bit phải nhân 8: khoảng 0,93 Gbps trung bình. `0.12` là kết quả nếu quên nhân 8, còn `2 0.02` là chia nhầm thêm cho 60. Khi thiết kế, nhớ nhân thêm hệ số cao điểm và cân nhắc CDN để gánh phần lớn băng thông này.",
+        "en": "50 million × 200 KB = 10 TB per day; divided by 86,400 seconds that is about 116 MB/s. Converting to bits means multiplying by 8: about 0.93 Gbps on average. `0.12` is what you get by forgetting the ×8, and `2 0.02` comes from dividing by 60 again by mistake. In a design, also apply a peak factor and consider a CDN to absorb most of this bandwidth."
+      }
+    },
+    {
+      "id": "system_design.fundamentals.017",
+      "contentVersion": 1,
+      "trackId": "system_design",
+      "topicId": "fundamentals",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Sắp xếp từ nhanh đến chậm (phần cứng hiện đại, số liệu điển hình): (1) một lần seek trên HDD, (2) một lần truy cập RAM, (3) một round trip Singapore ↔ Frankfurt, (4) một lần đọc ngẫu nhiên trên SSD.",
+        "en": "Order from fastest to slowest (modern hardware, typical numbers): (1) an HDD seek, (2) a main-memory access, (3) a Singapore ↔ Frankfurt round trip, (4) a random SSD read."
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": "2 → 4 → 1 → 3"
+        },
+        {
+          "id": "b",
+          "text": "2 → 1 → 4 → 3"
+        },
+        {
+          "id": "c",
+          "text": "4 → 2 → 1 → 3"
+        },
+        {
+          "id": "d",
+          "text": "2 → 4 → 3 → 1"
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Truy cập RAM khoảng 100 ns, đọc ngẫu nhiên SSD khoảng 16–100 µs, seek HDD khoảng 2–10 ms, còn round trip xuyên lục địa khoảng 150–200 ms. Mỗi bậc chênh nhau cỡ 100–1.000 lần. Thuộc các con số này giúp ước lượng nhanh, ví dụ hiểu vì sao cache trong RAM hay đặt server gần người dùng lại tạo khác biệt lớn.",
+        "en": "A memory access takes about 100 ns, a random SSD read about 16–100 µs, an HDD seek about 2–10 ms, and a cross-continent round trip about 150–200 ms. Each step is roughly 100–1,000× the previous one. Knowing these numbers helps quick estimates, e.g. why an in-memory cache or servers near users make such a big difference."
+      }
+    },
+    {
+      "id": "system_design.building_blocks.016",
+      "contentVersion": 1,
+      "trackId": "system_design",
+      "topicId": "building_blocks",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Bot gửi request với các product ID ngẫu nhiên không tồn tại. Tỉ lệ cache hit với sản phẩm thật vẫn tốt, nhưng DB bị quá tải. Lỗ hổng nằm ở đâu?",
+        "en": "Bots request random product IDs that do not exist. The cache hit rate for real products looks fine, yet the DB is overloaded. Where is the gap?"
+      },
+      "code": {
+        "language": "python",
+        "source": "def get_product(pid):\n    cached = redis.get(f\"product:{pid}\")\n    if cached:\n        return json.loads(cached)\n    row = db.query_one(\"SELECT * FROM products WHERE id = %s\", pid)\n    if row:\n        redis.set(f\"product:{pid}\", json.dumps(row), ex=300)\n    return row"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`ex=300` quá ngắn; bỏ TTL thì hit rate đủ cao để chặn được bot",
+            "en": "`ex=300` is too short; without a TTL the hit rate would absorb the bots"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "ID không tồn tại không được cache nên luôn xuống DB; cache tạm marker \"không có\"",
+            "en": "Missing IDs are never cached, so each hits the DB; cache a short \"not found\" entry"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`json.dumps` chậm, nên chính bước serialize làm database quá tải",
+            "en": "`json.dumps` is slow, so serialization is what overloads the database"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Redis `GET` trả về bytes nên `if cached:` luôn sai và mọi request đều đi xuống DB",
+            "en": "Redis `GET` returns bytes, so `if cached:` is always false and every call hits the DB"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Đây là cache penetration: khi DB trả `None`, code không ghi gì vào cache, nên mỗi ID giả đều đi thẳng xuống DB. Cách xử lý: cache một giá trị đánh dấu \"không tồn tại\" với TTL ngắn (ví dụ 60 s), dùng Bloom filter chứa các ID hợp lệ, và rate limit theo client. Bytes khác rỗng vẫn là truthy nên `if cached:` không có vấn đề.",
+        "en": "This is cache penetration: when the DB returns `None`, nothing is cached, so every fake ID goes straight to the DB. Fixes: cache a \"does not exist\" marker with a short TTL (e.g. 60 s), keep a Bloom filter of valid IDs, and rate-limit per client. Non-empty bytes are truthy, so `if cached:` is fine."
+      }
+    },
+    {
+      "id": "system_design.building_blocks.017",
+      "contentVersion": 1,
+      "trackId": "system_design",
+      "topicId": "building_blocks",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "PostgreSQL replicate bất đồng bộ (async) sang một standby. Primary bị crash và standby được promote lên. Điều gì có thể xảy ra?",
+        "en": "PostgreSQL replicates asynchronously to a standby. The primary crashes and the standby is promoted. What can happen?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Không mất gì, vì primary chỉ xác nhận commit sau khi standby đã áp dụng xong",
+            "en": "Nothing is lost, as the primary only confirms a commit once the standby applied it"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Standby từ chối promote cho tới khi primary sống lại và gửi nốt dữ liệu cuối",
+            "en": "The standby refuses promotion until the old primary returns and sends its last writes"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Mất các giao dịch đã xác nhận cho client nhưng chưa kịp gửi sang standby",
+            "en": "Writes the primary confirmed but had not yet shipped to the standby are lost"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Mất mọi dữ liệu kể từ bản backup đêm qua và phải khôi phục bằng tay",
+            "en": "Everything since last night's backup is lost and must be restored by hand"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Với replication async, primary trả lời commit ngay mà không chờ standby, nên phần WAL chưa kịp gửi đi sẽ mất khi failover (RPO > 0). Replication đồng bộ (`synchronous_commit` cùng `synchronous_standby_names`) chờ standby xác nhận nên không mất dữ liệu, đổi lại mỗi lần ghi chậm hơn và có thể bị chặn nếu standby gặp sự cố. Nhiều hệ thống chọn quorum, ví dụ chờ 1 trong 2 standby.",
+        "en": "With async replication the primary acknowledges commits without waiting for the standby, so WAL not yet shipped is lost on failover (RPO > 0). Synchronous replication (`synchronous_commit` with `synchronous_standby_names`) waits for the standby, so nothing is lost, at the cost of slower writes that can block if the standby has trouble. Many setups use a quorum, e.g. waiting for 1 of 2 standbys."
+      }
+    },
+    {
+      "id": "system_design.case_studies.015",
+      "contentVersion": 1,
+      "trackId": "system_design",
+      "topicId": "case_studies",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Rate limiter dạng token bucket có sức chứa 10 và nạp lại 1 token mỗi giây. Client ngồi yên một phút rồi gửi 15 request cùng lúc. Điều gì xảy ra?",
+        "en": "A token-bucket rate limiter has capacity 10 and refills 1 token per second. A client is idle for a minute, then sends 15 requests at once. What happens?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Cả 15 đều qua, vì client đã tích được 60 token trong lúc ngồi yên",
+            "en": "All 15 pass, because the client saved up 60 tokens while idle"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chỉ 1 request qua, vì tốc độ nạp lại là 1 token mỗi giây",
+            "en": "Only 1 passes, since the refill rate is 1 token per second"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Cả 15 được xếp hàng và nhả ra 1 cái mỗi giây, nên không request nào bị từ chối",
+            "en": "All 15 are queued and released one per second, so none is rejected"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "10 request qua ngay, 5 bị từ chối; sau đó khoảng 1 request/giây",
+            "en": "10 pass at once and 5 get rejected; then about 1 per second"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Token bucket không bao giờ chứa quá sức chứa, nên sau một phút nghỉ client chỉ có 10 token: 10 request đầu qua ngay (cho phép burst), 5 request sau bị trả `429`. Sau đó tốc độ bền vững bằng tốc độ nạp, 1 request/giây. Phương án xếp hàng rồi nhả đều là leaky bucket dạng queue, làm mượt traffic nhưng tăng độ trễ.",
+        "en": "A token bucket never holds more than its capacity, so after a minute idle the client has only 10 tokens: the first 10 requests pass immediately (bursts are allowed) and the other 5 get a `429`. After that the sustained rate equals the refill rate, 1 request per second. Queuing and releasing evenly is the leaky-bucket-as-queue variant, which smooths traffic but adds latency."
+      }
+    },
+    {
+      "id": "system_design.case_studies.016",
+      "contentVersion": 1,
+      "trackId": "system_design",
+      "topicId": "case_studies",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Thiết kế backend cho nút \"like\" và số lượt like của bài viết, biết một bài viral có thể nhận hàng nghìn like mỗi giây.",
+        "en": "Design the backend for a \"like\" button and like count on posts, where a viral post can get thousands of likes per second."
+      },
+      "keyPoints": [
+        {
+          "vi": "Lưu mỗi like là một dòng `(post_id, user_id)` có unique constraint, để bấm đúp hay retry vẫn idempotent",
+          "en": "Store each like as a `(post_id, user_id)` row with a unique constraint so double clicks and retries stay idempotent"
+        },
+        {
+          "vi": "Giữ một bộ đếm denormalized thay vì `COUNT(*)` mỗi lần đọc",
+          "en": "Keep a denormalized counter instead of running `COUNT(*)` on every read"
+        },
+        {
+          "vi": "Với bài hot: gom các lần tăng (Redis `INCR` hoặc queue) rồi ghi xuống DB theo lô, hoặc chia counter thành nhiều shard",
+          "en": "For hot posts, buffer increments (Redis `INCR` or a queue) and flush to the DB in batches, or shard the counter"
+        },
+        {
+          "vi": "Chấp nhận số đếm eventually consistent, nhưng quan hệ ai đã like phải chính xác",
+          "en": "Accept an eventually consistent count, but keep the who-liked-what relation exact"
+        },
+        {
+          "vi": "Phục vụ số đếm từ cache; \"tôi đã like chưa\" là tra cứu theo từng user",
+          "en": "Serve counts from cache; \"did I like this?\" is a per-user lookup"
+        }
+      ],
+      "explanation": {
+        "vi": "Điểm mấu chốt là tách dữ liệu cần chính xác (ai đã like) khỏi con số hiển thị có thể lệch vài giây. Cập nhật thẳng một dòng counter cho bài viral tạo hot row và tranh chấp khoá; gom nhóm hoặc chia shard counter giải quyết việc này. Ứng viên tốt cũng nói tới unlike, chống bấm đúp và cách hiển thị gần đúng như \"1,2K\".",
+        "en": "The key is separating data that must be exact (who liked) from a displayed number that may lag a few seconds. Updating a single counter row for a viral post creates a hot row and lock contention; batching or sharded counters fix that. Strong candidates also cover unlikes, double-click protection and approximate display such as \"1.2K\"."
+      }
+    },
+    {
+      "id": "system_design.tradeoffs.015",
+      "contentVersion": 1,
+      "trackId": "system_design",
+      "topicId": "tradeoffs",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Tính năng nào có thể chấp nhận eventual consistency (dữ liệu trễ vài giây) an toàn nhất?",
+        "en": "Which feature can most safely accept eventual consistency (data lagging a few seconds)?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Số lượt xem hiển thị ngay bên dưới mỗi video",
+            "en": "The view count shown just under each video"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Kiểm tra username chưa bị ai dùng khi đăng ký",
+            "en": "Checking that a username is still free at signup"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Trừ số dư khi khách thanh toán bằng ví điện tử của mình",
+            "en": "Deducting the balance when a customer pays from their wallet"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Giữ chỗ chiếc ghế cuối cùng trên chuyến bay",
+            "en": "Holding the last seat on a flight"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Số lượt xem lệch vài giây không gây hại và có thể gom ghi để rẻ hơn. Ba trường hợp còn lại đều cần kiểm tra và cập nhật nguyên tử: username trùng, số dư âm hay bán trùng ghế đều là lỗi nghiệp vụ thật. Câu hỏi nên đặt cho mỗi tính năng là: đọc phải dữ liệu cũ thì hậu quả là gì?",
+        "en": "A view count that lags a few seconds harms no one and can be batched to save cost. The other three need atomic check-and-update: duplicate usernames, negative balances or double-sold seats are real business bugs. The question to ask per feature is: what happens if someone reads stale data?"
+      }
+    },
+    {
+      "id": "system_design.tradeoffs.016",
+      "contentVersion": 1,
+      "trackId": "system_design",
+      "topicId": "tradeoffs",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Khi nào nên xử lý dữ liệu theo batch (ví dụ job chạy mỗi đêm) và khi nào theo stream (xử lý từng event ngay khi tới)? So sánh báo cáo doanh thu ngày với phát hiện gian lận thẻ.",
+        "en": "When would you process data in batches (e.g. a nightly job) versus as a stream (each event as it arrives)? Compare a daily revenue report with card-fraud detection."
+      },
+      "keyPoints": [
+        {
+          "vi": "Batch: throughput cao, dễ chạy lại và backfill, nhưng kết quả trễ hàng giờ; hợp với báo cáo doanh thu ngày",
+          "en": "Batch: high throughput, easy to rerun and backfill, but results are hours old; fits a daily revenue report"
+        },
+        {
+          "vi": "Stream: độ trễ vài giây cho quyết định phải có ngay; phát hiện gian lận cần chấm điểm trước hoặc ngay lúc giao dịch",
+          "en": "Stream: seconds of latency for decisions needed now; fraud scoring must happen before or during the transaction"
+        },
+        {
+          "vi": "Stream phức tạp hơn: giữ state, event đến trễ hoặc sai thứ tự, xử lý trùng (idempotent/exactly-once), chạy liên tục tốn chi phí",
+          "en": "Streaming is harder: state, late or out-of-order events, duplicates (idempotency/exactly-once), always-on cost"
+        },
+        {
+          "vi": "Nhiều hệ thống kết hợp: stream cho kết quả nhanh gần đúng, batch tính lại số chính xác",
+          "en": "Many systems combine both: streams for fast approximate answers, batch for the authoritative numbers"
+        }
+      ],
+      "explanation": {
+        "vi": "Câu trả lời tốt bắt đầu từ yêu cầu độ trễ của nghiệp vụ chứ không phải từ công nghệ. Ứng viên nên nêu ví dụ công cụ (Spark/SQL cho batch, Kafka Streams/Flink cho stream) và chỉ ra rằng stream đòi hỏi vận hành phức tạp hơn nhiều, nên chỉ dùng khi thật sự cần kết quả gần thời gian thực.",
+        "en": "A good answer starts from the business latency requirement, not from the technology. The candidate should name example tools (Spark/SQL for batch, Kafka Streams/Flink for streaming) and point out that streaming is much harder to operate, so it is worth it only when near-real-time results are truly needed."
+      }
     }
   ]
 }

@@ -2195,6 +2195,756 @@
         "vi": "Tốc độ phản ứng phụ thuộc gần như hoàn toàn vào việc đã chuẩn bị chưa: công ty có SBOM và inventory trả lời được \"ai dùng thư viện này\" trong vài phút, công ty không có thì mất nhiều ngày. Chặn egress là biện pháp mạnh vì nhiều khai thác RCE cần tải payload về hoặc gửi dữ liệu ra ngoài. Sau sự cố, biến bài học thành sự chuẩn bị: SBOM cho mọi build, cập nhật dependency tự động và kế hoạch phản ứng đã diễn tập.",
         "en": "Speed depends almost entirely on preparation: a company with SBOMs and an inventory answers \"who uses this library\" in minutes, one without takes days. Blocking egress is powerful because many RCE exploits need to fetch a payload or send data out. Afterwards, turn the lessons into preparation: SBOMs for every build, automated dependency updates, and a rehearsed response plan."
       }
+    },
+    {
+      "id": "security.owasp.014",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "owasp",
+      "level": "fresher",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Endpoint này có lỗ hổng gì và cách sửa đúng là gì?",
+        "en": "What vulnerability does this endpoint have, and what is the right fix?"
+      },
+      "code": {
+        "language": "python",
+        "source": "@app.get(\"/users\")\ndef find_user():\n    email = request.args[\"email\"]\n    sql = f\"SELECT id, name FROM users WHERE email = '{email}'\"\n    return jsonify(db.execute(sql).fetchall())"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "SQL injection; bind `email` thành tham số, không ghép vào chuỗi",
+            "en": "SQL injection; bind `email` as a parameter, never format it in"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "XSS; cần HTML-escape `email` trước khi đưa vào câu query",
+            "en": "XSS; HTML-escape `email` before putting it into the query"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "SQL injection; chỉ cần xoá dấu nháy đơn khỏi `email` bằng `.replace(\"'\", \"\")`",
+            "en": "SQL injection; just strip single quotes from `email` with `.replace(\"'\", \"\")`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Không có lỗ hổng, vì Flask đã tự escape giá trị trong `request.args`",
+            "en": "No vulnerability, since Flask already escapes `request.args` values"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Giá trị người dùng được ghép thẳng vào câu SQL, nên input như `' OR '1'='1` làm thay đổi cấu trúc câu lệnh. Cách sửa đúng là prepared statement / tham số bind, ví dụ `db.execute(\"... WHERE email = %s\", (email,))` (placeholder tuỳ driver), để database luôn coi giá trị là dữ liệu. Tự lọc ký tự rất dễ bị vượt qua, còn Flask không escape gì cho SQL.",
+        "en": "User input is formatted straight into the SQL, so input like `' OR '1'='1` changes the statement's structure. The right fix is a prepared statement / bound parameter, e.g. `db.execute(\"... WHERE email = %s\", (email,))` (the placeholder depends on the driver), so the database always treats the value as data. Hand-rolled character filtering is easy to bypass, and Flask escapes nothing for SQL."
+      }
+    },
+    {
+      "id": "security.owasp.015",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "owasp",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một người dùng đăng bình luận chứa `<script>…</script>`. Bình luận được lưu lại và script chạy trên trình duyệt của mọi người xem bài. Đây là lỗi gì và cách sửa chính là gì?",
+        "en": "A user posts a comment containing `<script>…</script>`. It is saved and the script runs in the browser of everyone who views the post. What is this, and what is the primary fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Reflected XSS; kiểm tra header `Referer` của form bình luận",
+            "en": "Reflected XSS; check the `Referer` header on the comment form submission"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Stored XSS; encode output khi render, ví dụ auto-escape của template",
+            "en": "Stored XSS; HTML-encode output when rendering, e.g. template auto-escaping"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "SQL injection; dùng prepared statement khi lưu bình luận",
+            "en": "SQL injection; use prepared statements when saving the comment"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "CSRF; thêm anti-CSRF token vào form gửi bình luận",
+            "en": "CSRF; add an anti-CSRF token to the comment form"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Payload được lưu ở server rồi trả về cho người khác là stored XSS, nguy hiểm hơn reflected XSS vì nạn nhân chỉ cần mở trang. Biện pháp chính là output encoding đúng ngữ cảnh (HTML, attribute, JavaScript, URL), thường do template engine tự làm; nếu bắt buộc cho phép HTML thì dùng sanitizer như DOMPurify. CSP là lớp phòng thủ thêm, không thay thế encoding.",
+        "en": "A payload stored on the server and served to other users is stored XSS, worse than reflected XSS because victims only need to open the page. The main defence is context-aware output encoding (HTML, attribute, JavaScript, URL), usually done by the template engine; if you must allow HTML, use a sanitizer such as DOMPurify. CSP is an extra layer, not a substitute for encoding."
+      }
+    },
+    {
+      "id": "security.owasp.016",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "owasp",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Vì sao tấn công CSRF có thể thành công với website xác thực bằng session cookie?",
+        "en": "Why can a CSRF attack succeed against a site that authenticates with a session cookie?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Trang của kẻ tấn công đọc được session cookie bằng JavaScript rồi gửi về server riêng của nó",
+            "en": "The attacker's page reads the session cookie with JavaScript and sends it to its own server"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Session cookie được gửi không mã hoá nên ai trên cùng mạng cũng phát lại được",
+            "en": "Session cookies travel unencrypted, so anyone on the network can replay them"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Trình duyệt tự gắn cookie của site vào cả request cross-site",
+            "en": "The browser auto-attaches the site's cookies to cross-site requests"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Server quên yêu cầu người dùng nhập lại mật khẩu ở mỗi request nhạy cảm",
+            "en": "The server forgets to ask for the password again on each sensitive request"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "CSRF không cần đọc cookie: trang độc chỉ cần khiến trình duyệt gửi request (submit form ẩn, thẻ `img`) tới site của bạn, và trình duyệt tự gắn cookie đăng nhập. Same-origin policy ngăn trang khác đọc cookie hay response, nhưng không ngăn việc gửi. Phòng chống: cookie `SameSite=Lax` hoặc `Strict`, anti-CSRF token cho request thay đổi dữ liệu, kiểm tra header `Origin`.",
+        "en": "CSRF does not need to read the cookie: a malicious page only has to make the browser send a request (a hidden form submit, an `img` tag) to your site, and the browser attaches the login cookie. The same-origin policy stops other pages from reading cookies or responses, not from sending requests. Defences: `SameSite=Lax` or `Strict` cookies, anti-CSRF tokens on state-changing requests, and checking the `Origin` header."
+      }
+    },
+    {
+      "id": "security.auth.014",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "auth",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một hệ thống mới nên lưu mật khẩu người dùng như thế nào?",
+        "en": "How should a new system store user passwords?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Mã hoá bằng AES-256 để bộ phận hỗ trợ có thể lấy lại mật khẩu khi khách cần",
+            "en": "Encrypted with AES-256, so support staff can recover passwords for customers"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Hash SHA-256, vì SHA-256 là hàm hash an toàn và chạy nhanh",
+            "en": "As SHA-256 hashes, since SHA-256 is a secure and fast hash"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Hash MD5 kèm một salt chung lưu trong file cấu hình",
+            "en": "As MD5 hashes with one global salt kept in the config file"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Hash chậm, có salt, như Argon2id hoặc bcrypt",
+            "en": "A slow, salted hash such as Argon2id or bcrypt"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Hàm hash mật khẩu (Argon2id, scrypt, bcrypt) được thiết kế chậm và tốn bộ nhớ, kèm salt riêng cho từng user, nên brute force và rainbow table tốn kém hơn rất nhiều khi database bị lộ. SHA-256 an toàn cho mục đích khác nhưng quá nhanh, GPU thử được hàng tỉ lần mỗi giây. Mã hoá được thì giải mã được: lộ khoá là lộ toàn bộ mật khẩu, và hệ thống đúng không cần biết mật khẩu gốc.",
+        "en": "Password hashes (Argon2id, scrypt, bcrypt) are deliberately slow and memory-hard, with a per-user salt, so brute force and rainbow tables get far more expensive if the database leaks. SHA-256 is fine for other purposes but far too fast: GPUs try billions of guesses per second. Encryption can be reversed, so a leaked key exposes every password, and a well-built system never needs the original password."
+      }
+    },
+    {
+      "id": "security.auth.015",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "auth",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "User đã đăng nhập với role `viewer` gọi `DELETE /projects/7`, thao tác chỉ admin được làm. Nên trả status nào và vì sao?",
+        "en": "A logged-in user with role `viewer` calls `DELETE /projects/7`, which only admins may do. Which status fits, and why?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`403 Forbidden`: đã xác thực nhưng không có quyền làm việc này",
+            "en": "`403 Forbidden`: authenticated, but not authorized for this action"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`401 Unauthorized`: user thiếu role cần thiết cho thao tác",
+            "en": "`401 Unauthorized`: the user lacks the required role"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`400 Bad Request`: request không hợp lệ với role hiện tại của user",
+            "en": "`400 Bad Request`: the request is invalid for the user's current role"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`405 Method Not Allowed`: user này không được dùng method `DELETE`",
+            "en": "`405 Method Not Allowed`: this user may not use the `DELETE` method"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Authentication trả lời \"bạn là ai\", authorization trả lời \"bạn được làm gì\". `401` (dù tên là Unauthorized) nghĩa là chưa xác thực hoặc credential không hợp lệ, kèm header `WWW-Authenticate`; `403` là đã biết bạn là ai nhưng không cho phép. Một số API trả `404` để không lộ việc resource tồn tại. `405` nói về method mà resource không hỗ trợ với bất kỳ ai.",
+        "en": "Authentication answers \"who are you\", authorization \"what may you do\". `401` (despite the name Unauthorized) means not authenticated or invalid credentials, with a `WWW-Authenticate` header; `403` means we know who you are but you are not allowed. Some APIs return `404` to avoid revealing that the resource exists. `405` is about a method the resource does not support for anyone."
+      }
+    },
+    {
+      "id": "security.data_protection.013",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "data_protection",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Website chuyển từ HTTP sang HTTPS (TLS). Việc này bảo vệ được gì?",
+        "en": "A site moves from HTTP to HTTPS (TLS). What does that protect?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Dữ liệu lưu trong database, vì nó được mã hoá tự động khi có HTTPS",
+            "en": "Data stored in the database, which HTTPS encrypts automatically"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Dữ liệu trên đường truyền khỏi bị nghe lén, sửa đổi, kèm xác thực danh tính server",
+            "en": "Data in transit from eavesdropping and tampering, plus server authentication"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Các trang khỏi XSS, vì script chèn vào không chạy qua HTTPS",
+            "en": "The pages against XSS, since injected scripts can't run over HTTPS"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Mật khẩu người dùng ở mọi nơi, nên server không cần hash mật khẩu nữa",
+            "en": "User passwords everywhere, so the server no longer needs to hash them"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "TLS mã hoá và đảm bảo toàn vẹn dữ liệu giữa client và server, còn certificate chứng minh client đang nói chuyện với đúng domain. Khi dữ liệu tới server thì TLS hết tác dụng: lưu trữ cần mã hoá at rest riêng, mật khẩu vẫn phải hash, và lỗi ứng dụng như XSS hay SQL injection vẫn khai thác được qua HTTPS bình thường.",
+        "en": "TLS encrypts and integrity-protects data between client and server, and the certificate proves the client is talking to the right domain. Once data reaches the server, TLS no longer helps: storage needs its own encryption at rest, passwords still need hashing, and application bugs like XSS or SQL injection work over HTTPS just fine."
+      }
+    },
+    {
+      "id": "security.data_protection.014",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "data_protection",
+      "level": "fresher",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Phân biệt encoding, encryption và hashing. Mỗi loại dùng khi nào? Cho ví dụ cụ thể.",
+        "en": "Explain the difference between encoding, encryption and hashing. When is each one used? Give concrete examples."
+      },
+      "keyPoints": [
+        {
+          "vi": "Encoding (Base64, URL encoding) chỉ đổi cách biểu diễn; ai cũng đảo ngược được, không có bí mật, không phải biện pháp bảo mật",
+          "en": "Encoding (Base64, URL encoding) only changes representation; anyone can reverse it, no secret is involved, it is not security"
+        },
+        {
+          "vi": "Encryption đảo ngược được bằng khoá (AES-GCM, RSA); dùng cho dữ liệu cần đọc lại, như số CCCD hay số thẻ",
+          "en": "Encryption is reversible with a key (AES-GCM, RSA); use it for data you must read back, such as ID or card numbers"
+        },
+        {
+          "vi": "Hashing là một chiều (SHA-256); kiểm tra bằng cách hash lại và so sánh, dùng cho checksum, toàn vẹn dữ liệu",
+          "en": "Hashing is one-way (SHA-256); you verify by hashing again and comparing, e.g. checksums and integrity checks"
+        },
+        {
+          "vi": "Mật khẩu cần hash chậm có salt (Argon2id, bcrypt), không dùng encryption hay hash nhanh",
+          "en": "Passwords need a slow salted hash (Argon2id, bcrypt), not encryption or a fast hash"
+        },
+        {
+          "vi": "Chọn theo nhu cầu: cần đọc lại thì mã hoá, chỉ cần so khớp thì hash, cần định dạng truyền tải thì encode",
+          "en": "Choose by need: must read it back → encrypt; only compare → hash; transport format → encode"
+        }
+      ],
+      "explanation": {
+        "vi": "Câu trả lời tốt chỉ ra lỗi phổ biến \"Base64 là mã hoá\", biết encryption cần quản lý khoá còn hashing thì không, và nêu đúng lựa chọn cho mật khẩu. Ứng viên nổi bật nhắc thêm HMAC (hash có khoá để chống giả mạo) và việc dùng chế độ mã hoá có xác thực như AES-GCM.",
+        "en": "A good answer calls out the common mistake \"Base64 is encryption\", knows encryption requires key management while hashing does not, and picks the right option for passwords. Strong candidates also mention HMAC (a keyed hash against tampering) and authenticated encryption modes such as AES-GCM."
+      }
+    },
+    {
+      "id": "security.secure_dev.013",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "secure_dev",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Thuộc tính `HttpOnly` trên session cookie có tác dụng gì?",
+        "en": "What does the `HttpOnly` attribute on a session cookie do?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Cookie chỉ được gửi qua HTTPS, không bao giờ gửi qua kết nối HTTP thường",
+            "en": "The cookie is only ever sent over HTTPS, never over plain HTTP connections"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Cookie không được gửi kèm các request xuất phát từ site khác",
+            "en": "The cookie is not sent with requests that come from other sites"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Script không đọc được qua `document.cookie`, giảm mất session do XSS",
+            "en": "Scripts can't read it via `document.cookie`, limiting XSS session theft"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Cookie bị xoá ngay khi người dùng đóng trình duyệt",
+            "en": "The cookie is deleted as soon as the browser is closed"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`HttpOnly` chặn script trên trang đọc cookie, nên nếu có XSS thì kẻ tấn công khó lấy cắp session ID (dù vẫn có thể gửi request thay nạn nhân). Gửi chỉ qua HTTPS là việc của `Secure`, chặn gửi kèm request cross-site là `SameSite`, còn cookie không có `Expires`/`Max-Age` là session cookie. Session cookie nên bật cả `HttpOnly`, `Secure` và `SameSite`.",
+        "en": "`HttpOnly` stops page scripts from reading the cookie, so an XSS cannot easily steal the session ID (though it can still send requests as the victim). HTTPS-only is `Secure`, withholding it from cross-site requests is `SameSite`, and a cookie without `Expires`/`Max-Age` is a session cookie. Session cookies should set `HttpOnly`, `Secure` and `SameSite` together."
+      }
+    },
+    {
+      "id": "security.owasp.017",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "owasp",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Endpoint tải file này có lỗ hổng gì?",
+        "en": "What vulnerability does this file download endpoint have?"
+      },
+      "code": {
+        "language": "python",
+        "source": "UPLOAD_DIR = \"/srv/app/uploads\"\n\n@app.get(\"/files\")\ndef download():\n    name = request.args[\"name\"]\n    return send_file(os.path.join(UPLOAD_DIR, name))"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "SSRF: `send_file` có thể bị lừa tải URL trong mạng nội bộ",
+            "en": "SSRF: `send_file` can be tricked into fetching URLs from the internal network"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Open redirect: `name` có thể đưa trình duyệt sang file trên domain khác",
+            "en": "Open redirect: `name` can send the browser to a file on another domain"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Không có lỗi, vì `os.path.join` tự loại bỏ các đoạn `..` trong đường dẫn",
+            "en": "Nothing: `os.path.join` already strips any `..` segments from the joined path"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Path traversal: `../` trong `name` thoát khỏi thư mục upload",
+            "en": "Path traversal: `../` in `name` escapes the folder; check the resolved path"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`os.path.join` không chuẩn hoá `..`, và nếu `name` là đường dẫn tuyệt đối như `/etc/passwd` thì nó còn bỏ luôn `UPLOAD_DIR`. Cách sửa: dùng `send_from_directory` (đã kiểm tra an toàn), hoặc `os.path.realpath` rồi xác nhận kết quả nằm trong thư mục cho phép. Tốt hơn nữa là lưu file theo ID sinh ngẫu nhiên và tra tên thật trong DB, kèm kiểm tra quyền truy cập.",
+        "en": "`os.path.join` does not normalise `..`, and if `name` is absolute like `/etc/passwd` it even discards `UPLOAD_DIR`. Fix: use `send_from_directory` (which checks safely), or `os.path.realpath` and confirm the result is inside the allowed folder. Better still, store files under random IDs, look up the real name in the DB, and check access rights."
+      }
+    },
+    {
+      "id": "security.owasp.018",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "owasp",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Sau khi đăng nhập, app chuyển hướng theo tham số `?next=...`. Một email phishing chứa link `https://shop.example.com/login?next=https://shop-example.evil.test/login`. Nên xử lý `next` thế nào?",
+        "en": "After login the app redirects to `?next=...`. A phishing email links to `https://shop.example.com/login?next=https://shop-example.evil.test/login`. How should `next` be handled?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chỉ nhận path tương đối (một dấu `/` ở đầu), còn lại về trang mặc định",
+            "en": "Only accept relative paths (a single leading `/`), else a default"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "URL-encode `next` trước khi chuyển hướng để vô hiệu hoá ký tự đặc biệt",
+            "en": "URL-encode `next` before redirecting to neutralise special characters"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Cho phép `next` miễn là nó chứa chuỗi `shop.example.com` ở đâu đó trong URL",
+            "en": "Allow `next` as long as the string `shop.example.com` appears somewhere in the URL"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Dùng `302` thay vì `301` để trình duyệt không cache",
+            "en": "Use `302` instead of `301` so browsers don't cache it"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Open redirect cho kẻ tấn công mượn domain đáng tin của bạn để dẫn nạn nhân sang trang giả. Cách an toàn là chỉ chấp nhận path nội bộ (cẩn thận với `//evil.test` và `/\\evil.test` mà trình duyệt hiểu là URL tuyệt đối), hoặc allowlist các host chính xác sau khi parse URL. Kiểm tra kiểu \"có chứa chuỗi\" bị vượt dễ dàng bằng `shop.example.com.evil.test`.",
+        "en": "An open redirect lets attackers borrow your trusted domain to send victims to a fake page. The safe approach is to accept only internal paths (watch out for `//evil.test` and `/\\evil.test`, which browsers treat as absolute URLs), or allowlist exact hosts after parsing the URL. A \"contains the string\" check is trivially bypassed with `shop.example.com.evil.test`."
+      }
+    },
+    {
+      "id": "security.auth.016",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "auth",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "API dùng JWT access token stateless có hạn 24 giờ. Admin khoá một tài khoản bị chiếm, nhưng kẻ tấn công vẫn gọi API được thêm nhiều giờ. Cách khắc phục thực tế nhất là gì?",
+        "en": "The API uses stateless JWT access tokens valid for 24 hours. An admin disables a compromised account, but the attacker keeps calling the API for hours. What is the most practical fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đổi thuật toán ký từ HS256 sang RS256 để các token bị đánh cắp mất hiệu lực",
+            "en": "Switch signing from HS256 to RS256 so that stolen tokens stop being valid"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Access token ngắn hạn (5–15 phút) kèm refresh token, khi cấp mới thì kiểm tra lại trạng thái tài khoản",
+            "en": "Short-lived access tokens (5–15 min) plus refresh tokens whose account status is checked on renewal"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Mã hoá payload JWT (JWE) để kẻ tấn công không đọc được các claim",
+            "en": "Encrypt the JWT payload (JWE) so the attacker cannot read the claims"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Yêu cầu app client tự xoá token khỏi bộ nhớ ngay khi tài khoản bị khoá",
+            "en": "Ask the client app to delete the token from storage once the account is disabled"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "JWT stateless được kiểm tra bằng chữ ký, nên server không \"thu hồi\" được cho tới khi hết hạn. Rút ngắn thời hạn access token giới hạn cửa sổ lạm dụng, còn refresh token lưu phía server có thể bị huỷ ngay khi khoá tài khoản. Nếu cần chặn tức thì, thêm denylist theo `jti` hoặc kiểm tra một \"token version\" của user. Đổi thuật toán hay mã hoá payload không làm token cũ hết hiệu lực.",
+        "en": "A stateless JWT is checked by its signature, so the server cannot \"revoke\" it before expiry. Short-lived access tokens limit the abuse window, and server-side refresh tokens can be revoked as soon as the account is disabled. For instant cut-off, add a denylist by `jti` or check a per-user \"token version\". Changing the algorithm or encrypting the payload does not invalidate existing tokens."
+      }
+    },
+    {
+      "id": "security.auth.017",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "auth",
+      "level": "junior",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Developer lưu role của user trong JWT ký HS256 và tin rằng không ai đọc được payload nếu không có secret. Đoạn code sau in ra gì?",
+        "en": "A developer stores the user's role in an HS256-signed JWT and believes nobody can read the payload without the secret. What does this code print?"
+      },
+      "code": {
+        "language": "python",
+        "source": "import base64, json\n\ntoken = (\"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\"\n         \".eyJzdWIiOiI0MiIsInJvbGUiOiJ1c2VyIn0\"\n         \".signature-not-checked\")\n\npayload = token.split(\".\")[1]\npayload += \"=\" * (-len(payload) % 4)\nprint(json.loads(base64.urlsafe_b64decode(payload)))"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`binascii.Error: Incorrect padding`",
+            "en": "`binascii.Error: Incorrect padding`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chuỗi byte vô nghĩa, vì payload đã được mã hoá bằng secret HS256",
+            "en": "Unreadable bytes, because the payload is encrypted with the HS256 secret"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`{'sub': '42', 'role': 'user'}`",
+            "en": "`{'sub': '42', 'role': 'user'}`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`ValueError: invalid signature`",
+            "en": "`ValueError: invalid signature`"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "JWT dạng JWS chỉ được ký: header và payload là JSON mã hoá Base64URL, ai có token cũng đọc được. Dòng thêm `=` bù padding nên decode không lỗi. Chữ ký chỉ chống sửa đổi, không che giấu nội dung, vì vậy đừng đặt dữ liệu nhạy cảm vào payload; nếu thực sự cần che giấu thì dùng JWE hoặc giữ dữ liệu ở server.",
+        "en": "A JWS-style JWT is only signed: the header and payload are Base64URL-encoded JSON that anyone holding the token can read. The line adding `=` fixes the padding, so decoding succeeds. The signature prevents tampering, not reading, so never put sensitive data in the payload; if you truly need confidentiality, use JWE or keep the data on the server."
+      }
+    },
+    {
+      "id": "security.data_protection.015",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "data_protection",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Website chuyển hướng mọi request HTTP sang HTTPS. Thế nhưng trên Wi-Fi công cộng, kẻ tấn công vẫn chặn được request `http://` đầu tiên và giữ nạn nhân ở HTTP (SSL stripping). Biện pháp nào xử lý được việc này?",
+        "en": "The site redirects every HTTP request to HTTPS. Yet on public Wi-Fi an attacker can still intercept the very first `http://` request and keep the victim on HTTP (SSL stripping). Which measure addresses this?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đổi redirect từ `301` sang `308` để trình duyệt giữ nguyên method",
+            "en": "Change the redirect from `301` to `308` so the browser keeps the method"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Đặt `Secure` cho mọi cookie để trang không bao giờ được tải qua HTTP",
+            "en": "Mark every cookie `Secure` so the page can never load over HTTP"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thêm `Content-Security-Policy: upgrade-insecure-requests` vào các response HTTPS",
+            "en": "Add `Content-Security-Policy: upgrade-insecure-requests` to the HTTPS responses"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Gửi header `Strict-Transport-Security` (HSTS) và preload domain vào trình duyệt",
+            "en": "Send HSTS (`Strict-Transport-Security`) and get the domain preloaded"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "HSTS bảo trình duyệt chỉ dùng HTTPS cho domain trong thời gian `max-age`, nên các lần sau trình duyệt tự nâng cấp trước khi gửi bất cứ gì. Lần truy cập đầu tiên vẫn hở, vì vậy cần preload list (kèm `includeSubDomains` và `preload`). `upgrade-insecure-requests` chỉ nâng cấp tài nguyên con trong trang, còn cookie `Secure` không ngăn trang được tải qua HTTP.",
+        "en": "HSTS tells the browser to use only HTTPS for the domain for `max-age`, so later visits are upgraded before anything is sent. The very first visit is still exposed, hence the preload list (with `includeSubDomains` and `preload`). `upgrade-insecure-requests` only upgrades subresources inside a page, and `Secure` cookies do not stop the page itself loading over HTTP."
+      }
+    },
+    {
+      "id": "security.data_protection.016",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "data_protection",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Giải thích điều gì xảy ra trong TLS handshake: client xác minh server thế nào, và hai bên có chung khoá phiên ra sao? Certificate thực ra chứng minh điều gì?",
+        "en": "Explain what happens in a TLS handshake: how does the client verify the server, and how do both sides end up with shared session keys? What does a certificate actually prove?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Server gửi chuỗi certificate; client kiểm tra chữ ký lên tới root CA tin cậy, thời hạn và hostname có trong SAN",
+          "en": "The server sends its certificate chain; the client checks signatures up to a trusted root CA, the validity dates and that the hostname is in the SAN"
+        },
+        {
+          "vi": "Certificate chứng minh bên kia kiểm soát domain (gắn public key với tên miền), không chứng minh site trung thực hay an toàn",
+          "en": "A certificate proves control of the domain (binding a public key to a name), not that the site is honest or safe"
+        },
+        {
+          "vi": "Trao đổi khoá (ECDHE trong TLS 1.3) sinh ra khoá phiên; server ký handshake để chứng minh có private key",
+          "en": "Key exchange (ECDHE in TLS 1.3) derives the session keys; the server signs the handshake to prove it holds the private key"
+        },
+        {
+          "vi": "Forward secrecy: khoá tạm thời nên lộ private key sau này cũng không giải mã được traffic đã ghi lại",
+          "en": "Forward secrecy: ephemeral keys mean a private key leaked later cannot decrypt recorded traffic"
+        },
+        {
+          "vi": "Dữ liệu sau đó được mã hoá đối xứng có xác thực (AES-GCM, ChaCha20-Poly1305); TLS 1.3 chỉ cần 1 round trip",
+          "en": "Data is then protected with symmetric authenticated encryption (AES-GCM, ChaCha20-Poly1305); TLS 1.3 needs one round trip"
+        }
+      ],
+      "explanation": {
+        "vi": "Câu trả lời tốt tách rõ hai việc: xác thực server (chuỗi certificate, hostname, chữ ký handshake) và thiết lập khoá (ECDHE). Ứng viên nổi bật hiểu certificate DV chỉ chứng minh quyền kiểm soát domain, giải thích được forward secrecy, và biết vì sao tắt kiểm tra certificate mở đường cho tấn công man-in-the-middle.",
+        "en": "A good answer separates two jobs: authenticating the server (certificate chain, hostname, handshake signature) and establishing keys (ECDHE). Strong candidates know a DV certificate only proves domain control, can explain forward secrecy, and understand why disabling certificate checks opens the door to man-in-the-middle attacks."
+      }
+    },
+    {
+      "id": "security.secure_dev.014",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "secure_dev",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Hàm này sinh token đặt lại mật khẩu. Vì sao code review nên từ chối nó?",
+        "en": "This function generates password-reset tokens. Why should code review reject it?"
+      },
+      "code": {
+        "language": "python",
+        "source": "import random\nimport string\n\ndef make_reset_token() -> str:\n    alphabet = string.ascii_letters + string.digits\n    return \"\".join(random.choices(alphabet, k=32))"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`random` đoán trước được, không phải CSPRNG; dùng `secrets.token_urlsafe(32)`",
+            "en": "`random` is predictable, not a CSPRNG; use `secrets.token_urlsafe(32)`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "32 ký tự là quá ngắn; token đặt lại mật khẩu phải dài ít nhất 128 ký tự",
+            "en": "32 characters is too short; reset tokens must be at least 128 characters long"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`random.choices` có thể lặp ký tự, nên phải đổi sang `random.sample`",
+            "en": "`random.choices` can repeat characters, so switch to `random.sample`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Bảng ký tự phải có thêm dấu câu, nếu không token sẽ bị brute force nhanh chóng",
+            "en": "The alphabet needs punctuation too, or the tokens can be brute-forced quickly"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Module `random` dùng Mersenne Twister: nhanh nhưng dự đoán được, vì quan sát đủ output là tái tạo được trạng thái và đoán các token tiếp theo. Token bảo mật phải sinh từ CSPRNG, trong Python là module `secrets`. 32 ký tự từ 62 ký hiệu đã cho khoảng 190 bit, đủ mạnh nếu nguồn ngẫu nhiên an toàn. Token còn cần hết hạn ngắn và chỉ dùng một lần.",
+        "en": "The `random` module uses the Mersenne Twister: fast but predictable, since enough observed output lets an attacker rebuild its state and guess future tokens. Security tokens must come from a CSPRNG, which in Python is the `secrets` module. 32 characters from 62 symbols already give about 190 bits, plenty if the randomness is secure. Tokens should also expire quickly and be single-use."
+      }
+    },
+    {
+      "id": "security.secure_dev.015",
+      "contentVersion": 1,
+      "trackId": "security",
+      "topicId": "secure_dev",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Kẻ tấn công nhúng trang \"Xoá tài khoản\" của bạn vào một `<iframe>` trong suốt và dụ người dùng bấm vào (clickjacking). Response header nào ngăn được việc này?",
+        "en": "An attacker loads your \"Delete account\" page in an invisible `<iframe>` and tricks users into clicking it (clickjacking). Which response header prevents this?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`Access-Control-Allow-Origin` chỉ đặt bằng đúng origin của chính bạn và không gì khác",
+            "en": "`Access-Control-Allow-Origin` set to exactly your own origin and nothing else at all"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`frame-ancestors 'none'` trong CSP (hoặc `X-Frame-Options: DENY`)",
+            "en": "`frame-ancestors 'none'` in CSP (or `X-Frame-Options: DENY`)"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`X-Content-Type-Options: nosniff` trên mọi response trả về HTML của site",
+            "en": "`X-Content-Type-Options: nosniff` on every HTML response from the site"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`Referrer-Policy: no-referrer` trên mọi trang nhạy cảm như trang cài đặt tài khoản",
+            "en": "`Referrer-Policy: no-referrer` on every sensitive page such as account settings"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`frame-ancestors` quy định ai được nhúng trang của bạn vào frame; `'none'` cấm hoàn toàn, `'self'` chỉ cho chính site. `X-Frame-Options` là header cũ có tác dụng tương tự và vẫn nên gửi cho trình duyệt cũ. CORS chỉ kiểm soát việc script đọc response, `nosniff` chống đoán MIME type, còn `Referrer-Policy` chỉ giới hạn header `Referer`.",
+        "en": "`frame-ancestors` controls who may embed your page in a frame; `'none'` forbids it entirely and `'self'` allows only your own site. `X-Frame-Options` is the older header with a similar effect, still worth sending for old browsers. CORS only governs whether scripts can read responses, `nosniff` stops MIME sniffing, and `Referrer-Policy` only limits the `Referer` header."
+      }
     }
   ]
 }

@@ -6629,6 +6629,1085 @@
         "vi": "Bắt đầu bằng việc đo đúng: Macrobenchmark chạy trên bản release, nhiều lần, ghi lại thời gian tới frame đầu (TTID) và tới khi nội dung hữu ích hiển thị (TTFD, báo bằng `reportFullyDrawn`). Baseline Profile thường giảm đáng kể thời gian khởi động vì ART không phải JIT các đường code nóng. Tiếp theo, rà `Application.onCreate` và các `ContentProvider` mà SDK tự đăng ký, chuyển sang khởi tạo lười hoặc chạy nền sau khi frame đầu hiển thị, và dùng `Lazy` cho dependency nặng. Cuối cùng đặt ngưỡng trong CI và theo dõi Android vitals để phát hiện khi có thay đổi làm chậm lại.",
         "en": "Start by measuring properly: Macrobenchmark runs on release builds, many iterations, recording time to first frame (TTID) and to useful content (TTFD, reported with `reportFullyDrawn`). A Baseline Profile often cuts startup significantly because ART no longer has to JIT hot code paths. Next, audit `Application.onCreate` and the `ContentProvider`s that SDKs auto-register, moving them to lazy init or background work after the first frame, and use `Lazy` for heavy dependencies. Finally, set thresholds in CI and watch Android vitals to catch changes that slow it down again."
       }
+    },
+    {
+      "id": "kotlin.basics.016",
+      "contentVersion": 1,
+      "trackId": "kotlin",
+      "topicId": "basics",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một SDK Java có `public String getNickname()` không gắn annotation nullability và có thể trả về `null`. Điều gì xảy ra với `val nickname: String = legacyUser.nickname` khi hàm trả về `null`?",
+        "en": "A Java SDK has `public String getNickname()` with no nullability annotations, and it may return `null`. What happens with `val nickname: String = legacyUser.nickname` when it returns `null`?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Lỗi biên dịch, vì Kotlin bắt buộc mọi giá trị trả về từ Java phải khai báo là `String?`",
+            "en": "A compile error, because Kotlin requires every Java return value to be declared as `String?`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Biên dịch được và `nickname` âm thầm giữ `null`; NPE chỉ xảy ra sau này ở lần đầu tiên dùng biến, cách xa chỗ gán",
+            "en": "It compiles and `nickname` silently holds `null`; the NPE only happens later, at the first use of the variable, far from the assignment"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Biên dịch được, nhưng Kotlin kiểm tra `String!` ngay tại chỗ gán và ném NPE",
+            "en": "It compiles, but Kotlin null-checks the `String!` at the assignment and throws an NPE"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Kotlin tự động đổi `null` thành chuỗi rỗng `\"\"` cho mọi giá trị platform type",
+            "en": "Kotlin automatically converts `null` to an empty string `\"\"` for any platform type value"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Kiểu trả về từ Java là platform type `String!`: trình biên dịch cho phép gán vào `String` hoặc `String?`. Khi gán vào `String`, Kotlin chèn một null check ngay tại chỗ gán, nên lỗi xảy ra sớm với `NullPointerException` (kể từ Kotlin 1.4) chứ không âm thầm lan ra chỗ khác. Kotlin không bắt buộc `String?` và không tự đổi `null` thành chuỗi rỗng. Cách an toàn: khai báo `String?` khi gọi API Java không rõ nullability, hoặc thêm `@Nullable`/`@NonNull` (JSpecify, AndroidX) phía Java để trình biên dịch kiểm tra được.",
+        "en": "The Java return type is the platform type `String!`: the compiler lets you assign it to `String` or `String?`. When assigned to `String`, Kotlin inserts a null check right at the assignment, so it fails fast with a `NullPointerException` (since Kotlin 1.4) instead of silently spreading `null`. Kotlin does not force `String?` and never turns `null` into an empty string. The safe approach is to declare `String?` when calling Java APIs with unknown nullability, or add `@Nullable`/`@NonNull` (JSpecify, AndroidX) on the Java side so the compiler can check it."
+      }
+    },
+    {
+      "id": "kotlin.basics.017",
+      "contentVersion": 1,
+      "trackId": "kotlin",
+      "topicId": "basics",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Đoạn code sau in ra gì? (các dòng ngăn cách bởi ` | `)",
+        "en": "What does the following code print? (lines separated by ` | `)"
+      },
+      "code": {
+        "language": "kotlin",
+        "source": "data class Snapshot(val ids: IntArray)\ndata class Batch(val ids: List<Int>)\n\nfun main() {\n    println(Snapshot(intArrayOf(1, 2)) == Snapshot(intArrayOf(1, 2)))\n    println(Batch(listOf(1, 2)) == Batch(listOf(1, 2)))\n    println(intArrayOf(1, 2).contentEquals(intArrayOf(1, 2)))\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": "`true | true | true`"
+        },
+        {
+          "id": "b",
+          "text": "`false | true | true`"
+        },
+        {
+          "id": "c",
+          "text": "`false | false | true`"
+        },
+        {
+          "id": "d",
+          "text": "`true | true | false`"
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`data class` sinh `equals` bằng cách gọi `equals` của từng property. Với `IntArray`, `equals` là so sánh tham chiếu (giống Java array), nên hai mảng khác instance cho ra `false` dù cùng nội dung; trình biên dịch còn cảnh báo khi đặt array trong data class. `List` có `equals` theo nội dung nên dòng thứ hai là `true`. `contentEquals` so sánh từng phần tử nên trả về `true`. Trong code thực tế, hãy dùng `List` trong data class hoặc tự override `equals`/`hashCode` bằng `contentEquals`/`contentHashCode`, nếu không DiffUtil, `StateFlow` (bỏ qua giá trị bằng nhau) và `distinctUntilChanged` sẽ hoạt động sai.",
+        "en": "A `data class` generates `equals` by calling `equals` on each property. For `IntArray`, `equals` is reference equality (like Java arrays), so two distinct arrays give `false` even with the same contents; the compiler even warns about arrays in data classes. `List` has content-based `equals`, so the second line is `true`. `contentEquals` compares element by element and returns `true`. In real code, use `List` in data classes or override `equals`/`hashCode` with `contentEquals`/`contentHashCode`, otherwise DiffUtil, `StateFlow` (which skips equal values) and `distinctUntilChanged` misbehave."
+      }
+    },
+    {
+      "id": "kotlin.collections.015",
+      "contentVersion": 1,
+      "trackId": "kotlin",
+      "topicId": "collections",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Khi nào chuyển một chuỗi thao tác collection sang `asSequence()` giúp tăng hiệu năng, và khi nào nó lại làm chậm hơn? Bạn quyết định thế nào trong codebase thực tế?",
+        "en": "When does converting a collection chain to `asSequence()` improve performance, and when can it make things slower? How would you decide in a real codebase?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Thao tác trên `List` là eager, mỗi bước tạo list trung gian; `Sequence` lazy, xử lý từng phần tử qua cả pipeline",
+          "en": "List operations are eager and allocate an intermediate list per step; a `Sequence` is lazy and pushes each element through the pipeline"
+        },
+        {
+          "vi": "Sequence có lợi với dữ liệu lớn, nhiều bước, hoặc thao tác dừng sớm như `first`, `take`, `any`",
+          "en": "Sequences pay off for large inputs, many steps, or short-circuiting operations like `first`, `take`, `any`"
+        },
+        {
+          "vi": "Với collection nhỏ hoặc một bước, overhead của iterator và lambda không inline khiến sequence chậm hơn",
+          "en": "For small collections or a single step, iterator overhead and non-inlined lambdas make sequences slower"
+        },
+        {
+          "vi": "`sorted`, `groupBy`, `distinct` cần toàn bộ dữ liệu nên làm giảm lợi ích của lazy",
+          "en": "`sorted`, `groupBy` and `distinct` need all elements, which reduces the benefit of laziness"
+        },
+        {
+          "vi": "Quyết định bằng đo đạc (Microbenchmark/JMH, profiler) trên code nóng, không đoán",
+          "en": "Decide by measuring (Microbenchmark/JMH, profiler) on hot paths, not by guessing"
+        }
+      ],
+      "explanation": {
+        "vi": "Các hàm trên `List` như `map`, `filter` là eager và inline: mỗi bước tạo một list trung gian mới. `Sequence` là lazy, xử lý từng phần tử qua toàn bộ pipeline và dừng sớm khi có `first`, `take`, `any`, nên có lợi với dữ liệu lớn, nhiều bước hoặc có short-circuit. Ngược lại, lambda của sequence không được inline và mỗi bước tạo iterator riêng, nên với collection nhỏ hoặc chỉ một bước, list thường nhanh hơn. Các thao tác như `sorted`, `groupBy`, `distinct` cần toàn bộ dữ liệu nên giảm lợi ích của lazy. Thay vì đoán, hãy đo bằng Jetpack Microbenchmark/JMH hoặc profiler trên đúng đường code nóng, và ưu tiên code dễ đọc ở những nơi không quan trọng về hiệu năng.",
+        "en": "List operations like `map` and `filter` are eager and inline: every step allocates a new intermediate list. A `Sequence` is lazy, pushes each element through the whole pipeline and stops early for `first`, `take` or `any`, so it pays off for large inputs, many steps or short-circuiting. On the other hand, sequence lambdas are not inlined and each step creates its own iterator, so for small collections or a single step a list is usually faster. Operations like `sorted`, `groupBy` and `distinct` need all the data, which reduces the benefit of laziness. Instead of guessing, measure with Jetpack Microbenchmark/JMH or a profiler on the actual hot path, and prefer the more readable code where performance does not matter."
+      }
+    },
+    {
+      "id": "kotlin.collections.016",
+      "contentVersion": 1,
+      "trackId": "kotlin",
+      "topicId": "collections",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "QA báo rằng khi một tin nhắn trong batch có nội dung rỗng, các tin còn lại không được gửi và event `sent_batch` cũng không được log. Lỗi nằm ở đâu?",
+        "en": "QA reports that when one message in a batch has an empty body, the remaining messages are never sent and the `sent_batch` event is missing. Where is the bug?"
+      },
+      "code": {
+        "language": "kotlin",
+        "source": "fun sendAll(messages: List<Message>) {\n    messages.forEach { msg ->\n        if (msg.body.isBlank()) return\n        sender.send(msg)\n    }\n    analytics.log(\"sent_batch\", messages.size)\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`forEach` chạy lambda trên background thread, nên `sender.send` bị race với `analytics.log` ở cuối hàm",
+            "en": "`forEach` runs the lambda on a background thread, so `sender.send` races with `analytics.log` at the end of the function"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`isBlank()` ném exception với chuỗi rỗng và làm vòng lặp bị dừng",
+            "en": "`isBlank()` throws on empty strings, which aborts the loop"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`forEach` tự dừng duyệt khi lambda kết thúc sớm và trả về `Unit` trước dòng cuối cùng của nó",
+            "en": "`forEach` automatically stops iterating when the lambda finishes early and returns `Unit` before its last line"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`return` trong lambda của `forEach` (hàm inline) là non-local return, thoát khỏi cả `sendAll`; cần dùng `return@forEach`",
+            "en": "`return` inside the inline `forEach` lambda is a non-local return that exits `sendAll`; use `return@forEach`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`forEach` là hàm `inline`, nên `return` không có nhãn bên trong lambda là non-local return: nó thoát khỏi cả `sendAll`, bỏ qua các tin nhắn còn lại và dòng log. Muốn bỏ qua phần tử hiện tại, dùng `return@forEach`, hoặc viết vòng `for` với `continue`, hoặc lọc trước bằng `filter { it.body.isNotBlank() }`. `forEach` chạy tuần tự trên thread hiện tại, `isBlank()` không ném lỗi với chuỗi rỗng, và lambda trả về `Unit` không làm dừng vòng lặp.",
+        "en": "`forEach` is an `inline` function, so an unlabeled `return` inside its lambda is a non-local return: it exits `sendAll` entirely, skipping the remaining messages and the log line. To skip just the current element, use `return@forEach`, a `for` loop with `continue`, or filter first with `filter { it.body.isNotBlank() }`. `forEach` runs sequentially on the current thread, `isBlank()` does not throw on empty strings, and returning `Unit` from the lambda does not stop the iteration."
+      }
+    },
+    {
+      "id": "kotlin.oop.026",
+      "contentVersion": 1,
+      "trackId": "kotlin",
+      "topicId": "oop",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn muốn viết `var darkMode by prefs.boolean(\"dark_mode\", false)` thay vì lặp lại boilerplate đọc/ghi SharedPreferences. Property delegate trong Kotlin hoạt động thế nào, bạn sẽ cài đặt delegate này ra sao và cần lưu ý những bẫy gì?",
+        "en": "You want to write `var darkMode by prefs.boolean(\"dark_mode\", false)` instead of repeating SharedPreferences read/write boilerplate. How do property delegates work in Kotlin, how would you implement this one, and what pitfalls should you watch for?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`by` biến getter/setter thành lời gọi `getValue`/`setValue` trên object delegate (operator hoặc `ReadWriteProperty`)",
+          "en": "`by` turns the getter/setter into `getValue`/`setValue` calls on the delegate object (operators or `ReadWriteProperty`)"
+        },
+        {
+          "vi": "Cài đặt `ReadWriteProperty<Any?, Boolean>` đọc/ghi key; có thể lấy key từ `property.name` hoặc `provideDelegate`",
+          "en": "Implement a `ReadWriteProperty<Any?, Boolean>` that reads/writes the key; derive keys from `property.name` or `provideDelegate`"
+        },
+        {
+          "vi": "Getter đồng bộ che giấu I/O: SharedPreferences có thể chặn main thread, DataStore bất đồng bộ nên không hợp delegate đồng bộ",
+          "en": "A synchronous getter hides I/O: SharedPreferences can block the main thread, and async DataStore fits a synchronous delegate poorly"
+        },
+        {
+          "vi": "Biết các delegate có sẵn: `lazy`, `Delegates.observable`/`vetoable`, delegate tới property khác hoặc `Map`",
+          "en": "Know the built-ins: `lazy`, `Delegates.observable`/`vetoable`, delegating to another property or a `Map`"
+        },
+        {
+          "vi": "Giữ storage sau interface để test được, tránh state toàn cục ẩn trong delegate",
+          "en": "Keep storage behind an interface for testability; avoid hidden global state inside delegates"
+        }
+      ],
+      "explanation": {
+        "vi": "Với `by`, trình biên dịch sinh một field giữ delegate và chuyển getter/setter thành lời gọi `getValue`/`setValue` (operator function hoặc interface `ReadWriteProperty`). Ở đây có thể viết extension `fun SharedPreferences.boolean(key, default): ReadWriteProperty<Any?, Boolean>` đọc bằng `getBoolean` và ghi bằng `edit { putBoolean(...) }`; nếu muốn lấy key từ tên property thì dùng `property.name` hoặc `provideDelegate`. Bẫy lớn nhất là getter đồng bộ che giấu I/O: lần đọc SharedPreferences đầu tiên có thể chặn main thread, còn DataStore là API bất đồng bộ nên không hợp với delegate đồng bộ. Ngoài ra cần biết các delegate có sẵn như `lazy`, `Delegates.observable`/`vetoable`, delegate tới property khác hoặc tới `Map`, và giữ storage sau một interface để test được thay vì phụ thuộc state toàn cục.",
+        "en": "With `by`, the compiler generates a field holding the delegate and turns the getter/setter into calls to `getValue`/`setValue` (operator functions or the `ReadWriteProperty` interface). Here you can write an extension `fun SharedPreferences.boolean(key, default): ReadWriteProperty<Any?, Boolean>` that reads via `getBoolean` and writes via `edit { putBoolean(...) }`; to derive the key from the property name, use `property.name` or `provideDelegate`. The biggest pitfall is that a synchronous getter hides I/O: the first SharedPreferences read can block the main thread, and DataStore is asynchronous, so it fits a synchronous delegate poorly. Also know the built-in delegates such as `lazy`, `Delegates.observable`/`vetoable`, delegating to another property or to a `Map`, and keep storage behind an interface so it is testable instead of relying on global state."
+      }
+    },
+    {
+      "id": "kotlin.coroutines.019",
+      "contentVersion": 1,
+      "trackId": "kotlin",
+      "topicId": "coroutines",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một cache token trong repository được nhiều coroutine truy cập. Đồng nghiệp bọc đoạn refresh trong `synchronized(lock) { ... }` nhưng không biên dịch được vì `refreshToken()` là hàm `suspend`. Phát biểu nào về việc dùng `Mutex` thay thế là đúng?",
+        "en": "A token cache in a repository is accessed from many coroutines. A teammate wraps the refresh in `synchronized(lock) { ... }`, but it does not compile because `refreshToken()` is a `suspend` function. Which statement about using `Mutex` instead is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`withLock` cho coroutine chờ suspend thay vì block thread, nhưng không reentrant: lồng `withLock` trên cùng mutex sẽ deadlock",
+            "en": "`withLock` suspends waiting coroutines instead of blocking threads, but it is not reentrant, so nesting it on one mutex deadlocks"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`Mutex` reentrant giống `synchronized`, nên gọi `withLock` lồng nhau từ cùng một coroutine luôn an toàn, không bao giờ treo hay deadlock",
+            "en": "`Mutex` is reentrant like `synchronized`, so nested `withLock` calls from the same coroutine are always safe and never hang or deadlock"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`Mutex` chỉ hoạt động trên `Dispatchers.Main`, nên phải refresh trên main thread",
+            "en": "`Mutex` only works on `Dispatchers.Main`, so the refresh must run on the main thread"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Bỏ lock và gắn `@Volatile` cho field token là đủ để toàn bộ chuỗi kiểm tra rồi refresh trở thành atomic giữa mọi coroutine",
+            "en": "Drop the lock and mark the token field `@Volatile`, which is enough to make the whole check-then-refresh sequence atomic across all coroutines"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`Mutex.withLock` cho coroutine đang chờ suspend thay vì block thread, nên an toàn khi bên trong có suspension point. Tuy nhiên `Mutex` không reentrant: gọi `withLock` lồng nhau trên cùng mutex trong cùng coroutine sẽ tự chờ chính nó mãi mãi (deadlock). `Mutex` chạy trên mọi dispatcher. `@Volatile` chỉ đảm bảo visibility của một lần đọc/ghi, không làm chuỗi \"kiểm tra rồi refresh\" trở thành atomic, nên vẫn có nhiều lần refresh song song. Mẫu thường dùng: trong `withLock`, kiểm tra lại token đã được coroutine khác làm mới chưa trước khi gọi API.",
+        "en": "`Mutex.withLock` suspends waiting coroutines instead of blocking threads, so it is safe when the critical section contains suspension points. However, `Mutex` is not reentrant: calling `withLock` again on the same mutex from the same coroutine waits on itself forever (a deadlock). `Mutex` works on any dispatcher. `@Volatile` only guarantees visibility of a single read/write; it does not make the \"check then refresh\" sequence atomic, so parallel refreshes still happen. A common pattern is to re-check inside `withLock` whether another coroutine already refreshed the token before calling the API."
+      }
+    },
+    {
+      "id": "kotlin.coroutines.020",
+      "contentVersion": 1,
+      "trackId": "kotlin",
+      "topicId": "coroutines",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Làm sao viết unit test nhanh và ổn định (deterministic) cho một ViewModel dùng `viewModelScope`, `delay` và expose `StateFlow`?",
+        "en": "How do you write fast, deterministic unit tests for a ViewModel that uses `viewModelScope`, `delay` and exposes a `StateFlow`?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Dùng `runTest`; thời gian ảo bỏ qua `delay` nên test chạy tức thì",
+          "en": "Use `runTest`; virtual time skips `delay` so tests run instantly"
+        },
+        {
+          "vi": "Thay `Dispatchers.Main` bằng `Dispatchers.setMain(StandardTestDispatcher())` qua JUnit rule và reset sau test",
+          "en": "Replace `Dispatchers.Main` with `Dispatchers.setMain(StandardTestDispatcher())` via a JUnit rule and reset it afterwards"
+        },
+        {
+          "vi": "Inject dispatcher thay vì hard-code `Dispatchers.IO` để test truyền test dispatcher",
+          "en": "Inject dispatchers instead of hard-coding `Dispatchers.IO` so tests can pass the test dispatcher"
+        },
+        {
+          "vi": "Điều khiển bằng `advanceUntilIdle()`/`advanceTimeBy()`; hiểu khác biệt Standard và Unconfined test dispatcher",
+          "en": "Control execution with `advanceUntilIdle()`/`advanceTimeBy()`; know Standard vs Unconfined test dispatchers"
+        },
+        {
+          "vi": "Kiểm tra Flow bằng Turbine hoặc `backgroundScope`; ưu tiên fake hơn mock",
+          "en": "Assert Flow emissions with Turbine or `backgroundScope`; prefer fakes over mocks"
+        }
+      ],
+      "explanation": {
+        "vi": "Dùng `runTest` của `kotlinx-coroutines-test`: thời gian ảo giúp `delay` được bỏ qua tức thì nên test debounce hay retry vẫn chạy trong vài mili giây. `viewModelScope` dùng `Dispatchers.Main`, vốn không có trên JVM test, nên cần `Dispatchers.setMain(StandardTestDispatcher())` (thường qua một JUnit rule) và `resetMain()` sau test. Các dispatcher như `Dispatchers.IO` nên được inject để test truyền test dispatcher vào, nếu không code sẽ chạy trên thread thật và test bị flaky. Điều khiển thứ tự bằng `advanceUntilIdle()`/`advanceTimeBy()`, và hiểu khác biệt `StandardTestDispatcher` (phải advance) với `UnconfinedTestDispatcher` (chạy ngay). Kiểm tra các giá trị Flow phát ra bằng Turbine hoặc collect trong `backgroundScope`, và dùng fake repository thay vì mock phức tạp.",
+        "en": "Use `runTest` from `kotlinx-coroutines-test`: virtual time skips `delay` instantly, so debounce or retry tests still run in milliseconds. `viewModelScope` uses `Dispatchers.Main`, which does not exist in JVM tests, so call `Dispatchers.setMain(StandardTestDispatcher())` (usually via a JUnit rule) and `resetMain()` afterwards. Dispatchers like `Dispatchers.IO` should be injected so tests can pass the test dispatcher; otherwise the code runs on real threads and tests become flaky. Control ordering with `advanceUntilIdle()`/`advanceTimeBy()`, and understand `StandardTestDispatcher` (you must advance it) versus `UnconfinedTestDispatcher` (runs eagerly). Assert Flow emissions with Turbine or by collecting in `backgroundScope`, and prefer fake repositories over complex mocks."
+      }
+    },
+    {
+      "id": "kotlin.lifecycle.015",
+      "contentVersion": 1,
+      "trackId": "kotlin",
+      "topicId": "lifecycle",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Để màn hình xem video không tải lại khi xoay, đồng nghiệp thêm `android:configChanges=\"orientation|screenSize\"` cho Activity. Đánh đổi chính của cách này là gì?",
+        "en": "To stop a video screen from reloading on rotation, a teammate adds `android:configChanges=\"orientation|screenSize\"` to the Activity. What is the main trade-off?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Cờ này vô hiệu hoá `ViewModel`, nên toàn bộ state phải chuyển sang `onSaveInstanceState`",
+            "en": "The flag disables `ViewModel`, so all state must move to `onSaveInstanceState`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Android bỏ qua cờ này từ API 29, nên trên thiết bị mới nó hoàn toàn không có tác dụng và màn hình vẫn bị huỷ rồi tạo lại như bình thường khi xoay",
+            "en": "Android ignores the flag since API 29, so on modern devices it has no effect at all and the screen is still destroyed and recreated as usual on rotation"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Không recreate cho các thay đổi đó nên phải tự xử lý trong `onConfigurationChanged`; dark mode hay process death vẫn recreate",
+            "en": "No recreation for those changes, so you handle `onConfigurationChanged` yourself; dark mode or process death still recreate it"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Activity cũng sống sót qua process death, nên `SavedStateHandle` trở nên thừa",
+            "en": "The Activity also survives process death, so `SavedStateHandle` becomes unnecessary"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Khi khai báo `configChanges`, hệ thống không recreate Activity cho các thay đổi đó mà gọi `onConfigurationChanged`; bạn phải tự cập nhật layout/resource theo cấu hình mới (ví dụ layout landscape riêng sẽ không tự được áp dụng). Các thay đổi không được khai báo như đổi ngôn ngữ, dark mode, font scale vẫn recreate Activity, và process death vẫn xảy ra, nên `ViewModel`/`SavedStateHandle` vẫn cần thiết. Cờ này không vô hiệu hoá `ViewModel` và vẫn có hiệu lực trên Android mới. Với player video, đây có thể là lựa chọn hợp lý (nhiều app dùng), nhưng cần hiểu rõ phạm vi của nó.",
+        "en": "With `configChanges` declared, the system does not recreate the Activity for those changes and calls `onConfigurationChanged` instead; you must update layouts/resources for the new configuration yourself (e.g. a separate landscape layout is no longer applied automatically). Undeclared changes such as locale, dark mode or font scale still recreate the Activity, and process death still happens, so `ViewModel`/`SavedStateHandle` remain necessary. The flag does not disable `ViewModel` and still works on modern Android. For a video player it can be a reasonable choice (many apps use it), but you must understand its scope."
+      }
+    },
+    {
+      "id": "kotlin.compose.018",
+      "contentVersion": 1,
+      "trackId": "kotlin",
+      "topicId": "compose",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Sau khi chuyển tài khoản, header vẫn hiển thị chữ viết tắt của người dùng trước. Lỗi nằm ở đâu?",
+        "en": "After switching accounts, the header still shows the previous user's initials. Where is the bug?"
+      },
+      "code": {
+        "language": "kotlin",
+        "source": "@Composable\nfun ProfileHeader(user: User) {\n    val initials = remember {\n        user.fullName.split(\" \")\n            .mapNotNull { it.firstOrNull()?.uppercase() }\n            .joinToString(\"\")\n    }\n    Text(initials)\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`Text` cache chuỗi của nó, nên phải gọi `invalidate()` sau khi đổi tài khoản",
+            "en": "`Text` caches its string, so you must call `invalidate()` after switching accounts"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`remember` không có key giữ kết quả lần đầu suốt vòng đời composable; dùng `remember(user.fullName) { ... }`",
+            "en": "`remember` without a key keeps the first result for the composable's lifetime; use `remember(user.fullName) { ... }`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`User` phải được đánh dấu `@Stable`, nếu không Compose sẽ không bao giờ recompose `ProfileHeader` khi tham số đổi sang object khác",
+            "en": "`User` must be annotated `@Stable`, otherwise Compose never recomposes `ProfileHeader` when the parameter changes to another object"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`split` và `joinToString` không được phép gọi trong composable, nên toàn bộ logic xử lý chuỗi này phải chuyển vào ViewModel",
+            "en": "`split` and `joinToString` are not allowed inside composables, so all of this string logic must move to the ViewModel"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`remember { ... }` không có key chỉ tính một lần khi composable vào composition và giữ kết quả mãi cho đến khi rời composition. Khi `user` đổi, `ProfileHeader` vẫn recompose nhưng `remember` trả về giá trị cũ. Sửa bằng `remember(user.fullName) { ... }` để tính lại khi key đổi, hoặc bỏ `remember` vì phép tính này rất rẻ. `Text` không tự cache chuỗi, Compose không có `invalidate()` kiểu View, và việc thiếu `@Stable` chỉ ảnh hưởng đến khả năng skip chứ không ngăn recomposition khi tham số đổi. Tính toán nhẹ trong composable là hợp lệ.",
+        "en": "`remember { ... }` with no key computes once when the composable enters the composition and keeps the result until it leaves. When `user` changes, `ProfileHeader` does recompose but `remember` returns the old value. Fix it with `remember(user.fullName) { ... }` so it recomputes when the key changes, or drop `remember` since the computation is cheap. `Text` does not cache its string, Compose has no View-style `invalidate()`, and a missing `@Stable` only affects skipping; it does not prevent recomposition when parameters change. Light computation inside a composable is fine."
+      }
+    },
+    {
+      "id": "kotlin.compose.019",
+      "contentVersion": 1,
+      "trackId": "kotlin",
+      "topicId": "compose",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "So sánh `LaunchedEffect`, `DisposableEffect`, `SideEffect`, `rememberUpdatedState` và `produceState`. Bạn chọn thế nào, và chọn sai key gây ra những bug gì?",
+        "en": "Compare `LaunchedEffect`, `DisposableEffect`, `SideEffect`, `rememberUpdatedState` and `produceState`. How do you choose, and what bugs come from picking the wrong keys?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`LaunchedEffect(key)` chạy coroutine theo composition, hủy khi rời đi và restart khi key đổi",
+          "en": "`LaunchedEffect(key)` runs a coroutine scoped to the composition, cancelled on leave and restarted when keys change"
+        },
+        {
+          "vi": "`DisposableEffect` cho đăng ký/hủy listener không suspend, có `onDispose`",
+          "en": "`DisposableEffect` registers/unregisters non-suspending listeners with `onDispose`"
+        },
+        {
+          "vi": "`SideEffect` chạy sau mỗi recompose thành công để đồng bộ state ra code ngoài Compose",
+          "en": "`SideEffect` runs after each successful recomposition to publish state to non-Compose code"
+        },
+        {
+          "vi": "`rememberUpdatedState` giúp effect chạy lâu đọc giá trị mới nhất mà không restart; `produceState` biến nguồn async thành State",
+          "en": "`rememberUpdatedState` lets long-running effects read the latest value without restarting; `produceState` turns async sources into State"
+        },
+        {
+          "vi": "Key sai: `Unit` gây dữ liệu cũ, key không ổn định làm effect restart liên tục",
+          "en": "Wrong keys: `Unit` causes stale values, unstable keys restart the effect repeatedly"
+        }
+      ],
+      "explanation": {
+        "vi": "`LaunchedEffect(key)` chạy một coroutine gắn với composition: bị hủy khi composable rời đi và khởi động lại khi key đổi, phù hợp cho việc suspend như animation, collect, hiển thị snackbar. `DisposableEffect` dành cho đăng ký/hủy đăng ký callback không suspend (listener, `LifecycleObserver`) với `onDispose` bắt buộc. `SideEffect` chạy sau mỗi lần recompose thành công để đẩy state Compose ra code ngoài Compose (ví dụ analytics, system UI). `rememberUpdatedState` cho phép effect chạy lâu đọc được lambda/giá trị mới nhất mà không phải restart. `produceState` biến nguồn bất đồng bộ thành `State`. Key sai gây bug: dùng `Unit` khi effect phụ thuộc tham số dẫn tới dữ liệu cũ; dùng key không ổn định (lambda hay object mới mỗi lần) làm effect restart liên tục, gọi API lặp lại.",
+        "en": "`LaunchedEffect(key)` runs a coroutine tied to the composition: cancelled when the composable leaves and restarted when the key changes, suited to suspending work like animations, collecting, or showing a snackbar. `DisposableEffect` is for registering/unregistering non-suspending callbacks (listeners, `LifecycleObserver`) with a mandatory `onDispose`. `SideEffect` runs after every successful recomposition to publish Compose state to non-Compose code (e.g. analytics, system UI). `rememberUpdatedState` lets a long-running effect read the latest lambda/value without restarting. `produceState` turns an async source into `State`. Wrong keys cause bugs: using `Unit` when the effect depends on a parameter leads to stale data; unstable keys (a new lambda or object each time) restart the effect constantly, repeating API calls."
+      }
+    },
+    {
+      "id": "kotlin.architecture.015",
+      "contentVersion": 1,
+      "trackId": "kotlin",
+      "topicId": "architecture",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Access token hết hạn sau 15 phút. Khi API trả về 401, app phải refresh token đúng một lần rồi retry, kể cả khi 5 request cùng thất bại một lúc. Cách nào với OkHttp phù hợp nhất?",
+        "en": "Access tokens expire after 15 minutes. When the API returns 401, the app must refresh the token once and retry, even if 5 requests fail at the same time. Which OkHttp-based approach fits best?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Bắt `HttpException` 401 trong mọi repository rồi gọi API refresh và thử lại, mỗi repository tự xử lý hết hạn",
+            "en": "Catch `HttpException` 401 in every repository, call the refresh endpoint and retry, each repository handling expiry itself"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Một `Interceptor` thêm header và refresh token trước mọi request cho chắc chắn",
+            "en": "An `Interceptor` that adds the header and refreshes the token before every request to be safe"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Bật `retryOnConnectionFailure(true)` để OkHttp tự retry response 401",
+            "en": "Enable `retryOnConnectionFailure(true)` so OkHttp retries 401 responses automatically"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Một `Authenticator` đồng bộ hoá việc refresh, dùng lại token mà request khác đã làm mới, rồi trả về request kèm header mới",
+            "en": "An `Authenticator` that synchronizes the refresh, reuses a token another request already refreshed, then returns the request with the new header"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`Authenticator` của OkHttp được gọi đúng khi server trả về 401 và có thể trả về request mới để OkHttp tự retry. Để 5 request đồng thời không refresh 5 lần, phần refresh cần được đồng bộ hoá và kiểm tra xem token đã được request khác làm mới chưa (so token trong request với token hiện tại) trước khi gọi API refresh; cũng cần giới hạn số lần retry để tránh lặp vô hạn. Bắt 401 ở từng repository gây trùng lặp và dễ sót. Interceptor refresh trước mọi request lãng phí và không xử lý token bị thu hồi. `retryOnConnectionFailure` chỉ áp dụng cho lỗi kết nối, không áp dụng cho response 401.",
+        "en": "OkHttp's `Authenticator` is called exactly when the server returns 401 and can return a new request for OkHttp to retry. So that 5 concurrent requests do not refresh 5 times, the refresh must be synchronized and must check whether another request already refreshed the token (compare the request's token with the current one) before calling the refresh API; also cap retries to avoid infinite loops. Catching 401 in every repository duplicates logic and is easy to miss. An interceptor that refreshes before every request is wasteful and does not handle revoked tokens. `retryOnConnectionFailure` only covers connection failures, not 401 responses."
+      }
+    },
+    {
+      "id": "kotlin.architecture.016",
+      "contentVersion": 1,
+      "trackId": "kotlin",
+      "topicId": "architecture",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn sẽ test tầng data của app Android thế nào: một Room DAO, một Retrofit service và repository kết hợp cả hai? Phần nào chạy trên JVM, phần nào cần thiết bị?",
+        "en": "How would you test the data layer of an Android app: a Room DAO, a Retrofit service, and the repository that combines them? What runs on the JVM and what needs a device?"
+      },
+      "keyPoints": [
+        {
+          "vi": "DAO: dùng Room in-memory thật (instrumented hoặc Robolectric) để kiểm tra query và Flow",
+          "en": "DAO: use a real in-memory Room database (instrumented or Robolectric) to verify queries and Flow emissions"
+        },
+        {
+          "vi": "Retrofit: `MockWebServer` trả JSON mẫu để test parse, header, mã lỗi, timeout",
+          "en": "Retrofit: `MockWebServer` serves sample JSON to test parsing, headers, error codes, timeouts"
+        },
+        {
+          "vi": "Repository: test JVM với fake DAO/API cho cache, mapping lỗi, offline",
+          "en": "Repository: JVM tests with fake DAO/API for caching, error mapping, offline logic"
+        },
+        {
+          "vi": "Tránh mock nội bộ Room/Retrofit; ưu tiên fake và implementation in-memory thật",
+          "en": "Avoid mocking Room/Retrofit internals; prefer fakes and real in-memory implementations"
+        },
+        {
+          "vi": "Migration test bằng `MigrationTestHelper`; nhiều test JVM nhanh, ít test trên thiết bị",
+          "en": "Test migrations with `MigrationTestHelper`; many fast JVM tests, few on-device tests"
+        }
+      ],
+      "explanation": {
+        "vi": "DAO nên test với database Room in-memory thật (`Room.inMemoryDatabaseBuilder`), chạy dạng instrumented test hoặc trên JVM với Robolectric, để kiểm tra query SQL, Flow phát lại khi dữ liệu đổi, và constraint. Retrofit service test bằng `MockWebServer`: trả JSON mẫu để kiểm tra parse, header, mã lỗi, timeout mà không gọi mạng thật. Repository nên được test hoàn toàn trên JVM với fake DAO/API để bao phủ logic cache, mapping lỗi và offline. Tránh mock nội bộ Room/Retrofit vì test dễ vỡ và không kiểm tra được hành vi thật. Migration cần `MigrationTestHelper` trên schema đã export. Giữ kim tự tháp test: nhiều test JVM nhanh, ít test instrumented.",
+        "en": "Test DAOs against a real in-memory Room database (`Room.inMemoryDatabaseBuilder`), either as instrumented tests or on the JVM with Robolectric, to verify SQL queries, Flow re-emission on data changes, and constraints. Test the Retrofit service with `MockWebServer`: serve sample JSON to check parsing, headers, error codes and timeouts without real network calls. The repository should be tested entirely on the JVM with fake DAO/API implementations to cover caching, error mapping and offline logic. Avoid mocking Room/Retrofit internals, since such tests are brittle and do not verify real behavior. Migrations need `MigrationTestHelper` against exported schemas. Keep the test pyramid: many fast JVM tests, few instrumented ones."
+      }
+    },
+    {
+      "id": "kotlin.platform.015",
+      "contentVersion": 1,
+      "trackId": "kotlin",
+      "topicId": "platform",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "App gọi `WorkManager.getInstance(this).enqueue(PeriodicWorkRequestBuilder<SyncWorker>(6, TimeUnit.HOURS).build())` trong `Application.onCreate()`. Sau vài tuần, người dùng báo hao pin và hàng chục lần sync. Cách sửa đúng là gì?",
+        "en": "The app calls `WorkManager.getInstance(this).enqueue(PeriodicWorkRequestBuilder<SyncWorker>(6, TimeUnit.HOURS).build())` in `Application.onCreate()`. After a few weeks, users report battery drain and dozens of syncs. What is the right fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Dùng `enqueueUniquePeriodicWork(\"sync\", ExistingPeriodicWorkPolicy.KEEP, request)` để chỉ có một periodic work",
+            "en": "Use `enqueueUniquePeriodicWork(\"sync\", ExistingPeriodicWorkPolicy.KEEP, request)` so only one periodic work exists"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chuyển lời gọi sang `MainActivity.onResume()` để chỉ chạy khi app đang hiển thị",
+            "en": "Move the call to `MainActivity.onResume()` so it only runs while the app is visible"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đổi sang `OneTimeWorkRequest` với `setInitialDelay(6, TimeUnit.HOURS)` và enqueue lại mỗi lần người dùng mở app",
+            "en": "Switch to a `OneTimeWorkRequest` with `setInitialDelay(6, TimeUnit.HOURS)` and enqueue it again every time the user opens the app"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Gọi `cancelAllWork()` trong `Application.onTerminate()` để xoá work cũ trước khi enqueue lại ở lần mở app sau",
+            "en": "Call `cancelAllWork()` in `Application.onTerminate()` so old work is cleared before enqueuing again on the next launch"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "WorkManager lưu work bền vững qua các lần mở app và reboot, nên mỗi lần `onCreate` lại thêm một periodic work mới, tích luỹ dần. `enqueueUniquePeriodicWork` với một tên cố định và policy `KEEP` (hoặc `UPDATE` khi muốn cập nhật cấu hình) đảm bảo chỉ có một work. Chuyển sang `onResume` vẫn enqueue lặp lại. `OneTimeWorkRequest` enqueue mỗi lần mở app cũng tích luỹ tương tự nếu không unique. `onTerminate()` không bao giờ được gọi trên thiết bị thật nên không dọn được gì.",
+        "en": "WorkManager persists work across app launches and reboots, so every `onCreate` adds another periodic work that accumulates over time. `enqueueUniquePeriodicWork` with a fixed name and the `KEEP` policy (or `UPDATE` to change its configuration) guarantees a single work. Moving the call to `onResume` still enqueues repeatedly. A `OneTimeWorkRequest` enqueued on each launch accumulates the same way unless it is unique. `onTerminate()` is never called on real devices, so it cleans up nothing."
+      }
+    },
+    {
+      "id": "kotlin.platform.016",
+      "contentVersion": 1,
+      "trackId": "kotlin",
+      "topicId": "platform",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Clean build mất 9 phút và incremental build mất 2 phút trong một app single-module. Bạn sẽ xem xét những thay đổi gì ở mức Gradle trước, và đo hiệu quả thế nào?",
+        "en": "A clean build takes 9 minutes and an incremental build 2 minutes in a single-module app. Which Gradle-level changes would you investigate first, and how would you measure the effect?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Đo trước bằng Build Scan/`--profile`/Build Analyzer để tìm task và giai đoạn chậm",
+          "en": "Measure first with Build Scan/`--profile`/Build Analyzer to find slow tasks and phases"
+        },
+        {
+          "vi": "Bật configuration cache, build cache, parallel; cập nhật Gradle/AGP/Kotlin",
+          "en": "Enable configuration cache, build cache, parallel; keep Gradle/AGP/Kotlin updated"
+        },
+        {
+          "vi": "Chuyển kapt sang KSP để bỏ bước sinh Java stub",
+          "en": "Migrate kapt to KSP to drop Java stub generation"
+        },
+        {
+          "vi": "Non-transitive R class, tắt build feature không dùng, tránh dynamic version",
+          "en": "Non-transitive R classes, disable unused build features, avoid dynamic versions"
+        },
+        {
+          "vi": "Tách module để thay đổi biên dịch lại ít hơn; so sánh trước/sau bằng gradle-profiler",
+          "en": "Split modules so changes recompile less; compare before/after with gradle-profiler"
+        }
+      ],
+      "explanation": {
+        "vi": "Bắt đầu bằng đo: Build Scan hoặc `--profile` và Build Analyzer của Android Studio cho biết thời gian configuration, task chậm, annotation processor nặng. Bật configuration cache, build cache và parallel; cập nhật Gradle, AGP, Kotlin vì mỗi bản thường cải thiện tốc độ. Chuyển annotation processor từ kapt sang KSP (Room, Hilt, Moshi đều hỗ trợ) vì kapt phải sinh Java stub tốn thời gian. Bật non-transitive R class, tắt build feature không dùng như `buildConfig`, `aidl`, tránh dynamic version. Cuối cùng, một module duy nhất nghĩa là mỗi thay đổi biên dịch lại tất cả, nên tách module kèm convention plugin và version catalog giúp incremental build nhanh hơn. So sánh trước/sau bằng cùng một kịch bản (gradle-profiler) thay vì cảm nhận.",
+        "en": "Start by measuring: a Build Scan or `--profile` plus Android Studio's Build Analyzer show configuration time, slow tasks and heavy annotation processors. Enable the configuration cache, build cache and parallel execution; keep Gradle, AGP and Kotlin up to date since each release often improves speed. Migrate annotation processors from kapt to KSP (Room, Hilt and Moshi support it) because kapt must generate Java stubs. Enable non-transitive R classes, disable unused build features like `buildConfig` and `aidl`, and avoid dynamic versions. Finally, a single module means every change recompiles everything, so splitting modules with convention plugins and a version catalog speeds up incremental builds. Compare before/after with the same scenario (gradle-profiler) rather than gut feeling."
+      }
+    },
+    {
+      "id": "kotlin.clean_architecture.012",
+      "contentVersion": 1,
+      "trackId": "kotlin",
+      "topicId": "clean_architecture",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Unit test của `GetOverdueInvoicesUseCase` dùng các ngày đến hạn cố định. Tháng trước test pass, nay lại fail dù không ai sửa code. Vấn đề thiết kế là gì?",
+        "en": "A unit test for `GetOverdueInvoicesUseCase` uses fixed due dates. It passed last month but now fails, even though nobody changed the code. What is the design problem?"
+      },
+      "code": {
+        "language": "kotlin",
+        "source": "class GetOverdueInvoicesUseCase(\n    private val repository: InvoiceRepository,\n) {\n    suspend operator fun invoke(): List<Invoice> {\n        val today = LocalDate.now()\n        return repository.getUnpaid()\n            .filter { it.dueDate.isBefore(today) }\n    }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`filter` trên `List` bên trong hàm `suspend` bắt buộc phải chạy trên `Dispatchers.Default`",
+            "en": "`filter` on a `List` inside a `suspend` function must run on `Dispatchers.Default`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Use case đọc đồng hồ hệ thống trực tiếp, một dependency ẩn; cần inject `Clock` để test kiểm soát \"hôm nay\"",
+            "en": "The use case reads the system clock directly, a hidden dependency; inject a `Clock` so tests control \"today\""
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Nên thay `LocalDate` bằng timestamp `Long`, vì `isBefore` không đáng tin cậy khi so sánh qua các time zone khác nhau",
+            "en": "`LocalDate` should be replaced with `Long` timestamps, because `isBefore` is unreliable when comparing across different time zones"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`operator fun invoke` khiến use case không thể fake, nên test buộc phải gọi thẳng repository thay vì use case",
+            "en": "`operator fun invoke` makes the use case impossible to fake, so the tests have to call the repository directly instead"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Use case gọi `LocalDate.now()` trực tiếp, một dependency ẩn vào đồng hồ hệ thống, nên kết quả thay đổi theo ngày chạy test (và theo time zone của máy CI). Hãy inject `java.time.Clock` (hoặc một hàm `() -> LocalDate`) qua constructor; production truyền `Clock.systemDefaultZone()`, test truyền `Clock.fixed(...)` để kiểm soát \"hôm nay\". `filter` trên `List` không cần dispatcher riêng, `isBefore` của `LocalDate` hoạt động đúng, và `operator fun invoke` không cản trở việc fake hay test use case.",
+        "en": "The use case calls `LocalDate.now()` directly, a hidden dependency on the system clock, so the result changes with the day the test runs (and the CI machine's time zone). Inject a `java.time.Clock` (or a `() -> LocalDate` function) through the constructor; production passes `Clock.systemDefaultZone()`, tests pass `Clock.fixed(...)` to control \"today\". Filtering a `List` needs no special dispatcher, `LocalDate.isBefore` works correctly, and `operator fun invoke` does not prevent faking or testing the use case."
+      }
+    },
+    {
+      "id": "kotlin.coroutines.021",
+      "contentVersion": 1,
+      "trackId": "kotlin",
+      "topicId": "coroutines",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "App của bạn có 150 nghìn dòng code dùng RxJava 2 xuyên suốt tầng data và presentation. Ban lãnh đạo muốn chuyển sang coroutines và Flow. Bạn lập kế hoạch và triển khai migration thế nào mà không phải đóng băng tính năng?",
+        "en": "Your app has 150k lines using RxJava 2 throughout the data and presentation layers. Leadership wants coroutines and Flow. How would you plan and run the migration without a feature freeze?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Migrate từng bước nhờ interop `kotlinx-coroutines-rx2` (`asFlow`, `asObservable`, `rxSingle`, `await`)",
+          "en": "Migrate incrementally with `kotlinx-coroutines-rx2` interop (`asFlow`, `asObservable`, `rxSingle`, `await`)"
+        },
+        {
+          "vi": "Thống nhất quy ước đích trước: `suspend` cho one-shot, `Flow` cho stream, inject dispatcher, xử lý lỗi/cancellation",
+          "en": "Agree on target conventions first: `suspend` for one-shot, `Flow` for streams, injected dispatchers, error/cancellation handling"
+        },
+        {
+          "vi": "Bắt đầu từ code mới và repository lá, rồi tới ViewModel; lint cấm Rx mới, đo tiến độ theo module",
+          "en": "Start with new code and leaf repositories, then ViewModels; lint-ban new Rx, track progress per module"
+        },
+        {
+          "vi": "Map operator cẩn thận: `observeOn` vs `flowOn`, `Disposable` vs hủy scope, `Subject` vs `SharedFlow`/`StateFlow`",
+          "en": "Map operators carefully: `observeOn` vs `flowOn`, `Disposable` vs scope cancellation, `Subject` vs `SharedFlow`/`StateFlow`"
+        },
+        {
+          "vi": "Giữ test xanh với `runTest`, mentor team, đặt mốc gỡ hẳn Rx",
+          "en": "Keep tests green with `runTest`, mentor the team, set a deadline to remove Rx"
+        }
+      ],
+      "explanation": {
+        "vi": "Migration nên làm từng bước nhờ thư viện interop `kotlinx-coroutines-rx2`: `asFlow()`, `asObservable()`, `rxSingle { }`, `await()` cho phép code Rx và coroutine cùng tồn tại ở ranh giới. Trước khi bắt đầu, thống nhất quy ước đích: `suspend` cho thao tác một lần, `Flow` cho stream, inject dispatcher, xử lý lỗi và cancellation thế nào. Bắt đầu từ code mới và các repository lá, sau đó tới ViewModel; thêm lint rule cấm Rx trong code mới và theo dõi tiến độ theo module. Cần map operator cẩn thận: `subscribeOn/observeOn` khác `flowOn`, `Disposable` được thay bằng hủy scope, `Subject` thường thành `SharedFlow`/`StateFlow` với semantics khác về replay và backpressure. Port test sang `runTest`, tổ chức pairing/hướng dẫn cho team và đặt mốc gỡ hẳn dependency Rx để tránh hai mô hình tồn tại mãi.",
+        "en": "Migrate incrementally using the `kotlinx-coroutines-rx2` interop library: `asFlow()`, `asObservable()`, `rxSingle { }` and `await()` let Rx and coroutine code coexist at the boundaries. Before starting, agree on target conventions: `suspend` for one-shot work, `Flow` for streams, injected dispatchers, and how errors and cancellation are handled. Start with new code and leaf repositories, then ViewModels; add a lint rule banning Rx in new code and track progress per module. Map operators carefully: `subscribeOn/observeOn` differ from `flowOn`, `Disposable` is replaced by scope cancellation, and a `Subject` usually becomes `SharedFlow`/`StateFlow` with different replay and backpressure semantics. Port tests to `runTest`, organize pairing/mentoring for the team, and set a deadline to remove the Rx dependency so two models do not live forever."
+      }
+    },
+    {
+      "id": "kotlin.lifecycle.016",
+      "contentVersion": 1,
+      "trackId": "kotlin",
+      "topicId": "lifecycle",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Sau một bản release, Crashlytics ghi nhận `TransactionTooLargeException` (bọc trong `RuntimeException`) khi người dùng bấm Home ở màn danh sách sản phẩm. Code mới lưu toàn bộ danh sách (~2 MB) vào `onSaveInstanceState`. Cách sửa đúng là gì?",
+        "en": "After a release, Crashlytics shows `TransactionTooLargeException` (wrapped in a `RuntimeException`) when users press Home on the product list. The new code saves the full product list (~2 MB) in `onSaveInstanceState`. What is the right fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Bắt exception trong `onSaveInstanceState` và thử lại với một `Bundle` đã được nén bằng GZIP để cả danh sách nằm dưới giới hạn",
+            "en": "Catch the exception in `onSaveInstanceState` and retry with a GZIP-compressed `Bundle`, which keeps the full list under the size limit"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chuyển danh sách vào `companion object` để nó sống qua cả xoay màn hình lẫn process death mà hoàn toàn không cần tới Bundle",
+            "en": "Move the list to a `companion object` so it survives both rotation and process death without needing the saved-state Bundle at all"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Tăng bộ đệm Binder bằng `android:largeHeap=\"true\"` trong manifest",
+            "en": "Increase the Binder buffer by setting `android:largeHeap=\"true\"` in the manifest"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chỉ lưu id và trạng thái UI nhỏ (vị trí cuộn, query) vào Bundle, rồi tải lại dữ liệu từ Room/cache sau process death",
+            "en": "Keep only ids and small UI state (scroll position, query) in the Bundle, and reload the data from Room/cache after process death"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Bundle của saved state được gửi qua Binder tới system server, với bộ đệm giao dịch khoảng 1 MB dùng chung cho cả process; từ Android 7 vượt giới hạn sẽ gây crash thay vì chỉ log cảnh báo. Saved state chỉ nên chứa dữ liệu nhỏ để khôi phục UI: id, query, vị trí cuộn, tab đang chọn; dữ liệu lớn phải đọc lại từ Room/cache hoặc API sau process death. `largeHeap` chỉ ảnh hưởng heap của app chứ không phải buffer Binder. `companion object` mất khi process chết. Bắt exception rồi nén Bundle chỉ che triệu chứng và vẫn dễ vượt giới hạn. Công cụ như TooLargeTool giúp phát hiện sớm trong QA.",
+        "en": "The saved-state Bundle is sent over Binder to the system server, whose transaction buffer is about 1 MB shared across the process; since Android 7, exceeding it crashes instead of only logging a warning. Saved state should hold only small data needed to restore the UI: ids, query, scroll position, selected tab; large data must be reloaded from Room/cache or the API after process death. `largeHeap` only affects the app heap, not the Binder buffer. A `companion object` is lost when the process dies. Catching the exception and compressing the Bundle hides the symptom and can still exceed the limit. Tools like TooLargeTool help catch this early in QA."
+      }
+    },
+    {
+      "id": "kotlin.architecture.017",
+      "contentVersion": 1,
+      "trackId": "kotlin",
+      "topicId": "architecture",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "App dùng Room và phát hành hai tuần một lần; nhiều người dùng bỏ qua nhiều phiên bản. Bạn quản lý thay đổi schema thế nào để an toàn qua nhiều năm, và sẽ làm gì nếu một migration lỗi đã lên production?",
+        "en": "The app uses Room and ships every two weeks; many users skip several versions. How do you manage schema changes safely over years, and what would you do if a bad migration reached production?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Export schema vào git và review diff schema trong PR",
+          "en": "Export schemas to version control and review schema diffs in PRs"
+        },
+        {
+          "vi": "Mỗi version có `Migration`/`AutoMigration`; Room nối chuỗi nên người dùng bỏ qua version vẫn nâng cấp được",
+          "en": "Every version has a `Migration`/`AutoMigration`; Room chains them so users skipping versions still upgrade"
+        },
+        {
+          "vi": "Test mọi đường nâng cấp bằng `MigrationTestHelper` với dữ liệu thực tế",
+          "en": "Test every upgrade path with `MigrationTestHelper` using realistic data"
+        },
+        {
+          "vi": "Chỉ dùng destructive migration cho cache; dữ liệu người dùng không được mất",
+          "en": "Use destructive migration only for caches; user data must never be lost"
+        },
+        {
+          "vi": "Migration lỗi: dừng rollout, phát hành migration mới sửa dữ liệu hỏng, theo dõi chỉ số, postmortem",
+          "en": "Bad migration: halt rollout, ship a new migration that repairs broken data, monitor metrics, postmortem"
+        }
+      ],
+      "explanation": {
+        "vi": "Bật export schema (`room.schemaLocation` hoặc Room Gradle plugin) và commit file JSON vào git để review diff schema trong PR. Mỗi lần tăng version phải có `Migration` hoặc `AutoMigration`; Room tự nối chuỗi migration nên người dùng nhảy từ v3 lên v9 vẫn chạy đủ các bước. Test mọi đường nâng cấp bằng `MigrationTestHelper`, kể cả từ các version cũ với dữ liệu thật. `fallbackToDestructiveMigration` chỉ chấp nhận được cho dữ liệu cache có thể tải lại; dữ liệu người dùng không được mất. Nếu migration lỗi đã phát hành: dừng staged rollout, phát hành migration mới phát hiện và sửa dữ liệu hỏng từ version lỗi (không thể sửa lại migration cũ vì người dùng đã chạy nó), theo dõi crash và chỉ số, rồi viết postmortem và thêm test cho trường hợp đó.",
+        "en": "Enable schema export (`room.schemaLocation` or the Room Gradle plugin) and commit the JSON files so schema diffs are reviewed in PRs. Every version bump needs a `Migration` or `AutoMigration`; Room chains migrations, so users jumping from v3 to v9 still run every step. Test every upgrade path with `MigrationTestHelper`, including from old versions with realistic data. `fallbackToDestructiveMigration` is only acceptable for re-downloadable cache data; user data must never be lost. If a bad migration ships: halt the staged rollout, release a new migration that detects and repairs data broken by the bad version (you cannot edit the old migration because users already ran it), monitor crashes and metrics, then write a postmortem and add a test for that case."
+      }
+    },
+    {
+      "id": "kotlin.platform.017",
+      "contentVersion": 1,
+      "trackId": "kotlin",
+      "topicId": "platform",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Hai giờ sau khi bản release đạt 20% người dùng, tỉ lệ crash-free giảm từ 99,8% xuống 97%. Hãy trình bày cách bạn xử lý sự cố và những gì bạn sẽ thay đổi sau đó.",
+        "en": "Two hours after a release reaches 20% of users, the crash-free rate drops from 99.8% to 97%. Walk through how you would handle the incident and what you would change afterwards."
+      },
+      "keyPoints": [
+        {
+          "vi": "Halt staged rollout ngay; đánh giá phạm vi theo version, thiết bị, OS",
+          "en": "Halt the staged rollout immediately; assess scope by version, device, OS"
+        },
+        {
+          "vi": "Tìm nguyên nhân bằng Crashlytics/Android vitals với stack trace đã deobfuscate (upload mapping file)",
+          "en": "Find the root cause with Crashlytics/Android vitals using deobfuscated traces (uploaded mapping files)"
+        },
+        {
+          "vi": "Giảm thiểu nhanh: kill switch qua remote config, sửa server, hoặc hotfix `versionCode` cao hơn vì không thể hạ phiên bản",
+          "en": "Mitigate fast: remote-config kill switch, server fix, or a hotfix with a higher `versionCode` since users cannot be downgraded"
+        },
+        {
+          "vi": "Truyền thông trạng thái cho stakeholder/đội hỗ trợ, ghi timeline",
+          "en": "Communicate status to stakeholders/support and keep a timeline"
+        },
+        {
+          "vi": "Postmortem không đổ lỗi: thêm test, cảnh báo theo ngưỡng, feature flag, rollout từng nấc nhỏ",
+          "en": "Blameless postmortem: add tests, threshold alerts, feature flags, smaller rollout steps"
+        }
+      ],
+      "explanation": {
+        "vi": "Việc đầu tiên là halt staged rollout trên Play Console để không thêm người dùng nhận bản lỗi, rồi đánh giá phạm vi theo version, thiết bị, phiên bản Android. Dùng Crashlytics và Android vitals với stack trace đã deobfuscate (mapping file của R8 phải được upload) để tìm nguyên nhân gốc. Giảm thiểu nhanh nhất có thể: tắt tính năng qua remote config/feature flag, sửa phía server nếu lỗi do dữ liệu, hoặc phát hành hotfix với `versionCode` cao hơn, vì người dùng đã cập nhật không thể bị hạ phiên bản. Trong suốt sự cố, cập nhật trạng thái cho stakeholder và đội hỗ trợ, ghi lại timeline. Sau đó viết postmortem không đổ lỗi: thêm test cho lỗi đó, cảnh báo tự động theo ngưỡng crash, đặt tính năng rủi ro sau flag, và rollout theo nấc nhỏ hơn.",
+        "en": "First, halt the staged rollout in Play Console so no more users get the bad build, then assess scope by version, device and Android version. Use Crashlytics and Android vitals with deobfuscated stack traces (R8 mapping files must be uploaded) to find the root cause. Mitigate as fast as possible: disable the feature via remote config/feature flag, fix it server-side if bad data is the trigger, or ship a hotfix with a higher `versionCode`, since users who already updated cannot be downgraded. Throughout, keep stakeholders and support updated and record a timeline. Afterwards, run a blameless postmortem: add tests for the bug, automated alerts on crash thresholds, put risky features behind flags, and roll out in smaller steps."
+      }
+    },
+    {
+      "id": "kotlin.compose.020",
+      "contentVersion": 1,
+      "trackId": "kotlin",
+      "topicId": "compose",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn dẫn dắt việc chuyển một app 5 năm tuổi dựa trên View (XML, Fragment, 200 màn hình) sang Jetpack Compose. Bạn lập kế hoạch thế nào để team vẫn ra tính năng đều đặn?",
+        "en": "You lead migrating a 5-year-old View-based app (XML, Fragments, 200 screens) to Jetpack Compose. How would you plan it so the team keeps shipping features?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Chuyển dần: màn mới bằng Compose, màn cũ chuyển khi chạm tới; interop qua `ComposeView`/`AndroidView`",
+          "en": "Incremental: new screens in Compose, old ones migrated when touched; interop via `ComposeView`/`AndroidView`"
+        },
+        {
+          "vi": "Xây design system Compose trước, ánh xạ từ theme/style XML hiện có",
+          "en": "Build the Compose design system first, mapped from existing XML themes/styles"
+        },
+        {
+          "vi": "Chiến lược navigation: giữ Fragment làm host trước, sau mới chuyển Navigation Compose",
+          "en": "Navigation strategy: keep Fragments as hosts first, move to Navigation Compose later"
+        },
+        {
+          "vi": "`ViewCompositionStrategy` đúng trong Fragment; đo hiệu năng bản release, baseline profile, screenshot test",
+          "en": "Correct `ViewCompositionStrategy` in Fragments; measure release performance, baseline profiles, screenshot tests"
+        },
+        {
+          "vi": "Đào tạo team: guideline, checklist review, pairing, theo dõi tiến độ bằng số liệu",
+          "en": "Train the team: guidelines, review checklists, pairing, track progress with metrics"
+        }
+      ],
+      "explanation": {
+        "vi": "Không viết lại toàn bộ: màn hình mới viết bằng Compose, màn hình cũ được chuyển khi có thay đổi đáng kể; interop hai chiều qua `ComposeView` (Compose trong View) và `AndroidView` (View trong Compose). Làm design system Compose trước, ánh xạ từ theme/style XML hiện có để UI nhất quán trong giai đoạn chuyển tiếp. Chọn chiến lược navigation: ban đầu giữ Fragment làm host cho Compose, chỉ chuyển sang Navigation Compose khi phần lớn màn hình đã là Compose. Lưu ý kỹ thuật: đặt `ViewCompositionStrategy` phù hợp với vòng đời view của Fragment, đo hiệu năng trên bản release với baseline profile, thêm screenshot test. Về con người: viết guideline, checklist review, pairing, và theo dõi tiến độ bằng số liệu để duy trì động lực.",
+        "en": "Do not rewrite everything: new screens are built in Compose, existing screens migrate when they change significantly; use two-way interop via `ComposeView` (Compose inside Views) and `AndroidView` (Views inside Compose). Build the Compose design system first, mapped from the existing XML themes/styles so the UI stays consistent during the transition. Choose a navigation strategy: keep Fragments as hosts for Compose at first, and move to Navigation Compose only once most screens are Compose. Technical points: set the right `ViewCompositionStrategy` for the Fragment's view lifecycle, measure performance on release builds with baseline profiles, and add screenshot tests. On the people side: write guidelines and review checklists, pair, and track progress with metrics to keep momentum."
+      }
+    },
+    {
+      "id": "kotlin.clean_architecture.013",
+      "contentVersion": 1,
+      "trackId": "kotlin",
+      "topicId": "clean_architecture",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Trong một app 60 module, các feature liên tục phụ thuộc vào phần nội bộ của nhau và đồ thị dependency rối làm build chậm. Là tech lead, bạn khôi phục và giữ ranh giới module thế nào?",
+        "en": "In a 60-module app, features keep depending on each other's internals, and a tangled dependency graph slows builds. As the tech lead, how would you restore and enforce module boundaries?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Vẽ đồ thị dependency, đặt quy tắc: feature không phụ thuộc feature, code chung ở `:core`",
+          "en": "Visualize the dependency graph and set rules: no feature-to-feature deps, shared code in `:core`"
+        },
+        {
+          "vi": "Tách `:feature:x:api` và `:feature:x:impl`; chỉ `:app` nối impl qua DI",
+          "en": "Split `:feature:x:api` from `:feature:x:impl`; only `:app` wires impls via DI"
+        },
+        {
+          "vi": "Kiểm tra tự động: plugin/Gradle check, lint, `internal`, explicit API mode, CODEOWNERS",
+          "en": "Enforce automatically: Gradle checks/plugins, lint, `internal`, explicit API mode, CODEOWNERS"
+        },
+        {
+          "vi": "Sửa dần theo backlog, đo build time trước/sau thay vì refactor lớn một lần",
+          "en": "Fix incrementally from a backlog and measure build times instead of a big-bang refactor"
+        },
+        {
+          "vi": "Ghi ADR và giải thích lý do trong review để team tự giữ quy tắc",
+          "en": "Write ADRs and explain the why in reviews so the team owns the rules"
+        }
+      ],
+      "explanation": {
+        "vi": "Bắt đầu bằng việc vẽ đồ thị dependency (ví dụ plugin module-graph) và đặt quy tắc rõ: feature không phụ thuộc trực tiếp feature khác, code dùng chung nằm ở `:core:*`. Tách mỗi feature thành `:feature:x:api` (interface, model, route) và `:feature:x:impl`; chỉ module `:app` biết tới impl và nối chúng qua DI, nhờ đó thay đổi trong impl không làm biên dịch lại các feature khác. Quy tắc phải được kiểm tra tự động: Gradle task/plugin kiểm tra dependency, lint rule, `internal` mặc định, explicit API mode, CODEOWNERS cho module lõi. Sửa dần theo backlog có ưu tiên thay vì refactor lớn một lần, và đo build time trước/sau để chứng minh giá trị. Ghi quyết định bằng ADR và giải thích lý do trong review để team thực sự hiểu và giữ quy tắc.",
+        "en": "Start by visualizing the dependency graph (e.g. a module-graph plugin) and setting clear rules: features do not depend directly on other features, and shared code lives in `:core:*`. Split each feature into `:feature:x:api` (interfaces, models, routes) and `:feature:x:impl`; only `:app` knows the impls and wires them via DI, so changes inside an impl do not recompile other features. The rules must be checked automatically: Gradle tasks/plugins that verify dependencies, lint rules, `internal` by default, explicit API mode, CODEOWNERS for core modules. Fix things incrementally from a prioritized backlog instead of one big refactor, and measure build times before/after to prove the value. Record decisions in ADRs and explain the reasoning in reviews so the team truly understands and upholds the rules."
+      }
+    },
+    {
+      "id": "kotlin.oop.027",
+      "contentVersion": 1,
+      "trackId": "kotlin",
+      "topicId": "oop",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn duy trì một thư viện Kotlin nội bộ được nhiều team app sử dụng. Bạn thiết kế public API thế nào để có thể phát triển tiếp mà không làm vỡ code của bên dùng?",
+        "en": "You maintain an internal Kotlin library used by several app teams. How do you design its public API so it can evolve without breaking consumers?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Explicit API mode, giữ bề mặt nhỏ bằng `internal`, expose interface/factory thay vì class cụ thể",
+          "en": "Explicit API mode, a small surface via `internal`, expose interfaces/factories instead of concrete classes"
+        },
+        {
+          "vi": "Tránh `data class` public: thêm property làm đổi constructor/`copy`/`componentN`, vỡ tương thích binary",
+          "en": "Avoid public `data class`: adding a property changes constructor/`copy`/`componentN`, breaking binary compatibility"
+        },
+        {
+          "vi": "binary-compatibility-validator (`apiDump`/`apiCheck`) trong CI",
+          "en": "binary-compatibility-validator (`apiDump`/`apiCheck`) in CI"
+        },
+        {
+          "vi": "Thêm tham số mặc định vẫn đổi chữ ký JVM: giữ overload cũ với `@Deprecated(ReplaceWith)` hoặc `@JvmOverloads`",
+          "en": "New default parameters still change JVM signatures: keep old overloads with `@Deprecated(ReplaceWith)` or `@JvmOverloads`"
+        },
+        {
+          "vi": "Sealed hierarchy public làm vỡ `when` khi thêm subtype; semantic versioning và chu kỳ deprecation",
+          "en": "Public sealed hierarchies break `when` when subtypes are added; semantic versioning and deprecation cycles"
+        }
+      ],
+      "explanation": {
+        "vi": "Bật explicit API mode để mọi khai báo public phải có chủ đích, giữ bề mặt API nhỏ bằng `internal`, và expose interface hoặc factory thay vì class cụ thể. Tránh `data class` trong public API: thêm property làm thay đổi constructor, `copy` và `componentN`, phá vỡ tương thích binary. Thêm binary-compatibility-validator (`apiDump`/`apiCheck`) vào CI để phát hiện thay đổi ABI trong PR. Thêm tham số có giá trị mặc định vẫn làm đổi chữ ký JVM, nên cần giữ overload cũ (đánh dấu `@Deprecated` với `ReplaceWith`) hoặc dùng `@JvmOverloads` khi có caller Java. Với sealed hierarchy, thêm subtype làm vỡ `when` exhaustive phía client, nên cân nhắc trước khi công khai. Áp dụng semantic versioning, chu kỳ deprecation rõ ràng (warning → error → xoá) và changelog.",
+        "en": "Enable explicit API mode so every public declaration is intentional, keep the surface small with `internal`, and expose interfaces or factories instead of concrete classes. Avoid `data class` in public APIs: adding a property changes the constructor, `copy` and `componentN`, breaking binary compatibility. Add binary-compatibility-validator (`apiDump`/`apiCheck`) to CI to catch ABI changes in PRs. Adding a parameter with a default value still changes the JVM signature, so keep the old overload (marked `@Deprecated` with `ReplaceWith`) or use `@JvmOverloads` when there are Java callers. With sealed hierarchies, adding a subtype breaks exhaustive `when` on the client side, so think before making them public. Apply semantic versioning, a clear deprecation cycle (warning → error → removal) and a changelog."
+      }
+    },
+    {
+      "id": "kotlin.coroutines.022",
+      "contentVersion": 1,
+      "trackId": "kotlin",
+      "topicId": "coroutines",
+      "level": "senior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Code review: hàm này cần sync đơn hàng và hồ sơ song song, sync này lỗi thì sync kia vẫn chạy tiếp, và mọi thứ phải dừng khi ViewModel bị clear. Đâu là vấn đề?",
+        "en": "Code review: this function should sync orders and profile in parallel, keep one sync running if the other fails, and stop everything when the ViewModel is cleared. What is wrong?"
+      },
+      "code": {
+        "language": "kotlin",
+        "source": "fun refreshAll() {\n    viewModelScope.launch(SupervisorJob()) {\n        launch { repository.syncOrders() }\n        launch { repository.syncProfile() }\n    }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`SupervisorJob()` mới trở thành cha, nên coroutine thoát khỏi việc hủy của `viewModelScope`, và hai coroutine con vẫn không được supervise",
+            "en": "The new `SupervisorJob()` becomes the parent, so the coroutine escapes `viewModelScope` cancellation, and the two children are still not supervised"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Không được `launch` bên trong `launch`; phải dùng `async` và `awaitAll()`",
+            "en": "You cannot `launch` inside `launch`; use `async` and `awaitAll()` instead"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`viewModelScope` vốn đã dùng `SupervisorJob`, nên code này đúng, việc truyền thêm `SupervisorJob()` chỉ là thừa và vô hại",
+            "en": "`viewModelScope` already uses a `SupervisorJob`, so this code is correct; passing another `SupervisorJob()` is merely redundant and harmless"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Hai coroutine con chạy trên `Dispatchers.Main` nên hai lần sync bị chạy tuần tự chứ không song song",
+            "en": "The children run on `Dispatchers.Main`, so the two syncs run sequentially rather than in parallel"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Truyền `SupervisorJob()` vào `launch` thay thế Job cha trong context: coroutine ngoài trở thành con của SupervisorJob mới, không còn là con của Job trong `viewModelScope`, nên `onCleared` không hủy được nó (phá vỡ structured concurrency). Hơn nữa, hai `launch` bên trong là con của Job thường của coroutine ngoài, không phải của SupervisorJob, nên một sync lỗi vẫn hủy sync kia. Cách đúng: `viewModelScope.launch { supervisorScope { launch { ... }; launch { ... } } }`, kèm xử lý lỗi cho từng con. `viewModelScope` đúng là dùng `SupervisorJob`, nhưng điều đó chỉ áp dụng cho các con trực tiếp của scope. `launch` lồng nhau là hợp lệ, và chạy trên `Dispatchers.Main` không làm hai hàm suspend chạy tuần tự.",
+        "en": "Passing `SupervisorJob()` to `launch` replaces the parent Job in the context: the outer coroutine becomes a child of the new SupervisorJob, no longer a child of `viewModelScope`'s Job, so `onCleared` cannot cancel it (breaking structured concurrency). Moreover, the two inner `launch`es are children of the outer coroutine's regular Job, not of the SupervisorJob, so one failing sync still cancels the other. The correct form is `viewModelScope.launch { supervisorScope { launch { ... }; launch { ... } } }`, with error handling per child. `viewModelScope` does use a `SupervisorJob`, but that only applies to the scope's direct children. Nested `launch` is valid, and running on `Dispatchers.Main` does not make two suspend functions run sequentially."
+      }
+    },
+    {
+      "id": "kotlin.collections.017",
+      "contentVersion": 1,
+      "trackId": "kotlin",
+      "topicId": "collections",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một custom chart `View` bị giật. Profiler cho thấy cấp phát bộ nhớ và GC dày đặc trong `onDraw`, nơi chạy `samples.map { toPoint(it) }.filter { it.y > 0 }` và tạo `Path` mới ở mỗi frame cho 5.000 điểm. Cách sửa tốt nhất là gì?",
+        "en": "A custom chart `View` janks. The profiler shows heavy allocation and GC in `onDraw`, which runs `samples.map { toPoint(it) }.filter { it.y > 0 }` and builds a new `Path` every frame for 5,000 points. What is the best fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đổi sang `samples.asSequence().map { ... }.filter { ... }.toList()` để loại bỏ cấp phát",
+            "en": "Switch to `samples.asSequence().map { ... }.filter { ... }.toList()` to remove the allocations"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chuyển phần tính toán trong `onDraw` sang `Dispatchers.Default` bằng `runBlocking` để giải phóng UI thread khỏi việc tính toán nặng",
+            "en": "Move the `onDraw` computation to `Dispatchers.Default` via `runBlocking` so the UI thread is freed from the heavy computation"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Tính trước khi dữ liệu/kích thước đổi, dùng lại một `Path`/`FloatArray`",
+            "en": "Precompute when data or size changes; reuse one `Path`/`FloatArray`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Gọi `System.gc()` sau mỗi frame để GC chạy vào thời điểm dự đoán được",
+            "en": "Call `System.gc()` after each frame so collections happen at predictable times"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`onDraw` có thể chạy tới 60–120 lần mỗi giây, nên mọi cấp phát trong đó (list trung gian, object `Point` boxed, `Path` mới) tạo áp lực GC và gây jank. Cách đúng là tính toán trước khi dữ liệu hoặc kích thước thay đổi (`onSizeChanged`, setter của data), lưu kết quả vào `FloatArray` hoặc một `Path` dùng lại (`path.rewind()`), và giữ `onDraw` không cấp phát. Đổi sang `asSequence()` vẫn cấp phát iterator, lambda và list kết quả ở mỗi frame. `runBlocking` trong `onDraw` chặn chính UI thread và vẽ phải diễn ra trên UI thread. Gọi `System.gc()` chỉ làm mọi thứ tệ hơn. Android Lint cũng cảnh báo `DrawAllocation` cho trường hợp này.",
+        "en": "`onDraw` can run 60–120 times per second, so every allocation inside it (intermediate lists, boxed `Point` objects, a new `Path`) adds GC pressure and causes jank. The right approach is to compute when the data or size changes (`onSizeChanged`, the data setter), store results in a `FloatArray` or a reused `Path` (`path.rewind()`), and keep `onDraw` allocation-free. Switching to `asSequence()` still allocates iterators, lambdas and a result list every frame. `runBlocking` in `onDraw` blocks the UI thread itself, and drawing must happen on the UI thread. Calling `System.gc()` only makes things worse. Android Lint even warns with `DrawAllocation` for this case."
+      }
+    },
+    {
+      "id": "kotlin.basics.018",
+      "contentVersion": 1,
+      "trackId": "kotlin",
+      "topicId": "basics",
+      "level": "senior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Backend thêm trạng thái `REFUNDED`. Trong vòng một giờ, mọi phiên bản app phát hành trong năm qua đều crash khi mở lịch sử đơn hàng. Nguyên nhân gốc và cách sửa bền vững nhất là gì?",
+        "en": "The backend added the status `REFUNDED`. Within an hour, every app version released in the past year crashes when opening the order history. What is the root cause and the most robust fix?"
+      },
+      "code": {
+        "language": "kotlin",
+        "source": "enum class OrderStatus { PENDING, PAID, SHIPPED }\n\ndata class OrderDto(val id: String, val status: String)\n\nfun OrderDto.toDomain() = Order(\n    id = id,\n    status = OrderStatus.valueOf(status),\n)"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`data class` không thể giữ `String` để sau đó chuyển thành enum; DTO phải khai báo `OrderStatus` trực tiếp",
+            "en": "A `data class` cannot hold a `String` that is later converted to an enum; the DTO must declare `OrderStatus` directly"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`valueOf` ném `IllegalArgumentException` với tên lạ; map giá trị chưa biết sang `UNKNOWN` (ví dụ qua `entries.find`) và xử lý nó trên UI",
+            "en": "`valueOf` throws `IllegalArgumentException` for unknown names; map unknown values to `UNKNOWN` (e.g. via `entries.find`) and handle it in the UI"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Enum phải khai báo trước `REFUNDED`; cách sửa là ép mọi người dùng cập nhật app bằng in-app update ngay lập tức",
+            "en": "The enum must declare `REFUNDED` up front; the fix is to force every user to update immediately via in-app update"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`valueOf` phân biệt hoa thường; gọi `status.uppercase()` trước là hết crash",
+            "en": "`valueOf` is case-sensitive; calling `status.uppercase()` first stops the crash"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`enumValueOf`/`valueOf` ném `IllegalArgumentException` khi gặp tên không có trong enum, nên giá trị mới từ server làm crash mọi bản app cũ; vì app cũ còn tồn tại rất lâu, chỉ sửa ở bản mới là không đủ. Cách bền vững: thêm `UNKNOWN` và map an toàn, ví dụ `OrderStatus.entries.find { it.name == status } ?: OrderStatus.UNKNOWN` (hoặc `@SerialName` kèm giá trị mặc định khi dùng kotlinx.serialization), UI hiển thị trạng thái chung chung cho `UNKNOWN`, và log để theo dõi. Kèm theo đó là thoả thuận API: backend chỉ thêm giá trị mới sau khi các bản app hỗ trợ đã đủ phổ biến, hoặc gửi kèm nhãn hiển thị. Ép cập nhật không cứu được người dùng đang crash ngay lúc này; `uppercase()` không giải quyết giá trị hoàn toàn mới.",
+        "en": "`enumValueOf`/`valueOf` throws `IllegalArgumentException` for a name not in the enum, so a new server value crashes every old app version; since old apps live for a long time, fixing only the new release is not enough. The robust fix is adding `UNKNOWN` and mapping safely, e.g. `OrderStatus.entries.find { it.name == status } ?: OrderStatus.UNKNOWN` (or `@SerialName` plus a default with kotlinx.serialization), showing a generic state in the UI for `UNKNOWN`, and logging it for monitoring. Pair it with an API agreement: the backend only adds values once supporting app versions are widespread, or sends a display label alongside. Forcing an update does not save users crashing right now, and `uppercase()` does not handle a genuinely new value."
+      }
     }
   ]
 }

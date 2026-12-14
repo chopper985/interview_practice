@@ -4120,6 +4120,2975 @@
         "vi": "Ba tín hiệu bổ sung cho nhau: metrics cho biết có vấn đề và ở mức nào, trace chỉ ra request chậm ở service hay span nào, log cho chi tiết tại điểm đó. OpenTelemetry chuẩn hoá cả ba trong .NET vì `Activity`/`Meter`/`ILogger` đều là API có sẵn, chỉ cần cấu hình SDK và exporter. Collector giúp đổi backend, làm tail sampling và lọc dữ liệu nhạy cảm tập trung. Cardinality và sampling là hai quyết định ảnh hưởng chi phí lớn nhất.",
         "en": "The three signals complement each other: metrics say something is wrong and how badly, traces pinpoint which service or span is slow, and logs give details at that point. OpenTelemetry standardises all three in .NET because `Activity`/`Meter`/`ILogger` are built-in APIs; you only configure the SDK and exporters. A Collector lets you switch backends, do tail sampling and scrub sensitive data centrally. Cardinality and sampling are the two decisions with the biggest cost impact."
       }
+    },
+    {
+      "id": "aspnet_core.pipeline.012",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "pipeline",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Muốn bắt mọi exception chưa được xử lý từ các middleware và endpoint phía sau để trả về lỗi chung, nên đặt `app.UseExceptionHandler(\"/error\")` ở đâu?",
+        "en": "To catch unhandled exceptions from later middleware and endpoints and return a generic error, where should `app.UseExceptionHandler(\"/error\")` go?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Ở cuối pipeline, sau `MapControllers()`, để nó chạy sau khi endpoint đã ném lỗi",
+            "en": "At the end of the pipeline, after `MapControllers()`, so it runs after the endpoint throws"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Vị trí không quan trọng, handler được gọi qua một sự kiện toàn cục",
+            "en": "Its position does not matter, since the handler is invoked through a global event"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Gần đầu pipeline, trước các middleware và endpoint mà nó cần bảo vệ",
+            "en": "Near the start of the pipeline, before the middleware and endpoints it should cover"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Ngay sau `UseAuthorization()`, vì chỉ request đã xác thực mới cần trả lỗi chung",
+            "en": "Right after `UseAuthorization()`, since only authenticated requests need generic errors"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Một middleware chỉ bắt được exception từ phần pipeline mà nó bao quanh, tức là các middleware và endpoint đăng ký sau nó: exception lan ngược lên qua `await next()`. Đặt `UseExceptionHandler` ở cuối thì nó không bọc gì cả. Thông thường Development dùng developer exception page (`WebApplication` tự bật), còn Production đặt `UseExceptionHandler` gần đầu, kết hợp `AddProblemDetails()` để trả lỗi chuẩn mà không lộ stack trace.",
+        "en": "A middleware can only catch exceptions from the part of the pipeline it wraps, i.e. the middleware and endpoints registered after it: exceptions propagate back up through `await next()`. Placed at the end, it wraps nothing. Typically Development uses the developer exception page (enabled automatically by `WebApplication`), while Production puts `UseExceptionHandler` near the start, combined with `AddProblemDetails()` to return standard errors without leaking stack traces."
+      }
+    },
+    {
+      "id": "aspnet_core.pipeline.013",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "pipeline",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Frontend React chạy ở `http://localhost:3000` gọi API ở `https://localhost:5001`; trình duyệt báo lỗi CORS, còn Postman gọi bình thường. Cách xử lý đúng là gì?",
+        "en": "A React frontend on `http://localhost:3000` calls an API on `https://localhost:5001`; the browser reports a CORS error while Postman works fine. What is the correct fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thêm `[AllowAnonymous]` cho controller, vì lỗi CORS nghĩa là API đang đòi token xác thực từ trình duyệt",
+            "en": "Add `[AllowAnonymous]` to the controller, since a CORS error means the API demands an auth token from the browser"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tắt HTTPS trên API, vì CORS chỉ chặn khi hai bên dùng khác giao thức",
+            "en": "Disable HTTPS on the API, since CORS only blocks when the two sides use different schemes"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Cho frontend gửi thêm header `Access-Control-Allow-Origin: *` trong mỗi request",
+            "en": "Have the frontend send an `Access-Control-Allow-Origin: *` header with every request"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đăng ký `AddCors` với policy `WithOrigins(\"http://localhost:3000\")` và gọi `UseCors` trong pipeline",
+            "en": "Register `AddCors` with a `WithOrigins(\"http://localhost:3000\")` policy and call `UseCors` in the pipeline"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "CORS là cơ chế của trình duyệt: khi origin (scheme, host, port) khác nhau, trình duyệt chỉ cho JavaScript đọc response nếu server trả về header `Access-Control-Allow-Origin` phù hợp. Postman không phải trình duyệt nên không áp CORS. Các header `Access-Control-Allow-*` là response header do server gửi, client tự thêm là vô ích. Cấu hình bằng `AddCors` + `UseCors` (sau `UseRouting` nếu gọi tường minh, trước `UseAuthorization`), và không được kết hợp `AllowAnyOrigin` với `AllowCredentials`.",
+        "en": "CORS is a browser mechanism: when the origins (scheme, host, port) differ, the browser only lets JavaScript read the response if the server returns a matching `Access-Control-Allow-Origin` header. Postman is not a browser, so CORS does not apply. The `Access-Control-Allow-*` headers are response headers sent by the server; adding them on the client does nothing. Configure it with `AddCors` + `UseCors` (after `UseRouting` if called explicitly, before `UseAuthorization`), and never combine `AllowAnyOrigin` with `AllowCredentials`."
+      }
+    },
+    {
+      "id": "aspnet_core.pipeline.014",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "pipeline",
+      "level": "fresher",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "`Content-Type` của response cho `GET /a` và `GET /b` lần lượt là gì?",
+        "en": "What is the `Content-Type` of the responses to `GET /a` and `GET /b`, respectively?"
+      },
+      "code": {
+        "language": "csharp",
+        "source": "var app = WebApplication.Create(args);\n\napp.MapGet(\"/a\", () => \"hi\");\napp.MapGet(\"/b\", () => new { Name = \"hi\" });\n\napp.Run();"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Cả hai đều là `application/json; charset=utf-8`",
+            "en": "Both are `application/json; charset=utf-8`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Cả hai đều là `text/plain; charset=utf-8`",
+            "en": "Both are `text/plain; charset=utf-8`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`text/plain; charset=utf-8` và `application/json; charset=utf-8`",
+            "en": "`text/plain; charset=utf-8` and `application/json; charset=utf-8`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`text/plain; charset=us-ascii` và `application/json; charset=utf-8`",
+            "en": "`text/plain; charset=us-ascii` and `application/json; charset=utf-8`"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Trong Minimal API, handler trả về `string` được ghi thẳng ra body với `text/plain; charset=utf-8`. Handler trả về object (ở đây là anonymous type) được serialize bằng System.Text.Json và có `application/json; charset=utf-8`. Muốn trả chuỗi dạng JSON hoặc kiểm soát status code thì dùng `Results.Json(...)`/`TypedResults.Ok(...)`.",
+        "en": "In Minimal APIs, a handler returning `string` is written directly to the body as `text/plain; charset=utf-8`. A handler returning an object (here an anonymous type) is serialized with System.Text.Json as `application/json; charset=utf-8`. To return a string as JSON or control the status code, use `Results.Json(...)`/`TypedResults.Ok(...)`."
+      }
+    },
+    {
+      "id": "aspnet_core.controllers.012",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "controllers",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một Web API chỉ trả JSON, không render view. Controller nên kế thừa class nào và vì sao?",
+        "en": "A Web API returns only JSON and renders no views. Which class should its controllers inherit from, and why?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`Controller`, vì `ControllerBase` thiếu các helper như `Ok()`, `NotFound()`",
+            "en": "`Controller`, since `ControllerBase` lacks helpers like `Ok()` and `NotFound()`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`ApiController`, vì đây là class base bắt buộc khi dùng attribute `[ApiController]`",
+            "en": "`ApiController`, since it is the required base class when using `[ApiController]`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Không cần kế thừa gì, vì mọi class public trong project đều được coi là controller",
+            "en": "Nothing, since every public class in the project is treated as a controller"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`ControllerBase`, vì `Controller` chỉ bổ sung phần hỗ trợ view như `View()`, `ViewBag`",
+            "en": "`ControllerBase`, since `Controller` only adds view support such as `View()` and `ViewBag`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`ControllerBase` cung cấp mọi thứ cần cho API: `Ok`, `NotFound`, `CreatedAtAction`, `Problem`, `ModelState`, `User`… `Controller` kế thừa `ControllerBase` và thêm phần dành cho MVC có view (`View()`, `PartialView()`, `ViewBag`, `TempData`). Class base `ApiController` là của ASP.NET Web API cũ; trong ASP.NET Core, `[ApiController]` là attribute đặt trên class kế thừa `ControllerBase`.",
+        "en": "`ControllerBase` provides everything an API needs: `Ok`, `NotFound`, `CreatedAtAction`, `Problem`, `ModelState`, `User`… `Controller` derives from `ControllerBase` and adds MVC view features (`View()`, `PartialView()`, `ViewBag`, `TempData`). An `ApiController` base class belonged to the old ASP.NET Web API; in ASP.NET Core, `[ApiController]` is an attribute placed on a class deriving from `ControllerBase`."
+      }
+    },
+    {
+      "id": "aspnet_core.controllers.013",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "controllers",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Action `POST` kết thúc bằng `return CreatedAtAction(nameof(GetById), new { id = product.Id }, product);`. Client nhận được gì?",
+        "en": "A `POST` action ends with `return CreatedAtAction(nameof(GetById), new { id = product.Id }, product);`. What does the client receive?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Status `200` với body là `product`; `GetById` được gọi ngay để lấy lại dữ liệu mới nhất",
+            "en": "Status `200` with `product` as the body; `GetById` is invoked right away to reload the data"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Status `302` chuyển hướng sang `GetById`, nên client tự gửi thêm một request `GET`",
+            "en": "Status `302` redirecting to `GetById`, so the client issues a follow-up `GET`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Status `201`, header `Location` tới URL của `GetById`, body là `product`",
+            "en": "Status `201`, a `Location` header to `GetById`'s URL, and `product` as body"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Status `204` không có body, chỉ kèm header `Location` trỏ tới resource vừa tạo",
+            "en": "Status `204` with no body, only a `Location` header pointing to the new resource"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`CreatedAtAction` tạo response `201 Created`. Từ tên action và route values, ASP.NET Core sinh URL (link generation) rồi đặt vào header `Location`, còn object được serialize thành body. Action `GetById` không bị gọi. Nếu route values không khớp route template của `GetById` (ví dụ sai tên tham số), framework ném `InvalidOperationException: No route matches the supplied values`.",
+        "en": "`CreatedAtAction` produces a `201 Created` response. From the action name and route values, ASP.NET Core generates a URL (link generation) and puts it in the `Location` header, while the object is serialized as the body. `GetById` is not invoked. If the route values do not match `GetById`'s route template (e.g. a wrong parameter name), the framework throws `InvalidOperationException: No route matches the supplied values`."
+      }
+    },
+    {
+      "id": "aspnet_core.controllers.014",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "controllers",
+      "level": "fresher",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "`GET /api/items?size=5` và `GET /api/items?PAGE=3` lần lượt trả về gì?",
+        "en": "What do `GET /api/items?size=5` and `GET /api/items?PAGE=3` return, respectively?"
+      },
+      "code": {
+        "language": "csharp",
+        "source": "[ApiController]\n[Route(\"api/items\")]\npublic class ItemsController : ControllerBase\n{\n  [HttpGet]\n  public string List(int page = 1, int size = 10) =>\n    $\"{page}/{size}\";\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`1/5` và `1/10`, vì key query string phân biệt hoa thường",
+            "en": "`1/5` and `1/10`, since query string keys are case-sensitive"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`1/5` và `3/10`, vì key query string không phân biệt hoa thường",
+            "en": "`1/5` and `3/10`, since query string keys are case-insensitive"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`0/5` và `3/0`, vì giá trị mặc định của tham số bị bỏ qua khi binding",
+            "en": "`0/5` and `3/0`, since parameter defaults are ignored during binding"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`400` cho request đầu vì thiếu `page`, request sau trả `3/10`",
+            "en": "`400` for the first request since `page` is missing; the second returns `3/10`"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Với `[ApiController]`, tham số kiểu đơn giản không có trong route được suy luận là `[FromQuery]`. Tham số không có trong request sẽ nhận giá trị mặc định khai báo trong C# (`page = 1`, `size = 10`) và không gây lỗi validation. Model binding so khớp tên key không phân biệt hoa thường, nên `PAGE=3` vẫn bind vào `page`.",
+        "en": "With `[ApiController]`, simple-type parameters not in the route are inferred as `[FromQuery]`. A parameter missing from the request gets its C# default value (`page = 1`, `size = 10`) and causes no validation error. Model binding matches key names case-insensitively, so `PAGE=3` still binds to `page`."
+      }
+    },
+    {
+      "id": "aspnet_core.di_config.013",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "di_config",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Key `Smtp:Host` có giá trị ở `appsettings.json`, `appsettings.Production.json`, biến môi trường và tham số dòng lệnh. Với `WebApplication.CreateBuilder(args)` mặc định ở môi trường Production, giá trị nào được dùng?",
+        "en": "The key `Smtp:Host` is set in `appsettings.json`, `appsettings.Production.json`, an environment variable and a command-line argument. With the default `WebApplication.CreateBuilder(args)` in Production, which value is used?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`appsettings.json`, vì file gốc luôn được ưu tiên hơn file theo môi trường",
+            "en": "`appsettings.json`, because the base file always beats environment-specific files"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`appsettings.Production.json`, vì file theo môi trường ghi đè mọi nguồn khác",
+            "en": "`appsettings.Production.json`, because the environment file overrides every other source"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Biến môi trường, vì giá trị của hệ điều hành luôn có độ ưu tiên cao nhất",
+            "en": "The environment variable, because OS-level values always have the highest priority"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Tham số dòng lệnh, vì nguồn được thêm sau sẽ ghi đè nguồn được thêm trước",
+            "en": "The command-line argument, because sources added later override the earlier ones"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Builder mặc định thêm nguồn cấu hình theo thứ tự: `appsettings.json`, `appsettings.{Environment}.json`, user secrets (chỉ Development), biến môi trường, rồi tham số dòng lệnh. Khi cùng một key xuất hiện ở nhiều nguồn, nguồn thêm sau thắng, nên dòng lệnh có độ ưu tiên cao nhất, tiếp theo là biến môi trường. Nhờ vậy có thể giữ giá trị mặc định trong file và ghi đè khi deploy mà không sửa file.",
+        "en": "The default builder adds configuration sources in this order: `appsettings.json`, `appsettings.{Environment}.json`, user secrets (Development only), environment variables, then command-line arguments. When the same key appears in several sources, the last one wins, so the command line has the highest priority, followed by environment variables. This lets you keep defaults in files and override them at deploy time without editing files."
+      }
+    },
+    {
+      "id": "aspnet_core.di_config.014",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "di_config",
+      "level": "fresher",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Gọi `POST /api/contact` thì nhận lỗi `InvalidOperationException: Unable to resolve service for type 'SmtpEmailSender'`. Lỗi nằm ở đâu?",
+        "en": "Calling `POST /api/contact` fails with `InvalidOperationException: Unable to resolve service for type 'SmtpEmailSender'`. Where is the bug?"
+      },
+      "code": {
+        "language": "csharp",
+        "source": "builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();\n\n[ApiController]\n[Route(\"api/contact\")]\npublic class ContactController(SmtpEmailSender sender)\n  : ControllerBase\n{\n  [HttpPost]\n  public async Task<IActionResult> Send(ContactDto dto)\n  {\n    await sender.SendAsync(dto.Email, dto.Message);\n    return Ok();\n  }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Service được đăng ký theo `IEmailSender`, nên controller phải inject `IEmailSender`",
+            "en": "The service is registered as `IEmailSender`, so the controller must inject `IEmailSender`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`AddScoped` không dùng được cho controller, phải đổi sang `AddSingleton`",
+            "en": "`AddScoped` cannot be used with controllers; it must be `AddSingleton`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Primary constructor không hỗ trợ DI trong controller, phải dùng constructor thường",
+            "en": "Primary constructors don't support DI in controllers; use a regular constructor"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Tham số constructor thiếu `[FromServices]` nên DI bỏ qua nó",
+            "en": "The constructor parameter lacks `[FromServices]`, so DI skips it"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Container resolve theo đúng service type đã đăng ký. `AddScoped<IEmailSender, SmtpEmailSender>()` chỉ đăng ký `IEmailSender`; container không tự hiểu rằng yêu cầu `SmtpEmailSender` có thể dùng registration đó. Sửa bằng cách inject `IEmailSender` (tốt hơn cho test và thay thế implementation), hoặc đăng ký thêm chính class concrete nếu thật sự cần. Constructor injection, kể cả primary constructor, không cần `[FromServices]`.",
+        "en": "The container resolves by the exact service type registered. `AddScoped<IEmailSender, SmtpEmailSender>()` only registers `IEmailSender`; the container does not infer that a request for `SmtpEmailSender` can use that registration. Fix it by injecting `IEmailSender` (better for testing and swapping implementations), or also register the concrete class if truly needed. Constructor injection, including primary constructors, needs no `[FromServices]`."
+      }
+    },
+    {
+      "id": "aspnet_core.di_config.015",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "di_config",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trên server Linux, muốn ghi đè key cấu hình lồng nhau `Smtp:Host` bằng biến môi trường thì đặt tên biến thế nào?",
+        "en": "On a Linux server, how do you name an environment variable that overrides the nested configuration key `Smtp:Host`?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`Smtp__Host`, vì provider biến môi trường đổi `__` thành dấu `:`",
+            "en": "`Smtp__Host`, since the provider maps a double underscore to `:`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`Smtp:Host`, vì mọi shell Linux đều chấp nhận dấu `:` trong tên biến",
+            "en": "`Smtp:Host`, since every Linux shell accepts `:` in variable names"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`SMTP_HOST`, vì ASP.NET Core tự đổi `_` thành `:` khi đọc biến",
+            "en": "`SMTP_HOST`, since ASP.NET Core turns `_` into `:` when reading it"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`Smtp.Host`, vì dấu chấm là ký tự phân cấp của provider này",
+            "en": "`Smtp.Host`, since the dot is this provider's hierarchy separator"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Nhiều shell và nền tảng không cho phép `:` trong tên biến môi trường, nên provider biến môi trường quy ước `__` (hai dấu gạch dưới) tương đương `:`. Key cấu hình không phân biệt hoa thường, nên `SMTP__HOST` cũng hoạt động. Một dấu `_` đơn không được chuyển đổi, nên `SMTP_HOST` chỉ là một key phẳng tên `SMTP_HOST`.",
+        "en": "Many shells and platforms do not allow `:` in environment variable names, so the environment variable provider treats `__` (double underscore) as `:`. Configuration keys are case-insensitive, so `SMTP__HOST` works too. A single `_` is not translated, so `SMTP_HOST` is just a flat key named `SMTP_HOST`."
+      }
+    },
+    {
+      "id": "aspnet_core.ef_core.015",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "ef_core",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Sau khi thêm property `Phone` vào entity `Customer`, bạn chạy `dotnet ef migrations add AddCustomerPhone`. Lệnh này làm gì?",
+        "en": "After adding a `Phone` property to the `Customer` entity, you run `dotnet ef migrations add AddCustomerPhone`. What does this command do?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thêm cột `Phone` vào database ngay lập tức mà không tạo file nào trong project",
+            "en": "Adds the `Phone` column to the database immediately without creating project files"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "So sánh với database thật rồi sinh script SQL chỉ chứa các cột còn thiếu",
+            "en": "Compares against the live database and generates SQL for the missing columns only"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Sinh file migration và cập nhật model snapshot; database chưa bị thay đổi",
+            "en": "Creates a migration and updates the model snapshot; the database is untouched"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Xoá và tạo lại database theo model mới, nên dữ liệu cũ bị mất",
+            "en": "Drops and recreates the database from the new model, losing existing data"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`migrations add` so sánh model hiện tại với model snapshot trong project (không kết nối database), rồi sinh class migration có `Up`/`Down` và cập nhật `ModelSnapshot`. Database chỉ thay đổi khi áp dụng migration, ví dụ `dotnet ef database update`, script `dotnet ef migrations script --idempotent` hoặc migration bundle. File migration nên được review và commit cùng code.",
+        "en": "`migrations add` compares the current model with the model snapshot in the project (without connecting to the database), then generates a migration class with `Up`/`Down` and updates the `ModelSnapshot`. The database only changes when the migration is applied, e.g. `dotnet ef database update`, a `dotnet ef migrations script --idempotent` script or a migration bundle. Migration files should be reviewed and committed with the code."
+      }
+    },
+    {
+      "id": "aspnet_core.ef_core.016",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "ef_core",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Khi nào nên dùng `AsNoTracking()` trong truy vấn EF Core?",
+        "en": "When should you use `AsNoTracking()` in an EF Core query?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Khi muốn EF tự lưu thay đổi của entity mà không cần gọi `SaveChanges`",
+            "en": "When you want EF to persist entity changes without calling `SaveChanges`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Khi truy vấn có `Include`, vì truy vấn tracking không hỗ trợ navigation",
+            "en": "When the query uses `Include`, since tracking queries do not support navigations"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Khi cần dữ liệu mới nhất, vì truy vấn tracking không bao giờ gửi SQL xuống database",
+            "en": "When you need fresh data, since tracking queries never send SQL to the database"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Khi chỉ đọc dữ liệu để trả về, không sửa rồi `SaveChanges` các entity đó",
+            "en": "When you only read data to return it, not to modify and save those entities"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Truy vấn tracking lưu snapshot của từng entity trong change tracker để phát hiện thay đổi khi `SaveChanges`. Với dữ liệu chỉ đọc (danh sách, chi tiết trả về API), việc đó tốn CPU và bộ nhớ vô ích; `AsNoTracking()` bỏ bước này. Truy vấn projection sang DTO (`Select(...)`) vốn không tracking. Có thể đặt mặc định bằng `UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking)` và bật tracking khi cần sửa.",
+        "en": "Tracking queries keep a snapshot of each entity in the change tracker to detect changes on `SaveChanges`. For read-only data (lists, details returned by the API) that wastes CPU and memory; `AsNoTracking()` skips it. Projections to DTOs (`Select(...)`) are not tracked anyway. You can make it the default with `UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking)` and opt into tracking when you need to modify data."
+      }
+    },
+    {
+      "id": "aspnet_core.ef_core.017",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "ef_core",
+      "level": "fresher",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "`Product.Id` là khoá `int` identity, giá trị identity tiếp theo trong bảng là `101`. Đoạn code in ra gì?",
+        "en": "`Product.Id` is an `int` identity key and the next identity value in the table is `101`. What does the code print?"
+      },
+      "code": {
+        "language": "csharp",
+        "source": "var p = new Product { Name = \"Pen\", Price = 2m };\ndb.Products.Add(p);\nConsole.WriteLine($\"{db.Entry(p).State} {p.Id}\");\n\nawait db.SaveChangesAsync();\nConsole.WriteLine($\"{db.Entry(p).State} {p.Id}\");"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`Added 101` rồi `Unchanged 101`",
+            "en": "`Added 101`, then `Unchanged 101`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`Detached 0` rồi `Added 101`",
+            "en": "`Detached 0`, then `Added 101`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`Added 0` rồi `Modified 101`",
+            "en": "`Added 0`, then `Modified 101`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`Added 0` rồi `Unchanged 101`",
+            "en": "`Added 0`, then `Unchanged 101`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`Add` đưa entity vào change tracker với trạng thái `Added`; khoá do database sinh chưa có nên EF giữ giá trị tạm trong tracker, còn property `Id` trên object vẫn là `0`. `SaveChangesAsync` chạy `INSERT`, đọc lại identity vừa sinh, gán vào `p.Id` và chuyển entity sang `Unchanged` vì nó đã khớp với database.",
+        "en": "`Add` puts the entity in the change tracker as `Added`; the database-generated key does not exist yet, so EF keeps a temporary value inside the tracker while the object's `Id` property stays `0`. `SaveChangesAsync` runs the `INSERT`, reads back the generated identity, assigns it to `p.Id` and moves the entity to `Unchanged` since it now matches the database."
+      }
+    },
+    {
+      "id": "aspnet_core.auth.012",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "auth",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Action được đánh `[Authorize(Roles = \"Admin,Manager\")]`. User nào được truy cập?",
+        "en": "An action is marked `[Authorize(Roles = \"Admin,Manager\")]`. Which users can access it?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chỉ user có đồng thời cả hai role `Admin` và `Manager`",
+            "en": "Only users who have both the `Admin` and `Manager` roles"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Mọi user đã đăng nhập; `Roles` chỉ dùng để sinh tài liệu Swagger",
+            "en": "Any signed-in user; `Roles` is only used to generate Swagger docs"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "User có role mang đúng chuỗi `\"Admin,Manager\"`",
+            "en": "Users whose role is literally the string `\"Admin,Manager\"`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "User có role `Admin` hoặc `Manager`; chỉ cần có một trong hai role là đủ",
+            "en": "Users in the `Admin` or `Manager` role; having either one is enough"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Danh sách role phân tách bằng dấu phẩy trong một attribute nghĩa là HOẶC. Muốn yêu cầu cả hai role thì đặt hai attribute `[Authorize(Roles = \"Admin\")]` và `[Authorize(Roles = \"Manager\")]`, vì nhiều attribute được kết hợp theo kiểu VÀ. Role được đọc từ claim role của identity; với quy tắc phức tạp hơn nên dùng policy.",
+        "en": "A comma-separated role list in one attribute means OR. To require both roles, use two attributes, `[Authorize(Roles = \"Admin\")]` and `[Authorize(Roles = \"Manager\")]`, since multiple attributes are combined with AND. Roles are read from the identity's role claim; for more complex rules, prefer policies."
+      }
+    },
+    {
+      "id": "aspnet_core.auth.013",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "auth",
+      "level": "fresher",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Token hợp lệ (đã kiểm tra với API khác dùng cùng cấu hình) nhưng `GET /me` luôn trả `401`. Lỗi nằm ở đâu?",
+        "en": "The token is valid (verified against another API with the same settings), yet `GET /me` always returns `401`. Where is the bug?"
+      },
+      "code": {
+        "language": "csharp",
+        "source": "builder.Services\n  .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)\n  .AddJwtBearer(o => { /* Authority, Audience... */ });\nbuilder.Services.AddAuthorization();\n\nvar app = builder.Build();\n\napp.UseAuthorization();\napp.UseAuthentication();\n\napp.MapGet(\"/me\", (ClaimsPrincipal user) => user.Identity!.Name)\n  .RequireAuthorization();\n\napp.Run();"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Sai thứ tự middleware: `UseAuthentication()` phải chạy trước `UseAuthorization()`",
+            "en": "Wrong middleware order: `UseAuthentication()` must run before `UseAuthorization()`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`RequireAuthorization()` chỉ dùng cho controller, Minimal API phải dùng `[Authorize]`",
+            "en": "`RequireAuthorization()` only works for controllers; Minimal APIs need `[Authorize]`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Handler không được nhận `ClaimsPrincipal` làm tham số mà phải đọc qua `HttpContext`",
+            "en": "Handlers cannot take `ClaimsPrincipal` as a parameter; read it via `HttpContext`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`AddAuthorization()` phải được gọi trước `AddAuthentication()` khi đăng ký service",
+            "en": "`AddAuthorization()` must be called before `AddAuthentication()` when registering"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`UseAuthentication` đọc token và gán `HttpContext.User`; `UseAuthorization` kiểm tra policy dựa trên `User` đó. Khi authorization chạy trước, `User` vẫn là anonymous nên policy mặc định thất bại và scheme JWT trả challenge `401`. Đổi thứ tự lại là đủ. Thứ tự gọi `AddAuthentication`/`AddAuthorization` khi đăng ký service không quan trọng, và Minimal API nhận `ClaimsPrincipal` trực tiếp được.",
+        "en": "`UseAuthentication` reads the token and sets `HttpContext.User`; `UseAuthorization` evaluates policies against that `User`. When authorization runs first, `User` is still anonymous, so the default policy fails and the JWT scheme issues a `401` challenge. Swapping the order fixes it. The order of `AddAuthentication`/`AddAuthorization` during service registration does not matter, and Minimal APIs can take `ClaimsPrincipal` directly."
+      }
+    },
+    {
+      "id": "aspnet_core.performance.014",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "performance",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Lợi ích chính khi dùng `async`/`await` cho thao tác I/O (database, HTTP) trong action ASP.NET Core là gì?",
+        "en": "What is the main benefit of using `async`/`await` for I/O (database, HTTP) in ASP.NET Core actions?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thread được trả về pool trong lúc chờ I/O, nên server phục vụ nhiều request hơn",
+            "en": "Threads return to the pool during I/O waits, so the server handles more requests"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Mỗi request riêng lẻ chạy nhanh hơn vì truy vấn được chia ra nhiều thread song song",
+            "en": "Each request runs faster because the query is split across parallel threads"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Code tự động chạy trên một thread riêng do `async` tạo ra cho đến khi xong",
+            "en": "The code automatically runs on a dedicated thread created by `async` until it ends"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Exception trong method `async` không bao giờ làm request bị lỗi",
+            "en": "Exceptions inside `async` methods can never make the request fail"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Khi `await` một thao tác I/O chưa hoàn tất, thread hiện tại được trả về thread pool để xử lý request khác; khi I/O xong, phần tiếp theo chạy trên một thread pool thread. Một request đơn lẻ không nhanh hơn, nhưng server chịu được nhiều request đồng thời hơn với ít thread. `async` không tự tạo thread mới, và exception vẫn lan ra như bình thường khi được `await`.",
+        "en": "When you `await` an unfinished I/O operation, the current thread goes back to the thread pool to serve other requests; when the I/O completes, the continuation runs on a pool thread. A single request is not faster, but the server sustains far more concurrent requests with few threads. `async` does not create a new thread, and exceptions still propagate normally when awaited."
+      }
+    },
+    {
+      "id": "aspnet_core.performance.015",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "performance",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một entry trong `IMemoryCache` được đặt `SlidingExpiration = TimeSpan.FromMinutes(5)` và không có absolute expiration. Phát biểu nào đúng?",
+        "en": "An `IMemoryCache` entry has `SlidingExpiration = TimeSpan.FromMinutes(5)` and no absolute expiration. Which statement is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Entry luôn bị xoá đúng 5 phút sau khi được tạo, bất kể có ai đọc nó hay không",
+            "en": "It is always removed exactly 5 minutes after creation, whether read or not"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Hết hạn nếu 5 phút liền không ai đọc; nếu được đọc liên tục thì có thể sống mãi",
+            "en": "It expires after 5 minutes without reads; if read constantly, it may live forever"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Entry được tự động tải lại từ nguồn dữ liệu mỗi 5 phút ở background",
+            "en": "It is reloaded from the data source every 5 minutes in the background"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Mỗi lần đọc cộng dồn thêm 5 phút vào thời hạn hiện tại của entry",
+            "en": "Each read adds another 5 minutes on top of the entry's current expiry"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Sliding expiration đặt lại mốc hết hạn về \"5 phút kể từ lần truy cập gần nhất\" mỗi khi entry được đọc; nó không cộng dồn. Vì vậy dữ liệu được đọc thường xuyên có thể không bao giờ hết hạn và trở nên cũ. Nên kết hợp với `AbsoluteExpirationRelativeToNow` để giới hạn tuổi tối đa. `IMemoryCache` không tự tải lại dữ liệu, entry hết hạn chỉ bị xoá.",
+        "en": "Sliding expiration resets the deadline to \"5 minutes after the last access\" each time the entry is read; it does not accumulate. So frequently read data may never expire and can go stale. Combine it with `AbsoluteExpirationRelativeToNow` to cap the maximum age. `IMemoryCache` never reloads data by itself; expired entries are simply removed."
+      }
+    },
+    {
+      "id": "aspnet_core.testing.010",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "testing",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong xUnit, khác biệt giữa `[Fact]` và `[Theory]` là gì?",
+        "en": "In xUnit, what is the difference between `[Fact]` and `[Theory]`?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`[Fact]` dành cho unit test, còn `[Theory]` chỉ dùng cho integration test",
+            "en": "`[Fact]` is for unit tests, while `[Theory]` is only for integration tests"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`[Theory]` đánh dấu test chưa hoàn thiện nên test runner tự động bỏ qua",
+            "en": "`[Theory]` marks unfinished tests, so the test runner skips them automatically"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`[Fact]` được chạy song song, còn `[Theory]` luôn chạy tuần tự trên cùng một thread",
+            "en": "`[Fact]` tests run in parallel, while `[Theory]` tests always run sequentially on one thread"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`[Fact]` không có tham số; `[Theory]` chạy với từng bộ dữ liệu như `[InlineData]`",
+            "en": "`[Fact]` takes no parameters; `[Theory]` runs once per data row such as `[InlineData]`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`[Fact]` mô tả một test luôn đúng, không có tham số. `[Theory]` là test có tham số, được chạy một lần cho mỗi bộ dữ liệu từ `[InlineData]`, `[MemberData]` hoặc `[ClassData]`, và mỗi bộ hiển thị như một test case riêng. Cả hai đều dùng cho unit lẫn integration test; muốn bỏ qua test thì dùng `Skip = \"...\"`.",
+        "en": "`[Fact]` describes a test that is always true and takes no parameters. `[Theory]` is a parameterised test, run once per data row from `[InlineData]`, `[MemberData]` or `[ClassData]`, with each row reported as its own test case. Both work for unit and integration tests; to skip a test, use `Skip = \"...\"`."
+      }
+    },
+    {
+      "id": "aspnet_core.testing.011",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "testing",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Với Moq ở chế độ mặc định (`MockBehavior.Loose`), test setup `repo.Setup(r => r.GetAsync(5)).ReturnsAsync(product);` (kiểu trả về `Task<Product?>`) rồi code gọi `GetAsync(6)`. Kết quả là gì?",
+        "en": "With Moq in its default mode (`MockBehavior.Loose`), a test sets up `repo.Setup(r => r.GetAsync(5)).ReturnsAsync(product);` (return type `Task<Product?>`) and the code then calls `GetAsync(6)`. What happens?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Trả về `Task` đã hoàn thành với giá trị `null`, vì không có setup nào khớp",
+            "en": "It returns a completed `Task` with `null`, since no setup matches"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Ném `MockException` vì đối số `6` không khớp với setup nào",
+            "en": "It throws a `MockException` because argument `6` matches no setup"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Trả về cùng `product`, vì Moq khớp setup theo tên method chứ không theo đối số",
+            "en": "It returns the same `product`, since Moq matches by method name, not arguments"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Gọi xuống implementation thật của repository để lấy dữ liệu",
+            "en": "It calls the real repository implementation to fetch the data"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Setup chỉ khớp khi đối số bằng `5`. Ở chế độ Loose, lời gọi không khớp setup nào trả về giá trị mặc định; với `Task<T>` Moq trả về task đã hoàn thành chứa `default(T)`, tức `null`. Chỉ `MockBehavior.Strict` mới ném `MockException`. Muốn khớp mọi đối số thì dùng `It.IsAny<int>()`, và mock interface không bao giờ gọi xuống code thật.",
+        "en": "The setup only matches when the argument is `5`. In Loose mode, a call matching no setup returns a default value; for `Task<T>`, Moq returns a completed task holding `default(T)`, i.e. `null`. Only `MockBehavior.Strict` throws `MockException`. To match any argument use `It.IsAny<int>()`, and an interface mock never calls into real code."
+      }
+    },
+    {
+      "id": "aspnet_core.operations.010",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "operations",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Vì sao Dockerfile cho app ASP.NET Core thường build bằng image `dotnet/sdk` rồi copy kết quả `publish` sang image `dotnet/aspnet` (multi-stage build)?",
+        "en": "Why does a Dockerfile for an ASP.NET Core app usually build with the `dotnet/sdk` image and copy the `publish` output into a `dotnet/aspnet` image (multi-stage build)?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Image runtime nhỏ hơn, không chứa SDK hay source code, nên nhẹ hơn và có ít bề mặt tấn công hơn",
+            "en": "The runtime image is smaller, with no SDK or source code, so it is lighter and less exposed"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Image `aspnet` không chạy được file `.dll`, nên app phải được biên dịch sang native trước",
+            "en": "The `aspnet` image cannot run `.dll` files, so the app must be compiled to native first"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Multi-stage là bắt buộc từ .NET 8, Docker từ chối build Dockerfile chỉ có một stage",
+            "en": "Multi-stage is mandatory since .NET 8; Docker refuses single-stage Dockerfiles"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Image `sdk` không có Kestrel, nên container sẽ không lắng nghe được HTTP",
+            "en": "The `sdk` image lacks Kestrel, so the container could not listen for HTTP"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Image `sdk` chứa compiler, NuGet và công cụ build nên rất lớn; image `aspnet` chỉ có runtime ASP.NET Core. Build và `dotnet publish` ở stage `sdk`, rồi chỉ copy thư mục publish sang stage `aspnet` giúp image cuối nhỏ, pull nhanh, không mang theo source và công cụ không cần thiết. Chạy một stage `sdk` vẫn hoạt động, chỉ là lãng phí và kém an toàn hơn.",
+        "en": "The `sdk` image contains the compiler, NuGet and build tooling, so it is large; the `aspnet` image has only the ASP.NET Core runtime. Building and running `dotnet publish` in an `sdk` stage, then copying only the publish folder into an `aspnet` stage, keeps the final image small and quick to pull, without source code or unnecessary tools. A single `sdk` stage would still work; it is just wasteful and less secure."
+      }
+    },
+    {
+      "id": "aspnet_core.operations.011",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "operations",
+      "level": "fresher",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Giải thích khác biệt giữa `dotnet build`, `dotnet run` và `dotnet publish`. Khi deploy lên server thì bạn thực sự deploy cái gì?",
+        "en": "Explain the difference between `dotnet build`, `dotnet run` and `dotnet publish`. What do you actually deploy to a server?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`dotnet build` biên dịch project và các project tham chiếu ra thư mục `bin/`, chủ yếu dùng khi phát triển và trên CI",
+          "en": "`dotnet build` compiles the project and referenced projects into `bin/`, mainly for development and CI"
+        },
+        {
+          "vi": "`dotnet run` build nếu cần rồi chạy app từ source, có đọc `launchSettings.json`; tiện cho local nhưng không dùng để chạy production",
+          "en": "`dotnet run` builds if needed and runs the app from source, honouring `launchSettings.json`; handy locally but not for production"
+        },
+        {
+          "vi": "`dotnet publish` (mặc định Release từ .NET 8) gom app, dependency và file cấu hình vào một thư mục sẵn sàng deploy",
+          "en": "`dotnet publish` (Release by default since .NET 8) gathers the app, its dependencies and config files into a ready-to-deploy folder"
+        },
+        {
+          "vi": "Framework-dependent cần cài runtime ASP.NET Core trên server; self-contained (`-r linux-x64 --self-contained`) mang runtime theo nên nặng hơn",
+          "en": "Framework-dependent output needs the ASP.NET Core runtime on the server; self-contained (`-r linux-x64 --self-contained`) bundles it and is larger"
+        },
+        {
+          "vi": "Trên server chạy `dotnet MyApi.dll` (hoặc file thực thi) từ output của publish, hoặc đóng gói output đó vào Docker image",
+          "en": "On the server you run `dotnet MyApi.dll` (or the executable) from the publish output, or package that output into a Docker image"
+        }
+      ],
+      "explanation": {
+        "vi": "Build tạo ra assembly để phát triển, run tiện cho vòng lặp sửa–chạy, còn publish tạo ra artifact để deploy. Artifact đó, chứ không phải source code, mới là thứ đưa lên server hoặc vào container, kèm lựa chọn framework-dependent hay self-contained tuỳ môi trường.",
+        "en": "Build produces assemblies for development, run is convenient for the edit–run loop, and publish produces the deployment artifact. That artifact, not the source code, is what goes onto the server or into a container, with a framework-dependent or self-contained choice depending on the environment."
+      }
+    },
+    {
+      "id": "aspnet_core.pipeline.015",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "pipeline",
+      "level": "junior",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "`GET /users/7?page=2` và `GET /users/abc` lần lượt trả về gì?",
+        "en": "What do `GET /users/7?page=2` and `GET /users/abc` return, respectively?"
+      },
+      "code": {
+        "language": "csharp",
+        "source": "var app = WebApplication.Create(args);\n\napp.MapGet(\"/users/{id}\", (int id, string? sort, int page = 1) =>\n  $\"{id}-{sort ?? \"none\"}-{page}\");\n\napp.Run();"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`7--2` và status `404`",
+            "en": "`7--2` and status `404`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`7-none-2` và status `404`",
+            "en": "`7-none-2` and status `404`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`7-none-2` và status `400`",
+            "en": "`7-none-2` and status `400`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`7-none-1` và `0-none-1`, không lỗi",
+            "en": "`7-none-1` and `0-none-1`, no error"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`id` lấy từ route, `sort` và `page` lấy từ query string. `sort` là `string?` nên là tham số tuỳ chọn, thiếu thì nhận `null`; `page` có giá trị mặc định nên thiếu cũng không lỗi. Với `/users/abc`, route `{id}` không có constraint nên vẫn match, nhưng `int.TryParse(\"abc\")` thất bại khi binding nên Minimal API trả `400`. Nếu khai báo `{id:int}` thì route không match và kết quả sẽ là `404`.",
+        "en": "`id` comes from the route, `sort` and `page` from the query string. `sort` is `string?`, so it is optional and becomes `null` when absent; `page` has a default value, so omitting it is fine. For `/users/abc`, the `{id}` route has no constraint, so it still matches, but `int.TryParse(\"abc\")` fails during binding and the Minimal API returns `400`. With `{id:int}`, the route would not match and the result would be `404`."
+      }
+    },
+    {
+      "id": "aspnet_core.pipeline.016",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "pipeline",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong .NET 8, cách chuẩn để mọi `NotFoundException` ném ra từ service được trả về thành `404` dạng ProblemDetails trên toàn app là gì?",
+        "en": "In .NET 8, what is the standard way to turn every `NotFoundException` thrown by services into a `404` ProblemDetails response app-wide?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Bọc mọi action trong `try/catch` và tự trả về `NotFound()` trong khối catch của từng controller",
+            "en": "Wrap every action in `try/catch` and manually return `NotFound()` from each controller's catch block"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Gắn handler vào `AppDomain.CurrentDomain.UnhandledException` để đổi status code của response trả về client",
+            "en": "Hook `AppDomain.CurrentDomain.UnhandledException` and change the status code of the response sent to the client"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Viết `IExceptionHandler`, đăng ký qua `AddExceptionHandler<T>()`, gọi `UseExceptionHandler()`",
+            "en": "Write an `IExceptionHandler`, add it via `AddExceptionHandler<T>()`, then `UseExceptionHandler()`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đặt `[ProducesResponseType(404)]` lên mọi controller để exception bị ném ra tự động được map sang `404`",
+            "en": "Put `[ProducesResponseType(404)]` on every controller so thrown exceptions are mapped to `404` automatically"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": ".NET 8 thêm `IExceptionHandler`: `TryHandleAsync` kiểm tra loại exception, ghi status `404` và ProblemDetails rồi trả `true`; nếu trả `false`, handler tiếp theo (hoặc xử lý mặc định) sẽ chạy. Handler được đăng ký bằng `AddExceptionHandler<T>()`, kết hợp `AddProblemDetails()` và middleware `UseExceptionHandler()`. `[ProducesResponseType]` chỉ là metadata cho OpenAPI, còn `UnhandledException` không can thiệp được vào response HTTP.",
+        "en": ".NET 8 adds `IExceptionHandler`: `TryHandleAsync` checks the exception type, writes a `404` status and ProblemDetails, then returns `true`; returning `false` lets the next handler (or the default handling) run. Handlers are registered with `AddExceptionHandler<T>()`, combined with `AddProblemDetails()` and the `UseExceptionHandler()` middleware. `[ProducesResponseType]` is only OpenAPI metadata, and `UnhandledException` cannot shape the HTTP response."
+      }
+    },
+    {
+      "id": "aspnet_core.pipeline.017",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "pipeline",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Giải thích endpoint routing trong ASP.NET Core: `UseRouting` và các lệnh `Map*` làm gì, và vì sao middleware nằm giữa chúng đọc được metadata của endpoint (ví dụ `[Authorize]`, CORS policy)?",
+        "en": "Explain endpoint routing in ASP.NET Core: what do `UseRouting` and the `Map*` calls do, and why can middleware between them read endpoint metadata (e.g. `[Authorize]`, a CORS policy)?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`Map*`/`MapControllers` đăng ký endpoint gồm route pattern, delegate và metadata; endpoint chỉ được thực thi ở cuối pipeline",
+          "en": "`Map*`/`MapControllers` register endpoints made of a route pattern, a delegate and metadata; endpoints only execute at the end of the pipeline"
+        },
+        {
+          "vi": "`UseRouting` match request với một endpoint và gắn nó vào `HttpContext` (đọc bằng `GetEndpoint()`), nhưng chưa thực thi",
+          "en": "`UseRouting` matches the request to an endpoint and attaches it to `HttpContext` (read via `GetEndpoint()`) without executing it"
+        },
+        {
+          "vi": "Middleware giữa bước match và bước thực thi (CORS, authentication, authorization, rate limiting, output cache) đọc metadata để quyết định, ví dụ authorization đọc `[Authorize]`/`RequireAuthorization`",
+          "en": "Middleware between matching and execution (CORS, authentication, authorization, rate limiting, output caching) reads metadata to decide, e.g. authorization reads `[Authorize]`/`RequireAuthorization`"
+        },
+        {
+          "vi": "`WebApplication` tự thêm `UseRouting` ở đầu và bước thực thi endpoint ở cuối nếu không gọi tường minh; gọi `UseRouting` thủ công khi cần middleware chạy trước bước match (ví dụ URL rewrite)",
+          "en": "`WebApplication` adds `UseRouting` at the start and endpoint execution at the end if you do not call them; call `UseRouting` explicitly when middleware must run before matching (e.g. URL rewriting)"
+        },
+        {
+          "vi": "Middleware đặt trước bước match thấy `GetEndpoint()` là `null`; không endpoint nào match thì request đi hết pipeline và nhận `404`",
+          "en": "Middleware before matching sees `GetEndpoint()` as `null`; if nothing matches, the request falls through the pipeline and gets `404`"
+        }
+      ],
+      "explanation": {
+        "vi": "Endpoint routing tách việc chọn endpoint khỏi việc chạy endpoint. Nhờ vậy các middleware xuyên suốt như CORS, auth, rate limiting biết trước endpoint nào sẽ chạy và cấu hình gì được gắn vào nó, thay vì mỗi framework (MVC, Razor Pages, Minimal API) tự làm routing riêng.",
+        "en": "Endpoint routing separates choosing the endpoint from running it. This lets cross-cutting middleware such as CORS, auth and rate limiting know in advance which endpoint will run and what metadata is attached, instead of each framework (MVC, Razor Pages, Minimal APIs) doing its own routing."
+      }
+    },
+    {
+      "id": "aspnet_core.controllers.015",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "controllers",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "`GET /api/products?keyword=pen&page=2` luôn trả `415 Unsupported Media Type`. Lỗi nằm ở đâu?",
+        "en": "`GET /api/products?keyword=pen&page=2` always returns `415 Unsupported Media Type`. Where is the bug?"
+      },
+      "code": {
+        "language": "csharp",
+        "source": "public record ProductFilter(\n  string? Keyword, int Page = 1, int Size = 20);\n\n[ApiController]\n[Route(\"api/products\")]\npublic class ProductsController(IProductService service)\n  : ControllerBase\n{\n  [HttpGet]\n  public Task<List<ProductDto>> Search(ProductFilter filter) =>\n    service.SearchAsync(filter);\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`[ApiController]` suy luận tham số kiểu phức tạp là `[FromBody]`; cần thêm `[FromQuery]`",
+            "en": "`[ApiController]` infers complex-type parameters as `[FromBody]`; add `[FromQuery]`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Record có constructor tham số nên model binding không tạo được, phải đổi sang class",
+            "en": "Records with positional constructors cannot be model-bound; change it to a class"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Trả `Task<List<T>>` trực tiếp thì không serialize được; phải trả `IActionResult`",
+            "en": "Returning `Task<List<T>>` cannot be serialized; return `IActionResult`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Request thiếu header `Accept: application/json` nên server từ chối xử lý",
+            "en": "The request lacks an `Accept: application/json` header, so the server refuses it"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Với `[ApiController]`, tham số kiểu phức tạp không có attribute nguồn được suy luận là `[FromBody]`. Request `GET` không có body và `Content-Type`, nên body binder trả `415`. Thêm `[FromQuery] ProductFilter filter` để bind các property từ query string; record positional được model binding hỗ trợ bình thường, và action trả kiểu cụ thể vẫn được serialize thành JSON.",
+        "en": "With `[ApiController]`, a complex-type parameter without a source attribute is inferred as `[FromBody]`. A `GET` request has no body or `Content-Type`, so the body binder returns `415`. Use `[FromQuery] ProductFilter filter` to bind its properties from the query string; positional records are supported by model binding, and an action returning a concrete type is still serialized to JSON."
+      }
+    },
+    {
+      "id": "aspnet_core.controllers.016",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "controllers",
+      "level": "junior",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Với cấu hình JSON mặc định của ASP.NET Core, `GET /api/products/1` trả về body nào?",
+        "en": "With ASP.NET Core's default JSON settings, what body does `GET /api/products/1` return?"
+      },
+      "code": {
+        "language": "csharp",
+        "source": "public record ProductDto(int Id, string Name, decimal? Discount);\n\n// ProductsController ([ApiController], route \"api/products\")\n[HttpGet(\"{id:int}\")]\npublic ProductDto Get(int id) => new(id, \"Pen\", null);"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`{\"id\":1,\"name\":\"Pen\",\"discount\":null}`",
+            "en": "`{\"id\":1,\"name\":\"Pen\",\"discount\":null}`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`{\"Id\":1,\"Name\":\"Pen\",\"Discount\":null}`",
+            "en": "`{\"Id\":1,\"Name\":\"Pen\",\"Discount\":null}`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`{\"id\":1,\"name\":\"Pen\",\"discount\":0}`",
+            "en": "`{\"id\":1,\"name\":\"Pen\",\"discount\":0}`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`{\"id\":1,\"name\":\"Pen\"}`",
+            "en": "`{\"id\":1,\"name\":\"Pen\"}`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "ASP.NET Core dùng `JsonSerializerDefaults.Web`: tên property được đổi sang camelCase và đọc không phân biệt hoa thường. Giá trị `null` vẫn được ghi ra theo mặc định; muốn bỏ thì đặt `JsonSerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull` (qua `AddJsonOptions` hoặc `ConfigureHttpJsonOptions`) hoặc `[JsonIgnore(Condition = ...)]` trên từng property.",
+        "en": "ASP.NET Core uses `JsonSerializerDefaults.Web`: property names become camelCase and reading is case-insensitive. `null` values are still written by default; to omit them, set `JsonSerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull` (via `AddJsonOptions` or `ConfigureHttpJsonOptions`) or use `[JsonIgnore(Condition = ...)]` per property."
+      }
+    },
+    {
+      "id": "aspnet_core.controllers.017",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "controllers",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Cần ghi log tham số của action sau khi model binding (ví dụ `id`, DTO đã bind) cho một số controller. Nên dùng gì và vì sao?",
+        "en": "You need to log action arguments after model binding (e.g. `id`, the bound DTO) for some controllers. What should you use, and why?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Middleware đặt trước `UseRouting`, vì lúc đó tham số action đã được bind sẵn vào context",
+            "en": "Middleware placed before `UseRouting`, since action arguments are already bound into the context there"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Exception filter, vì đây là loại filter duy nhất chạy cho mọi request",
+            "en": "An exception filter, since it is the only filter type that runs on every request"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Action filter, vì nó chạy sau model binding và đọc được `context.ActionArguments`",
+            "en": "An action filter, since it runs after model binding and can read `context.ActionArguments`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Ghi log trong constructor của controller, nơi tham số action đã có sẵn",
+            "en": "Log in the controller constructor, where action arguments are already available"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Middleware chạy trước MVC nên chỉ thấy `HttpContext` thô, chưa có tham số action. Action filter (`IActionFilter`/`IAsyncActionFilter`) chạy ngay trước và sau action, khi model binding và validation đã xong, nên đọc được `ActionArguments`, `ModelState` và kết quả trả về. Filter có thể gắn theo attribute cho từng controller hoặc đăng ký global. Exception filter chỉ chạy khi có exception.",
+        "en": "Middleware runs before MVC, so it only sees the raw `HttpContext` without action arguments. An action filter (`IActionFilter`/`IAsyncActionFilter`) runs right before and after the action, once model binding and validation are done, so it can read `ActionArguments`, `ModelState` and the result. Filters can be applied per controller via attributes or registered globally. Exception filters only run when an exception occurs."
+      }
+    },
+    {
+      "id": "aspnet_core.di_config.016",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "di_config",
+      "level": "junior",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Đoạn code sau in ra gì?",
+        "en": "What does the following code print?"
+      },
+      "code": {
+        "language": "csharp",
+        "source": "using Microsoft.Extensions.DependencyInjection;\nusing Microsoft.Extensions.DependencyInjection.Extensions;\n\nvar services = new ServiceCollection();\nservices.AddSingleton<INotifier, EmailNotifier>();\nservices.TryAddSingleton<INotifier, SmsNotifier>();\nservices.TryAddEnumerable(\n  ServiceDescriptor.Singleton<INotifier, PushNotifier>());\nservices.TryAddEnumerable(\n  ServiceDescriptor.Singleton<INotifier, EmailNotifier>());\n\nvar sp = services.BuildServiceProvider();\nvar one = sp.GetRequiredService<INotifier>();\nvar all = sp.GetServices<INotifier>();\nConsole.WriteLine($\"{one.GetType().Name} {all.Count()}\");\n\ninterface INotifier { }\nclass EmailNotifier : INotifier { }\nclass SmsNotifier : INotifier { }\nclass PushNotifier : INotifier { }"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`SmsNotifier 4`",
+            "en": "`SmsNotifier 4`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`PushNotifier 2`",
+            "en": "`PushNotifier 2`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`EmailNotifier 2`",
+            "en": "`EmailNotifier 2`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`PushNotifier 3`",
+            "en": "`PushNotifier 3`"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`TryAddSingleton` không làm gì vì `INotifier` đã được đăng ký. `TryAddEnumerable` chỉ bỏ qua khi đã có cặp service type + implementation type giống hệt: `PushNotifier` được thêm, còn `EmailNotifier` bị bỏ qua. Còn lại hai registration: `EmailNotifier` và `PushNotifier`. Resolve một `INotifier` lấy registration cuối (`PushNotifier`), còn `GetServices` trả cả hai.",
+        "en": "`TryAddSingleton` does nothing because `INotifier` is already registered. `TryAddEnumerable` only skips when the exact service type + implementation type pair already exists: `PushNotifier` is added, `EmailNotifier` is skipped. Two registrations remain: `EmailNotifier` and `PushNotifier`. Resolving a single `INotifier` returns the last registration (`PushNotifier`), while `GetServices` returns both."
+      }
+    },
+    {
+      "id": "aspnet_core.di_config.017",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "di_config",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Sau khi deploy, log audit ghi sai người thực hiện: nhiều thao tác bị gán cho cùng một user, hoặc `Id` là `null`. Lỗi nằm ở đâu?",
+        "en": "After deployment, the audit log records the wrong actor: many actions are attributed to the same user, or `Id` is `null`. Where is the bug?"
+      },
+      "code": {
+        "language": "csharp",
+        "source": "public class CurrentUser(IHttpContextAccessor accessor)\n{\n  private readonly HttpContext? _context = accessor.HttpContext;\n\n  public string? Id =>\n    _context?.User.FindFirstValue(ClaimTypes.NameIdentifier);\n}\n\n// Program.cs\nbuilder.Services.AddHttpContextAccessor();\nbuilder.Services.AddSingleton<CurrentUser>();"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`AddHttpContextAccessor()` phải được gọi sau `AddSingleton<CurrentUser>()` trong `Program.cs`",
+            "en": "`AddHttpContextAccessor()` must be called after `AddSingleton<CurrentUser>()` in `Program.cs`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`FindFirstValue` chỉ đọc claim từ cookie xác thực, không đọc được claim trong JWT bearer token",
+            "en": "`FindFirstValue` only reads claims from the auth cookie and cannot read JWT bearer token claims"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`HttpContext` bị giữ một lần trong singleton; đọc `accessor.HttpContext` mỗi lần dùng",
+            "en": "`HttpContext` is captured once in a singleton; read `accessor.HttpContext` on every use"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`IHttpContextAccessor` được đăng ký là scoped, nên không thể inject vào service singleton như vậy",
+            "en": "`IHttpContextAccessor` is registered as scoped, so it cannot be injected into a singleton like this"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`CurrentUser` là singleton nên constructor chỉ chạy một lần, có thể khi chưa có request (`null`) hoặc trong request đầu tiên. Field `_context` giữ mãi `HttpContext` đó, trong khi object này còn có thể bị server tái sử dụng cho request khác. `IHttpContextAccessor` là singleton và được thiết kế để đọc `HttpContext` hiện tại mỗi lần truy cập; sửa bằng cách đọc `accessor.HttpContext` trong getter, hoặc đăng ký `CurrentUser` là scoped.",
+        "en": "`CurrentUser` is a singleton, so its constructor runs once, possibly outside any request (`null`) or during the first request. The `_context` field keeps that `HttpContext` forever, and the server may even reuse that object for other requests. `IHttpContextAccessor` is a singleton designed to return the current `HttpContext` on each access; fix it by reading `accessor.HttpContext` in the getter, or register `CurrentUser` as scoped."
+      }
+    },
+    {
+      "id": "aspnet_core.di_config.018",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "di_config",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong .NET 8, app có hai implementation của `ICache` là Redis và Memory. Dùng keyed services để inject đúng bản Redis vào một service như thế nào?",
+        "en": "In .NET 8, an app has two `ICache` implementations, Redis and Memory. How do you use keyed services to inject the Redis one into a service?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đăng ký cả hai bằng `AddSingleton`, rồi đặt tên tham số constructor là `redisCache` để DI tự chọn đúng implementation",
+            "en": "Register both with `AddSingleton`, then name the constructor parameter `redisCache` so DI picks the matching implementation"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Đăng ký `AddKeyedSingleton<ICache, RedisCache>(\"redis\")`; inject `[FromKeyedServices(\"redis\")]`",
+            "en": "Register `AddKeyedSingleton<ICache, RedisCache>(\"redis\")`; inject `[FromKeyedServices(\"redis\")]`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Dùng `[FromServices(Name = \"redis\")]`, vì container DI mặc định đã hỗ trợ sẵn việc đăng ký service theo tên",
+            "en": "Use `[FromServices(Name = \"redis\")]`, since the default DI container supports named registrations out of the box"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đăng ký `AddSingleton<ICache, RedisCache>()` sau cùng, vì keyed services luôn chọn bản đăng ký cuối cùng",
+            "en": "Register `AddSingleton<ICache, RedisCache>()` last, since keyed services always pick the last registration"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": ".NET 8 bổ sung keyed services vào DI có sẵn: đăng ký bằng `AddKeyedSingleton/Scoped/Transient` với một key, rồi resolve bằng `[FromKeyedServices(key)]` trên tham số constructor hoặc handler, hoặc `GetRequiredKeyedService<T>(key)`. Registration có key không thay thế registration không key. Container không bao giờ chọn service dựa trên tên tham số.",
+        "en": ".NET 8 adds keyed services to the built-in DI: register with `AddKeyedSingleton/Scoped/Transient` and a key, then resolve with `[FromKeyedServices(key)]` on a constructor or handler parameter, or `GetRequiredKeyedService<T>(key)`. Keyed registrations do not replace unkeyed ones. The container never chooses a service based on parameter names."
+      }
+    },
+    {
+      "id": "aspnet_core.ef_core.018",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "ef_core",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Endpoint báo cáo chạy nhanh với dữ liệu test nhưng mất hàng chục giây trên production có vài nghìn đơn mỗi ngày. Vấn đề là gì?",
+        "en": "A report endpoint is fast with test data but takes tens of seconds in production with a few thousand orders per day. What is the problem?"
+      },
+      "code": {
+        "language": "csharp",
+        "source": "var orders = await db.Orders\n  .Where(o => o.CreatedAt >= from)\n  .ToListAsync();\n\nvar result = new List<OrderSummary>();\nforeach (var o in orders)\n{\n  var total = await db.OrderItems\n    .Where(i => i.OrderId == o.Id)\n    .SumAsync(i => i.Price * i.Quantity);\n  result.Add(new OrderSummary(o.Id, total));\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`SumAsync` tính tổng ở phía client nên phải tải toàn bộ `OrderItems` về bộ nhớ",
+            "en": "`SumAsync` sums on the client, so it loads every `OrderItem` into memory"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "N+1 query: mỗi đơn thêm một round-trip; gộp thành một query với `Select` và `Sum`",
+            "en": "N+1 queries: one round-trip per order; use a single query with `Select` and `Sum`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thiếu `AsNoTracking()` cho `OrderItems`, khiến mỗi vòng lặp khoá cả bảng",
+            "en": "Missing `AsNoTracking()` on `OrderItems` makes each iteration lock the whole table"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`ToListAsync()` đầu tiên chạy bất đồng bộ nên vòng lặp đọc phải dữ liệu chưa tải xong",
+            "en": "The first `ToListAsync()` is async, so the loop reads data that is not loaded yet"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Code chạy 1 query lấy đơn, rồi thêm 1 query cho mỗi đơn: N đơn thành N+1 round-trip, độ trễ mạng nhân lên theo số đơn. `SumAsync` được dịch sang SQL `SUM` nên không phải vấn đề. Viết lại thành một query: `db.Orders.Where(o => o.CreatedAt >= from).Select(o => new OrderSummary(o.Id, o.Items.Sum(i => i.Price * i.Quantity))).ToListAsync()`, EF dịch thành một câu SQL có subquery/aggregate.",
+        "en": "The code runs 1 query for the orders, then 1 more per order: N orders become N+1 round-trips, multiplying network latency by the order count. `SumAsync` is translated to SQL `SUM`, so that is not the issue. Rewrite it as one query: `db.Orders.Where(o => o.CreatedAt >= from).Select(o => new OrderSummary(o.Id, o.Items.Sum(i => i.Price * i.Quantity))).ToListAsync()`, which EF translates into a single SQL statement with a subquery/aggregate."
+      }
+    },
+    {
+      "id": "aspnet_core.ef_core.019",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "ef_core",
+      "level": "junior",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Bảng `Products` có dòng `Id = 5`. Đoạn code in ra gì?",
+        "en": "The `Products` table has a row with `Id = 5`. What does the code print?"
+      },
+      "code": {
+        "language": "csharp",
+        "source": "var p = await db.Products\n  .AsNoTracking()\n  .FirstAsync(x => x.Id == 5);\np.Price = 99m;\nvar n1 = await db.SaveChangesAsync();\n\ndb.Products.Update(p);\nvar n2 = await db.SaveChangesAsync();\n\nConsole.WriteLine($\"{n1} {n2}\");"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`1 1`",
+            "en": "`1 1`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`1 0`",
+            "en": "`1 0`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`0` rồi ném exception ở `Update`",
+            "en": "`0`, then an exception at `Update`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`0 1`",
+            "en": "`0 1`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Truy vấn `AsNoTracking` trả về entity không được change tracker theo dõi, nên sửa `Price` rồi `SaveChangesAsync` không phát hiện gì và trả `0` dòng bị ảnh hưởng. `Update(p)` attach entity với trạng thái `Modified` cho mọi property, nên lần `SaveChangesAsync` thứ hai chạy `UPDATE` và trả `1`. Lưu ý `Update` ghi đè mọi cột, kể cả cột không đổi.",
+        "en": "An `AsNoTracking` query returns an entity the change tracker does not watch, so changing `Price` and calling `SaveChangesAsync` detects nothing and returns `0` affected rows. `Update(p)` attaches the entity with every property marked `Modified`, so the second `SaveChangesAsync` runs an `UPDATE` and returns `1`. Note that `Update` overwrites every column, even unchanged ones."
+      }
+    },
+    {
+      "id": "aspnet_core.ef_core.020",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "ef_core",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Phát biểu nào đúng về `db.Products.FindAsync(5)` so với `db.Products.FirstOrDefaultAsync(p => p.Id == 5)`?",
+        "en": "Which statement about `db.Products.FindAsync(5)` versus `db.Products.FirstOrDefaultAsync(p => p.Id == 5)` is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`FindAsync` luôn query database, còn `FirstOrDefaultAsync` đọc từ change tracker",
+            "en": "`FindAsync` always hits the database, while `FirstOrDefaultAsync` reads the tracker"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`FindAsync` tìm theo khoá trong change tracker trước, chưa có mới query database",
+            "en": "`FindAsync` checks the change tracker by key first and only queries if not found"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`FindAsync` ném exception nếu không tìm thấy, còn `FirstOrDefaultAsync` trả `null`",
+            "en": "`FindAsync` throws when nothing is found, while `FirstOrDefaultAsync` returns `null`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`FindAsync` tự động `Include` mọi navigation của entity tìm được",
+            "en": "`FindAsync` automatically `Include`s every navigation of the found entity"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`FindAsync` nhận giá trị khoá chính; nếu entity với khoá đó đang được context tracking thì trả ngay mà không gửi SQL, nếu không mới query database và tracking kết quả. Không tìm thấy thì trả `null`. `FirstOrDefaultAsync` luôn gửi SQL (dù kết quả vẫn được gộp với instance đang tracking), nhưng linh hoạt hơn: lọc theo điều kiện bất kỳ, `Include`, projection, `AsNoTracking`.",
+        "en": "`FindAsync` takes primary key values; if an entity with that key is already tracked by the context, it returns it without sending SQL, otherwise it queries the database and tracks the result. It returns `null` when nothing is found. `FirstOrDefaultAsync` always sends SQL (the result is still resolved against tracked instances) but is more flexible: any filter, `Include`, projections, `AsNoTracking`."
+      }
+    },
+    {
+      "id": "aspnet_core.auth.014",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "auth",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "App dùng cookie authentication làm scheme mặc định cho các trang MVC và thêm JWT bearer cho `/api`. Mobile app gọi API với bearer token hợp lệ nhưng nhận `302` về trang login. Cách sửa phù hợp là gì?",
+        "en": "An app uses cookie authentication as the default scheme for MVC pages and adds JWT bearer for `/api`. The mobile app calls the API with a valid bearer token but gets a `302` to the login page. What is the appropriate fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chỉ định scheme cho API, như `[Authorize(AuthenticationSchemes = \"Bearer\")]`",
+            "en": "Set the API's scheme, e.g. `[Authorize(AuthenticationSchemes = \"Bearer\")]`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Gọi `AddJwtBearer` trước `AddCookie` để bearer được thử trước cho mọi request",
+            "en": "Call `AddJwtBearer` before `AddCookie` so bearer is tried first on every request"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Gửi token trong cookie `.AspNetCore.Cookies` thay vì gửi qua header `Authorization`",
+            "en": "Send the token in the `.AspNetCore.Cookies` cookie instead of the `Authorization` header"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Xoá `LoginPath` của cookie để request lỗi luôn trả về `401`, nhờ đó token sẽ được chấp nhận",
+            "en": "Clear the cookie `LoginPath` so failures return `401` and the token is accepted"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`[Authorize]` không chỉ định scheme sẽ xác thực bằng scheme mặc định, ở đây là cookie: không có cookie nên user anonymous và cookie handler challenge bằng redirect `302`. Header bearer bị bỏ qua. Chỉ định `AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme` (giá trị `\"Bearer\"`) trên API, dùng policy có `AuthenticationSchemes`, hoặc một policy scheme (`ForwardDefaultSelector`) chọn scheme theo request. Thứ tự gọi `AddCookie`/`AddJwtBearer` không đổi scheme mặc định.",
+        "en": "`[Authorize]` without a scheme authenticates with the default scheme, here cookies: there is no cookie, so the user is anonymous and the cookie handler challenges with a `302` redirect. The bearer header is ignored. Specify `AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme` (the value `\"Bearer\"`) on the API, use a policy with `AuthenticationSchemes`, or a policy scheme (`ForwardDefaultSelector`) that picks the scheme per request. The order of `AddCookie`/`AddJwtBearer` does not change the default scheme."
+      }
+    },
+    {
+      "id": "aspnet_core.auth.015",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "auth",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Giải thích các thuộc tính `HttpOnly`, `Secure`, `SameSite` của auth cookie, và vì sao form `POST` vẫn cần antiforgery token khi dùng cookie authentication.",
+        "en": "Explain the `HttpOnly`, `Secure` and `SameSite` attributes of an auth cookie, and why form `POST`s still need antiforgery tokens with cookie authentication."
+      },
+      "keyPoints": [
+        {
+          "vi": "`HttpOnly`: JavaScript không đọc được cookie, hạn chế việc đánh cắp session khi trang bị XSS",
+          "en": "`HttpOnly`: JavaScript cannot read the cookie, limiting session theft when the page has an XSS hole"
+        },
+        {
+          "vi": "`Secure`: cookie chỉ được gửi qua HTTPS; ở production đặt `CookieSecurePolicy.Always`",
+          "en": "`Secure`: the cookie is only sent over HTTPS; use `CookieSecurePolicy.Always` in production"
+        },
+        {
+          "vi": "`SameSite=Lax/Strict` hạn chế trình duyệt gửi cookie trong request cross-site; `SameSite=None` bắt buộc đi kèm `Secure`",
+          "en": "`SameSite=Lax/Strict` limits the browser from sending the cookie on cross-site requests; `SameSite=None` requires `Secure`"
+        },
+        {
+          "vi": "CSRF xảy ra vì trình duyệt tự đính kèm cookie; `SameSite` chỉ là lớp phòng thủ bổ sung (không chặn subdomain cùng site, trình duyệt cũ, `GET` có tác dụng phụ)",
+          "en": "CSRF happens because browsers attach cookies automatically; `SameSite` is only defence in depth (it does not cover same-site subdomains, old browsers, side-effecting `GET`s)"
+        },
+        {
+          "vi": "Antiforgery token (`AddAntiforgery`, `[ValidateAntiForgeryToken]`, Razor form tự chèn token; Minimal API .NET 8 dùng `UseAntiforgery`) chứng minh request đến từ form của chính site",
+          "en": "Antiforgery tokens (`AddAntiforgery`, `[ValidateAntiForgeryToken]`, auto-inserted in Razor forms; `UseAntiforgery` for .NET 8 Minimal APIs) prove the request came from the site's own form"
+        }
+      ],
+      "explanation": {
+        "vi": "Các thuộc tính cookie bảo vệ chính cookie khỏi bị đọc hoặc gửi qua kênh không an toàn, nhưng không ngăn trình duyệt tự gửi cookie khi site khác kích hoạt request. Antiforgery token là bí mật mà site khác không đọc được, nên đây mới là cơ chế chống CSRF chính khi xác thực bằng cookie.",
+        "en": "Cookie attributes protect the cookie itself from being read or sent over insecure channels, but they do not stop the browser from sending it when another site triggers a request. An antiforgery token is a secret other sites cannot read, so it is the primary CSRF defence with cookie authentication."
+      }
+    },
+    {
+      "id": "aspnet_core.performance.016",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "performance",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Để trả response nhanh, action đẩy việc lưu và gửi mail sang background. Thỉnh thoảng log có `ObjectDisposedException: Cannot access a disposed context instance` và user không được tạo. Lỗi là gì?",
+        "en": "To respond quickly, the action pushes saving and emailing to the background. Occasionally the logs show `ObjectDisposedException: Cannot access a disposed context instance` and the user is never created. What is the bug?"
+      },
+      "code": {
+        "language": "csharp",
+        "source": "[HttpPost(\"register\")]\npublic IActionResult Register(RegisterDto dto)\n{\n  var user = new User(dto.Email);\n  _db.Users.Add(user);\n\n  _ = Task.Run(async () =>\n  {\n    await _db.SaveChangesAsync();\n    await _email.SendWelcomeAsync(dto.Email);\n  });\n\n  return Accepted();\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`Task.Run` không chạy được lambda `async` bên trong, nên phải đổi sang dùng `Task.Factory.StartNew`",
+            "en": "`Task.Run` cannot run an `async` lambda inside, so it must be replaced with `Task.Factory.StartNew`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`Accepted()` huỷ mọi task đang chạy của request, nên phải trả `Ok()` thay thế",
+            "en": "`Accepted()` cancels every running task of the request, so return `Ok()` instead"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`SaveChangesAsync` phải được gọi trước `Add`, nếu không entity chưa được tracking",
+            "en": "`SaveChangesAsync` must be called before `Add`, otherwise the entity is not tracked"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`_db` thuộc scope của request, bị dispose khi request kết thúc trong khi `Task.Run` vẫn dùng",
+            "en": "`_db` belongs to the request scope and is disposed at request end while `Task.Run` still uses it"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`DbContext` được đăng ký scoped và bị dispose khi request kết thúc. Task fire-and-forget có thể chạy sau thời điểm đó nên dùng context đã dispose; exception trong task cũng không ai quan sát. Nên `await _db.SaveChangesAsync()` ngay trong request, còn việc gửi mail đưa vào hàng đợi (ví dụ `Channel<T>`) để một `BackgroundService` xử lý với scope riêng (`IServiceScopeFactory.CreateAsyncScope()`), hoặc dùng outbox nếu cần đảm bảo.",
+        "en": "`DbContext` is registered as scoped and disposed when the request ends. The fire-and-forget task may run after that and use a disposed context; its exceptions are also unobserved. Instead, `await _db.SaveChangesAsync()` within the request, and push the email onto a queue (e.g. a `Channel<T>`) processed by a `BackgroundService` with its own scope (`IServiceScopeFactory.CreateAsyncScope()`), or use an outbox when delivery must be guaranteed."
+      }
+    },
+    {
+      "id": "aspnet_core.performance.017",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "performance",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Action nhận tham số `CancellationToken ct` và truyền nó vào `ToListAsync(ct)`. Token này dùng để làm gì?",
+        "en": "An action takes a `CancellationToken ct` parameter and passes it to `ToListAsync(ct)`. What is this token for?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Nó tự huỷ sau 30 giây, là cơ chế timeout mặc định cho mọi action",
+            "en": "It cancels itself after 30 seconds, acting as every action's default timeout"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Nó gắn với `HttpContext.RequestAborted` và báo huỷ khi client ngắt kết nối, để dừng việc thừa",
+            "en": "It is bound to `HttpContext.RequestAborted` and fires when the client disconnects, stopping work"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Client phải gửi nó trong query string `?ct=...` thì mới huỷ được request",
+            "en": "The client must send it as `?ct=...` in the query string to cancel the request"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Nó chỉ kích hoạt khi ứng dụng shutdown, không liên quan tới từng request",
+            "en": "It only fires on application shutdown, unrelated to individual requests"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Model binding gán tham số `CancellationToken` bằng `HttpContext.RequestAborted`. Khi client đóng kết nối (đóng tab, timeout phía client), token bị huỷ, nên query database hay lời gọi HTTP đang chạy dừng lại thay vì tốn tài nguyên cho response không ai nhận. Không có timeout mặc định; .NET 8 có middleware request timeouts (`AddRequestTimeouts`) nếu cần.",
+        "en": "Model binding fills a `CancellationToken` parameter with `HttpContext.RequestAborted`. When the client drops the connection (closed tab, client-side timeout), the token is cancelled, so the running database query or HTTP call stops instead of spending resources on a response nobody will receive. There is no default timeout; .NET 8 offers request timeouts middleware (`AddRequestTimeouts`) if needed."
+      }
+    },
+    {
+      "id": "aspnet_core.testing.012",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "testing",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Với xUnit, assertion nào kiểm tra đúng rằng `service.GetAsync(99)` ném `NotFoundException`?",
+        "en": "With xUnit, which assertion correctly checks that `service.GetAsync(99)` throws `NotFoundException`?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`Assert.Throws<NotFoundException>(() => service.GetAsync(99));` trong một test method `[Fact]`",
+            "en": "`Assert.Throws<NotFoundException>(() => service.GetAsync(99));` inside a `[Fact]` test method"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`Assert.ThrowsAsync<NotFoundException>(() => service.GetAsync(99));` không cần `await`",
+            "en": "`Assert.ThrowsAsync<NotFoundException>(() => service.GetAsync(99));` without `await`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`await Assert.ThrowsAsync<NotFoundException>(() => service.GetAsync(99));`",
+            "en": "`await Assert.ThrowsAsync<NotFoundException>(() => service.GetAsync(99));`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`try { await service.GetAsync(99); } catch (NotFoundException) { }` trong test `async Task`",
+            "en": "`try { await service.GetAsync(99); } catch (NotFoundException) { }` inside an `async Task` test"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Method async báo lỗi qua `Task` trả về chứ không ném ngay khi gọi, nên phải dùng `Assert.ThrowsAsync` và `await` kết quả. Thiếu `await` thì assertion không được quan sát và test pass dù không có exception. `Assert.Throws` với lambda trả `Task` không chờ task. Khối `try/catch` rỗng cũng pass khi không có exception nào, nên không kiểm tra được gì.",
+        "en": "An async method reports failure through the returned `Task`, not by throwing at call time, so you must use `Assert.ThrowsAsync` and `await` it. Without `await`, the assertion is never observed and the test passes even with no exception. `Assert.Throws` with a `Task`-returning lambda does not wait for the task. An empty `try/catch` also passes when nothing is thrown, so it verifies nothing."
+      }
+    },
+    {
+      "id": "aspnet_core.testing.013",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "testing",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Với một API ASP.NET Core có controller, service và EF Core, giải thích khi nào viết unit test, khi nào viết integration test, và nên mock những gì.",
+        "en": "For an ASP.NET Core API with controllers, services and EF Core, explain when to write unit tests versus integration tests, and what you should mock."
+      },
+      "keyPoints": [
+        {
+          "vi": "Unit test cho logic nghiệp vụ trong service/domain: nhanh, cô lập, thay dependency qua interface (gateway, `TimeProvider`)",
+          "en": "Unit tests for business logic in services/domain: fast and isolated, replacing dependencies via interfaces (gateways, `TimeProvider`)"
+        },
+        {
+          "vi": "Integration test với `WebApplicationFactory` kiểm tra routing, model binding, validation, filter, auth và JSON, những thứ unit test controller bỏ sót",
+          "en": "Integration tests with `WebApplicationFactory` cover routing, model binding, validation, filters, auth and JSON, which controller unit tests miss"
+        },
+        {
+          "vi": "Không mock `DbContext`/`DbSet`; dùng database thật (Testcontainers) vì lỗi dịch LINQ, constraint và transaction chỉ lộ ra trên provider thật",
+          "en": "Do not mock `DbContext`/`DbSet`; use a real database (Testcontainers), since LINQ translation, constraint and transaction bugs only show on the real provider"
+        },
+        {
+          "vi": "Chỉ mock ranh giới ra ngoài hệ thống (payment, email, API đối tác) bằng fake qua `ConfigureTestServices`; mock quá nhiều làm test chỉ lặp lại implementation",
+          "en": "Only mock boundaries leaving the system (payments, email, partner APIs) with fakes via `ConfigureTestServices`; over-mocking makes tests mirror the implementation"
+        },
+        {
+          "vi": "Cân bằng: nhiều unit test nhanh, đủ integration test cho luồng chính và các case lỗi (`400`, `401`, `404`)",
+          "en": "Balance: many fast unit tests, plus enough integration tests for main flows and error cases (`400`, `401`, `404`)"
+        }
+      ],
+      "explanation": {
+        "vi": "Unit test trả lời câu hỏi logic có đúng không, integration test trả lời câu hỏi các phần có ráp với nhau đúng không. Phần lớn lỗi thực tế của API nằm ở chỗ ráp nối (binding, auth, SQL), nên cần cả hai, và mock nên dừng ở ranh giới hệ thống.",
+        "en": "Unit tests answer whether the logic is right; integration tests answer whether the pieces fit together. Most real API bugs live in the wiring (binding, auth, SQL), so you need both, and mocking should stop at the system boundary."
+      }
+    },
+    {
+      "id": "aspnet_core.operations.012",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "operations",
+      "level": "junior",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Message được ghi ra là gì, và structured property `Count` mang giá trị nào?",
+        "en": "What message is written, and what value does the structured property `Count` hold?"
+      },
+      "code": {
+        "language": "csharp",
+        "source": "var userId = 42;\nvar count = 3;\n\nlogger.LogInformation(\n  \"Cart of {Count} items for {UserId}\", userId, count);"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`Cart of 3 items for 42`; property `Count` là 3",
+            "en": "`Cart of 3 items for 42`; the `Count` property is 3"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`Cart of 42 items for 3`; property `Count` là 42",
+            "en": "`Cart of 42 items for 3`; the `Count` property is 42"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`Cart of {Count} items for {UserId}`; không có property",
+            "en": "`Cart of {Count} items for {UserId}`; no properties"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Ném `FormatException` vì tên placeholder khác tên biến",
+            "en": "Throws `FormatException` as placeholder and variable names differ"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Message template của `ILogger` gán đối số theo vị trí, không theo tên biến: placeholder đầu tiên `{Count}` nhận `userId` (42), `{UserId}` nhận `count` (3). Tên placeholder chỉ dùng làm tên property trong structured log. Vì thế dữ liệu bị gán nhầm mà không có lỗi nào; cần giữ thứ tự đối số khớp template, hoặc dùng `[LoggerMessage]` source generator để có tham số có tên và kiểu rõ ràng.",
+        "en": "`ILogger` message templates bind arguments by position, not by variable name: the first placeholder `{Count}` gets `userId` (42) and `{UserId}` gets `count` (3). Placeholder names are only used as property names in structured logs. So the data is silently mislabelled; keep the argument order in line with the template, or use the `[LoggerMessage]` source generator for named, typed parameters."
+      }
+    },
+    {
+      "id": "aspnet_core.operations.013",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "operations",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "App ASP.NET Core chạy trong container trên Kubernetes. Cách ghi log được khuyến nghị là gì?",
+        "en": "An ASP.NET Core app runs in containers on Kubernetes. What is the recommended way to write logs?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Ghi ra stdout (nên dạng JSON) để nền tảng gom về log tập trung",
+            "en": "Log to stdout (ideally as JSON) and let the platform centralize it"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Ghi vào file trong container theo từng ngày, rồi exec vào pod để đọc khi cần",
+            "en": "Write daily files inside the container and exec into the pod to read them when needed"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Tắt log ở Production, vì log làm chậm request và tốn dung lượng đĩa",
+            "en": "Disable logging in Production, since logs slow requests down and waste disk"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Ghi vào Windows Event Log, vì đây là provider duy nhất hỗ trợ structured logging",
+            "en": "Write to the Windows Event Log, the only provider that supports structured logs"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Container là tạm thời: pod bị xoá hoặc restart thì file log bên trong mất theo, và có nhiều replica nên đọc từng pod là không khả thi. Ghi ra stdout/stderr (ví dụ `AddJsonConsole()`) để container runtime và agent (Fluent Bit, OpenTelemetry Collector…) gom về Elasticsearch, Loki, Application Insights… Structured logging được hỗ trợ bởi hầu hết provider, không riêng Event Log.",
+        "en": "Containers are ephemeral: when a pod is deleted or restarted, log files inside it are gone, and with many replicas reading each pod is impractical. Write to stdout/stderr (e.g. `AddJsonConsole()`) so the container runtime and an agent (Fluent Bit, OpenTelemetry Collector…) ship them to Elasticsearch, Loki, Application Insights… Most providers support structured logging, not just the Event Log."
+      }
+    },
+    {
+      "id": "aspnet_core.pipeline.018",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "pipeline",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong .NET 8, gọi `.ShortCircuit()` trên một endpoint (ví dụ `app.MapGet(\"/robots.txt\", ...).ShortCircuit()`) có tác dụng gì và đánh đổi gì?",
+        "en": "In .NET 8, what does calling `.ShortCircuit()` on an endpoint (e.g. `app.MapGet(\"/robots.txt\", ...).ShortCircuit()`) do, and what is the trade-off?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Response của endpoint được cache vĩnh viễn trong bộ nhớ, nên đổi nội dung phải restart app",
+            "en": "The endpoint's response is cached in memory forever, so changing it requires an app restart"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Request nhận `204` ngay trước khi vào pipeline, còn handler được chạy ở background",
+            "en": "The request gets `204` before entering the pipeline while the handler runs in the background"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chạy ngay khi routing match, bỏ qua middleware phía sau (auth, CORS…); nhẹ hơn nhưng mất các bước đó",
+            "en": "It runs right after routing matches, skipping later middleware (auth, CORS…); cheaper but loses those steps"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Endpoint bỏ qua routing và chỉ được match bằng so sánh tiền tố chuỗi, nên mọi route constraint đều bị bỏ qua",
+            "en": "The endpoint bypasses routing and is matched by plain prefix comparison, so every route constraint is ignored"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Với `ShortCircuit()`, routing middleware thực thi endpoint ngay sau khi match rồi kết thúc request, không chạy authentication, authorization, CORS, logging… đặt phía sau. Phù hợp cho endpoint rẻ, công khai như `robots.txt`, health check đơn giản, giúp giảm chi phí mỗi request. Đổi lại endpoint mất các xử lý đó; gắn metadata như `[Authorize]` hoặc CORS lên endpoint short-circuit sẽ gây lỗi vì middleware tương ứng không bao giờ chạy.",
+        "en": "With `ShortCircuit()`, the routing middleware executes the endpoint right after matching and ends the request, skipping authentication, authorization, CORS, logging… placed after it. It suits cheap, public endpoints such as `robots.txt` or a trivial health check, reducing per-request cost. The trade-off is losing that processing; putting metadata like `[Authorize]` or CORS on a short-circuited endpoint causes an error, since the corresponding middleware never runs."
+      }
+    },
+    {
+      "id": "aspnet_core.pipeline.019",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "pipeline",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Sau khi thêm middleware ghi log request body, mọi `POST` vào controller đều trả `400` với lỗi body rỗng. Lỗi nằm ở đâu?",
+        "en": "After adding middleware that logs the request body, every `POST` to a controller returns `400` with an empty-body error. Where is the bug?"
+      },
+      "code": {
+        "language": "csharp",
+        "source": "app.Use(async (ctx, next) =>\n{\n  var body = await new StreamReader(ctx.Request.Body)\n    .ReadToEndAsync();\n  app.Logger.LogInformation(\"Body: {Body}\", body);\n\n  await next(ctx);\n});"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Phải gọi `next(ctx)` trước rồi mới đọc body, vì body chỉ có sau khi controller chạy xong",
+            "en": "Call `next(ctx)` first and read the body afterwards, since it only exists once the controller runs"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Body là stream chỉ đọc một lần; cần `EnableBuffering()`, đọc với `leaveOpen: true` rồi đặt `Position = 0`",
+            "en": "The body is a forward-only stream; call `EnableBuffering()`, read with `leaveOpen: true`, then reset `Position = 0`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`ReadToEndAsync` đổi `Content-Type` thành `text/plain` nên input formatter JSON từ chối",
+            "en": "`ReadToEndAsync` switches `Content-Type` to `text/plain`, so the JSON input formatter rejects it"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Middleware inline `app.Use` không được đọc request body, phải chuyển thành class `IMiddleware`",
+            "en": "Inline `app.Use` middleware cannot read the request body; it must be an `IMiddleware` class"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Request body mặc định là stream đọc tuần tự một lần từ socket. Middleware đã đọc tới cuối, nên khi input formatter của MVC đọc lại thì body rỗng và `[ApiController]` trả `400`. Gọi `ctx.Request.EnableBuffering()` để buffer body (bộ nhớ, tràn ra đĩa khi lớn), đọc bằng `StreamReader` với `leaveOpen: true`, rồi đặt `ctx.Request.Body.Position = 0` trước `next`. Cũng nên giới hạn kích thước và tránh log dữ liệu nhạy cảm; `AddHttpLogging` có sẵn tuỳ chọn cho việc này.",
+        "en": "By default the request body is a forward-only stream read once from the socket. The middleware has read it to the end, so when MVC's input formatter reads it again the body is empty and `[ApiController]` returns `400`. Call `ctx.Request.EnableBuffering()` to buffer the body (in memory, spilling to disk when large), read it with a `StreamReader` using `leaveOpen: true`, then set `ctx.Request.Body.Position = 0` before `next`. Also cap the size and avoid logging sensitive data; `AddHttpLogging` already offers options for this."
+      }
+    },
+    {
+      "id": "aspnet_core.controllers.018",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "controllers",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Action nhận `[FromBody] PaymentRequest request`, trong đó `PaymentRequest` là abstract record với hai lớp con `CardPayment` và `BankTransfer`. Với System.Text.Json (.NET 8), cách chuẩn để deserialize đúng lớp con là gì?",
+        "en": "An action takes `[FromBody] PaymentRequest request`, where `PaymentRequest` is an abstract record with subclasses `CardPayment` and `BankTransfer`. With System.Text.Json (.NET 8), what is the standard way to deserialize the right subclass?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Không cần cấu hình gì thêm, System.Text.Json sẽ tự chọn lớp con có nhiều property khớp với JSON gửi lên nhất",
+            "en": "No configuration is needed; System.Text.Json automatically picks the subclass whose properties best match the incoming JSON"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Bật `TypeNameHandling.All` trong `JsonSerializerOptions` để đọc tên type .NET được nhúng sẵn trong payload",
+            "en": "Enable `TypeNameHandling.All` in `JsonSerializerOptions` so the .NET type names embedded in the payload are read"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đổi tham số sang `object` rồi ép kiểu bằng `as CardPayment`, vì model binding bỏ qua quan hệ kế thừa",
+            "en": "Change the parameter to `object` and cast with `as CardPayment`, since model binding ignores inheritance"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Dùng `[JsonPolymorphic]` + `[JsonDerivedType(typeof(CardPayment), \"card\")]`…, client gửi `$type`",
+            "en": "Use `[JsonPolymorphic]` + `[JsonDerivedType(typeof(CardPayment), \"card\")]`…; send a `$type` field"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Mặc định System.Text.Json không deserialize được kiểu abstract. Từ .NET 7, khai báo `[JsonPolymorphic(TypeDiscriminatorPropertyName = \"$type\")]` và các `[JsonDerivedType]` trên base type; payload mang discriminator (ví dụ `\"$type\": \"card\"`) để chọn lớp con. Ở .NET 8 discriminator phải đứng đầu object (.NET 9 thêm `AllowOutOfOrderMetadataProperties`). `TypeNameHandling` là của Newtonsoft.Json và nguy hiểm vì cho phép client chọn type .NET tuỳ ý.",
+        "en": "By default System.Text.Json cannot deserialize abstract types. Since .NET 7, declare `[JsonPolymorphic(TypeDiscriminatorPropertyName = \"$type\")]` and `[JsonDerivedType]` attributes on the base type; the payload carries a discriminator (e.g. `\"$type\": \"card\"`) that selects the subclass. In .NET 8 the discriminator must come first in the object (.NET 9 adds `AllowOutOfOrderMetadataProperties`). `TypeNameHandling` belongs to Newtonsoft.Json and is dangerous, since it lets clients pick arbitrary .NET types."
+      }
+    },
+    {
+      "id": "aspnet_core.controllers.019",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "controllers",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Pentest phát hiện user thường có thể tự nâng mình lên admin qua endpoint cập nhật hồ sơ. Lỗi nằm ở đâu?",
+        "en": "A pentest finds that regular users can make themselves admin through the profile update endpoint. Where is the bug?"
+      },
+      "code": {
+        "language": "csharp",
+        "source": "public class AppUser\n{\n  public int Id { get; set; }\n  public string DisplayName { get; set; } = \"\";\n  public string Email { get; set; } = \"\";\n  public bool IsAdmin { get; set; }\n}\n\n[Authorize]\n[HttpPut(\"me\")]\npublic async Task<IActionResult> UpdateMe([FromBody] AppUser input)\n{\n  input.Id = int.Parse(\n    User.FindFirstValue(ClaimTypes.NameIdentifier)!);\n  db.Users.Update(input);\n  await db.SaveChangesAsync();\n  return NoContent();\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đọc user id từ claim là không an toàn; phải lấy `Id` từ body do client gửi lên",
+            "en": "Reading the user id from a claim is unsafe; take `Id` from the body the client sends"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`[Authorize]` không có `Roles` nên mọi user đã đăng nhập đều được coi là admin",
+            "en": "`[Authorize]` without `Roles` treats every signed-in user as an admin"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Over-posting: bind thẳng entity nên client gửi được `IsAdmin`; hãy bind DTO chỉ gồm field được sửa",
+            "en": "Over-posting: binding the entity lets clients set `IsAdmin`; bind a DTO with only the editable fields"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`Update` chỉ ghi những cột có thay đổi, nên giá trị `IsAdmin` cũ bị ghi đè bằng giá trị lấy từ cache",
+            "en": "`Update` writes only the changed columns, so the old `IsAdmin` value gets overwritten with a cached value"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Model binding gán mọi property có trong JSON, nên client chỉ cần gửi `\"isAdmin\": true`; `Update` đánh dấu mọi cột là modified và ghi xuống database (đồng thời ghi đè cả `Email` bằng giá trị client gửi hoặc rỗng). Cách sửa: nhận `UpdateProfileDto` chỉ có `DisplayName`, load entity theo id từ claim, gán từng field được phép rồi `SaveChangesAsync`. Không trả hoặc nhận entity EF trực tiếp ở API.",
+        "en": "Model binding sets every property present in the JSON, so the client just sends `\"isAdmin\": true`; `Update` marks every column modified and writes it to the database (also overwriting `Email` with whatever the client sent, or empty). Fix: accept an `UpdateProfileDto` with only `DisplayName`, load the entity by the id from the claim, assign the allowed fields, then `SaveChangesAsync`. Never accept or return EF entities directly in an API."
+      }
+    },
+    {
+      "id": "aspnet_core.di_config.019",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "di_config",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "`RunAsync` được gọi hàng nghìn lần mỗi giờ. Memory tăng đều và memory dump cho thấy hàng nghìn `PdfExporter` (implement `IDisposable`) còn sống dù code không giữ tham chiếu. Lỗi nằm ở đâu?",
+        "en": "`RunAsync` is called thousands of times per hour. Memory grows steadily and a dump shows thousands of live `PdfExporter` instances (which implement `IDisposable`) even though the code keeps no references. Where is the bug?"
+      },
+      "code": {
+        "language": "csharp",
+        "source": "builder.Services.AddTransient<PdfExporter>();\nbuilder.Services.AddSingleton<ReportScheduler>();\n\npublic class ReportScheduler(IServiceProvider sp)\n{\n  public async Task RunAsync(Report report)\n  {\n    var exporter = sp.GetRequiredService<PdfExporter>();\n    await exporter.ExportAsync(report);\n  }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`AddTransient` tái sử dụng một instance cho mọi lần gọi, nên state cũ tích tụ dần",
+            "en": "`AddTransient` reuses one instance for every call, so stale state keeps accumulating"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Thiếu `await using` cho `sp`; phải dispose `IServiceProvider` sau mỗi lần chạy",
+            "en": "`sp` lacks `await using`; the `IServiceProvider` must be disposed after each run"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Transient `IDisposable` resolve từ root provider bị giữ tới khi app tắt; hãy tạo scope mỗi lần chạy",
+            "en": "Disposable transients resolved from the root provider are held until shutdown; create a scope per run"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "GC không thu hồi được object tạo trong method `async` cho tới khi thread pool được khởi động lại hoàn toàn",
+            "en": "The GC cannot collect objects created inside `async` methods until the thread pool has been fully restarted"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Container theo dõi mọi instance `IDisposable` mà nó tạo để dispose khi scope sở hữu kết thúc. `sp` trong singleton là root provider, nên mỗi `PdfExporter` được root giữ tham chiếu cho đến khi app dừng: GC không thu hồi được. Sửa bằng cách inject `IServiceScopeFactory` và mỗi lần chạy `await using var scope = scopeFactory.CreateAsyncScope();` rồi resolve từ `scope.ServiceProvider`. Không được dispose root provider như phương án `await using sp`.",
+        "en": "The container tracks every `IDisposable` instance it creates so it can dispose it when the owning scope ends. `sp` in a singleton is the root provider, so each `PdfExporter` is referenced by the root until the app stops and the GC cannot reclaim it. Fix it by injecting `IServiceScopeFactory` and, per run, `await using var scope = scopeFactory.CreateAsyncScope();` then resolving from `scope.ServiceProvider`. Never dispose the root provider as the `await using sp` option suggests."
+      }
+    },
+    {
+      "id": "aspnet_core.di_config.020",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "di_config",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn muốn thêm caching cho `IProductRepository` mà không sửa implementation hiện có, bằng decorator `CachedProductRepository`. Giải thích cách đăng ký decorator với DI có sẵn của .NET, các giới hạn và lựa chọn khác.",
+        "en": "You want to add caching to `IProductRepository` without changing the existing implementation, via a `CachedProductRepository` decorator. Explain how to register a decorator with .NET's built-in DI, its limitations and alternatives."
+      },
+      "keyPoints": [
+        {
+          "vi": "Decorator implement cùng interface, nhận implementation gốc qua constructor và thêm logic cache quanh lời gọi",
+          "en": "The decorator implements the same interface, receives the inner implementation via its constructor and adds caching around calls"
+        },
+        {
+          "vi": "DI có sẵn không có API decorate: đăng ký bản gốc theo concrete type (hoặc keyed service) rồi đăng ký `IProductRepository` bằng factory tạo `CachedProductRepository` bọc bản gốc",
+          "en": "Built-in DI has no decorate API: register the inner by its concrete type (or as a keyed service), then register `IProductRepository` with a factory that builds `CachedProductRepository` around it"
+        },
+        {
+          "vi": "Nếu decorator đăng ký là `IProductRepository` mà constructor lại nhận `IProductRepository` thì sẽ gây lỗi circular dependency",
+          "en": "If the decorator is registered as `IProductRepository` and its constructor also takes `IProductRepository`, you get a circular dependency error"
+        },
+        {
+          "vi": "Lifetime decorator không được dài hơn bản gốc (singleton bọc repository scoped là captive dependency); dữ liệu cache dùng chung nằm ở `IMemoryCache`/`HybridCache` singleton",
+          "en": "The decorator's lifetime must not exceed the inner's (a singleton wrapping a scoped repository is a captive dependency); shared cache data lives in a singleton `IMemoryCache`/`HybridCache`"
+        },
+        {
+          "vi": "Thư viện như Scrutor (`services.Decorate<IProductRepository, CachedProductRepository>()`) giảm boilerplate, đổi lại thêm một dependency",
+          "en": "Libraries such as Scrutor (`services.Decorate<IProductRepository, CachedProductRepository>()`) cut boilerplate at the cost of an extra dependency"
+        }
+      ],
+      "explanation": {
+        "vi": "Decorator giúp thêm cross-cutting concern như cache, retry, logging mà không chạm vào code gốc và giữ nguyên interface cho consumer. Với DI có sẵn, việc này làm được bằng factory nhưng cần chú ý vòng lặp đăng ký và lifetime; khi số decorator tăng, thư viện hoặc pipeline behavior (MediatR) sẽ gọn hơn.",
+        "en": "A decorator adds cross-cutting concerns such as caching, retries or logging without touching the original code and keeps the interface unchanged for consumers. With built-in DI this works via factories, but watch out for registration cycles and lifetimes; as decorators multiply, a library or pipeline behaviours (MediatR) stay tidier."
+      }
+    },
+    {
+      "id": "aspnet_core.ef_core.021",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "ef_core",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Query `db.Customers.Where(c => Normalize(c.Email) == input)`, với `Normalize` là method C# tự viết, ném `InvalidOperationException: ... could not be translated`. Cách xử lý nào hợp lý nhất cho bảng 5 triệu dòng?",
+        "en": "The query `db.Customers.Where(c => Normalize(c.Email) == input)`, where `Normalize` is a custom C# method, throws `InvalidOperationException: ... could not be translated`. What is the most sensible fix for a 5-million-row table?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Lưu sẵn một cột đã chuẩn hoá có index, rồi so sánh nó với `Normalize(input)` tính ở phía C#",
+            "en": "Store a normalized, indexed column and compare it with `Normalize(input)` computed in C#"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Thêm `.AsEnumerable()` trước `Where` để phần lọc còn lại chạy ở phía client",
+            "en": "Add `.AsEnumerable()` before `Where` so the remaining filter runs on the client"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Dùng `ConfigureWarnings` để bỏ qua lỗi, khi đó EF sẽ tự quay về client evaluation như ở EF Core 2",
+            "en": "Suppress it via `ConfigureWarnings` so EF falls back to client evaluation as in EF Core 2"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Gắn `[DbFunction]` lên `Normalize` là đủ, EF sẽ dịch thân method C# sang SQL",
+            "en": "Marking `Normalize` with `[DbFunction]` is enough; EF translates the C# body to SQL"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Từ EF Core 3, filter không dịch được sang SQL sẽ ném lỗi thay vì âm thầm chạy trên client. `AsEnumerable()` chạy được nhưng kéo cả 5 triệu dòng về app. `[DbFunction]` chỉ map tới một function có sẵn trong database, không dịch code C#. Cách bền vững là lưu giá trị chuẩn hoá (cột thường được cập nhật khi ghi, hoặc computed column `HasComputedColumnSql(..., stored: true)` nếu biểu diễn được bằng SQL) có index, rồi query `c.NormalizedEmail == Normalize(input)`.",
+        "en": "Since EF Core 3, filters that cannot be translated to SQL throw instead of silently running on the client. `AsEnumerable()` works but pulls all 5 million rows into the app. `[DbFunction]` only maps to an existing database function; it does not translate C# code. The durable fix is to store the normalized value (a regular column updated on write, or a computed column via `HasComputedColumnSql(..., stored: true)` if SQL can express it) with an index, then query `c.NormalizedEmail == Normalize(input)`."
+      }
+    },
+    {
+      "id": "aspnet_core.ef_core.022",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "ef_core",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Job import hằng đêm đọc 500.000 dòng CSV; với mỗi dòng nó gọi `db.Products.Add(...)` rồi `SaveChangesAsync()` trên cùng một `DbContext`. Job ngày càng chậm, tốn vài GB RAM và chạy quá khung giờ cho phép. Giải thích nguyên nhân và cách thiết kế lại.",
+        "en": "A nightly job reads 500,000 CSV rows and, for each one, calls `db.Products.Add(...)` then `SaveChangesAsync()` on the same `DbContext`. It gets slower and slower, uses several GB of RAM and overruns its window. Explain the cause and how to redesign it."
+      },
+      "keyPoints": [
+        {
+          "vi": "Change tracker giữ mọi entity đã thêm; mỗi lần `SaveChanges` gọi `DetectChanges` quét toàn bộ nên chi phí tăng dần (gần O(n²)) và RAM phình to",
+          "en": "The change tracker keeps every added entity; each `SaveChanges` runs `DetectChanges` over all of them, so cost grows (roughly O(n²)) and memory balloons"
+        },
+        {
+          "vi": "Mỗi dòng một `SaveChanges` là một round-trip và transaction riêng; gom theo batch (ví dụ 1.000–5.000 dòng) để EF gửi lệnh theo lô",
+          "en": "One `SaveChanges` per row means one round-trip and transaction each; save in batches (e.g. 1,000–5,000 rows) so EF batches the commands"
+        },
+        {
+          "vi": "Sau mỗi batch gọi `ChangeTracker.Clear()` hoặc dùng `DbContext` mới; có thể tắt `AutoDetectChangesEnabled` khi chỉ thêm mới",
+          "en": "After each batch call `ChangeTracker.Clear()` or use a fresh `DbContext`; `AutoDetectChangesEnabled` can be turned off for insert-only work"
+        },
+        {
+          "vi": "Khối lượng rất lớn thì dùng bulk API của database (`SqlBulkCopy`, PostgreSQL `COPY`) vào bảng staging rồi `MERGE`; cập nhật theo tập dùng `ExecuteUpdateAsync`",
+          "en": "For very large volumes use the database's bulk API (`SqlBulkCopy`, PostgreSQL `COPY`) into a staging table then `MERGE`; set-based updates use `ExecuteUpdateAsync`"
+        },
+        {
+          "vi": "Đọc CSV dạng stream, xử lý idempotent và có checkpoint để chạy lại an toàn khi job lỗi giữa chừng",
+          "en": "Stream the CSV, make processing idempotent and checkpoint progress so the job can safely resume after a failure"
+        }
+      ],
+      "explanation": {
+        "vi": "`DbContext` được thiết kế cho một đơn vị công việc ngắn. Dùng một context cho cả job dài khiến change tracker trở thành nút cổ chai cả về CPU lẫn bộ nhớ; giải pháp là giữ context nhỏ theo batch, và với dữ liệu thật lớn thì để database làm việc bằng bulk load.",
+        "en": "`DbContext` is designed for a short unit of work. Using one context for a long job turns the change tracker into a CPU and memory bottleneck; the fix is to keep the context small per batch and, for truly large data, let the database do the work via bulk loading."
+      }
+    },
+    {
+      "id": "aspnet_core.auth.016",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "auth",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn dùng `IClaimsTransformation` để thêm claim permission đọc từ database vào user sau khi xác thực JWT. Phát biểu nào đúng?",
+        "en": "You use `IClaimsTransformation` to add permission claims loaded from the database to the user after JWT authentication. Which statement is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Nó chỉ chạy một lần khi token được phát hành, nên claim thêm vào được ghi luôn vào JWT",
+            "en": "It runs once when the token is issued, so the added claims are written into the JWT"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Nó chạy trước bước kiểm tra token, nên có thể dùng để chấp nhận cả token đã hết hạn",
+            "en": "It runs before token validation, so it can be used to accept expired tokens too"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Nó chỉ được gọi cho cookie authentication, còn JWT bearer bỏ qua hoàn toàn",
+            "en": "It is only called for cookie authentication; JWT bearer ignores it entirely"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Nó có thể chạy nhiều lần trong một request, nên phải idempotent và nên cache quyền",
+            "en": "It may run several times per request: keep it idempotent and cache permissions"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`TransformAsync` được gọi sau mỗi lần `AuthenticateAsync` thành công, kể cả khi một request xác thực nhiều lần (ví dụ authorization với nhiều scheme), và áp dụng cho mọi scheme. Vì vậy phải idempotent: kiểm tra claim đã có chưa hoặc tạo identity mới thay vì thêm trùng. Query database mỗi lần rất tốn, nên cache quyền theo user (có hạn ngắn hoặc invalidation khi quyền đổi). Claim thêm vào chỉ sống trong request, không ghi vào token.",
+        "en": "`TransformAsync` is called after every successful `AuthenticateAsync`, including multiple authentications in one request (e.g. authorization with several schemes), and for every scheme. So it must be idempotent: check whether the claims exist or build a new identity instead of adding duplicates. Hitting the database each time is costly, so cache permissions per user (short expiry or invalidation on change). Added claims live only for the request; they are not written into the token."
+      }
+    },
+    {
+      "id": "aspnet_core.auth.017",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "auth",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Quy tắc: chủ sở hữu tài liệu HOẶC người có quyền `docs.edit` được sửa. Người có quyền `docs.edit` sửa được, nhưng chủ sở hữu không có quyền đó luôn nhận `403`. Lỗi nằm ở đâu?",
+        "en": "Rule: the document owner OR anyone with `docs.edit` may edit. Users with `docs.edit` can edit, but owners without that permission always get `403`. Where is the bug?"
+      },
+      "code": {
+        "language": "csharp",
+        "source": "public class OwnerHandler\n  : AuthorizationHandler<EditRequirement, Document>\n{\n  protected override Task HandleRequirementAsync(\n    AuthorizationHandlerContext ctx, EditRequirement req, Document doc)\n  {\n    var userId = ctx.User.FindFirstValue(ClaimTypes.NameIdentifier);\n    if (doc.OwnerId == userId)\n      ctx.Succeed(req);\n    return Task.CompletedTask;\n  }\n}\n\npublic class EditorHandler\n  : AuthorizationHandler<EditRequirement, Document>\n{\n  protected override Task HandleRequirementAsync(\n    AuthorizationHandlerContext ctx, EditRequirement req, Document doc)\n  {\n    if (ctx.User.HasClaim(\"perm\", \"docs.edit\"))\n      ctx.Succeed(req);\n    else\n      ctx.Fail();\n    return Task.CompletedTask;\n  }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Khi có hai handler cho cùng requirement, chỉ handler đăng ký sau cùng được gọi",
+            "en": "With two handlers for one requirement, only the last registered handler is invoked"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`ctx.Fail()` làm requirement thất bại dù handler khác đã `Succeed`; chỉ cần bỏ nhánh `else`",
+            "en": "`ctx.Fail()` fails the requirement even if another handler succeeded; just drop the `else`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`AuthorizationHandler<TRequirement, TResource>` chỉ chạy qua `[Authorize(Policy = ...)]`",
+            "en": "`AuthorizationHandler<TRequirement, TResource>` only runs via `[Authorize(Policy = ...)]`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "So sánh `OwnerId` với claim phải dùng `Equals` có `StringComparison`, nếu không luôn `false`",
+            "en": "Comparing `OwnerId` with the claim needs `Equals` with a `StringComparison`, or it is `false`"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Mọi handler của requirement đều được gọi. Requirement đạt khi có ít nhất một handler gọi `Succeed` và không handler nào gọi `Fail`; `Fail()` là phủ quyết tuyệt đối. Để biểu diễn quan hệ HOẶC, handler không thoả điều kiện chỉ cần không làm gì. Chỉ dùng `Fail()` cho trường hợp phải chặn bất kể handler khác, ví dụ tài khoản bị khoá. Resource handler được gọi qua `IAuthorizationService.AuthorizeAsync(User, doc, policy)`.",
+        "en": "Every handler for the requirement is invoked. The requirement succeeds when at least one handler calls `Succeed` and none calls `Fail`; `Fail()` is an absolute veto. To express OR, a handler whose condition is not met should simply do nothing. Use `Fail()` only for cases that must block regardless of other handlers, such as a locked account. Resource handlers are invoked via `IAuthorizationService.AuthorizeAsync(User, doc, policy)`."
+      }
+    },
+    {
+      "id": "aspnet_core.performance.018",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "performance",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Endpoint `GET /catalog` dùng `.CacheOutput()` với policy mặc định. Request ẩn danh được cache, nhưng với user đã đăng nhập (gửi header `Authorization`) thì lần nào handler cũng chạy. Vì sao?",
+        "en": "`GET /catalog` uses `.CacheOutput()` with the default policy. Anonymous requests are cached, but for signed-in users (sending an `Authorization` header) the handler runs every time. Why?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Header `Authorization` được đưa vào cache key, nên mỗi request có token tạo ra một entry mới",
+            "en": "The `Authorization` header is part of the cache key, so every token request creates a new entry"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Policy mặc định bỏ qua request đã xác thực, tránh lộ dữ liệu riêng của user cho người khác",
+            "en": "The default policy skips authenticated requests to avoid serving one user's data to others"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Output cache tôn trọng header `Cache-Control: no-cache` mà trình duyệt gửi sau khi đăng nhập",
+            "en": "Output caching honours the `Cache-Control: no-cache` header browsers send after signing in"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Output cache bị tắt với HTTPS, mà user đã đăng nhập thì luôn dùng HTTPS",
+            "en": "Output caching is disabled over HTTPS, and signed-in users always use HTTPS"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Policy mặc định của output caching chỉ cache `GET`/`HEAD` trả `200`, không cache response có `Set-Cookie`, và bỏ qua request có header `Authorization` hoặc user đã xác thực, vì response có thể chứa dữ liệu riêng. Nếu nội dung thật sự công khai, tạo policy tuỳ chỉnh (`IOutputCachePolicy`) cho phép cache và cân nhắc `VaryBy...` phù hợp. Khác với response caching, output caching do server quyết định và không chiều theo `Cache-Control` của client.",
+        "en": "The default output caching policy only caches `GET`/`HEAD` `200` responses, skips responses that set cookies, and ignores requests with an `Authorization` header or an authenticated user, since the response may contain private data. If the content is truly public, write a custom policy (`IOutputCachePolicy`) that allows caching and add suitable `VaryBy...` rules. Unlike response caching, output caching is server-controlled and does not follow the client's `Cache-Control`."
+      }
+    },
+    {
+      "id": "aspnet_core.performance.019",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "performance",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Job đồng bộ giá báo số bản ghi cập nhật là `0` hoặc rất nhỏ, giá vẫn được cập nhật sau đó một lúc, và thỉnh thoảng process crash vì exception không được xử lý. Lỗi nằm ở đâu?",
+        "en": "A price sync job reports `0` or very few updated records, prices still change a bit later, and the process occasionally crashes on an unhandled exception. Where is the bug?"
+      },
+      "code": {
+        "language": "csharp",
+        "source": "public int SyncPrices(IReadOnlyList<int> ids)\n{\n  var updated = 0;\n  Parallel.ForEach(ids, async id =>\n  {\n    var price = await _partner.GetPriceAsync(id);\n    await _repo.UpdatePriceAsync(id, price);\n    Interlocked.Increment(ref updated);\n  });\n  return updated;\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`Interlocked.Increment` không thread-safe khi dùng với biến local, nên phải bọc việc đếm trong `lock`",
+            "en": "`Interlocked.Increment` is not thread-safe on local variables, so the counter must be wrapped in a `lock`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Lambda `async` thành `async void` nên không ai chờ; dùng `Parallel.ForEachAsync`",
+            "en": "The `async` lambda is `async void`, so nothing awaits it; use `Parallel.ForEachAsync`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`Parallel.ForEach` tự chạy tuần tự khi danh sách có dưới 1.000 phần tử, nên cả job bị chậm",
+            "en": "`Parallel.ForEach` silently runs sequentially for lists under 1,000 items, so the job is slow"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`IReadOnlyList` không hỗ trợ duyệt song song, nên phải gọi `ToArray()` trên nó trước khi lặp",
+            "en": "`IReadOnlyList` does not support parallel iteration, so call `ToArray()` on it before looping"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`Parallel.ForEach` nhận `Action<int>`, nên lambda `async` bị biên dịch thành `async void`: mỗi vòng lặp chỉ chạy tới `await` đầu tiên rồi trả về, method return khi phần lớn công việc chưa xong, và exception trong `async void` làm crash process. Dùng `await Parallel.ForEachAsync(ids, new ParallelOptions { MaxDegreeOfParallelism = 8, CancellationToken = ct }, async (id, ct) => ...)` (hoặc `Task.WhenAll` kèm `SemaphoreSlim`), và đảm bảo `_repo` an toàn khi chạy song song, ví dụ mỗi item một scope/`DbContext` riêng.",
+        "en": "`Parallel.ForEach` takes an `Action<int>`, so the `async` lambda compiles to `async void`: each iteration runs only up to its first `await` and returns, the method returns while most work is unfinished, and exceptions in `async void` crash the process. Use `await Parallel.ForEachAsync(ids, new ParallelOptions { MaxDegreeOfParallelism = 8, CancellationToken = ct }, async (id, ct) => ...)` (or `Task.WhenAll` with a `SemaphoreSlim`), and make sure `_repo` is safe to use concurrently, e.g. one scope/`DbContext` per item."
+      }
+    },
+    {
+      "id": "aspnet_core.testing.014",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "testing",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "`WeatherClient` là một typed `HttpClient` gọi API thời tiết bên ngoài. Cách chuẩn để unit test nó mà không gọi mạng thật là gì?",
+        "en": "`WeatherClient` is a typed `HttpClient` that calls an external weather API. What is the standard way to unit test it without real network calls?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Tạo `HttpClient` trên `HttpMessageHandler` giả trả response định sẵn, rồi truyền vào client",
+            "en": "Build an `HttpClient` on a fake `HttpMessageHandler` with canned responses and pass it in"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Mock trực tiếp `HttpClient.GetAsync` bằng Moq, vì đây là method virtual",
+            "en": "Mock `HttpClient.GetAsync` directly with Moq, since it is a virtual method"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đặt `BaseAddress` là `http://localhost` để chặn mọi request ra ngoài khi test",
+            "en": "Set `BaseAddress` to `http://localhost` so outgoing test requests are blocked"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Dùng `WebApplicationFactory<WeatherClient>` để host API bên ngoài ngay trong test",
+            "en": "Use `WebApplicationFactory<WeatherClient>` to host the external API inside the test"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Mọi request của `HttpClient` cuối cùng đi qua `HttpMessageHandler.SendAsync`. Viết một handler giả (hoặc mock `protected SendAsync`) trả `HttpResponseMessage` định sẵn, tạo `new HttpClient(handler) { BaseAddress = ... }` rồi truyền vào typed client; test kiểm tra được cả request đã gửi (URL, header) và cách xử lý `404`/`500`/timeout. `GetAsync` không virtual nên không mock trực tiếp được. Với test ở mức HTTP thật, có thể dùng WireMock.Net.",
+        "en": "Every `HttpClient` request ends up in `HttpMessageHandler.SendAsync`. Write a fake handler (or mock the `protected SendAsync`) that returns canned `HttpResponseMessage`s, create `new HttpClient(handler) { BaseAddress = ... }` and pass it to the typed client; the test can check both the request sent (URL, headers) and handling of `404`/`500`/timeouts. `GetAsync` is not virtual, so it cannot be mocked directly. For real HTTP-level tests, WireMock.Net is an option."
+      }
+    },
+    {
+      "id": "aspnet_core.testing.015",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "testing",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một `BackgroundService` cứ 30 giây đọc bảng outbox và publish message. Giải thích cách thiết kế để logic này test được nhanh và ổn định, cả bằng unit test lẫn integration test với `WebApplicationFactory`.",
+        "en": "A `BackgroundService` reads an outbox table every 30 seconds and publishes messages. Explain how to design it so this logic can be tested quickly and reliably, with both unit tests and `WebApplicationFactory` integration tests."
+      },
+      "keyPoints": [
+        {
+          "vi": "Tách logic một vòng xử lý ra service riêng (ví dụ `OutboxProcessor.ProcessBatchAsync`) đăng ký scoped; `BackgroundService` chỉ lặp, tạo scope và gọi nó",
+          "en": "Move one processing pass into its own scoped service (e.g. `OutboxProcessor.ProcessBatchAsync`); the `BackgroundService` only loops, creates a scope and calls it"
+        },
+        {
+          "vi": "Test trực tiếp `ProcessBatchAsync` mà không cần chờ timer; message bus dùng fake để assert message đã publish",
+          "en": "Test `ProcessBatchAsync` directly without waiting for a timer; use a fake message bus to assert what was published"
+        },
+        {
+          "vi": "Inject `TimeProvider` và dùng `PeriodicTimer`/`Task.Delay` nhận `TimeProvider` (.NET 8); test dùng `FakeTimeProvider.Advance` thay vì chờ thật",
+          "en": "Inject `TimeProvider` and use the `PeriodicTimer`/`Task.Delay` overloads taking a `TimeProvider` (.NET 8); tests call `FakeTimeProvider.Advance` instead of waiting"
+        },
+        {
+          "vi": "Trong `WebApplicationFactory`, gỡ đúng descriptor của worker (lọc theo `ImplementationType`) hoặc tắt bằng cờ cấu hình để nó không chạy ngầm làm test flaky",
+          "en": "In `WebApplicationFactory`, remove the worker's own descriptor (filter by `ImplementationType`) or disable it via a config flag so it does not run in the background and cause flakiness"
+        },
+        {
+          "vi": "Assert bằng trạng thái quan sát được (outbox đã đánh dấu, fake bus đã nhận), tránh `Thread.Sleep`; nếu buộc phải chờ thì polling có timeout",
+          "en": "Assert on observable state (outbox rows marked, fake bus received), avoid `Thread.Sleep`; if waiting is unavoidable, poll with a timeout"
+        }
+      ],
+      "explanation": {
+        "vi": "Logic trong vòng lặp vô hạn có timer là thứ khó test nhất. Tách phần \"làm một lần\" ra khỏi phần \"lặp theo thời gian\", điều khiển thời gian qua `TimeProvider`, và không để worker chạy ngầm trong integration test là ba bước giúp test nhanh và ổn định.",
+        "en": "Logic inside an infinite timer loop is the hardest thing to test. Separating \"do one pass\" from \"repeat over time\", controlling time via `TimeProvider`, and keeping the worker from running in the background during integration tests are the three steps that make tests fast and stable."
+      }
+    },
+    {
+      "id": "aspnet_core.operations.014",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "operations",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Chi phí lưu trữ log của hệ thống ASP.NET Core lên tới hàng trăm GB mỗi ngày, nhưng khi có sự cố team vẫn thiếu thông tin. Giải thích cách giảm khối lượng log mà vẫn giữ được khả năng điều tra.",
+        "en": "Log storage for an ASP.NET Core system has reached hundreds of GB per day, yet the team still lacks information during incidents. Explain how to cut log volume while keeping the ability to investigate."
+      },
+      "keyPoints": [
+        {
+          "vi": "Đặt level theo category: `Default` là `Information`, `Microsoft.AspNetCore` và `Microsoft.EntityFrameworkCore` là `Warning`; bỏ log lặp lại cho từng request khi đã có metrics/traces",
+          "en": "Set levels per category: `Default` at `Information`, `Microsoft.AspNetCore` and `Microsoft.EntityFrameworkCore` at `Warning`; drop per-request noise already covered by metrics/traces"
+        },
+        {
+          "vi": "Structured logging với message template và property có ý nghĩa (`OrderId`, `TraceId`) để tìm kiếm thay vì log dài dòng; không log body hay PII",
+          "en": "Structured logging with message templates and meaningful properties (`OrderId`, `TraceId`) for searching instead of verbose text; never log bodies or PII"
+        },
+        {
+          "vi": "Cấu hình logging hỗ trợ reload, nên có thể tạm nâng một category lên `Debug` khi điều tra mà không cần redeploy",
+          "en": "Logging configuration supports reload, so a single category can be raised to `Debug` temporarily during an investigation without redeploying"
+        },
+        {
+          "vi": "Sampling hoặc giới hạn tần suất cho log lặp lại nhiều, giữ 100% log lỗi; chuyển số liệu đếm sang metrics thay vì log",
+          "en": "Sample or rate-limit high-frequency logs while keeping 100% of errors; move counters to metrics instead of logs"
+        },
+        {
+          "vi": "Dùng `[LoggerMessage]` source generator để log bị tắt gần như không tốn chi phí; đặt thời gian lưu trữ khác nhau theo level",
+          "en": "Use the `[LoggerMessage]` source generator so disabled logs cost almost nothing; set different retention per level"
+        }
+      ],
+      "explanation": {
+        "vi": "Nhiều log không đồng nghĩa với dễ điều tra. Mục tiêu là ít log hơn nhưng giàu ngữ cảnh, liên kết với trace, cộng với khả năng bật chi tiết đúng chỗ khi cần, và để metrics gánh phần số liệu tổng hợp.",
+        "en": "More logs do not mean easier investigations. The goal is fewer but context-rich logs linked to traces, the ability to turn on detail exactly where needed, and letting metrics carry the aggregate numbers."
+      }
+    },
+    {
+      "id": "aspnet_core.pipeline.020",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "pipeline",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Hệ thống ASP.NET MVC/Web API trên .NET Framework 4.8 có hơn 300 endpoint đang chạy production. Ban lãnh đạo muốn chuyển sang ASP.NET Core nhưng không chấp nhận viết lại kiểu \"big bang\". Trình bày chiến lược migrate.",
+        "en": "A .NET Framework 4.8 ASP.NET MVC/Web API system with over 300 endpoints is running in production. Leadership wants to move to ASP.NET Core but will not accept a \"big bang\" rewrite. Describe your migration strategy."
+      },
+      "keyPoints": [
+        {
+          "vi": "Strangler fig: đặt app ASP.NET Core với YARP phía trước, chuyển dần từng nhóm endpoint sang code mới, phần còn lại proxy về app cũ",
+          "en": "Strangler fig: put an ASP.NET Core app with YARP in front, move groups of endpoints to new code gradually and proxy the rest to the old app"
+        },
+        {
+          "vi": "`Microsoft.AspNetCore.SystemWebAdapters` giúp tái dùng code phụ thuộc `System.Web` và chia sẻ session, authentication giữa hai app trong giai đoạn chuyển tiếp",
+          "en": "`Microsoft.AspNetCore.SystemWebAdapters` helps reuse `System.Web`-dependent code and share session and authentication between both apps during the transition"
+        },
+        {
+          "vi": "Chuẩn bị trước: tách thư viện dùng chung sang .NET Standard 2.0 hoặc multi-target, gỡ `HttpContext.Current` và static state; dùng .NET Upgrade Assistant để đánh giá",
+          "en": "Prepare first: move shared libraries to .NET Standard 2.0 or multi-target them, remove `HttpContext.Current` and static state; use the .NET Upgrade Assistant to assess"
+        },
+        {
+          "vi": "Migrate theo lát cắt dọc, ưu tiên phần rủi ro thấp/giá trị cao; contract test so sánh response cũ và mới, theo dõi metrics sau mỗi bước, rollback bằng cách đổi route ở proxy",
+          "en": "Migrate in vertical slices, low-risk/high-value first; contract tests compare old and new responses, metrics are watched after each step, rollback is a proxy route change"
+        },
+        {
+          "vi": "Lường trước khác biệt hành vi: DI và configuration mới, async toàn bộ, Newtonsoft.Json sang System.Text.Json, EF6 sang EF Core; đặt mốc tắt hẳn app cũ",
+          "en": "Anticipate behaviour differences: new DI and configuration, async everywhere, Newtonsoft.Json to System.Text.Json, EF6 to EF Core; set a date to retire the old app"
+        }
+      ],
+      "explanation": {
+        "vi": "Migrate dần sau một reverse proxy cho phép giao giá trị liên tục, rollback từng phần và học dần các khác biệt của nền tảng mới, thay vì đóng băng tính năng hàng tháng cho một lần chuyển đổi rủi ro cao. Điểm khó thường nằm ở state dùng chung (session, auth) và thư viện gắn chặt với `System.Web`.",
+        "en": "Migrating incrementally behind a reverse proxy lets you keep shipping value, roll back piece by piece and learn the new platform's differences along the way, instead of freezing features for months for one high-risk cutover. The hard parts are usually shared state (session, auth) and libraries tightly coupled to `System.Web`."
+      }
+    },
+    {
+      "id": "aspnet_core.controllers.020",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "controllers",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Public API của công ty được hàng trăm đối tác tích hợp. Bạn cần đổi cấu trúc response của `GET /orders` theo cách breaking. Thiết kế chiến lược versioning và deprecation.",
+        "en": "Your company's public API is integrated by hundreds of partners. You need to change the response shape of `GET /orders` in a breaking way. Design a versioning and deprecation strategy."
+      },
+      "keyPoints": [
+        {
+          "vi": "Chọn một cách versioning nhất quán (URL segment `/v2/` dễ cache và debug, hoặc header/media type) và khai báo bằng `Asp.Versioning.Http`/`Asp.Versioning.Mvc`",
+          "en": "Pick one consistent versioning scheme (a `/v2/` URL segment is easy to cache and debug, or a header/media type) and declare it with `Asp.Versioning.Http`/`Asp.Versioning.Mvc`"
+        },
+        {
+          "vi": "Ưu tiên thay đổi tương thích ngược (chỉ thêm field, field mới optional); chỉ tăng major version khi thật sự breaking, các version dùng chung service/domain và chỉ khác lớp DTO/mapping",
+          "en": "Prefer backward-compatible changes (additive, optional fields); bump the major version only for real breaks, with versions sharing services/domain and differing only in DTOs/mapping"
+        },
+        {
+          "vi": "Thông báo deprecation rõ ràng: header `Sunset`/`Deprecation`, `ReportApiVersions`, changelog, lịch tắt cụ thể và liên hệ trực tiếp đối tác",
+          "en": "Announce deprecation clearly: `Sunset`/`Deprecation` headers, `ReportApiVersions`, a changelog, a concrete shutdown date and direct partner outreach"
+        },
+        {
+          "vi": "Tài liệu OpenAPI riêng cho từng version; contract test đảm bảo version cũ không vô tình thay đổi",
+          "en": "Separate OpenAPI documents per version; contract tests ensure old versions do not change by accident"
+        },
+        {
+          "vi": "Đo lượng gọi theo version và theo client để biết khi nào tắt v1 an toàn; giới hạn số version chạy song song (ví dụ tối đa 2)",
+          "en": "Measure traffic per version and per client to know when retiring v1 is safe; cap the number of concurrent versions (e.g. at most 2)"
+        }
+      ],
+      "explanation": {
+        "vi": "Versioning là cam kết vận hành chứ không chỉ là routing: mỗi version còn sống là chi phí bảo trì. Chiến lược tốt giảm số lần phải break, tách breaking change ra lớp contract, và có dữ liệu cùng lộ trình rõ ràng để thực sự tắt được version cũ.",
+        "en": "Versioning is an operational commitment, not just routing: every live version costs maintenance. A good strategy minimises breaking changes, confines them to the contract layer, and has data and a clear timeline to actually retire old versions."
+      }
+    },
+    {
+      "id": "aspnet_core.di_config.021",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "di_config",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một API ASP.NET Core do 25 dev cùng phát triển: `Program.cs` hơn 1.000 dòng đăng ký service, các feature inject chéo service nội bộ của nhau, và một thay đổi nhỏ thường làm vỡ chỗ khác. Đề xuất cách tổ chức lại theo hướng modular monolith.",
+        "en": "An ASP.NET Core API is developed by 25 engineers: `Program.cs` has over 1,000 lines of service registrations, features inject each other's internal services, and small changes often break something elsewhere. Propose how to restructure it as a modular monolith."
+      },
+      "keyPoints": [
+        {
+          "vi": "Chia module theo bounded context (Orders, Catalog, Billing), mỗi module là project riêng với `AddOrdersModule(services, config)` và `MapOrdersEndpoints()`",
+          "en": "Split modules by bounded context (Orders, Catalog, Billing), each its own project exposing `AddOrdersModule(services, config)` and `MapOrdersEndpoints()`"
+        },
+        {
+          "vi": "Module chỉ public contract (interface, DTO, integration event), implementation để `internal`; module khác giao tiếp qua contract hoặc message in-process",
+          "en": "Modules expose only contracts (interfaces, DTOs, integration events) and keep implementations `internal`; other modules talk via contracts or in-process messages"
+        },
+        {
+          "vi": "Mỗi module có `DbContext`/schema riêng, không join chéo bảng của module khác; dữ liệu cần chung lấy qua contract hoặc event",
+          "en": "Each module has its own `DbContext`/schema and never joins another module's tables; shared data comes through contracts or events"
+        },
+        {
+          "vi": "Thực thi ranh giới bằng công cụ: architecture test (NetArchTest/ArchUnitNET), `ValidateOnBuild`/`ValidateScopes`, Options theo section riêng với `ValidateOnStart`",
+          "en": "Enforce boundaries with tooling: architecture tests (NetArchTest/ArchUnitNET), `ValidateOnBuild`/`ValidateScopes`, per-module Options sections with `ValidateOnStart`"
+        },
+        {
+          "vi": "Lộ trình: tách dần từ module ít phụ thuộc nhất, giữ chung một host; ranh giới rõ cho phép sau này tách thành service riêng mà không phải viết lại",
+          "en": "Roadmap: extract the least-coupled modules first while keeping one host; clear boundaries allow splitting into separate services later without a rewrite"
+        }
+      ],
+      "explanation": {
+        "vi": "Vấn đề gốc không phải số dòng trong `Program.cs` mà là thiếu ranh giới: ai cũng resolve được mọi service. Modular monolith giữ sự đơn giản khi deploy một app, nhưng dùng project, access modifier, DbContext riêng và test kiến trúc để ranh giới được thực thi chứ không chỉ là quy ước.",
+        "en": "The root problem is not the line count of `Program.cs` but missing boundaries: anyone can resolve any service. A modular monolith keeps single-app deployment simple while using projects, access modifiers, separate DbContexts and architecture tests so boundaries are enforced rather than merely agreed."
+      }
+    },
+    {
+      "id": "aspnet_core.ef_core.023",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "ef_core",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bảng `Orders` đã có 500 triệu dòng và tăng khoảng 1 triệu dòng mỗi ngày. Trang lịch sử đơn và báo cáo ngày càng chậm, timeout xuất hiện vào giờ cao điểm. Trình bày hướng xử lý ở tầng database và tầng EF Core.",
+        "en": "The `Orders` table has 500 million rows and grows by about 1 million a day. The order history page and reports keep slowing down, with timeouts at peak hours. Describe how you would address this at the database and EF Core levels."
+      },
+      "keyPoints": [
+        {
+          "vi": "Đo trước: lấy SQL thật (EF logging, Query Store), xem execution plan, thêm hoặc chỉnh index theo pattern truy vấn (ví dụ `(CustomerId, CreatedAt)` kèm cột include)",
+          "en": "Measure first: capture the real SQL (EF logging, Query Store), read execution plans, add or tune indexes for the access patterns (e.g. `(CustomerId, CreatedAt)` with included columns)"
+        },
+        {
+          "vi": "Phân trang keyset (`WHERE CreatedAt < @last ORDER BY CreatedAt DESC`) thay cho `Skip/Take` offset sâu; projection DTO + `AsNoTracking`, tránh `Count()` trên toàn bảng",
+          "en": "Keyset pagination (`WHERE CreatedAt < @last ORDER BY CreatedAt DESC`) instead of deep `Skip/Take` offsets; DTO projections + `AsNoTracking`, no full-table `Count()`"
+        },
+        {
+          "vi": "Tách đọc và ghi: báo cáo chạy trên read replica (DbContext/connection string riêng, chấp nhận độ trễ) hoặc bảng tổng hợp cập nhật định kỳ",
+          "en": "Separate reads from writes: reports run on a read replica (separate DbContext/connection string, accepting lag) or on periodically refreshed summary tables"
+        },
+        {
+          "vi": "Partition theo thời gian và archive dữ liệu cũ sang bảng hoặc kho lạnh, với chính sách lưu trữ thống nhất cùng nghiệp vụ",
+          "en": "Partition by time and archive old data to separate tables or cold storage, with a retention policy agreed with the business"
+        },
+        {
+          "vi": "Query nóng có thể dùng compiled query hoặc SQL viết tay (Dapper, `SqlQuery`) khi EF sinh SQL kém; xác nhận cải thiện bằng metrics",
+          "en": "Hot queries may use compiled queries or hand-written SQL (Dapper, `SqlQuery`) where EF's SQL is poor; confirm improvements with metrics"
+        }
+      ],
+      "explanation": {
+        "vi": "Ở quy mô này không có một bản sửa duy nhất: cần dữ liệu đo đạc để biết query nào đắt, rồi kết hợp index đúng, cách truy vấn phù hợp với dữ liệu lớn, tách tải đọc và giảm lượng dữ liệu nóng. EF Core vẫn dùng được, miễn là kiểm soát SQL nó sinh ra.",
+        "en": "At this scale there is no single fix: you need measurements to find the expensive queries, then combine the right indexes, query patterns suited to big data, read offloading and a smaller hot data set. EF Core remains usable as long as you control the SQL it generates."
+      }
+    },
+    {
+      "id": "aspnet_core.ef_core.024",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "ef_core",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Sự cố production: app gọi `db.Database.Migrate()` lúc khởi động. Khi rollout 10 replica, một migration tạo index trên bảng lớn khoá bảng nhiều phút, vài pod rơi vào crash loop và cả bản cũ lẫn bản mới đều lỗi. Đề xuất lại quy trình áp dụng migration.",
+        "en": "Production incident: the app calls `db.Database.Migrate()` at startup. During a 10-replica rollout, a migration creating an index on a large table locked it for minutes, several pods went into a crash loop, and both old and new versions failed. Propose a new process for applying migrations."
+      },
+      "keyPoints": [
+        {
+          "vi": "Không migrate lúc app khởi động; áp dụng một lần ở bước riêng của pipeline (migration bundle `dotnet ef migrations bundle` hoặc script `--idempotent`) trước khi rollout app",
+          "en": "Do not migrate at app startup; apply once in a dedicated pipeline step (a `dotnet ef migrations bundle` or an `--idempotent` script) before rolling out the app"
+        },
+        {
+          "vi": "Review SQL được sinh ra trong code review; thao tác nặng (index trên bảng lớn) dùng tuỳ chọn online/concurrently, chạy ngoài giờ cao điểm hoặc tách thành migration SQL tay",
+          "en": "Review the generated SQL in code review; heavy operations (indexes on big tables) use online/concurrent options, run off-peak or become hand-written SQL migrations"
+        },
+        {
+          "vi": "Expand–contract: mỗi migration tương thích với cả code cũ và mới để rolling deploy và rollback app an toàn; bước xoá hay đổi tên để ở release sau",
+          "en": "Expand–contract: every migration works with both old and new code so rolling deploys and app rollbacks stay safe; drops and renames come in a later release"
+        },
+        {
+          "vi": "Đặt command timeout và lock timeout, theo dõi lock khi chạy; có kế hoạch rollback (thường là roll-forward) và backup/point-in-time restore trước thay đổi rủi ro",
+          "en": "Set command and lock timeouts and monitor locks while running; have a rollback plan (usually roll-forward) and backups/point-in-time restore before risky changes"
+        },
+        {
+          "vi": "Kiểm thử migration trên bản sao dữ liệu cỡ production; tài khoản chạy migration tách khỏi tài khoản runtime của app (least privilege)",
+          "en": "Rehearse migrations on a production-sized data copy; the migration account is separate from the app's runtime account (least privilege)"
+        }
+      ],
+      "explanation": {
+        "vi": "Migrate lúc khởi động gắn việc thay đổi schema, vốn rủi ro và khó đảo ngược, với việc khởi động app vốn phải nhanh và lặp lại được. Tách chúng ra, kiểm soát SQL và giữ schema tương thích hai chiều giúp deploy và rollback trở thành thao tác thường ngày thay vì sự cố.",
+        "en": "Migrating at startup couples schema changes, which are risky and hard to reverse, with app startup, which must be fast and repeatable. Separating them, controlling the SQL and keeping the schema compatible in both directions turns deploys and rollbacks into routine operations instead of incidents."
+      }
+    },
+    {
+      "id": "aspnet_core.auth.018",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "auth",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Hiện mỗi API tự phát JWT từ bảng user riêng. Công ty muốn chuyển sang một identity provider trung tâm (OpenID Connect) cho SPA, mobile app và các lời gọi service-to-service. Trình bày kiến trúc và lộ trình chuyển đổi.",
+        "en": "Today each API issues its own JWTs from its own user table. The company wants a central identity provider (OpenID Connect) for the SPA, the mobile app and service-to-service calls. Describe the architecture and migration path."
+      },
+      "keyPoints": [
+        {
+          "vi": "Chọn flow theo loại client: SPA dùng BFF (cookie phía server, token giữ ở backend) hoặc Authorization Code + PKCE; mobile dùng Authorization Code + PKCE qua system browser; service-to-service dùng client credentials",
+          "en": "Choose flows per client: the SPA uses a BFF (server-side cookie, tokens kept in the backend) or Authorization Code + PKCE; mobile uses Authorization Code + PKCE via the system browser; services use client credentials"
+        },
+        {
+          "vi": "API chỉ còn validate token: `AddJwtBearer` với `Authority` (tự lấy metadata/JWKS và theo kịp xoay key), kiểm `Audience` riêng cho từng API, map scope/claim sang policy",
+          "en": "APIs only validate tokens: `AddJwtBearer` with `Authority` (fetching metadata/JWKS and following key rotation), a distinct `Audience` per API, scopes/claims mapped to policies"
+        },
+        {
+          "vi": "Giai đoạn chuyển tiếp chấp nhận cả issuer cũ và mới (nhiều scheme cộng policy scheme chọn theo `iss`), tắt issuer cũ khi lượng sử dụng về 0",
+          "en": "During the transition accept both old and new issuers (multiple schemes plus a policy scheme selecting by `iss`), retiring the old issuer when its usage hits zero"
+        },
+        {
+          "vi": "Chuyển user và password hash sang IdP (hoặc lazy migration khi user đăng nhập), giữ ổn định định danh `sub`/user id để dữ liệu liên kết không vỡ",
+          "en": "Migrate users and password hashes to the IdP (or lazily on sign-in), keeping `sub`/user ids stable so linked data does not break"
+        },
+        {
+          "vi": "Khi service gọi tiếp service khác, cân nhắc token exchange/on-behalf-of thay vì chuyển tiếp token gốc; token sống ngắn, scope tối thiểu và có giám sát",
+          "en": "When services call other services, consider token exchange/on-behalf-of instead of forwarding the original token; keep tokens short-lived, scopes minimal and monitored"
+        }
+      ],
+      "explanation": {
+        "vi": "Tập trung identity tách việc xác thực người dùng khỏi từng API, giúp áp dụng MFA, SSO, xoay key và thu hồi ở một chỗ. Phần khó là giai đoạn chuyển tiếp: phải chạy song song hai issuer, giữ định danh user ổn định và chọn đúng flow cho từng loại client.",
+        "en": "Centralising identity separates user authentication from each API, so MFA, SSO, key rotation and revocation happen in one place. The hard part is the transition: running two issuers side by side, keeping user identifiers stable and picking the right flow for each client type."
+      }
+    },
+    {
+      "id": "aspnet_core.performance.020",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "performance",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Dự báo Black Friday traffic tăng gấp 10 lần trong vài giờ, trong khi API ASP.NET Core hiện chỉ chịu được khoảng gấp 3. Bạn có 4 tuần để chuẩn bị; trình bày kế hoạch về hiệu năng và độ bền.",
+        "en": "Black Friday traffic is forecast to spike 10x for a few hours, while the ASP.NET Core API currently handles about 3x. You have 4 weeks to prepare; describe your performance and resilience plan."
+      },
+      "keyPoints": [
+        {
+          "vi": "Load test theo kịch bản thật (k6, NBomber) để tìm bottleneck: database, connection pool, thread pool, dịch vụ đối tác; đặt SLO rõ ràng (p99, error rate)",
+          "en": "Load test realistic scenarios (k6, NBomber) to find bottlenecks: database, connection pool, thread pool, partner services; define clear SLOs (p99, error rate)"
+        },
+        {
+          "vi": "Giảm tải bằng cache nhiều tầng (CDN, output cache, HybridCache/Redis) cho dữ liệu đọc nhiều; tối ưu query nóng; đưa việc nặng vào queue xử lý bất đồng bộ",
+          "en": "Shed load with multi-layer caching (CDN, output cache, HybridCache/Redis) for read-heavy data; optimise hot queries; move heavy work onto queues processed asynchronously"
+        },
+        {
+          "vi": "Autoscaling theo metric phù hợp và pre-scale trước sự kiện; tính lại giới hạn connection của database khi số pod tăng",
+          "en": "Autoscale on suitable metrics and pre-scale before the event; recompute database connection limits as the pod count grows"
+        },
+        {
+          "vi": "Resilience: timeout, retry có jitter, circuit breaker (`Microsoft.Extensions.Http.Resilience`/Polly) cho phụ thuộc ngoài; rate limiter/concurrency limiter để chống quá tải",
+          "en": "Resilience: timeouts, jittered retries and circuit breakers (`Microsoft.Extensions.Http.Resilience`/Polly) for dependencies; rate/concurrency limiters against overload"
+        },
+        {
+          "vi": "Graceful degradation và feature flag tắt tính năng không thiết yếu; dashboard, alert, runbook, đóng băng code và phân công trực trong ngày cao điểm",
+          "en": "Graceful degradation and feature flags to switch off non-essential features; dashboards, alerts, runbooks, a code freeze and an on-call rota for the peak day"
+        }
+      ],
+      "explanation": {
+        "vi": "Chuẩn bị cho đỉnh tải là kết hợp đo đạc, giảm việc phải làm cho mỗi request, mở rộng có tính toán và chấp nhận xuống cấp có kiểm soát thay vì sập toàn bộ. Phần lớn bottleneck thường nằm ở database và phụ thuộc ngoài chứ không ở Kestrel.",
+        "en": "Preparing for a peak combines measurement, reducing work per request, deliberate scaling and accepting controlled degradation instead of total failure. Most bottlenecks are in the database and external dependencies, not in Kestrel."
+      }
+    },
+    {
+      "id": "aspnet_core.testing.016",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "testing",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bộ test của hệ thống 8 service ASP.NET Core chạy 45 phút trên CI và thường xuyên fail ngẫu nhiên, nên team bắt đầu bấm re-run cho tới khi xanh. Với vai trò tech lead, trình bày cách cải tổ chiến lược test.",
+        "en": "The test suite for a system of 8 ASP.NET Core services takes 45 minutes on CI and fails randomly, so the team has started re-running it until it goes green. As tech lead, describe how you would overhaul the testing strategy."
+      },
+      "keyPoints": [
+        {
+          "vi": "Đo trước: thời gian từng suite/test, tỉ lệ flaky; cách ly (quarantine) test flaky có người chịu trách nhiệm và hạn sửa, không chấp nhận re-run mù",
+          "en": "Measure first: time per suite/test and flaky rates; quarantine flaky tests with an owner and a fix deadline, and stop blind re-runs"
+        },
+        {
+          "vi": "Cân lại kim tự tháp: đẩy logic xuống unit test nhanh; integration test với `WebApplicationFactory` + Testcontainers cho luồng chính; giảm E2E qua UI",
+          "en": "Rebalance the pyramid: push logic into fast unit tests; integration tests with `WebApplicationFactory` + Testcontainers for main flows; fewer UI E2E tests"
+        },
+        {
+          "vi": "Contract test (consumer-driven, ví dụ Pact) giữa các service thay cho việc dựng toàn hệ thống để test mọi thay đổi",
+          "en": "Contract tests (consumer-driven, e.g. Pact) between services instead of standing up the whole system to test every change"
+        },
+        {
+          "vi": "Tăng tốc: chạy song song với dữ liệu cô lập (database/schema theo worker, Respawn để reset), dùng lại container, chỉ chạy test bị ảnh hưởng ở PR và full suite theo lịch",
+          "en": "Speed up: run in parallel with isolated data (database/schema per worker, Respawn resets), reuse containers, run affected tests on PRs and the full suite on a schedule"
+        },
+        {
+          "vi": "Loại bỏ nguồn gây flaky: thời gian (`TimeProvider`), phụ thuộc thứ tự test, chờ bằng `Task.Delay`, gọi mạng ngoài; đưa tiêu chuẩn này vào review và definition of done",
+          "en": "Remove sources of flakiness: time (`TimeProvider`), test order dependencies, `Task.Delay` waits, external network calls; put these standards into reviews and the definition of done"
+        }
+      ],
+      "explanation": {
+        "vi": "Test chậm và flaky làm mất niềm tin, và khi team re-run cho tới khi xanh thì bộ test không còn bảo vệ được gì. Cải tổ cần cả kỹ thuật (cấu trúc test, cô lập, song song) lẫn quy trình (đo đạc, quyền sở hữu, tiêu chuẩn review).",
+        "en": "Slow, flaky tests destroy trust, and once a team re-runs until green the suite no longer protects anything. The overhaul needs both engineering (test structure, isolation, parallelism) and process (measurement, ownership, review standards)."
+      }
+    },
+    {
+      "id": "aspnet_core.operations.015",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "operations",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Ngay sau một lần deploy, mọi pod của API ASP.NET Core lên 100% CPU và latency tăng gấp 10 lần. Trình bày cách bạn xử lý sự cố và chẩn đoán nguyên nhân khi app chạy trong container.",
+        "en": "Right after a deploy, every pod of an ASP.NET Core API hits 100% CPU and latency rises tenfold. Describe how you would handle the incident and diagnose the cause with the app running in containers."
+      },
+      "keyPoints": [
+        {
+          "vi": "Ưu tiên giảm thiệt hại: rollback về bản trước hoặc tắt feature flag, scale tạm nếu cần; điều tra sau khi hệ thống ổn định",
+          "en": "Mitigate first: roll back to the previous version or flip a feature flag, scale temporarily if needed; investigate once the system is stable"
+        },
+        {
+          "vi": "Giữ lại một pod lỗi (tách khỏi load balancer) để chẩn đoán; dùng `dotnet-counters` xem CPU, GC, thread pool, exception rate",
+          "en": "Keep one faulty pod (removed from the load balancer) for diagnosis; use `dotnet-counters` for CPU, GC, thread pool and exception rates"
+        },
+        {
+          "vi": "`dotnet-trace` thu CPU sampling (xem bằng PerfView/Speedscope) để tìm hot path; `dotnet-dump` khi nghi vòng lặp vô hạn, deadlock hoặc GC quá nhiều",
+          "en": "`dotnet-trace` captures CPU samples (view in PerfView/Speedscope) to find hot paths; `dotnet-dump` when you suspect infinite loops, deadlocks or excessive GC"
+        },
+        {
+          "vi": "Chuẩn bị sẵn cho container: sidecar/ephemeral container có tools dùng chung diagnostic port qua `/tmp`, hoặc `dotnet-monitor` để lấy trace và dump qua API",
+          "en": "Prepare containers in advance: a sidecar/ephemeral container with tools sharing the diagnostic port via `/tmp`, or `dotnet-monitor` to collect traces and dumps via an API"
+        },
+        {
+          "vi": "Đối chiếu với diff của bản deploy (regex backtracking, JSON lớn, logging nặng, query mới), viết postmortem không đổ lỗi, thêm load test/alert để phát hiện sớm",
+          "en": "Correlate with the deploy diff (regex backtracking, large JSON, heavy logging, new queries), write a blameless postmortem, add load tests/alerts to catch it earlier"
+        }
+      ],
+      "explanation": {
+        "vi": "Trong sự cố, khôi phục dịch vụ quan trọng hơn tìm nguyên nhân ngay, nhưng cần giữ bằng chứng để chẩn đoán. Bộ công cụ diagnostics của .NET làm được việc này trên production nếu container đã được chuẩn bị trước, và postmortem biến sự cố thành cải tiến cho pipeline.",
+        "en": "During an incident, restoring service matters more than finding the cause immediately, but you must preserve evidence for diagnosis. The .NET diagnostics tools can do this in production if containers are prepared in advance, and the postmortem turns the incident into pipeline improvements."
+      }
+    },
+    {
+      "id": "aspnet_core.operations.016",
+      "contentVersion": 1,
+      "trackId": "aspnet_core",
+      "topicId": "operations",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Team deploy API ASP.NET Core lên Kubernetes nhiều lần mỗi ngày, nhưng mỗi khi bản deploy có lỗi thì mất 30–60 phút mới phát hiện và rollback. Thiết kế quy trình deploy an toàn hơn.",
+        "en": "The team deploys an ASP.NET Core API to Kubernetes several times a day, but whenever a deploy is bad it takes 30–60 minutes to notice and roll back. Design a safer deployment process."
+      },
+      "keyPoints": [
+        {
+          "vi": "Dùng canary hoặc blue-green (Argo Rollouts, Flagger, service mesh): chuyển một phần nhỏ traffic sang bản mới trước khi mở rộng",
+          "en": "Use canary or blue-green releases (Argo Rollouts, Flagger, a service mesh): shift a small share of traffic to the new version before widening it"
+        },
+        {
+          "vi": "Tự động phân tích theo SLO (error rate, p99 latency, saturation) từ metrics/traces gắn nhãn version; vượt ngưỡng thì tự rollback",
+          "en": "Automate analysis against SLOs (error rate, p99 latency, saturation) from version-tagged metrics/traces; breach a threshold and it rolls back automatically"
+        },
+        {
+          "vi": "Readiness, liveness và startup probe đúng ý nghĩa, cùng graceful shutdown, để bản mới chỉ nhận traffic khi sẵn sàng và bản cũ không cắt ngang request",
+          "en": "Meaningful readiness, liveness and startup probes plus graceful shutdown, so the new version only gets traffic when ready and the old one does not cut requests"
+        },
+        {
+          "vi": "Tách deploy khỏi release bằng feature flag; database migration theo expand–contract để rollback app không làm vỡ schema",
+          "en": "Decouple deploy from release with feature flags; expand–contract database migrations so app rollbacks do not break the schema"
+        },
+        {
+          "vi": "Build image một lần rồi promote qua các môi trường; cấu hình theo môi trường qua biến môi trường/secret store; smoke test tự động ngay sau deploy",
+          "en": "Build the image once and promote it across environments; per-environment config via environment variables/secret stores; automated smoke tests right after deploy"
+        }
+      ],
+      "explanation": {
+        "vi": "Mục tiêu là giảm bán kính ảnh hưởng và thời gian phát hiện: lỗi chỉ chạm một phần nhỏ traffic và được hệ thống tự phát hiện bằng SLO trong vài phút. Điều đó chỉ khả thi khi probe, shutdown, migration và cấu hình đều được thiết kế để rollback luôn an toàn.",
+        "en": "The goal is to shrink both blast radius and detection time: a bad version touches only a small slice of traffic and is caught automatically by SLOs within minutes. That only works when probes, shutdown, migrations and configuration are all designed so rollback is always safe."
+      }
     }
   ]
 }

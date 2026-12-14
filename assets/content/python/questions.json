@@ -6319,6 +6319,1069 @@
         "vi": "Thư viện chỉ khai báo khoảng phiên bản rộng trong `pyproject.toml` (ví dụ `httpx>=0.27,<1`) để không xung đột với service, còn mỗi service khoá toàn bộ cây dependency bằng lock file (`uv.lock`, `poetry.lock` hoặc `requirements.txt` có hash) và build image từ đó. `common-auth` theo semver, được publish lên private index với changelog, thay vì cài từ nhánh git. Dùng Renovate hoặc Dependabot để mở PR cập nhật tự động, có CI chạy test, kèm `pip-audit` để quét lỗ hổng. Thống nhất phiên bản Python và công cụ build giữa các repo, thường bằng template chung, để giảm chi phí nâng cấp.",
         "en": "The library declares only broad version ranges in `pyproject.toml` (e.g. `httpx>=0.27,<1`) so it does not conflict with services, while each service locks its whole dependency tree with a lock file (`uv.lock`, `poetry.lock` or a hashed `requirements.txt`) and builds its image from it. `common-auth` follows semver and is published to a private index with a changelog, instead of being installed from a git branch. Use Renovate or Dependabot to open automatic update PRs gated by CI tests, plus `pip-audit` for vulnerability scanning. Standardise the Python version and build tooling across repos, usually through a shared template, to keep upgrades cheap."
       }
+    },
+    {
+      "id": "python.basics.018",
+      "contentVersion": 1,
+      "trackId": "python",
+      "topicId": "basics",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Giải thích `dict` và `set` trong CPython hoạt động thế nào (hash table). Điều gì khiến lookup chậm đi hoặc trả kết quả sai, và bạn lưu ý gì khi dùng object tự định nghĩa làm key?",
+        "en": "Explain how `dict` and `set` work in CPython (hash tables). What makes lookups slow or wrong, and what do you watch for when using your own objects as keys?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Key được băm bằng `__hash__` và xác nhận bằng `__eq__`; lookup trung bình O(1)",
+          "en": "Keys are hashed with `__hash__` and confirmed with `__eq__`; lookups are O(1) on average"
+        },
+        {
+          "vi": "Nhiều va chạm hash (hàm hash kém) làm lookup thoái hoá về O(n)",
+          "en": "Many hash collisions (a poor hash function) degrade lookups towards O(n)"
+        },
+        {
+          "vi": "Object bằng nhau phải có cùng hash; có `__eq__` mà thiếu `__hash__` thì class thành unhashable",
+          "en": "Equal objects need equal hashes; defining `__eq__` without `__hash__` makes a class unhashable"
+        },
+        {
+          "vi": "Sửa field tham gia vào hash sau khi làm key khiến key \"biến mất\" khỏi dict",
+          "en": "Mutating fields used in the hash after insertion makes the key \"disappear\""
+        },
+        {
+          "vi": "Ưu tiên key bất biến: `str`, `tuple`, `@dataclass(frozen=True)`",
+          "en": "Prefer immutable keys: `str`, `tuple`, `@dataclass(frozen=True)`"
+        }
+      ],
+      "explanation": {
+        "vi": "`dict`/`set` là hash table: Python gọi `__hash__` để chọn ô, rồi dùng `__eq__` để xác nhận đúng key, nên lookup trung bình là O(1). Nếu nhiều key có cùng hash (hàm hash kém, ví dụ luôn trả về hằng số), các key va chạm phải so sánh lần lượt và lookup thoái hoá dần về O(n). Quy tắc bắt buộc: hai object bằng nhau phải có cùng hash; class định nghĩa `__eq__` mà không có `__hash__` sẽ bị đặt `__hash__ = None` và thành unhashable. Nguy hiểm nhất là sửa các field tham gia vào hash sau khi object đã làm key: object nằm ở ô cũ nên `key in d` trả về `False` dù nó vẫn ở trong dict. Vì vậy hãy dùng key bất biến như `str`, `tuple` hoặc `@dataclass(frozen=True)`.",
+        "en": "`dict`/`set` are hash tables: Python calls `__hash__` to pick a slot, then `__eq__` to confirm it is the right key, so lookups are O(1) on average. If many keys share a hash (a poor hash function, e.g. one returning a constant), colliding keys are compared one by one and lookups degrade towards O(n). The hard rule: equal objects must have equal hashes; a class that defines `__eq__` without `__hash__` gets `__hash__ = None` and becomes unhashable. The most dangerous case is mutating fields used in the hash after the object became a key: it sits in the old slot, so `key in d` returns `False` even though it is still in the dict. So use immutable keys such as `str`, `tuple` or `@dataclass(frozen=True)`."
+      }
+    },
+    {
+      "id": "python.basics.019",
+      "contentVersion": 1,
+      "trackId": "python",
+      "topicId": "basics",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một service thanh toán nhận số tiền dạng JSON number, parse bằng `json.loads` rồi cộng dồn bằng `float`. Khi đối soát với ngân hàng, cứ mỗi triệu giao dịch lại lệch vài xu. Hướng sửa đúng ở mức hệ thống là gì?",
+        "en": "A payment service receives amounts as JSON numbers, parses them with `json.loads` and sums them as `float`. Reconciliation with the bank is off by a few cents per million transactions. What is the right fix at the system level?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Gọi `round(total, 2)` sau mỗi phép cộng là đủ, không cần đổi kiểu dữ liệu ở bất kỳ tầng nào của hệ thống",
+            "en": "Calling `round(total, 2)` after every addition is enough; no layer of the system needs a different type"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Dùng `Decimal` hoặc số nguyên đơn vị nhỏ nhất xuyên suốt (parse, tính toán, cột `NUMERIC`) với quy tắc làm tròn rõ ràng",
+            "en": "Use `Decimal` or integer minor units end to end (parsing, logic, `NUMERIC` column) with explicit rounding"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chuyển mọi số tiền sang `numpy.float64` vì nó giữ được độ chính xác cao hơn nhiều so với `float` mặc định",
+            "en": "Switch every amount to `numpy.float64`, which keeps far more precision than Python's built-in `float` type"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Cộng bằng `math.fsum`, vì hàm này loại bỏ hoàn toàn sai số của float trong mọi trường hợp và mọi bước tính",
+            "en": "Sum with `math.fsum`, since it fully removes float error in every case and at every step of the calculation"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`float` là số nhị phân nên không biểu diễn chính xác các giá trị như `0.1`, và sai số tích luỹ qua hàng triệu phép cộng. Cách đúng là giữ tiền ở dạng chính xác suốt luồng: parse bằng `json.loads(raw, parse_float=Decimal)` (hoặc nhận chuỗi / số nguyên đơn vị nhỏ nhất), tính bằng `Decimal`, lưu vào cột `NUMERIC`, và quy định rõ quy tắc làm tròn (ví dụ `ROUND_HALF_EVEN`) ở các điểm chia, tính thuế. `round()` từng bước không xoá được sai số biểu diễn, `numpy.float64` vẫn là cùng loại float 64-bit, còn `math.fsum` chỉ giảm sai số khi cộng chứ không làm giá trị đầu vào chính xác hơn.",
+        "en": "`float` is binary, so it cannot represent values like `0.1` exactly, and the error accumulates over millions of additions. The fix is to keep money exact end to end: parse with `json.loads(raw, parse_float=Decimal)` (or accept strings / integer minor units), compute with `Decimal`, store in a `NUMERIC` column, and define an explicit rounding rule (e.g. `ROUND_HALF_EVEN`) wherever you divide or apply tax. Rounding at each step does not remove representation error, `numpy.float64` is the same 64-bit float, and `math.fsum` only reduces summation error; it does not make the inputs any more exact."
+      }
+    },
+    {
+      "id": "python.functions.018",
+      "contentVersion": 1,
+      "trackId": "python",
+      "topicId": "functions",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "`fetch_rate` thỉnh thoảng gặp `ConnectionError` ở lần gọi đầu tiên, nhưng log cho thấy nó không bao giờ được retry. Lỗi nằm ở đâu?",
+        "en": "`fetch_rate` sometimes fails with `ConnectionError` on the first attempt, yet logs show it is never retried. Where is the bug?"
+      },
+      "code": {
+        "language": "python",
+        "source": "import functools\n\ndef retry(times):\n    def deco(fn):\n        @functools.wraps(fn)\n        def wrapper(*args, **kwargs):\n            for attempt in range(times):\n                try:\n                    return fn(*args, **kwargs)\n                except ConnectionError:\n                    if attempt == times - 1:\n                        raise\n        return wrapper\n    return deco\n\n@retry(3)\nasync def fetch_rate(currency):\n    ..."
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`functools.wraps` đổi tên hàm nên `except` không khớp được exception; hãy bỏ `wraps` khỏi decorator",
+            "en": "`functools.wraps` renames the function, so `except` cannot match the exception; remove `wraps` from the decorator"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`return` nằm trong `try` nên vòng lặp thoát trước khi bắt lỗi; chuyển `return` ra sau `except`",
+            "en": "The `return` inside `try` exits the loop before the error is caught; move it after the `except`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`wrapper` chỉ tạo coroutine, lỗi xảy ra lúc await bên ngoài `try`; cần `async def wrapper` và `await fn(...)`",
+            "en": "`wrapper` only creates the coroutine, which fails later when awaited outside the `try`; use `async def` and `await`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "asyncio không ném `ConnectionError` mà bọc mọi lỗi mạng thành `asyncio.CancelledError`, nên phải bắt `CancelledError`",
+            "en": "asyncio never raises `ConnectionError`; it wraps every network failure in `asyncio.CancelledError`, so catch that instead"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Gọi một hàm `async def` chỉ tạo ra coroutine object, chưa chạy dòng nào trong thân hàm. `wrapper` đồng bộ trả coroutine đó ra ngay trong lần lặp đầu tiên, nên `try/except` không bao giờ thấy lỗi; `ConnectionError` chỉ xảy ra khi người gọi `await`, lúc đó đã ra khỏi decorator. Sửa bằng cách viết `async def wrapper(...)` và `return await fn(*args, **kwargs)`; nếu decorator phải hỗ trợ cả hàm thường, kiểm tra bằng `inspect.iscoroutinefunction(fn)` và trả về wrapper phù hợp. Nên thêm backoff giữa các lần thử.",
+        "en": "Calling an `async def` function only creates a coroutine object; none of its body runs yet. The synchronous `wrapper` returns that coroutine on the first loop iteration, so the `try/except` never sees an error; the `ConnectionError` only happens when the caller awaits it, outside the decorator. Fix it with `async def wrapper(...)` and `return await fn(*args, **kwargs)`; if the decorator must support plain functions too, check `inspect.iscoroutinefunction(fn)` and return the matching wrapper. Add a backoff between attempts as well."
+      }
+    },
+    {
+      "id": "python.functions.019",
+      "contentVersion": 1,
+      "trackId": "python",
+      "topicId": "functions",
+      "level": "senior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "`product_page` nhận khoảng 2.000 request/giây cho vài sản phẩm hot, chạy trên 40 worker Gunicorn dùng chung Redis qua `cache`. Cứ mỗi 60 giây, CPU database lại vọt lên 100% trong vài giây. Nguyên nhân gốc và hướng xử lý đúng là gì?",
+        "en": "`product_page` serves about 2,000 requests/s for a few hot products across 40 Gunicorn workers sharing Redis through `cache`. Every 60 seconds the database CPU spikes to 100% for several seconds. What is the root cause and the right direction?"
+      },
+      "code": {
+        "language": "python",
+        "source": "import functools\n\ndef cached(ttl):\n    def deco(fn):\n        @functools.wraps(fn)\n        def wrapper(key):\n            value = cache.get(key)\n            if value is None:\n                value = fn(key)\n                cache.set(key, value, ttl)\n            return value\n        return wrapper\n    return deco\n\n@cached(ttl=60)\ndef product_page(product_id):\n    return build_page_from_db(product_id)  # ~800 ms of queries"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Cache stampede: key hết hạn thì mọi request miss cùng dựng lại; cần lock/single-flight, làm mới sớm, TTL có jitter",
+            "en": "Cache stampede: on expiry every concurrent miss rebuilds the page; add a lock, early refresh and jittered TTLs"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "TTL 60 giây quá ngắn so với lưu lượng; tăng TTL lên 1 giờ là giải quyết triệt để vấn đề này",
+            "en": "A 60-second TTL is far too short for this traffic; raising it to one hour fixes the problem for good"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`functools.wraps` khiến mỗi worker giữ một bản cache riêng trong bộ nhớ nên Redis thực tế không được dùng",
+            "en": "`functools.wraps` makes each worker keep a private in-memory cache, so Redis is never actually used at all"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Redis bị đầy bộ nhớ và evict key liên tục; cần tăng `maxmemory`",
+            "en": "Redis is out of memory and keeps evicting keys; raise `maxmemory`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Đây là cache stampede (thundering herd): khi key hot hết hạn, mọi request đến trong ~800 ms dựng lại trang đều thấy miss và cùng chạy query, nên hàng trăm truy vấn giống nhau đổ vào DB một lúc. Hướng xử lý: chỉ cho một tiến trình dựng lại (lock trong Redis bằng `SET NX` có TTL, hoặc single-flight trong process), các request khác trả bản cũ (stale-while-revalidate), làm mới sớm trước khi hết hạn, và thêm jitter vào TTL để các key không hết hạn đồng loạt. Ngoài ra `if value is None` khiến kết quả `None` hợp lệ không bao giờ được cache. Tăng TTL chỉ làm đợt spike thưa đi chứ không hết.",
+        "en": "This is a cache stampede (thundering herd): when the hot key expires, every request arriving during the ~800 ms rebuild sees a miss and runs the queries, so hundreds of identical queries hit the DB at once. The fix: let only one process rebuild (a Redis lock via `SET NX` with a TTL, or in-process single-flight), serve the stale value to others (stale-while-revalidate), refresh early before expiry, and add jitter to TTLs so keys do not expire together. Also, `if value is None` means a legitimate `None` result is never cached. A longer TTL only makes the spikes rarer, not gone."
+      }
+    },
+    {
+      "id": "python.oop.025",
+      "contentVersion": 1,
+      "trackId": "python",
+      "topicId": "oop",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Đoạn code sau in ra gì?",
+        "en": "What does the following code print?"
+      },
+      "code": {
+        "language": "python",
+        "source": "class Config:\n    def __init__(self):\n        self.debug = False\n\n    def __getattr__(self, name):\n        return f\"default:{name}\"\n\n\nc = Config()\nprint(c.debug, c.timeout, hasattr(c, \"anything\"))"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": "False default:timeout True"
+        },
+        {
+          "id": "b",
+          "text": "default:debug default:timeout True"
+        },
+        {
+          "id": "c",
+          "text": "False default:timeout False"
+        },
+        {
+          "id": "d",
+          "text": "False None False"
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`__getattr__` chỉ được gọi khi lookup bình thường thất bại. `c.debug` tìm thấy trong `__dict__` của instance nên trả `False`; `c.timeout` không có nên rơi vào `__getattr__` và trả `\"default:timeout\"`. `hasattr` hoạt động bằng cách gọi `getattr` và bắt `AttributeError`, mà `__getattr__` ở đây không bao giờ ném lỗi, nên `hasattr` luôn trả `True`. Đây là bẫy thường gặp với object cấu hình hay proxy: lỗi gõ sai tên thuộc tính bị nuốt im lặng. Nên ném `AttributeError` cho các tên không hỗ trợ. (Nếu cần chặn mọi lần truy cập thì mới dùng `__getattribute__`.)",
+        "en": "`__getattr__` is only called when normal lookup fails. `c.debug` is found in the instance `__dict__`, so it returns `False`; `c.timeout` is missing, so it falls through to `__getattr__` and returns `\"default:timeout\"`. `hasattr` works by calling `getattr` and catching `AttributeError`, and this `__getattr__` never raises, so `hasattr` is always `True`. This is a common trap with config objects and proxies: typos in attribute names are silently swallowed. Raise `AttributeError` for unsupported names. (`__getattribute__` is the hook that intercepts every access.)"
+      }
+    },
+    {
+      "id": "python.oop.026",
+      "contentVersion": 1,
+      "trackId": "python",
+      "topicId": "oop",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Team bạn sở hữu SDK nội bộ `billing-client`, có class `BillingClient` được dùng ở khoảng 40 chỗ trong nhiều service. Bạn cần đổi tên vài method và đổi chữ ký constructor. Bạn làm thế nào để phát triển API mà không làm vỡ các team đang dùng?",
+        "en": "Your team owns an internal SDK, `billing-client`, whose `BillingClient` class is used in about 40 places across many services. You need to rename some methods and change the constructor signature. How do you evolve the API without breaking its consumers?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Semver: thay đổi phá vỡ chỉ ở bản major, có changelog và hướng dẫn chuyển đổi",
+          "en": "Semver: breaking changes only in a major release, with a changelog and migration guide"
+        },
+        {
+          "vi": "Giữ alias cũ phát `DeprecationWarning` / `@deprecated` trong một khoảng thời gian",
+          "en": "Keep old aliases emitting `DeprecationWarning` / `@deprecated` for a deprecation window"
+        },
+        {
+          "vi": "Tham số keyword-only hoặc factory classmethod để hỗ trợ cả hai cách gọi",
+          "en": "Keyword-only parameters or a factory classmethod to support both call styles"
+        },
+        {
+          "vi": "Đo mức sử dụng, cung cấp codemod, cho consumer biến cảnh báo thành lỗi trong CI",
+          "en": "Measure usage, ship a codemod, let consumers turn warnings into errors in CI"
+        },
+        {
+          "vi": "Thu hẹp public API (`__all__`, `_private`) và thêm contract test",
+          "en": "Shrink the public API (`__all__`, `_private`) and add contract tests"
+        }
+      ],
+      "explanation": {
+        "vi": "Thay đổi phá vỡ chỉ nên ra ở bản major theo semver, kèm changelog và hướng dẫn chuyển đổi. Trong giai đoạn chuyển tiếp, giữ tên cũ làm alias gọi sang tên mới và phát `DeprecationWarning` (`warnings.warn(..., stacklevel=2)` hoặc `@typing_extensions.deprecated` để type checker cũng báo). Constructor mới nên dùng tham số keyword-only, hoặc thêm một classmethod factory, để chấp nhận cả cách gọi cũ trong một thời gian. Đo xem ai còn dùng API cũ (tìm trong code, log cảnh báo), cung cấp codemod (ví dụ bằng LibCST), và khuyến khích consumer bật `-W error::DeprecationWarning` trong CI. Về lâu dài, thu hẹp public surface (`__all__`, tiền tố `_`) và có contract test để những thay đổi sau ít đau hơn.",
+        "en": "Breaking changes should only ship in a major version under semver, with a changelog and a migration guide. During the transition, keep the old names as aliases that call the new ones and emit `DeprecationWarning` (`warnings.warn(..., stacklevel=2)` or `@typing_extensions.deprecated` so type checkers flag it too). Make the new constructor keyword-only, or add a factory classmethod, so the old call style keeps working for a while. Measure who still uses the old API (code search, warning logs), provide a codemod (e.g. with LibCST), and encourage consumers to run CI with `-W error::DeprecationWarning`. Long term, shrink the public surface (`__all__`, `_` prefixes) and add contract tests so future changes hurt less."
+      }
+    },
+    {
+      "id": "python.iterators.016",
+      "contentVersion": 1,
+      "trackId": "python",
+      "topicId": "iterators",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Một đồng nghiệp dùng `zip(it, it)` để chia dữ liệu thành từng cặp. Đoạn code sau in ra gì?",
+        "en": "A teammate uses `zip(it, it)` to split data into pairs. What does the following code print?"
+      },
+      "code": {
+        "language": "python",
+        "source": "it = iter([1, 2, 3, 4, 5])\npairs = list(zip(it, it))\nprint(pairs, list(it))"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": "[(1, 2), (3, 4)] [5]"
+        },
+        {
+          "id": "b",
+          "text": "[(1, 2), (3, 4), (5, None)] []"
+        },
+        {
+          "id": "c",
+          "text": "[(1, 1), (2, 2), (3, 3), (4, 4), (5, 5)] []"
+        },
+        {
+          "id": "d",
+          "text": "[(1, 2), (3, 4)] []"
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`zip(it, it)` nhận hai lần cùng một iterator, nên mỗi tuple lấy hai phần tử liên tiếp: `(1, 2)`, `(3, 4)`. Ở vòng thứ ba, `zip` lấy `5` từ đối số đầu tiên, rồi đối số thứ hai hết phần tử nên `zip` dừng và `5` bị bỏ mất, không trả lại iterator. Vì vậy `list(it)` rỗng. Khi chia lô dữ liệu thật, cách này âm thầm làm rơi phần dư; hãy dùng `itertools.batched(data, 2)` (Python 3.12+) hoặc `zip(..., strict=True)` để lỗi lộ ra.",
+        "en": "`zip(it, it)` receives the same iterator twice, so each tuple takes two consecutive items: `(1, 2)`, `(3, 4)`. On the third round `zip` pulls `5` from the first argument, then the second one is exhausted, so `zip` stops and the `5` is lost, not pushed back. Hence `list(it)` is empty. When batching real data this silently drops the remainder; use `itertools.batched(data, 2)` (Python 3.12+) or `zip(..., strict=True)` to surface the problem."
+      }
+    },
+    {
+      "id": "python.iterators.017",
+      "contentVersion": 1,
+      "trackId": "python",
+      "topicId": "iterators",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một job phải mở N file (N chỉ biết lúc chạy), ghi vào tất cả, và đảm bảo mọi file đã mở đều được đóng kể cả khi mở file thứ ba bị lỗi. Cách gọn và đúng nhất là gì?",
+        "en": "A job must open N files (N is only known at runtime), write to all of them, and guarantee every opened file is closed even if opening the third one fails. What is the cleanest correct approach?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Mở trong vòng lặp, lưu vào list rồi gọi `close()` cho từng file ở cuối hàm",
+            "en": "Open them in a loop, keep them in a list and call `close()` on each at the end of the function"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Dùng `contextlib.ExitStack` và gọi `stack.enter_context(open(path))` cho từng file",
+            "en": "Use `contextlib.ExitStack` and call `stack.enter_context(open(path))` for each file"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Lồng N câu lệnh `with` bằng cách sinh code động với `exec`",
+            "en": "Nest N `with` statements by generating the code dynamically with `exec`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Không cần làm gì: GC của CPython luôn đóng file ngay khi có exception, ở mọi môi trường",
+            "en": "Nothing: CPython's garbage collector always closes the files as soon as an exception is raised, everywhere"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`contextlib.ExitStack` là context manager gom một số lượng động các context manager khác: mỗi `enter_context` đăng ký hàm dọn dẹp, và khi rời khối `with` (kể cả do exception giữa chừng) chúng được gọi theo thứ tự ngược lại. Mở trong vòng lặp rồi `close()` ở cuối sẽ bỏ sót khi có exception; sinh code bằng `exec` vừa rối vừa nguy hiểm. Dựa vào GC để đóng file là hành vi riêng của CPython, không đảm bảo thời điểm và không đúng trên PyPy.",
+        "en": "`contextlib.ExitStack` is a context manager that collects a dynamic number of other context managers: each `enter_context` registers a cleanup, and on leaving the `with` block (including through an exception mid-way) they run in reverse order. Opening in a loop and calling `close()` at the end leaks on exceptions; generating code with `exec` is messy and unsafe. Relying on GC to close files is a CPython implementation detail with no timing guarantee, and it does not hold on PyPy."
+      }
+    },
+    {
+      "id": "python.errors.016",
+      "contentVersion": 1,
+      "trackId": "python",
+      "topicId": "errors",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Tầng domain cần một dependency `Notifier`. Một đồng nghiệp đề xuất khai báo bằng `typing.Protocol` thay vì `abc.ABC`. Phát biểu nào đúng?",
+        "en": "The domain layer needs a `Notifier` dependency. A teammate proposes declaring it with `typing.Protocol` instead of `abc.ABC`. Which statement is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Implementation phải kế thừa tường minh class `Protocol` thì mypy mới chấp nhận nó là `Notifier`",
+            "en": "Implementations must explicitly inherit from `Protocol` for mypy to accept them as a `Notifier`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`@runtime_checkable` làm `isinstance` kiểm tra cả chữ ký lẫn kiểu trả về của mọi method",
+            "en": "`@runtime_checkable` makes `isinstance` check every method's signature and return type"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`Protocol` là structural: class có method khớp là đạt, không cần kế thừa; `ABC` kiểm tra lúc tạo object",
+            "en": "`Protocol` is structural: matching methods suffice, no inheritance; an `ABC` is checked at instantiation"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`Protocol` chỉ dùng cho function, không mô tả được class có attribute",
+            "en": "`Protocol` only fits functions and cannot describe classes with attributes"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`Protocol` là structural typing (\"duck typing tĩnh\"): mypy/pyright coi một class là `Notifier` nếu nó có các method với chữ ký tương thích, không cần kế thừa, nên rất hợp để tầng domain khai báo port mà adapter bên ngoài không phải import domain. `ABC` là nominal: class phải kế thừa, và thiếu method trừu tượng sẽ bị báo lỗi khi khởi tạo object lúc runtime. `@runtime_checkable` chỉ cho `isinstance` kiểm tra sự tồn tại của method, không kiểm tra chữ ký hay kiểu trả về. `Protocol` mô tả được cả attribute lẫn method.",
+        "en": "`Protocol` is structural typing (\"static duck typing\"): mypy/pyright treat a class as a `Notifier` if it has methods with compatible signatures, without inheritance, which suits a domain layer declaring ports that outer adapters need not import. `ABC` is nominal: classes must inherit, and missing abstract methods are reported when instantiating at runtime. `@runtime_checkable` only lets `isinstance` check that methods exist, not their signatures or return types. A `Protocol` can describe attributes as well as methods."
+      }
+    },
+    {
+      "id": "python.errors.017",
+      "contentVersion": 1,
+      "trackId": "python",
+      "topicId": "errors",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Service của bạn gọi API thanh toán của bên thứ ba. Bạn thiết kế xử lý exception quanh lời gọi đó thế nào: lỗi nào nên retry, giữ nguyên nhân gốc ra sao, và trả gì cho tầng gọi?",
+        "en": "Your service calls a third-party payment API. How do you design exception handling around it: which errors to retry, how to keep the original cause, and what to expose to callers?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Phân loại lỗi tạm thời (timeout, 5xx, 429) và lỗi vĩnh viễn (4xx, bị từ chối)",
+          "en": "Separate transient errors (timeouts, 5xx, 429) from permanent ones (4xx, declines)"
+        },
+        {
+          "vi": "Chỉ retry thao tác idempotent/có idempotency key, backoff có jitter và giới hạn",
+          "en": "Retry only idempotent calls or ones with an idempotency key, with capped jittered backoff"
+        },
+        {
+          "vi": "Bọc thành exception của domain bằng `raise ... from err` để giữ nguyên nhân gốc",
+          "en": "Wrap into domain exceptions with `raise ... from err` to keep the original cause"
+        },
+        {
+          "vi": "Timeout cho mọi lời gọi; circuit breaker khi đối tác sập lâu",
+          "en": "A timeout on every call; a circuit breaker for prolonged outages"
+        },
+        {
+          "vi": "Log một lần ở biên kèm context, không nuốt lỗi, không log dữ liệu nhạy cảm",
+          "en": "Log once at the boundary with context, never swallow errors or log sensitive data"
+        }
+      ],
+      "explanation": {
+        "vi": "Trước hết phân loại lỗi: lỗi tạm thời (timeout, lỗi kết nối, 5xx, 429) có thể retry; lỗi vĩnh viễn (4xx do dữ liệu sai, thẻ bị từ chối) thì không. Chỉ retry thao tác idempotent hoặc có idempotency key, với exponential backoff có jitter và giới hạn số lần (ví dụ bằng `tenacity`). Bọc exception của SDK/`httpx` thành exception của domain như `PaymentDeclined`, `PaymentUnavailable` bằng `raise ... from err` để giữ traceback gốc mà tầng trên không phụ thuộc vào thư viện. Mọi lời gọi phải có timeout; khi đối tác sập lâu, circuit breaker giúp fail nhanh. Log một lần ở biên với `logger.exception` kèm context (order id) và không log dữ liệu thẻ.",
+        "en": "First classify errors: transient ones (timeouts, connection errors, 5xx, 429) may be retried; permanent ones (4xx from bad data, declined cards) must not. Only retry idempotent operations or ones carrying an idempotency key, with capped exponential backoff and jitter (e.g. via `tenacity`). Wrap SDK/`httpx` exceptions in domain exceptions such as `PaymentDeclined` or `PaymentUnavailable` using `raise ... from err`, keeping the original traceback while upper layers stay library-agnostic. Every call needs a timeout; during long outages a circuit breaker makes you fail fast. Log once at the boundary with `logger.exception`, including context (order id) and never card data."
+      }
+    },
+    {
+      "id": "python.concurrency.014",
+      "contentVersion": 1,
+      "trackId": "python",
+      "topicId": "concurrency",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Trong một service asyncio, bạn phải gọi API nội bộ cho 5.000 phần tử, tối đa 20 request cùng lúc, có timeout cho từng lời gọi và hoạt động đúng khi request gốc bị huỷ. Bạn cài đặt thế nào và tránh những lỗi gì?",
+        "en": "In an asyncio service you must call an internal API for 5,000 items with at most 20 requests in flight, a timeout per call, and correct behaviour when the parent request is cancelled. How do you implement it, and which mistakes do you avoid?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Giới hạn đồng thời bằng `Semaphore` hoặc worker pool với `asyncio.Queue`",
+          "en": "Bound concurrency with a `Semaphore` or a worker pool on an `asyncio.Queue`"
+        },
+        {
+          "vi": "Timeout từng lời gọi bằng `asyncio.timeout()` / `wait_for`",
+          "en": "Per-call timeouts with `asyncio.timeout()` / `wait_for`"
+        },
+        {
+          "vi": "Chọn chính sách lỗi: `TaskGroup` (huỷ hết) hay `gather(return_exceptions=True)`",
+          "en": "Choose a failure policy: `TaskGroup` (cancel all) or `gather(return_exceptions=True)`"
+        },
+        {
+          "vi": "Không nuốt `CancelledError`; dọn dẹp trong `finally` rồi để nó lan ra",
+          "en": "Never swallow `CancelledError`; clean up in `finally` and let it propagate"
+        },
+        {
+          "vi": "Dùng chung một `AsyncClient` có giới hạn kết nối",
+          "en": "Share one `AsyncClient` with connection limits"
+        }
+      ],
+      "explanation": {
+        "vi": "Không `gather` cả 5.000 coroutine một lúc mà giới hạn bằng `asyncio.Semaphore(20)`, hoặc dựng 20 worker đọc từ một `asyncio.Queue` (cách này còn tránh tạo 5.000 task cùng lúc). Mỗi lời gọi bọc trong `async with asyncio.timeout(5):` (Python 3.11+) hoặc `asyncio.wait_for`. Chọn rõ chính sách lỗi: `TaskGroup` huỷ hết khi một task lỗi, còn `gather(..., return_exceptions=True)` thu thập kết quả từng phần. `CancelledError` là `BaseException`; nếu bắt nó để dọn dẹp thì phải `raise` lại, và việc dọn dẹp đặt trong `finally`. Dùng chung một `httpx.AsyncClient` với giới hạn kết nối thay vì tạo client cho mỗi request.",
+        "en": "Do not `gather` all 5,000 coroutines at once; bound them with `asyncio.Semaphore(20)`, or run 20 workers reading from an `asyncio.Queue` (which also avoids creating 5,000 tasks up front). Wrap each call in `async with asyncio.timeout(5):` (Python 3.11+) or `asyncio.wait_for`. Pick an explicit failure policy: `TaskGroup` cancels everything when one task fails, while `gather(..., return_exceptions=True)` collects partial results. `CancelledError` is a `BaseException`; if you catch it for cleanup you must re-raise it, and cleanup belongs in `finally`. Share one `httpx.AsyncClient` with connection limits instead of creating a client per request."
+      }
+    },
+    {
+      "id": "python.concurrency.015",
+      "contentVersion": 1,
+      "trackId": "python",
+      "topicId": "concurrency",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Trên production, thỉnh thoảng có biên nhận không bao giờ được gửi và log hoàn toàn không có lỗi. Vấn đề chính của đoạn code là gì?",
+        "en": "In production, a few receipts are never sent and the logs show no error at all. What is the main problem with this code?"
+      },
+      "code": {
+        "language": "python",
+        "source": "import asyncio\n\nasync def place_order(order):\n    await save(order)\n    asyncio.create_task(send_receipt(order))\n    return {\"status\": \"ok\"}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`create_task` chạy coroutine trong một thread mới nên không dùng được kết nối DB của request hiện tại",
+            "en": "`create_task` runs the coroutine in a new thread, so it cannot use the current request's DB connection at all"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Loop chỉ giữ weak reference tới task: task không được tham chiếu có thể bị GC giữa chừng và lỗi của nó không ai thấy",
+            "en": "The loop keeps only a weak reference: an unreferenced task can be garbage-collected and its errors go unseen"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Task không được `await` nên sẽ không bao giờ bắt đầu chạy",
+            "en": "The task is never awaited, so it never starts running"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`send_receipt` luôn chạy trước `save` vì task được ưu tiên hơn code đang chạy",
+            "en": "`send_receipt` always runs before `save`, since tasks take priority over running code"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`create_task` lên lịch coroutine ngay, nhưng event loop chỉ giữ weak reference tới task. Không ai giữ tham chiếu mạnh thì task có thể bị garbage collect khi đang chờ I/O, và nếu nó lỗi thì exception chỉ hiện thành cảnh báo \"Task exception was never retrieved\" (hoặc không hiện gì). Tài liệu asyncio khuyên lưu task vào một `set` và `task.add_done_callback(background_tasks.discard)`, kèm callback log lỗi. Với việc quan trọng như gửi biên nhận, task nền trong process vẫn mất khi pod restart; nên đẩy vào hàng đợi bền vững (Celery, outbox).",
+        "en": "`create_task` schedules the coroutine right away, but the event loop only keeps a weak reference to the task. With no strong reference, the task can be garbage-collected while waiting on I/O, and if it fails the exception only shows up as a \"Task exception was never retrieved\" warning, if at all. The asyncio docs recommend storing tasks in a `set` with `task.add_done_callback(background_tasks.discard)`, plus a callback that logs errors. For important work like receipts, an in-process background task is still lost on pod restart; push it to a durable queue (Celery, an outbox)."
+      }
+    },
+    {
+      "id": "python.concurrency.016",
+      "contentVersion": 1,
+      "trackId": "python",
+      "topicId": "concurrency",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Ban lãnh đạo muốn chuyển một service Django/Flask đồng bộ, khá lớn, sang async (FastAPI hoặc async Django) \"để tăng hiệu năng\". Bạn đánh giá và lập kế hoạch thế nào?",
+        "en": "Leadership wants to migrate a large synchronous Django/Flask service to async (FastAPI or async Django) \"for performance\". How do you evaluate and plan it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Đo trước: async chỉ có lợi cho tải chờ I/O, không giúp CPU-bound hay query chậm",
+          "en": "Measure first: async helps I/O-bound waiting, not CPU-bound work or slow queries"
+        },
+        {
+          "vi": "Cả chuỗi phải async (DB driver, HTTP client, SDK); một lời gọi blocking làm đứng loop",
+          "en": "The whole chain must be async (DB driver, HTTP client, SDKs); one blocking call stalls the loop"
+        },
+        {
+          "vi": "Chuyển dần kiểu strangler, bắt đầu từ endpoint I/O nặng, không viết lại toàn bộ",
+          "en": "Migrate incrementally (strangler), starting with I/O-heavy endpoints, not a big rewrite"
+        },
+        {
+          "vi": "Tính chi phí cho team: kỹ năng, debug, test, connection pool",
+          "en": "Account for team cost: skills, debugging, testing, connection pools"
+        },
+        {
+          "vi": "Chỉ số thành công, rollback, và cân nhắc phương án rẻ hơn (thêm worker, sửa query)",
+          "en": "Success metrics, rollback, and cheaper alternatives (more workers, fixing queries)"
+        }
+      ],
+      "explanation": {
+        "vi": "Bắt đầu bằng đo đạc: async chỉ giúp khi thời gian chủ yếu là chờ I/O với nhiều kết nối đồng thời (fan-out nhiều API, WebSocket, long polling); nó không làm nhanh code CPU-bound hay query DB chậm. Muốn có lợi thì cả chuỗi phải async: driver DB, HTTP client, SDK; chỉ một lời gọi blocking cũng làm đứng cả event loop. Nên chuyển dần theo kiểu strangler: tách endpoint I/O nặng sang service async phía sau router, hoặc dùng ranh giới `sync_to_async`/threadpool, thay vì viết lại toàn bộ. Cân nhắc chi phí cho team: kỹ năng, debug, test (`pytest-asyncio`), hành vi connection pool. Đặt chỉ số thành công và phương án rollback; đôi khi tăng worker/thread Gunicorn hay sửa query mới là lời giải rẻ hơn.",
+        "en": "Start by measuring: async only helps when time is spent waiting on I/O with many concurrent connections (fan-out to many APIs, WebSockets, long polling); it does not speed up CPU-bound code or slow DB queries. To benefit, the whole chain must be async: DB driver, HTTP client, SDKs; a single blocking call stalls the event loop. Migrate gradually in a strangler style: move I/O-heavy endpoints to an async service behind the router, or use `sync_to_async`/threadpool boundaries, rather than rewriting everything. Weigh the team cost: skills, debugging, tests (`pytest-asyncio`), connection pool behaviour. Define success metrics and a rollback plan; sometimes more Gunicorn workers/threads or fixing queries is the cheaper answer."
+      }
+    },
+    {
+      "id": "python.web.017",
+      "contentVersion": 1,
+      "trackId": "python",
+      "topicId": "web",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong `with transaction.atomic():`, một view Django tạo `Order` rồi gọi `send_confirmation.delay(order.id)`. Task Celery thỉnh thoảng lỗi `Order.DoesNotExist`. Cách sửa đúng là gì?",
+        "en": "Inside `with transaction.atomic():` a Django view creates an `Order` and then calls `send_confirmation.delay(order.id)`. The Celery task sometimes fails with `Order.DoesNotExist`. What is the right fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thêm `time.sleep(1)` ở đầu task để chờ database ghi xong",
+            "en": "Add `time.sleep(1)` at the start of the task to wait for the database write"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Truyền cả object `order` vào `delay` thay vì `order.id` để worker không cần query lại database",
+            "en": "Pass the whole `order` object to `delay` instead of `order.id` so the worker never needs to query it"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đặt `ATOMIC_REQUESTS = False` để mọi câu lệnh SQL được commit vào database ngay lập tức",
+            "en": "Set `ATOMIC_REQUESTS = False` so that every single SQL statement is committed to the database at once"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đẩy task bằng `transaction.on_commit(lambda: send_confirmation.delay(order.id))`",
+            "en": "Enqueue it with `transaction.on_commit(lambda: send_confirmation.delay(order.id))`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Task được đẩy vào broker ngay khi gọi `delay`, trong khi transaction chưa commit, nên worker nhanh tay có thể query trước khi dòng `Order` hiển thị với các kết nối khác. `transaction.on_commit` chỉ chạy callback sau khi transaction ngoài cùng commit thành công, và bỏ qua nếu rollback, nên tránh cả trường hợp gửi email cho đơn không tồn tại. `sleep` chỉ là đoán mò; truyền cả object thì vẫn sai khi rollback và dữ liệu có thể cũ; tắt `ATOMIC_REQUESTS` không ảnh hưởng tới khối `atomic()` tường minh.",
+        "en": "The task is pushed to the broker as soon as `delay` is called, while the transaction is still uncommitted, so a fast worker can query before the `Order` row is visible to other connections. `transaction.on_commit` runs the callback only after the outermost transaction commits, and skips it on rollback, which also avoids emailing about orders that never existed. `sleep` is guesswork; passing the whole object is still wrong on rollback and may be stale; turning off `ATOMIC_REQUESTS` does not affect an explicit `atomic()` block."
+      }
+    },
+    {
+      "id": "python.web.018",
+      "contentVersion": 1,
+      "trackId": "python",
+      "topicId": "web",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Endpoint Django REST `GET /orders/` mất khoảng 3 giây trên production. Trình bày cách bạn tìm nguyên nhân và các cách sửa thường gặp.",
+        "en": "A Django REST endpoint, `GET /orders/`, takes about 3 seconds in production. Walk through how you find the cause and the typical fixes."
+      },
+      "keyPoints": [
+        {
+          "vi": "Đo bằng APM/tracing hoặc debug toolbar, silk; đếm số query",
+          "en": "Measure with APM/tracing or debug toolbar/silk; count queries"
+        },
+        {
+          "vi": "Sửa N+1 bằng `select_related`/`prefetch_related`, `annotate` thay vì đếm từng dòng",
+          "en": "Fix N+1 with `select_related`/`prefetch_related`, `annotate` instead of per-row counts"
+        },
+        {
+          "vi": "Lấy ít dữ liệu: phân trang, `only()`/`values()`, serializer nhẹ",
+          "en": "Fetch less: pagination, `only()`/`values()`, lighter serializers"
+        },
+        {
+          "vi": "`EXPLAIN ANALYZE` và index cho cột lọc/sắp xếp; cache khi hợp lý",
+          "en": "`EXPLAIN ANALYZE` and indexes on filter/sort columns; cache where it fits"
+        },
+        {
+          "vi": "Test khẳng định số query để tránh tái phát",
+          "en": "A test asserting the query count to prevent regressions"
+        }
+      ],
+      "explanation": {
+        "vi": "Đo trước khi sửa: xem trace trên APM (Sentry, Datadog, OpenTelemetry) hoặc tái hiện ở local với `django-debug-toolbar`/`django-silk` để biết thời gian nằm ở SQL, serializer hay lời gọi ngoài. Thủ phạm phổ biến nhất là N+1: sửa bằng `select_related`/`prefetch_related`, và dùng `annotate(Count(...))` thay vì đếm từng dòng trong serializer. Lấy ít dữ liệu hơn: phân trang, `only()`/`values()`, bỏ `SerializerMethodField` nặng. Với query chậm, chạy `EXPLAIN ANALYZE` và thêm index cho cột lọc/sắp xếp. Nếu vẫn nặng thì cache hoặc tính trước. Cuối cùng, thêm test khẳng định số query (`assertNumQueries` hoặc `django_assert_num_queries`) để không tái phát.",
+        "en": "Measure before fixing: look at APM traces (Sentry, Datadog, OpenTelemetry) or reproduce locally with `django-debug-toolbar`/`django-silk` to see whether time goes to SQL, serializers or external calls. The most common culprit is N+1: fix it with `select_related`/`prefetch_related`, and use `annotate(Count(...))` instead of per-row counts in the serializer. Fetch less: paginate, use `only()`/`values()`, drop heavy `SerializerMethodField`s. For slow queries, run `EXPLAIN ANALYZE` and add indexes on filter/sort columns. If it is still heavy, cache or precompute. Finally, add a test asserting the query count (`assertNumQueries` or `django_assert_num_queries`) so it does not regress."
+      }
+    },
+    {
+      "id": "python.web.019",
+      "contentVersion": 1,
+      "trackId": "python",
+      "topicId": "web",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn phải thêm cột `tenant_id` NOT NULL, có index, vào một bảng PostgreSQL 200 triệu dòng trong app Django deploy kiểu rolling update. Làm thế nào để không có downtime?",
+        "en": "You must add a NOT NULL `tenant_id` column with an index to a 200-million-row PostgreSQL table in a Django app deployed with rolling updates. How do you do it with zero downtime?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Expand/contract qua nhiều deploy, code cũ và mới đều tương thích",
+          "en": "Expand/contract across several deploys, with old and new code both compatible"
+        },
+        {
+          "vi": "Thêm cột nullable trước để tránh rewrite bảng và lock dài",
+          "en": "Add the column as nullable first to avoid a table rewrite and long locks"
+        },
+        {
+          "vi": "Backfill theo lô ngoài migration transaction, có điều tiết tốc độ",
+          "en": "Backfill in throttled batches outside the migration transaction"
+        },
+        {
+          "vi": "Index bằng `AddIndexConcurrently`; NOT NULL qua `CHECK ... NOT VALID` rồi validate",
+          "en": "Index with `AddIndexConcurrently`; NOT NULL via `CHECK ... NOT VALID` then validate"
+        },
+        {
+          "vi": "Đặt `lock_timeout`, xem SQL bằng `sqlmigrate`, tập dượt trên dữ liệu cỡ thật",
+          "en": "Set `lock_timeout`, review SQL with `sqlmigrate`, rehearse on production-sized data"
+        }
+      ],
+      "explanation": {
+        "vi": "Dùng expand/contract qua nhiều lần deploy. Bước 1: thêm cột nullable, không default tính toán, để không rewrite bảng và lock ngắn; code mới bắt đầu ghi `tenant_id`, code cũ vẫn chạy được. Bước 2: backfill theo lô bằng job nền hoặc management command (vài nghìn dòng mỗi lô, có nghỉ), không đặt trong migration transaction. Bước 3: tạo index bằng `AddIndexConcurrently` trong migration `atomic = False`. Bước 4: thêm `CHECK (tenant_id IS NOT NULL) NOT VALID`, `VALIDATE CONSTRAINT`, rồi `SET NOT NULL` (PostgreSQL 12+ dùng check đã validate nên không quét lại). Luôn đặt `lock_timeout`, xem SQL bằng `sqlmigrate`, và tập dượt trên bản sao cỡ production.",
+        "en": "Use expand/contract over several deploys. Step 1: add the column as nullable with no computed default, so there is no table rewrite and only a brief lock; new code starts writing `tenant_id` while old code keeps working. Step 2: backfill in batches from a background job or management command (a few thousand rows per batch, with pauses), outside a migration transaction. Step 3: create the index with `AddIndexConcurrently` in an `atomic = False` migration. Step 4: add `CHECK (tenant_id IS NOT NULL) NOT VALID`, `VALIDATE CONSTRAINT`, then `SET NOT NULL` (PostgreSQL 12+ uses the validated check and skips the rescan). Always set `lock_timeout`, review the SQL with `sqlmigrate`, and rehearse on a production-sized copy."
+      }
+    },
+    {
+      "id": "python.web.020",
+      "contentVersion": 1,
+      "trackId": "python",
+      "topicId": "web",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Sau khi scale service Django lên 30 pod × 8 worker Gunicorn với `CONN_MAX_AGE=600`, PostgreSQL bắt đầu từ chối kết nối với lỗi `too many clients already`, dù phần lớn worker đang rảnh. Cách xử lý phù hợp nhất là gì?",
+        "en": "After scaling a Django service to 30 pods × 8 Gunicorn workers with `CONN_MAX_AGE=600`, PostgreSQL starts rejecting connections with `too many clients already`, even though most workers are idle. What is the most appropriate fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đặt PgBouncer (transaction pooling) trước DB và giới hạn tổng số kết nối thật tới PostgreSQL",
+            "en": "Put PgBouncer in transaction pooling mode before the DB and cap real connections to PostgreSQL"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tăng `max_connections` của PostgreSQL lên 5.000 để đủ chỗ cho mọi worker",
+            "en": "Raise PostgreSQL `max_connections` to 5,000 so every worker has room"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đặt `CONN_MAX_AGE=0` để mở rồi đóng kết nối ở mỗi request",
+            "en": "Set `CONN_MAX_AGE=0` to open and close a connection per request"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chuyển Gunicorn sang worker `gevent` để mọi worker trong pod dùng chung một kết nối DB",
+            "en": "Switch Gunicorn to `gevent` workers so all workers in a pod share a single DB connection"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Mỗi worker giữ một kết nối bền, nên 240 kết nối (cộng Celery, cron...) vượt `max_connections`, dù phần lớn chỉ ngồi chờ. PgBouncer ở chế độ transaction pooling cho nhiều kết nối phía client dùng chung một số ít kết nối thật tới PostgreSQL; cần lưu ý đặt `DISABLE_SERVER_SIDE_CURSORS = True` và tránh tính năng gắn với session. Tăng `max_connections` lên hàng nghìn làm PostgreSQL tốn RAM và chậm vì mỗi kết nối là một process. `CONN_MAX_AGE=0` không giảm số kết nối đồng thời lúc cao điểm mà còn thêm độ trễ. Worker `gevent` không dùng chung một kết nối mà thường còn mở nhiều kết nối hơn.",
+        "en": "Each worker holds a persistent connection, so 240 connections (plus Celery, cron jobs...) exceed `max_connections`, even though most sit idle. PgBouncer in transaction pooling mode lets many client connections share a small number of real PostgreSQL connections; remember to set `DISABLE_SERVER_SIDE_CURSORS = True` and avoid session-bound features. Raising `max_connections` into the thousands costs PostgreSQL memory and performance, since each connection is a process. `CONN_MAX_AGE=0` does not lower peak concurrent connections and adds latency. `gevent` workers do not share one connection; they usually open even more."
+      }
+    },
+    {
+      "id": "python.tooling.016",
+      "contentVersion": 1,
+      "trackId": "python",
+      "topicId": "tooling",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Các test pass khi chạy riêng lẻ và theo thứ tự mặc định, nhưng sau khi thêm `pytest-randomly`, vài test fail ngẫu nhiên. Nguyên nhân khả dĩ nhất và cách sửa là gì?",
+        "en": "Tests pass individually and in the default order, but after adding `pytest-randomly` a few fail at random. What is the most likely cause and fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "pytest-randomly có bug với fixture; tắt nó bằng `-p no:randomly` trong `pytest.ini` là cách xử lý đúng",
+            "en": "pytest-randomly is buggy with fixtures; disabling it with `-p no:randomly` in `pytest.ini` is the proper fix"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Python không đảm bảo thứ tự import module, nên các test phải chạy tuần tự trong một process",
+            "en": "Python does not guarantee module import order, so the tests must run serially in a single process"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Test dùng chung state mutable (biến module, fixture `session`, dữ liệu DB còn sót); cô lập state cho từng test",
+            "en": "Tests share mutable state (module globals, session fixtures, leftover DB rows); isolate it per test"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đánh dấu từng test bằng `@pytest.mark.order` để pytest luôn chạy đúng thứ tự cũ, kể cả khi có plugin xáo trộn",
+            "en": "Mark every test with `@pytest.mark.order` so pytest always keeps the original order, even with a shuffling plugin"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Test phụ thuộc thứ tự gần như luôn do state dùng chung: biến cấp module hoặc cache bị test trước sửa, fixture scope `session`/`module` trả object mutable, dữ liệu DB không được rollback, hoặc mock/patch không được gỡ. `pytest-randomly` chỉ làm lộ ra vấn đề đã có. Cách sửa là cô lập mỗi test: fixture scope `function`, bọc test DB trong transaction rồi rollback (như `pytest-django` làm), dùng `monkeypatch` để tự hoàn tác, và reset cache. Tái hiện lỗi bằng `pytest --randomly-seed=<seed>` với seed được in ở đầu lần chạy. Ghim thứ tự hay tắt plugin chỉ che giấu lỗi.",
+        "en": "Order-dependent tests almost always come from shared state: module-level globals or caches mutated by an earlier test, `session`/`module`-scoped fixtures returning mutable objects, DB data that is not rolled back, or patches that are never undone. `pytest-randomly` only exposes an existing problem. The fix is to isolate every test: function-scoped fixtures, wrap DB tests in a transaction that rolls back (as `pytest-django` does), use `monkeypatch` so changes are reverted, and reset caches. Reproduce a failure with `pytest --randomly-seed=<seed>`, using the seed printed at the start of the run. Pinning the order or disabling the plugin only hides the bug."
+      }
+    },
+    {
+      "id": "python.tooling.017",
+      "contentVersion": 1,
+      "trackId": "python",
+      "topicId": "tooling",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một batch job hoặc endpoint Python bỗng chậm đi mà không ai biết vì sao. Bạn dùng công cụ và các bước nào để profile CPU và bộ nhớ, cả ở local lẫn trên production?",
+        "en": "A Python batch job or endpoint has become slow and nobody knows why. Which tools and steps do you use to profile CPU and memory, both locally and in production?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Tái hiện với dữ liệu đại diện và đo baseline trước khi sửa",
+          "en": "Reproduce with representative data and measure a baseline before changing anything"
+        },
+        {
+          "vi": "`cProfile` + `snakeviz` ở local; `line_profiler` khi cần chi tiết từng dòng",
+          "en": "`cProfile` + `snakeviz` locally; `line_profiler` for line-level detail"
+        },
+        {
+          "vi": "`py-spy` gắn vào process production, không cần restart, xuất flame graph",
+          "en": "`py-spy` attaches to production processes without restarts and outputs flame graphs"
+        },
+        {
+          "vi": "Bộ nhớ: so snapshot `tracemalloc` hoặc dùng `memray`",
+          "en": "Memory: compare `tracemalloc` snapshots or use `memray`"
+        },
+        {
+          "vi": "Sửa gốc (thuật toán, I/O), đo lại và thêm benchmark chống tái phát",
+          "en": "Fix root causes (algorithms, I/O), re-measure and add a regression benchmark"
+        }
+      ],
+      "explanation": {
+        "vi": "Đầu tiên tái hiện với dữ liệu đại diện và đo baseline (`time.perf_counter`, `timeit`). Ở local, `cProfile` (xem bằng `snakeviz` hoặc `pstats`) cho biết hàm nào tốn thời gian tích luỹ; `line_profiler` khi cần soi từng dòng. Trên production, `py-spy` là sampling profiler gắn vào process đang chạy (`py-spy top`, `py-spy record -o flame.svg`) mà không cần sửa code hay restart, overhead thấp. Với bộ nhớ, `tracemalloc` so sánh hai snapshot để thấy dòng nào cấp phát nhiều, hoặc `memray` cho flame graph bộ nhớ. Sửa ở gốc trước (thuật toán, gom I/O, bớt query), rồi đo lại và thêm benchmark để tránh tái phát.",
+        "en": "First reproduce with representative data and measure a baseline (`time.perf_counter`, `timeit`). Locally, `cProfile` (viewed with `snakeviz` or `pstats`) shows which functions consume cumulative time; use `line_profiler` when you need line-level detail. In production, `py-spy` is a sampling profiler that attaches to a running process (`py-spy top`, `py-spy record -o flame.svg`) without code changes or restarts, at low overhead. For memory, `tracemalloc` compares two snapshots to show which lines allocate most, or `memray` gives memory flame graphs. Fix root causes first (algorithms, batching I/O, fewer queries), then measure again and add a benchmark to prevent regressions."
+      }
+    },
+    {
+      "id": "python.tooling.018",
+      "contentVersion": 1,
+      "trackId": "python",
+      "topicId": "tooling",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một queue Celery ngừng được xử lý suốt 3 tiếng trong đêm; không có alert nào bắn và khách hàng báo không nhận được email. Bạn chủ trì postmortem. Bạn xem xét những gì và thay đổi gì?",
+        "en": "A Celery queue stopped being consumed for three hours overnight; no alert fired and customers reported missing emails. You lead the postmortem. What do you examine and what do you change?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Blameless, dựng timeline và tìm nguyên nhân gốc (worker treo, mất kết nối broker)",
+          "en": "Blameless timeline and root cause (hung workers, lost broker connection)"
+        },
+        {
+          "vi": "Alert theo triệu chứng: độ dài queue, tuổi message cũ nhất, tỉ lệ thành công",
+          "en": "Alert on symptoms: queue length, oldest message age, success rate"
+        },
+        {
+          "vi": "Time limit cho task, timeout cho I/O, prefetch hợp lý, health check thật",
+          "en": "Task time limits, I/O timeouts, sensible prefetch, real health checks"
+        },
+        {
+          "vi": "Task idempotent để replay an toàn; dead-letter queue",
+          "en": "Idempotent tasks for safe replay; a dead-letter queue"
+        },
+        {
+          "vi": "Action item có owner, hạn chót, runbook; kiểm chứng bằng game day",
+          "en": "Action items with owners and deadlines, a runbook, verified by a game day"
+        }
+      ],
+      "explanation": {
+        "vi": "Postmortem nên blameless: dựng timeline từ log, metric của broker và worker để tìm nguyên nhân gốc, ví dụ worker treo vì lời gọi ngoài không có timeout trong khi đã prefetch nhiều task, hoặc mất kết nối broker mà process vẫn \"sống\". Vấn đề lớn hơn là phát hiện: alert theo triệu chứng như độ dài queue, tuổi của message cũ nhất, tỉ lệ task thành công, chứ không chỉ kiểm tra process còn chạy. Biện pháp kỹ thuật: `soft_time_limit`/`time_limit`, timeout cho mọi I/O, `worker_prefetch_multiplier` thấp với task dài, health check thực sự xử lý task. Khôi phục: task idempotent để replay an toàn, có dead-letter queue. Kết thúc bằng action item có owner, hạn chót, runbook, và kiểm chứng bằng game day.",
+        "en": "Keep the postmortem blameless: build a timeline from logs and broker/worker metrics to find the root cause, e.g. workers hung on an external call without a timeout after prefetching many tasks, or lost the broker connection while the process stayed \"alive\". The bigger gap is detection: alert on symptoms such as queue length, age of the oldest message and task success rate, not just on whether the process is running. Technical fixes: `soft_time_limit`/`time_limit`, timeouts on all I/O, a low `worker_prefetch_multiplier` for long tasks, health checks that actually process a task. Recovery: idempotent tasks so replay is safe, plus a dead-letter queue. Finish with action items that have owners and deadlines, a runbook, and verify them with a game day."
+      }
+    },
+    {
+      "id": "python.tooling.019",
+      "contentVersion": 1,
+      "trackId": "python",
+      "topicId": "tooling",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Công ty có 25 service Python, vài service vẫn chạy Python 3.8 (đã hết hỗ trợ). Bạn lập kế hoạch nâng cấp lên 3.12 cho nhiều team thế nào?",
+        "en": "Your company runs 25 Python services, some still on Python 3.8 (end of life). How do you plan the upgrade to 3.12 across teams?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Kiểm kê phiên bản và dependency chặn, ưu tiên theo rủi ro",
+          "en": "Inventory versions and blocking dependencies; prioritise by risk"
+        },
+        {
+          "vi": "CI matrix hai phiên bản, cảnh báo deprecation thành lỗi, `ruff`/`pyupgrade`",
+          "en": "A two-version CI matrix, deprecation warnings as errors, `ruff`/`pyupgrade`"
+        },
+        {
+          "vi": "Nâng dependency trước, từng bước nhỏ, có lock file",
+          "en": "Upgrade dependencies first, in small steps, with lock files"
+        },
+        {
+          "vi": "Base image/template chung, rollout canary và rollback",
+          "en": "A shared base image/template, canary rollout and rollback"
+        },
+        {
+          "vi": "Owner, hạn chót, dashboard; chính sách luôn ở phiên bản còn hỗ trợ",
+          "en": "Owners, deadlines, a dashboard; a policy to stay on supported versions"
+        }
+      ],
+      "explanation": {
+        "vi": "Bắt đầu bằng kiểm kê: phiên bản của từng service, dependency nào chặn (thư viện bỏ hỗ trợ, C extension chưa có wheel), rồi ưu tiên theo rủi ro và mức độ phơi nhiễm. Thêm CI matrix chạy test trên cả bản cũ và mới; bật cảnh báo thành lỗi (`-W error::DeprecationWarning`) để thấy API bị gỡ, và dùng `ruff`/`pyupgrade` sửa cú pháp tự động. Nâng dependency trước theo từng bước nhỏ với lock file, tránh đổi mọi thứ trong một PR. Chuẩn hoá base Docker image và template để mỗi service chỉ đổi một dòng; rollout canary và có đường rollback. Về tổ chức: mỗi service có owner và hạn chót, dashboard theo dõi tiến độ, và chính sách luôn ở trong các bản còn được hỗ trợ để lần sau không phải \"nhảy cóc\".",
+        "en": "Start with an inventory: each service's version, which dependencies block the move (dropped support, C extensions without wheels), then prioritise by risk and exposure. Add a CI matrix running tests on both old and new versions; turn warnings into errors (`-W error::DeprecationWarning`) to surface removed APIs, and let `ruff`/`pyupgrade` rewrite syntax automatically. Upgrade dependencies first, in small steps with lock files, rather than changing everything in one PR. Standardise a base Docker image and template so each service changes a single line; roll out with canaries and keep a rollback path. Organisationally: every service gets an owner and a deadline, a dashboard tracks progress, and a policy keeps you on supported versions so you never have to leap several versions again."
+      }
+    },
+    {
+      "id": "python.clean_architecture.011",
+      "contentVersion": 1,
+      "trackId": "python",
+      "topicId": "clean_architecture",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Sau khi đặt hàng, hệ thống phải gửi email, cộng điểm thành viên và đẩy event analytics. `PlaceOrder.execute()` ngày càng phình to vì các lời gọi này và test của nó cần rất nhiều mock. Thiết kế nào phù hợp nhất?",
+        "en": "After an order is placed, the system must send an email, add loyalty points and push an analytics event. `PlaceOrder.execute()` keeps growing with these calls, and its tests need lots of mocks. Which design fits best?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đưa mọi việc phụ vào signal `post_save` của ORM để use case hoàn toàn không phải biết tới chúng nữa",
+            "en": "Move every side job into the ORM's `post_save` signal so the use case never has to know about them again"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Gộp ba service thành một `NotificationService` lớn và inject vào use case",
+            "en": "Merge the three services into one large `NotificationService` and inject it"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Gọi ba service song song bằng `asyncio.gather` ngay trong use case để nhanh hơn",
+            "en": "Call the three services in parallel with `asyncio.gather` inside the use case"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Aggregate ghi nhận event `OrderPlaced`; sau khi commit, các handler độc lập xử lý email, điểm và analytics",
+            "en": "The aggregate records an `OrderPlaced` event; after commit, separate handlers do email, points and analytics"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Domain event tách \"điều đã xảy ra\" khỏi \"ai phản ứng\": aggregate ghi nhận `OrderPlaced`, use case chỉ lo nghiệp vụ chính và commit, sau đó dispatcher gọi các handler độc lập (email, điểm, analytics). Thêm phản ứng mới không phải sửa use case, và mỗi handler test riêng được. Dispatch sau commit (hoặc qua outbox) để không gửi email cho đơn bị rollback. Signal `post_save` ẩn luồng điều khiển và gắn chặt vào ORM; gộp thành một service lớn chỉ dời chỗ sự phình to; chạy song song không giải quyết vấn đề coupling.",
+        "en": "Domain events separate \"what happened\" from \"who reacts\": the aggregate records `OrderPlaced`, the use case only handles the core business and commits, then a dispatcher calls independent handlers (email, points, analytics). Adding a new reaction no longer touches the use case, and each handler is tested on its own. Dispatch after commit (or via an outbox) so you never email about a rolled-back order. A `post_save` signal hides control flow and couples you to the ORM; merging into one big service just moves the bloat; running calls in parallel does nothing for coupling."
+      }
+    },
+    {
+      "id": "python.clean_architecture.012",
+      "contentVersion": 1,
+      "trackId": "python",
+      "topicId": "clean_architecture",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Trong một project FastAPI theo Clean Architecture, validation nên đặt ở đâu: Pydantic schema của request, use case hay domain entity? Bạn map dữ liệu giữa các tầng thế nào để việc lặp lại không vượt tầm kiểm soát?",
+        "en": "In a FastAPI project following Clean Architecture, where should validation live: Pydantic request schemas, use cases or domain entities? How do you map data between layers without the duplication getting out of hand?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Biên (Pydantic): hình dạng, kiểu, định dạng, khoảng giá trị → 422",
+          "en": "Edge (Pydantic): shape, types, formats, ranges → 422"
+        },
+        {
+          "vi": "Domain: bất biến luôn đúng, đặt trong entity/value object",
+          "en": "Domain: always-true invariants inside entities/value objects"
+        },
+        {
+          "vi": "Use case: quy tắc cần repository (trùng lặp, quyền, tồn kho)",
+          "en": "Use case: rules needing repositories (uniqueness, permissions, stock)"
+        },
+        {
+          "vi": "Mapping tường minh DTO → command → entity, domain không phụ thuộc Pydantic",
+          "en": "Explicit DTO → command → entity mapping; the domain stays free of Pydantic"
+        },
+        {
+          "vi": "Tầng API dịch exception của domain sang mã HTTP",
+          "en": "The API layer maps domain exceptions to HTTP status codes"
+        }
+      ],
+      "explanation": {
+        "vi": "Mỗi tầng kiểm tra một loại quy tắc. Ở biên, Pydantic kiểm tra hình dạng dữ liệu: kiểu, trường bắt buộc, định dạng email, khoảng giá trị đầu vào, và FastAPI trả 422. Domain giữ các bất biến luôn phải đúng bất kể dữ liệu đến từ HTTP, CLI hay job, đặt trong constructor của entity hoặc value object (`Money`, `Email`) và ném exception của domain. Use case xử lý quy tắc cần dữ liệu bên ngoài: email đã tồn tại chưa, quyền, tồn kho. Mapping tường minh request DTO → command → entity giữ domain không phụ thuộc Pydantic; nếu chấp nhận dùng Pydantic trong domain thì đó phải là quyết định có ý thức. Tầng API dịch exception của domain sang mã HTTP, và mỗi tầng có test riêng.",
+        "en": "Each layer checks a different kind of rule. At the edge, Pydantic checks the shape of the data: types, required fields, email format, input ranges, and FastAPI returns 422. The domain holds invariants that must always hold whether data comes from HTTP, a CLI or a job, enforced in entity or value object constructors (`Money`, `Email`) that raise domain exceptions. Use cases handle rules that need outside data: whether an email already exists, permissions, stock. Explicit mapping from request DTO → command → entity keeps the domain independent of Pydantic; if you do allow Pydantic in the domain, make it a conscious decision. The API layer translates domain exceptions into HTTP codes, and each layer has its own tests."
+      }
+    },
+    {
+      "id": "python.clean_architecture.013",
+      "contentVersion": 1,
+      "trackId": "python",
+      "topicId": "clean_architecture",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một monolith Django 6 năm tuổi (40 app, 25 developer) có import chằng chịt, sửa chỗ này dễ vỡ chỗ khác. Một số người muốn tách thành microservices. Bạn đề xuất gì?",
+        "en": "A six-year-old Django monolith (40 apps, 25 developers) has tangled imports, and every change risks breaking something elsewhere. Some people want to split it into microservices. What would you propose?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Chẩn đoán coupling, nỗi đau deploy, ownership trước khi chọn giải pháp",
+          "en": "Diagnose coupling, deploy pain and ownership before choosing a solution"
+        },
+        {
+          "vi": "Microservices không sửa ranh giới tồi; tránh distributed monolith",
+          "en": "Microservices do not fix bad boundaries; avoid a distributed monolith"
+        },
+        {
+          "vi": "Modular monolith: bounded context, interface public, ép bằng `import-linter` trong CI",
+          "en": "Modular monolith: bounded contexts, public interfaces, enforced by `import-linter` in CI"
+        },
+        {
+          "vi": "Dần bỏ join/FK xuyên domain, giao tiếp qua service hoặc event",
+          "en": "Gradually drop cross-domain joins/FKs; communicate via services or events"
+        },
+        {
+          "vi": "Chỉ tách service khi có động lực rõ, kiểu strangler; ADR và kèm cặp team",
+          "en": "Extract services only with a clear driver, strangler style; ADRs and team coaching"
+        }
+      ],
+      "explanation": {
+        "vi": "Trước tiên chẩn đoán đúng vấn đề: coupling ở đâu (file nào hay đổi cùng nhau), deploy đau ở đâu, ai sở hữu phần nào. Microservices không sửa được ranh giới tồi; tách sai sẽ thành \"distributed monolith\" với thêm độ trễ mạng và lỗi phân tán. Bước hợp lý thường là modular monolith: chia bounded context, mỗi domain có một module public interface, cấm import model của domain khác. Ép quy tắc bằng contract của `import-linter` trong CI, chấp nhận vi phạm hiện có rồi giảm dần (ratchet). Dần bỏ join và foreign key xuyên domain, giao tiếp qua service hoặc event. Chỉ tách service khi ranh giới đã ổn định và có động lực rõ (scale riêng, team riêng, nhịp deploy khác), theo kiểu strangler; ghi quyết định bằng ADR và kèm cặp team theo quy ước mới.",
+        "en": "First diagnose the real problem: where the coupling is (which files change together), where deploys hurt, who owns what. Microservices do not fix poor boundaries; splitting badly yields a \"distributed monolith\" with added network latency and distributed failures. The sensible step is usually a modular monolith: carve out bounded contexts, give each domain a public interface module, and forbid importing another domain's models. Enforce this with `import-linter` contracts in CI, accepting existing violations and ratcheting them down. Gradually remove cross-domain joins and foreign keys, communicating through services or events. Extract a service only when a boundary is stable and there is a clear driver (independent scaling, a separate team, a different deploy cadence), strangler style; record decisions in ADRs and coach the team on the new conventions."
+      }
+    },
+    {
+      "id": "python.clean_architecture.014",
+      "contentVersion": 1,
+      "trackId": "python",
+      "topicId": "clean_architecture",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "`PlaceOrder` commit đơn hàng vào PostgreSQL rồi publish `OrderPlaced` lên Kafka. Thỉnh thoảng pod chết đúng giữa hai bước và các service phía sau không bao giờ biết về đơn hàng đó. Cách xử lý chuẩn là gì?",
+        "en": "`PlaceOrder` commits the order to PostgreSQL and then publishes `OrderPlaced` to Kafka. Occasionally a pod dies between the two steps, and downstream services never hear about the order. What is the standard fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Outbox: ghi event vào bảng `outbox` cùng transaction, relay publish lại, consumer idempotent",
+            "en": "Outbox: write the event to an `outbox` table in the same transaction; a relay publishes it"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Đảo thứ tự: publish lên Kafka trước rồi mới commit database",
+            "en": "Swap the order: publish to Kafka first, then commit the database"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Bọc database và Kafka trong một two-phase commit (XA) để đảm bảo exactly-once cho mọi event phát ra",
+            "en": "Wrap the database and Kafka in a two-phase (XA) commit to guarantee exactly-once delivery of every event"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Bọc lệnh publish bằng 5 lần retry có backoff là đủ, vì Kafka hiếm khi lỗi trong thực tế",
+            "en": "Wrapping the publish call in five retries with backoff is enough, since Kafka rarely fails in practice"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Đây là bài toán dual write: không có transaction chung cho DB và broker. Transactional outbox ghi event vào bảng `outbox` trong cùng transaction với đơn hàng, nên cả hai cùng commit hoặc cùng rollback; một relay (polling hoặc CDC như Debezium) đọc outbox và publish, đánh dấu đã gửi. Relay có thể gửi trùng nên consumer phải idempotent (lưu event id đã xử lý). Đảo thứ tự chỉ đổi lỗi thành event về một đơn không tồn tại; 2PC/XA với Kafka không được hỗ trợ thực tế và rất nặng; retry không giúp khi process đã chết.",
+        "en": "This is the dual-write problem: there is no shared transaction between the DB and the broker. A transactional outbox writes the event to an `outbox` table in the same transaction as the order, so both commit or roll back together; a relay (polling or CDC such as Debezium) reads the outbox, publishes, and marks rows as sent. The relay may send duplicates, so consumers must be idempotent (store processed event ids). Swapping the order just turns the bug into events about orders that do not exist; 2PC/XA with Kafka is not practically supported and is heavy; retries do not help once the process is dead."
+      }
     }
   ]
 }

@@ -83,6 +83,7 @@ class RoadmapCategoryPills extends StatelessWidget {
     ('backend', Strings.categoryBackend),
     ('general', Strings.categoryGeneral),
     ('testing', Strings.categoryTesting),
+    ('analysis', Strings.categoryAnalysis),
   ];
 
   @override

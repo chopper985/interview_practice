@@ -6096,6 +6096,1031 @@
         "vi": "Kubernetes đã lo việc chạy nhiều bản và khởi động lại, nên một process mỗi container giúp metric, log và giới hạn tài nguyên rõ ràng hơn so với `cluster` bên trong pod. Vì JavaScript chạy trên một thread, request khoảng một core là hợp lý; CPU limit quá thấp gây throttling theo chu kỳ CFS, biểu hiện thành latency tăng vọt dù CPU trung bình thấp. Heap V8 nên được giới hạn bằng `--max-old-space-size` thấp hơn memory limit vì Buffer và native memory nằm ngoài heap, nếu không pod sẽ bị OOMKilled. Autoscale theo event loop utilization, latency hoặc RPS phản ánh tải thật tốt hơn CPU trung bình, kết hợp probe nhẹ và graceful shutdown để scale in/out không làm rớt request.",
         "en": "Kubernetes already runs replicas and restarts them, so one process per container keeps metrics, logs and resource limits clearer than `cluster` inside the pod. Since JavaScript runs on one thread, requesting about one core is reasonable; a too-low CPU limit causes CFS throttling, showing up as latency spikes even when average CPU is low. Limit the V8 heap with `--max-old-space-size` below the memory limit because Buffers and native memory live off-heap, otherwise the pod gets OOMKilled. Autoscaling on event loop utilization, latency or RPS reflects real load better than average CPU, combined with lightweight probes and graceful shutdown so scaling in/out does not drop requests."
       }
+    },
+    {
+      "id": "nodejs.event_loop.017",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "event_loop",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "File `main.js` (CommonJS) được chạy bằng `node main.js`. Kết quả in ra theo thứ tự nào?",
+        "en": "The file `main.js` (CommonJS) is run with `node main.js`. What is printed, in order?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "process.nextTick(() => console.log('tick1'));\n\nPromise.resolve()\n  .then(() => {\n    console.log('p1');\n    process.nextTick(() => console.log('tick2'));\n  })\n  .then(() => console.log('p2'));\n\nsetTimeout(() => console.log('timeout'), 0);\nconsole.log('sync');"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": "`sync tick1 p1 tick2 p2 timeout`"
+        },
+        {
+          "id": "b",
+          "text": "`sync tick1 p1 p2 tick2 timeout`"
+        },
+        {
+          "id": "c",
+          "text": "`sync p1 p2 tick1 tick2 timeout`"
+        },
+        {
+          "id": "d",
+          "text": "`tick1 sync p1 tick2 p2 timeout`"
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Code đồng bộ chạy trước nên `sync` in đầu tiên. Sau đó Node xử lý hàng đợi `process.nextTick` (`tick1`), rồi xả hết microtask queue của Promise: `p1` chạy và đăng ký `tick2` vào hàng nextTick, nhưng `p2` cũng là microtask nên vẫn chạy luôn trong cùng lượt xả. Chỉ khi microtask queue rỗng, Node mới quay lại hàng nextTick để in `tick2`, rồi mới tới phase timers với `timeout`. Lưu ý: nếu chạy dưới dạng ES Module, code top-level đã nằm trong một microtask nên thứ tự đổi thành `sync p1 p2 tick1 tick2 timeout`; đừng dựa vào thứ tự giữa nextTick và Promise trong logic nghiệp vụ.",
+        "en": "Synchronous code runs first, so `sync` prints first. Node then processes the `process.nextTick` queue (`tick1`) and drains the Promise microtask queue: `p1` runs and schedules `tick2` on the nextTick queue, but `p2` is also a microtask, so it runs in the same drain. Only once the microtask queue is empty does Node return to the nextTick queue and print `tick2`, and only then does the timers phase run `timeout`. Note: run as an ES module, top-level code already executes inside a microtask, so the order becomes `sync p1 p2 tick1 tick2 timeout`; do not rely on nextTick-vs-Promise ordering in business logic."
+      }
+    },
+    {
+      "id": "nodejs.event_loop.018",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "event_loop",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong một đợt traffic tăng vọt, Kubernetes restart các pod Node.js vì liveness probe (`GET /health`, timeout 1 giây) fail khi event loop đang bận. Các lần restart đẩy thêm tải sang những pod còn lại và cả service sập dây chuyền. Tập thay đổi nào là tốt nhất?",
+        "en": "During a traffic spike, Kubernetes restarts Node.js pods because the liveness probe (`GET /health`, 1-second timeout) fails while the event loop is busy. The restarts push more load onto the remaining pods and the whole service collapses in a cascade. What is the best set of changes?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Bỏ hẳn liveness probe để Kubernetes không bao giờ restart pod nữa",
+            "en": "Remove the liveness probe entirely so Kubernetes never restarts pods again"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Phục vụ `/health` từ một `worker_threads` worker để nó luôn trả lời được kể cả khi main thread bị chặn hoàn toàn",
+            "en": "Serve `/health` from a `worker_threads` worker so it always answers, even when the main thread is completely blocked"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Tăng `--max-old-space-size` và gấp ba số replica tối thiểu là đủ để xử lý mọi đợt spike tương tự sau này",
+            "en": "Raise `--max-old-space-size` and triple the minimum replicas, which is enough for any similar spike in the future"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Tách liveness (rẻ, ngưỡng rộng) khỏi readiness, trả 503 khi loop lag cao, rồi sửa code chặn loop",
+            "en": "Split a cheap, tolerant liveness probe from readiness, shed load (503) on high loop lag, fix the blocking"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Liveness chỉ nên trả lời câu hỏi \"process có bị treo vĩnh viễn không\", nên phải rẻ và có ngưỡng rộng (`timeoutSeconds`, `failureThreshold` lớn); readiness mới là tín hiệu \"có nên nhận thêm traffic không\". Khi quá tải, service nên chủ động từ chối sớm: đo event loop lag (`perf_hooks.monitorEventLoopDelay`, hoặc plugin như `@fastify/under-pressure`) và trả 503 cho phần vượt ngưỡng, thay vì để mọi request cùng chậm rồi pod bị giết. Song song đó phải tìm và sửa code chặn loop. Bỏ hẳn liveness làm mất khả năng tự phục hồi khi treo thật; trả `/health` từ worker thread che giấu đúng vấn đề cần phát hiện; tăng heap và replica không xử lý vòng lặp restart dây chuyền.",
+        "en": "Liveness should only answer \"is this process permanently stuck?\", so it must be cheap with generous thresholds (larger `timeoutSeconds` and `failureThreshold`); readiness is the \"should I receive more traffic?\" signal. Under overload the service should shed load early: measure event-loop lag (`perf_hooks.monitorEventLoopDelay`, or a plugin such as `@fastify/under-pressure`) and return 503 for the excess, instead of letting every request slow down until the pod is killed. In parallel, find and fix the blocking code. Removing liveness loses self-healing for real hangs; answering `/health` from a worker thread hides exactly the problem you need to detect; more heap and replicas do not stop the cascading restart loop."
+      }
+    },
+    {
+      "id": "nodejs.modules.016",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "modules",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một service CommonJS chạy Node.js 22 gọi `require('report-lib')`, một package chỉ có ESM. Một package ESM-only khác vẫn `require` được, nhưng package này ném `ERR_REQUIRE_ASYNC_MODULE`. Nguyên nhân và cách sửa đúng là gì?",
+        "en": "A CommonJS service on Node.js 22 calls `require('report-lib')`, an ESM-only package. Another ESM-only package loads fine with `require`, but this one throws `ERR_REQUIRE_ASYNC_MODULE`. What is the cause and the right fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Node.js 22 hoàn toàn không cho `require()` module ESM; phải ghim một bản CommonJS cũ của package",
+            "en": "Node.js 22 never allows `require()` of ES modules; you must pin an old CommonJS release of the package"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`package.json` của service thiếu `\"type\": \"commonjs\"`; thêm trường này vào là Node nạp được package",
+            "en": "The service's `package.json` lacks `\"type\": \"commonjs\"`; adding that one field lets Node load the package"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Lock file bị hỏng; xoá `node_modules` và `package-lock.json` rồi cài lại từ đầu là sửa được lỗi này",
+            "en": "The lock file is corrupted; deleting `node_modules` and `package-lock.json` and reinstalling from scratch fixes it"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Package dùng top-level `await` nên không thể `require()` đồng bộ; dùng `await import()` hoặc chuyển service sang ESM",
+            "en": "The package uses top-level `await`, so it cannot be required synchronously; use `await import()` or move to ESM"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Từ Node.js 22.12 (và 20.19), `require()` một ES module được bật mặc định, nhưng chỉ khi cả đồ thị module đó đồng bộ. Nếu package (hoặc dependency của nó) dùng top-level `await`, việc nạp không thể hoàn tất đồng bộ nên Node ném `ERR_REQUIRE_ASYNC_MODULE`. Cách sửa: nạp bằng `await import('report-lib')` ở chỗ có thể async (ví dụ lúc khởi động), hoặc chuyển service sang ESM. Thêm `\"type\": \"commonjs\"` không đổi gì, còn xoá `node_modules` cài lại không liên quan.",
+        "en": "Since Node.js 22.12 (and 20.19), `require()` of an ES module is enabled by default, but only when the module graph is fully synchronous. If the package (or one of its dependencies) uses top-level `await`, loading cannot finish synchronously, so Node throws `ERR_REQUIRE_ASYNC_MODULE`. The fix: load it with `await import('report-lib')` where async is possible (e.g. at startup), or migrate the service to ESM. Adding `\"type\": \"commonjs\"` changes nothing, and reinstalling `node_modules` is unrelated."
+      }
+    },
+    {
+      "id": "nodejs.modules.017",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "modules",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Team bạn gom 6 service Node.js và 3 thư viện dùng chung vào một repo với npm workspaces. Bạn phải xử lý những vấn đề gì về dependency, build, phiên bản và CI?",
+        "en": "Your team moves 6 Node.js services and 3 shared libraries into one repo using npm workspaces. Which problems do you need to handle around dependencies, builds, versions and CI?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Một lock file ở root; khai báo đủ dependency, tránh phantom dependency do hoisting",
+          "en": "One root lock file; declare every dependency, avoid phantom deps from hoisting"
+        },
+        {
+          "vi": "Thống nhất phiên bản công cụ chung, dùng `overrides` khi cần",
+          "en": "Align shared tool versions, using `overrides` where needed"
+        },
+        {
+          "vi": "Build theo thứ tự phụ thuộc (project references), chỉ build/test phần bị ảnh hưởng, có cache",
+          "en": "Build in dependency order (project references); build/test only affected packages, with caching"
+        },
+        {
+          "vi": "Chiến lược phiên bản cho thư viện chung: dùng bản trong repo hoặc publish bằng changesets",
+          "en": "A versioning strategy for shared libs: consume in-repo or publish with changesets"
+        },
+        {
+          "vi": "CI theo phần bị ảnh hưởng và CODEOWNERS cho ranh giới sở hữu",
+          "en": "Affected-only CI and CODEOWNERS for ownership boundaries"
+        }
+      ],
+      "explanation": {
+        "vi": "Workspaces dùng một lock file ở root và link các package nội bộ bằng symlink. Do hoisting, một package có thể `require` được thư viện nó không khai báo (phantom dependency) rồi vỡ khi deploy riêng, nên mỗi package phải khai báo đủ dependency của mình (lint bằng `eslint-plugin-import`/`depcheck`, hoặc dùng pnpm vốn chặt hơn). Nên thống nhất phiên bản các công cụ chung (TypeScript, ESLint) và dùng `overrides` khi cần. Build phải đúng thứ tự phụ thuộc (TypeScript project references) và chỉ build/test phần bị ảnh hưởng bằng Turborepo/Nx kèm cache. Thư viện dùng chung cần chiến lược phiên bản rõ: luôn dùng bản trong repo, hoặc publish có version bằng changesets. Cuối cùng là CODEOWNERS để giữ ranh giới sở hữu.",
+        "en": "Workspaces use one root lock file and link internal packages via symlinks. Because of hoisting, a package can `require` a library it never declared (a phantom dependency) and then break when deployed alone, so every package must declare its own dependencies (lint with `eslint-plugin-import`/`depcheck`, or use the stricter pnpm). Align versions of shared tools (TypeScript, ESLint) and use `overrides` where needed. Builds must follow dependency order (TypeScript project references), and only affected packages should be built/tested via Turborepo/Nx with caching. Shared libraries need a clear versioning strategy: always consume the in-repo version, or publish versioned releases with changesets. Finally, CODEOWNERS keeps ownership boundaries."
+      }
+    },
+    {
+      "id": "nodejs.modules.018",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "modules",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Công ty có 30 service Node.js, một số vẫn chạy Node 18 (đã hết hỗ trợ). Bạn lập kế hoạch đưa tất cả lên bản LTS hiện tại thế nào?",
+        "en": "Your company runs 30 Node.js services, some still on Node 18 (end of life). How do you plan moving them all to the current LTS?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Kiểm kê phiên bản, base image và native addon cần build lại",
+          "en": "Inventory versions, base images and native addons that need rebuilding"
+        },
+        {
+          "vi": "Đọc breaking changes: API bị gỡ, OpenSSL, import attributes, global mới",
+          "en": "Review breaking changes: removed APIs, OpenSSL, import attributes, new globals"
+        },
+        {
+          "vi": "CI matrix hai phiên bản; `engines` và `.nvmrc` thống nhất môi trường",
+          "en": "A two-version CI matrix; `engines` and `.nvmrc` for consistent environments"
+        },
+        {
+          "vi": "Base image chung, canary, theo dõi latency/bộ nhớ/GC, có rollback",
+          "en": "Shared base image, canaries, watch latency/memory/GC, keep a rollback"
+        },
+        {
+          "vi": "Owner, hạn chót, dashboard; chính sách bám lịch LTS",
+          "en": "Owners, deadlines, a dashboard; a policy that follows the LTS schedule"
+        }
+      ],
+      "explanation": {
+        "vi": "Bắt đầu bằng kiểm kê phiên bản Node, base image và các native addon (`bcrypt`, `sharp`, driver DB) vì chúng phải có bản build cho ABI mới. Đọc breaking changes giữa các bản major: API bị gỡ, thay đổi của OpenSSL, import assertions chuyển sang import attributes (`with`), các global mới như `fetch`, `WebSocket` có thể đụng polyfill cũ. Thêm CI matrix chạy test trên cả bản cũ và mới, khai báo `engines` và `.nvmrc` để môi trường thống nhất. Dùng base image chung để mỗi service chỉ đổi một dòng, rollout canary, theo dõi latency, bộ nhớ và GC vì V8 mới có thể đổi hành vi heap, và giữ đường rollback. Về tổ chức: owner và hạn chót cho từng service, dashboard tiến độ, và chính sách bám theo lịch LTS (các bản số chẵn) để nâng định kỳ thay vì dồn lại.",
+        "en": "Start with an inventory of Node versions, base images and native addons (`bcrypt`, `sharp`, DB drivers), since they need builds for the new ABI. Read the breaking changes between majors: removed APIs, OpenSSL changes, import assertions replaced by import attributes (`with`), new globals such as `fetch` and `WebSocket` that may clash with old polyfills. Add a CI matrix testing both old and new versions, and declare `engines` and `.nvmrc` to keep environments consistent. Use a shared base image so each service changes one line, roll out with canaries, watch latency, memory and GC since a newer V8 can change heap behaviour, and keep a rollback path. Organisationally: an owner and deadline per service, a progress dashboard, and a policy that follows the LTS schedule (even-numbered releases) so upgrades happen regularly instead of piling up."
+      }
+    },
+    {
+      "id": "nodejs.async.018",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "async",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Sau vài giờ chạy, server log `MaxListenersExceededWarning: Possible EventEmitter memory leak detected` và bộ nhớ tăng mãi, dù mỗi lúc chỉ có khoảng 50 client đang kết nối. Lỗi nằm ở đâu?",
+        "en": "After a few hours, the server logs `MaxListenersExceededWarning: Possible EventEmitter memory leak detected` and memory keeps climbing, even though only about 50 clients are connected at any time. What is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "const { EventEmitter } = require('node:events');\nconst prices = new EventEmitter();\n\napp.get('/prices/stream', (req, res) => {\n  res.setHeader('Content-Type', 'text/event-stream');\n  prices.on('update', (p) => {\n    res.write(`data: ${JSON.stringify(p)}\\n\\n`);\n  });\n});"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Listener không bao giờ được gỡ; gọi `prices.off('update', onUpdate)` trong `req.on('close')`",
+            "en": "The listener is never removed; call `prices.off('update', onUpdate)` inside `req.on('close')`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chỉ cần gọi `prices.setMaxListeners(0)`, vì cảnh báo này là false positive",
+            "en": "Just call `prices.setMaxListeners(0)`, because this warning is a false positive"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "SSE bắt buộc gọi `res.end()` sau mỗi `res.write()`, nếu không response bị giữ lại trong bộ nhớ",
+            "en": "SSE requires `res.end()` after every `res.write()`, otherwise each response stays buffered in memory"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`EventEmitter` gọi listener đồng bộ nên phải bọc `res.write` trong `setImmediate` để tránh rò rỉ bộ nhớ",
+            "en": "`EventEmitter` calls listeners synchronously, so `res.write` must be wrapped in `setImmediate` to stop the leak"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Mỗi client kết nối thêm một listener vào `prices`, nhưng khi client ngắt kết nối thì listener không được gỡ. Listener giữ closure tham chiếu tới `res`, nên cả response đã đóng cũng không được giải phóng, và mỗi lần `update` server còn ghi vào các socket đã chết. Sửa bằng cách đặt tên cho hàm (`const onUpdate = ...`) rồi `req.on('close', () => prices.off('update', onUpdate))`. Tăng `setMaxListeners` chỉ tắt cảnh báo; SSE không được `res.end()` sau mỗi lần ghi vì kết nối phải mở liên tục.",
+        "en": "Each connecting client adds a listener to `prices`, but nothing removes it when the client disconnects. The listener's closure references `res`, so even closed responses are never freed, and every `update` still writes to dead sockets. Fix it by naming the function (`const onUpdate = ...`) and calling `req.on('close', () => prices.off('update', onUpdate))`. Raising `setMaxListeners` only silences the warning; SSE must not call `res.end()` after each write, because the connection has to stay open."
+      }
+    },
+    {
+      "id": "nodejs.async.019",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "async",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn cài đặt timeout và huỷ (cancellation) cho các công việc đi ra ngoài trong Node.js (gọi HTTP, query DB, tác vụ con) thế nào, để khi client ngắt kết nối hoặc quá hạn thì công việc thực sự dừng lại?",
+        "en": "How do you implement timeouts and cancellation for outgoing work in Node.js (HTTP calls, DB queries, sub-tasks) so that when the client disconnects or a deadline passes, the work actually stops?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Dùng `AbortController`/`AbortSignal` và truyền `signal` xuống mọi lớp (`fetch`, stream, timer)",
+          "en": "Use `AbortController`/`AbortSignal` and pass `signal` through every layer (`fetch`, streams, timers)"
+        },
+        {
+          "vi": "`AbortSignal.timeout()` cho deadline, `AbortSignal.any()` để gộp nhiều nguồn huỷ",
+          "en": "`AbortSignal.timeout()` for deadlines, `AbortSignal.any()` to combine cancel sources"
+        },
+        {
+          "vi": "Huỷ khi client ngắt kết nối (sự kiện `close` của response)",
+          "en": "Abort when the client disconnects (the response `close` event)"
+        },
+        {
+          "vi": "`Promise.race` không dừng công việc; nhớ clear timer",
+          "en": "`Promise.race` does not stop the work; remember to clear timers"
+        },
+        {
+          "vi": "Timeout phía DB (`statement_timeout`) và xử lý `AbortError` riêng",
+          "en": "DB-side timeouts (`statement_timeout`) and separate handling of `AbortError`"
+        }
+      ],
+      "explanation": {
+        "vi": "`AbortController`/`AbortSignal` là cơ chế huỷ chuẩn: tạo signal ở biên request và truyền xuống mọi lớp, vì `fetch`, `fs/promises`, `stream.pipeline`, `events.once` và `timers/promises` đều nhận `signal`. `AbortSignal.timeout(ms)` tạo deadline, và `AbortSignal.any([reqSignal, AbortSignal.timeout(5000)])` gộp lý do huỷ. Gắn vào vòng đời request: khi `res` phát `close` mà response chưa xong thì gọi `controller.abort()`. Nhớ rằng `Promise.race` chỉ bỏ qua kết quả chứ không dừng công việc, và timer phải được clear. Với DB, dùng `statement_timeout` hoặc tuỳ chọn timeout/cancel của driver. Xử lý `AbortError` riêng (không log thành lỗi 500).",
+        "en": "`AbortController`/`AbortSignal` is the standard cancellation mechanism: create a signal at the request boundary and pass it down every layer, since `fetch`, `fs/promises`, `stream.pipeline`, `events.once` and `timers/promises` all accept a `signal`. `AbortSignal.timeout(ms)` creates a deadline, and `AbortSignal.any([reqSignal, AbortSignal.timeout(5000)])` combines reasons to cancel. Tie it to the request lifecycle: when `res` emits `close` before the response finished, call `controller.abort()`. Remember that `Promise.race` only ignores the result without stopping the work, and timers must be cleared. For databases, use `statement_timeout` or the driver's timeout/cancel options. Handle `AbortError` separately (do not log it as a 500)."
+      }
+    },
+    {
+      "id": "nodejs.async.020",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "async",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn thiết kế hệ thống background job cho một nền tảng Node.js (email, export, webhook, billing) dùng Redis với BullMQ. Những quyết định thiết kế nào quan trọng nhất cho độ tin cậy khi scale?",
+        "en": "You are designing the background-job system for a Node.js platform (emails, exports, webhooks, billing) using Redis with BullMQ. Which design decisions matter most for reliability at scale?"
+      },
+      "keyPoints": [
+        {
+          "vi": "At-least-once nên handler phải idempotent (idempotency key, `jobId` chống trùng)",
+          "en": "At-least-once delivery, so handlers must be idempotent (idempotency keys, `jobId` dedupe)"
+        },
+        {
+          "vi": "Retry có backoff, giới hạn số lần; job hỏng có alert và công cụ replay",
+          "en": "Retries with backoff and a cap; failed jobs get alerts and replay tooling"
+        },
+        {
+          "vi": "Tách queue theo loại/ưu tiên, `concurrency` và rate limit riêng, job CPU ở worker riêng",
+          "en": "Separate queues by type/priority, own `concurrency` and rate limits, CPU jobs on dedicated workers"
+        },
+        {
+          "vi": "Graceful shutdown với `worker.close()`; xử lý job stalled",
+          "en": "Graceful shutdown with `worker.close()`; handle stalled jobs"
+        },
+        {
+          "vi": "Quan sát độ sâu/thời gian chờ queue; Redis có persistence, HA, `noeviction`",
+          "en": "Monitor queue depth/wait time; Redis with persistence, HA and `noeviction`"
+        }
+      ],
+      "explanation": {
+        "vi": "Hàng đợi kiểu này là at-least-once: worker chết giữa chừng hoặc job bị coi là stalled thì job chạy lại, nên handler phải idempotent (idempotency key, `jobId` để chống trùng, kiểm tra trạng thái trước khi tính tiền). Cấu hình `attempts` với backoff luỹ thừa, và job thất bại cuối cùng phải nằm ở nơi có alert cùng công cụ replay. Tách queue theo loại việc và độ ưu tiên để export nặng không chặn email, đặt `concurrency` từng worker, giới hạn tốc độ khi gọi đối tác, và đưa job nặng CPU sang worker riêng. Graceful shutdown bằng `worker.close()` để chờ job đang chạy. Cuối cùng là quan sát (độ sâu queue, thời gian chờ, tỉ lệ lỗi) và cấu hình Redis đúng: persistence (AOF), HA và `maxmemory-policy noeviction`, vì Redis evict key sẽ làm mất job.",
+        "en": "Queues like this are at-least-once: if a worker dies mid-job or a job is deemed stalled, it runs again, so handlers must be idempotent (idempotency keys, a `jobId` for dedupe, checking state before charging). Configure `attempts` with exponential backoff, and finally-failed jobs must land somewhere with alerts and replay tooling. Separate queues by workload and priority so heavy exports do not block emails, set per-worker `concurrency`, rate-limit calls to partners, and move CPU-heavy jobs to dedicated workers. Shut down gracefully with `worker.close()` so active jobs finish. Finally, observability (queue depth, wait time, failure rate) and correct Redis setup: persistence (AOF), HA and `maxmemory-policy noeviction`, since evicted keys mean lost jobs."
+      }
+    },
+    {
+      "id": "nodejs.express.017",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "express",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn thiết lập chiến lược test cho một API Express thế nào: phần nào là unit test, phần nào là integration test, và xử lý database cũng như dịch vụ bên ngoài ra sao?",
+        "en": "What testing strategy would you set up for an Express API: what belongs in unit tests, what in integration tests, and how do you handle the database and external services?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Tách `app` khỏi `listen()`, test bằng `supertest` trong cùng process",
+          "en": "Separate `app` from `listen()`, test with `supertest` in-process"
+        },
+        {
+          "vi": "Unit test cho logic thuần với fake repository, không test \"ống nước\" Express",
+          "en": "Unit tests for pure logic with fake repositories, not Express plumbing"
+        },
+        {
+          "vi": "Integration test với DB thật (Testcontainers), cô lập dữ liệu giữa các test",
+          "en": "Integration tests on a real DB (Testcontainers), isolating data between tests"
+        },
+        {
+          "vi": "Mock dịch vụ ngoài ở tầng mạng (`nock`, `MockAgent`, MSW)",
+          "en": "Mock external services at the network level (`nock`, `MockAgent`, MSW)"
+        },
+        {
+          "vi": "Phủ đường lỗi và có contract/schema test cho client",
+          "en": "Cover error paths and add contract/schema tests for consumers"
+        }
+      ],
+      "explanation": {
+        "vi": "Tách việc tạo `app` khỏi `app.listen()` để test import được app và gọi trực tiếp bằng `supertest`, không cần mở cổng. Unit test dành cho logic thuần (service, hàm tính giá, validate) với fake/stub cho repository; không cần unit test phần \"ống nước\" của Express. Integration test chạy qua HTTP với database thật (Testcontainers hoặc Docker trong CI), đã chạy migration, và cô lập dữ liệu bằng rollback transaction hoặc truncate giữa các test. Dịch vụ bên ngoài nên mock ở tầng mạng (`nock`, `MockAgent` của undici, MSW) thay vì mock hàm nội bộ, để vẫn kiểm tra được cách gọi thật. Phủ cả đường lỗi (401, 404, 422, 500) và có contract/schema test cho client dùng API.",
+        "en": "Separate creating `app` from `app.listen()` so tests can import the app and call it directly with `supertest` without opening a port. Unit tests cover pure logic (services, pricing, validation) with fakes/stubs for repositories; there is no need to unit-test Express plumbing. Integration tests go through HTTP against a real database (Testcontainers or Docker in CI) with migrations applied, isolating data via transaction rollback or truncation between tests. Mock external services at the network level (`nock`, undici's `MockAgent`, MSW) rather than mocking internal functions, so the real call path is still exercised. Cover error paths (401, 404, 422, 500) and add contract/schema tests for API consumers."
+      }
+    },
+    {
+      "id": "nodejs.express.018",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "express",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Sau khi thêm `app.use(compression())`, client của endpoint Server-Sent Events `/events` nhận tin nhắn theo từng đợt vài giây một lần thay vì theo thời gian thực. Nguyên nhân và cách sửa là gì?",
+        "en": "After adding `app.use(compression())`, clients of the `/events` Server-Sent Events endpoint receive messages in bursts every few seconds instead of in real time. What is the cause and the fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "SSE không chạy được qua kết nối keep-alive của HTTP/1.1; bắt buộc phải chuyển sang dùng WebSocket",
+            "en": "SSE does not work over HTTP/1.1 keep-alive connections; you must switch to WebSockets instead"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Nén gzip chặn event loop, nên phải tăng `UV_THREADPOOL_SIZE` lên 64 để nén song song nhiều response hơn",
+            "en": "gzip blocks the event loop, so raise `UV_THREADPOOL_SIZE` to 64 to compress many more responses in parallel"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`compression` giữ dữ liệu trong buffer gzip; gọi `res.flush()` mỗi sự kiện hoặc bỏ nén SSE",
+            "en": "`compression` buffers gzip output; call `res.flush()` per event or don't compress SSE"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Trình duyệt tự gom các sự kiện SSE lại; cần gửi header `Cache-Control: no-cache` để tắt hành vi này",
+            "en": "Browsers batch SSE events on their own; send a `Cache-Control: no-cache` header to turn that off"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Middleware `compression` đưa dữ liệu qua bộ nén gzip, vốn giữ dữ liệu trong buffer cho tới khi đủ lớn để nén hiệu quả, nên các sự kiện SSE nhỏ bị giữ lại rồi gửi dồn. Middleware này thêm `res.flush()`; gọi nó sau mỗi lần `res.write()` để đẩy dữ liệu ngay, hoặc dùng tuỳ chọn `filter` để không nén route `text/event-stream`. SSE chạy tốt trên HTTP/1.1; `Cache-Control: no-cache` vẫn nên gửi nhưng không giải quyết việc buffer; tăng `UV_THREADPOOL_SIZE` không liên quan.",
+        "en": "The `compression` middleware pipes output through gzip, which buffers data until there is enough to compress efficiently, so small SSE events are held back and sent in batches. The middleware adds `res.flush()`; call it after each `res.write()` to push data immediately, or use the `filter` option to skip compressing `text/event-stream` routes. SSE works fine over HTTP/1.1; `Cache-Control: no-cache` is still worth sending but does not fix the buffering; raising `UV_THREADPOOL_SIZE` is unrelated."
+      }
+    },
+    {
+      "id": "nodejs.express.019",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "express",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn dẫn dắt team bảo trì một codebase Express 150.000 dòng viết bằng JavaScript thuần, thường xuyên gặp lỗi sai kiểu lúc runtime. Bạn chuyển nó sang TypeScript thế nào mà không phải dừng phát triển tính năng?",
+        "en": "You lead a team maintaining a 150,000-line Express codebase in plain JavaScript that keeps hitting runtime type errors. How do you migrate it to TypeScript without stopping feature work?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Chuyển dần với `allowJs`/`checkJs`, bắt đầu từ module lá và tiện ích chung",
+          "en": "Migrate incrementally with `allowJs`/`checkJs`, starting from leaf modules and shared utils"
+        },
+        {
+          "vi": "Siết strict dần theo thư mục, theo dõi `any`/lỗi như ratchet; code mới phải là TS",
+          "en": "Tighten strict flags per folder, ratchet `any`/error counts; new code must be TS"
+        },
+        {
+          "vi": "Validate dữ liệu ở biên bằng schema (zod) vì kiểu mất lúc runtime",
+          "en": "Validate boundary data with schemas (zod), since types vanish at runtime"
+        },
+        {
+          "vi": "`tsc --noEmit` trong CI, công cụ dev và source map phù hợp",
+          "en": "`tsc --noEmit` in CI, suitable dev tooling and source maps"
+        },
+        {
+          "vi": "Quy ước, kèm cặp, codemod; đo hiệu quả bằng số sự cố",
+          "en": "Conventions, pairing, codemods; measure impact by incident counts"
+        }
+      ],
+      "explanation": {
+        "vi": "Không viết lại một lần mà chuyển dần: bật `allowJs` (và `checkJs` kèm JSDoc cho các đường quan trọng), đổi từng file sang `.ts`, bắt đầu từ các module lá và tiện ích dùng chung để kiểu lan dần lên trên. Bắt đầu với cấu hình lỏng rồi siết dần từng cờ strict theo thư mục, theo dõi số `any` và lỗi như một chỉ số giảm dần (ratchet), và quy định code mới phải là TypeScript. Kiểu biến mất lúc runtime, nên dữ liệu ở biên (request body, env, phản hồi từ API ngoài) vẫn cần validate bằng schema như zod, và có thể suy ra kiểu từ schema. Về công cụ: `tsc --noEmit` trong CI, chạy dev bằng `tsx`, source map ở production. Về team: quy ước, pair programming, codemod, và đo hiệu quả bằng số sự cố do sai kiểu.",
+        "en": "Do not rewrite in one go; migrate gradually: enable `allowJs` (and `checkJs` with JSDoc for critical paths), convert files to `.ts` one by one, starting from leaf modules and shared utilities so types propagate upwards. Start with a loose config and tighten strict flags per folder, tracking the count of `any` and errors as a ratchet that only goes down, and require new code to be TypeScript. Types vanish at runtime, so data at the boundaries (request bodies, env, external API responses) still needs schema validation such as zod, and types can be inferred from the schemas. Tooling: `tsc --noEmit` in CI, `tsx` for development, source maps in production. Team: conventions, pairing, codemods, and measure the payoff through the number of type-related incidents."
+      }
+    },
+    {
+      "id": "nodejs.rest_api.017",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "rest_api",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một feed cuộn vô hạn dùng cursor pagination `WHERE created_at < $1 ORDER BY created_at DESC LIMIT 20`, với cursor là `created_at` của phần tử cuối. Người dùng báo thỉnh thoảng bị mất bài, nhất là sau các đợt import hàng loạt. Vì sao, và sửa thế nào?",
+        "en": "An infinite-scroll feed uses cursor pagination, `WHERE created_at < $1 ORDER BY created_at DESC LIMIT 20`, with the cursor being the last item's `created_at`. Users report occasionally missing posts, especially after bulk imports. Why, and what is the fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Cursor pagination vốn không ổn định khi dữ liệu thay đổi; nên quay lại phân trang bằng `OFFSET`",
+            "en": "Cursor pagination is inherently unstable while data keeps changing; go back to `OFFSET` pagination"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Các bài trùng `created_at` bị bỏ qua ở ranh giới trang; dùng cursor ghép `(created_at, id)` với so sánh tuple",
+            "en": "Rows sharing a `created_at` are skipped at page edges; use a compound `(created_at, id)` cursor"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thiếu index trên `created_at` nên PostgreSQL trả về các dòng theo thứ tự tuỳ ý dù đã có `ORDER BY`",
+            "en": "Without an index on `created_at`, PostgreSQL returns rows in arbitrary order despite the `ORDER BY`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`LIMIT 20` quá nhỏ; tăng lên 100 để có ít ranh giới trang hơn và ít mất bài hơn",
+            "en": "`LIMIT 20` is too small; raise it to 100 so there are fewer page boundaries to lose posts at"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Import hàng loạt tạo nhiều dòng có cùng `created_at`. Nếu trang dừng giữa nhóm trùng đó, điều kiện `<` ở trang sau bỏ qua mọi dòng còn lại có cùng timestamp. Cursor phải duy nhất và có thứ tự toàn phần: dùng cặp `(created_at, id)`, truy vấn `WHERE (created_at, id) < ($1, $2) ORDER BY created_at DESC, id DESC`, có index trên `(created_at, id)`, và mã hoá cursor thành chuỗi opaque (ví dụ base64). Quay lại `OFFSET` còn tệ hơn vì bài mới chèn vào làm lệch trang; `ORDER BY` luôn được tôn trọng dù có index hay không; tăng `LIMIT` chỉ làm lỗi hiếm hơn.",
+        "en": "Bulk imports create many rows with the same `created_at`. If a page ends in the middle of such a group, the `<` condition on the next page skips every remaining row with that timestamp. A cursor must be unique and totally ordered: use the pair `(created_at, id)`, query `WHERE (created_at, id) < ($1, $2) ORDER BY created_at DESC, id DESC`, index `(created_at, id)`, and encode the cursor as an opaque string (e.g. base64). Going back to `OFFSET` is worse, since new posts shift the pages; `ORDER BY` is honoured with or without an index; a bigger `LIMIT` just makes the bug rarer."
+      }
+    },
+    {
+      "id": "nodejs.rest_api.018",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "rest_api",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Đối tác yêu cầu một endpoint tạo tối đa 1.000 đơn hàng trong một request. Bạn thiết kế `POST /orders/batch` thế nào (validate, lỗi từng phần, định dạng response, giới hạn, retry)?",
+        "en": "Partners ask for an endpoint that creates up to 1,000 orders in one request. How would you design `POST /orders/batch` (validation, partial failures, response format, limits, retries)?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Giới hạn số phần tử và kích thước body (413/422)",
+          "en": "Limits on item count and body size (413/422)"
+        },
+        {
+          "vi": "Chọn rõ all-or-nothing hay thành công từng phần; kết quả theo từng phần tử",
+          "en": "Choose all-or-nothing vs partial success; per-item results"
+        },
+        {
+          "vi": "Idempotency: mã tham chiếu từng phần tử hoặc `Idempotency-Key`",
+          "en": "Idempotency: per-item client references or an `Idempotency-Key`"
+        },
+        {
+          "vi": "Batch lớn xử lý bất đồng bộ: 202 + job id + endpoint trạng thái",
+          "en": "Large batches run async: 202 + job id + status endpoint"
+        },
+        {
+          "vi": "Insert theo lô, rate limit theo đối tác, tài liệu rõ ràng",
+          "en": "Bulk inserts, per-partner rate limits, clear documentation"
+        }
+      ],
+      "explanation": {
+        "vi": "Đặt giới hạn rõ ràng về số phần tử và kích thước body, trả 413 hoặc 422 khi vượt. Quyết định ngữ nghĩa: all-or-nothing (một transaction, một lỗi là huỷ hết) hay chấp nhận thành công từng phần; nếu từng phần thì trả kết quả cho từng phần tử với `index`, trạng thái, id tạo ra hoặc lỗi (200 kèm mảng kết quả, hoặc 207 Multi-Status). Retry phải an toàn: mỗi phần tử có mã tham chiếu của client (hoặc dùng `Idempotency-Key` cho cả batch) để gửi lại không tạo trùng. Batch lớn hoặc chậm nên xử lý bất đồng bộ: trả 202 kèm job id và endpoint xem trạng thái. Về hiệu năng, insert theo lô thay vì từng dòng, rate limit theo đối tác, và tài liệu hoá rõ hành vi.",
+        "en": "Set explicit limits on item count and body size, returning 413 or 422 when exceeded. Decide the semantics: all-or-nothing (one transaction, any failure rolls back everything) or partial success; for partial success return a result per item with its `index`, status, created id or error (200 with a results array, or 207 Multi-Status). Retries must be safe: each item carries a client reference (or the whole batch uses an `Idempotency-Key`) so resending does not create duplicates. Large or slow batches should be asynchronous: return 202 with a job id and a status endpoint. For performance, insert in bulk rather than row by row, rate-limit per partner, and document the behaviour clearly."
+      }
+    },
+    {
+      "id": "nodejs.rest_api.019",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "rest_api",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "API nhận id đơn hàng 64-bit từ một hệ thống khác dưới dạng JSON number. Đoạn code sau in ra gì?",
+        "en": "An API receives 64-bit order ids from another system as JSON numbers. What does the following code print?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "const body = '{\"orderId\": 9007199254740993}';\nconst data = JSON.parse(body);\n\nconsole.log(data.orderId, Number.isSafeInteger(data.orderId));"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": "`9007199254740993 true`"
+        },
+        {
+          "id": "b",
+          "text": "`9007199254740993 false`"
+        },
+        {
+          "id": "c",
+          "text": "`9007199254740992 false`"
+        },
+        {
+          "id": "d",
+          "text": "`9007199254740993n true`"
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`JSON.parse` chuyển mọi số thành `Number` (double 64-bit), vốn chỉ biểu diễn chính xác số nguyên tới `Number.MAX_SAFE_INTEGER` (2^53 - 1 = 9007199254740991). `9007199254740993` không biểu diễn được nên bị làm tròn thành `9007199254740992`, và `Number.isSafeInteger` trả `false`. Đây là lỗi thật với id kiểu Snowflake hoặc `BIGINT`: hai id khác nhau có thể trùng sau khi parse. Cách xử lý: truyền id 64-bit dưới dạng chuỗi trong JSON (như nhiều API lớn làm), hoặc dùng parser hỗ trợ `BigInt`; `JSON.parse` không bao giờ tự tạo `BigInt`.",
+        "en": "`JSON.parse` turns every number into a `Number` (a 64-bit double), which represents integers exactly only up to `Number.MAX_SAFE_INTEGER` (2^53 - 1 = 9007199254740991). `9007199254740993` is not representable, so it rounds to `9007199254740992`, and `Number.isSafeInteger` returns `false`. This is a real bug with Snowflake-style or `BIGINT` ids: two different ids can collide after parsing. The fix: send 64-bit ids as strings in JSON (as many large APIs do), or use a parser that supports `BigInt`; `JSON.parse` never produces a `BigInt` on its own."
+      }
+    },
+    {
+      "id": "nodejs.rest_api.020",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "rest_api",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn xây dựng tính năng webhook gửi đi để hàng nghìn endpoint của khách hàng nhận các sự kiện như `order.paid`. Bạn thiết kế việc gửi thế nào để tin cậy, an toàn và công bằng giữa các khách hàng?",
+        "en": "You are building outbound webhooks so thousands of customer endpoints receive events like `order.paid`. How do you design delivery to be reliable, secure and fair across customers?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Outbox + queue; at-least-once với event id để phía nhận chống trùng",
+          "en": "Outbox + queue; at-least-once with event ids for receiver dedupe"
+        },
+        {
+          "vi": "Retry backoff nhiều giờ, timeout ngắn, tự tắt endpoint lỗi, log và replay",
+          "en": "Hours-long backoff retries, short timeouts, auto-disable failing endpoints, logs and replay"
+        },
+        {
+          "vi": "Ký HMAC kèm timestamp, xoay vòng secret, chặn SSRF với URL của khách",
+          "en": "HMAC signatures with timestamps, secret rotation, SSRF protection on customer URLs"
+        },
+        {
+          "vi": "Cô lập theo khách hàng: giới hạn concurrency/queue riêng",
+          "en": "Per-customer isolation: separate concurrency limits/queues"
+        },
+        {
+          "vi": "Không đảm bảo thứ tự; payload có timestamp/phiên bản",
+          "en": "No ordering guarantee; payloads carry timestamps/versions"
+        }
+      ],
+      "explanation": {
+        "vi": "Ghi event vào DB cùng transaction nghiệp vụ (outbox), rồi gửi bất đồng bộ qua queue; mô hình là at-least-once nên mỗi event có id duy nhất để phía nhận chống trùng. Retry với backoff luỹ thừa trải dài nhiều giờ, timeout ngắn cho mỗi lần gửi, tự tắt endpoint sau nhiều lần lỗi liên tiếp và báo cho khách, kèm giao diện xem log gửi và replay thủ công. Bảo mật: ký payload bằng HMAC có timestamp để chống replay, hỗ trợ xoay vòng secret, và chặn SSRF vì URL do khách nhập (không cho gọi IP nội bộ). Công bằng: giới hạn concurrency và queue theo từng khách để một endpoint chậm không làm nghẽn người khác. Không hứa thứ tự; đưa timestamp/phiên bản vào payload để khách tự xử lý.",
+        "en": "Write events to the DB in the same transaction as the business change (an outbox), then deliver asynchronously via a queue; delivery is at-least-once, so each event has a unique id for receivers to deduplicate. Retry with exponential backoff spread over hours, use short per-attempt timeouts, automatically disable endpoints after repeated failures and notify the customer, and offer delivery logs with manual replay. Security: sign payloads with an HMAC including a timestamp to prevent replays, support secret rotation, and block SSRF since customers supply the URLs (no calls to internal IPs). Fairness: per-customer concurrency limits and queues so one slow endpoint cannot clog everyone else. Do not promise ordering; include timestamps/versions in the payload so customers can handle it."
+      }
+    },
+    {
+      "id": "nodejs.database.018",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "database",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Khi `payment.create` lỗi, đơn hàng được rollback nhưng tồn kho của sản phẩm vẫn bị trừ. Lỗi nằm ở đâu?",
+        "en": "When `payment.create` fails, the order is rolled back, but the product's stock stays decremented. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "await prisma.$transaction(async (tx) => {\n  const order = await tx.order.create({ data: { userId, productId } });\n\n  await prisma.product.update({\n    where: { id: productId },\n    data: { stock: { decrement: 1 } },\n  });\n\n  await tx.payment.create({ data: { orderId: order.id, amount } });\n});"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`decrement` không được hỗ trợ trong interactive transaction; phải đọc stock rồi ghi lại giá trị mới",
+            "en": "`decrement` is not supported in interactive transactions; read the stock and write back the new value"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Interactive transaction không rollback khi callback ném lỗi; phải gọi `tx.$rollback()` thủ công trong `catch`",
+            "en": "Interactive transactions do not roll back when the callback throws; call `tx.$rollback()` manually in a `catch`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Phải đặt `isolationLevel: 'Serializable'` thì mọi lệnh mới cùng rollback khi có lỗi",
+            "en": "Set `isolationLevel: 'Serializable'` so all statements roll back together on error"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`update` dùng `prisma` thay vì `tx` nên chạy ngoài transaction",
+            "en": "`update` uses `prisma` not `tx`, so it runs outside the transaction"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Trong interactive transaction của Prisma, chỉ các lệnh chạy qua client `tx` mới nằm trong transaction. Lệnh `update` gọi qua `prisma` toàn cục nên lấy một kết nối khác từ pool và tự commit ngay; khi callback ném lỗi, Prisma chỉ rollback các lệnh của `tx`. Sửa bằng `tx.product.update(...)`. Prisma tự rollback khi callback ném lỗi nên không có `$rollback` thủ công; `decrement` hoạt động bình thường trong transaction, và đổi isolation level không kéo lệnh nằm ngoài transaction vào được.",
+        "en": "In a Prisma interactive transaction, only queries issued through the `tx` client are part of the transaction. The `update` goes through the global `prisma` client, so it takes another pooled connection and commits immediately; when the callback throws, Prisma rolls back only the `tx` queries. Fix it with `tx.product.update(...)`. Prisma rolls back automatically when the callback throws, so there is no manual `$rollback`; `decrement` works fine inside transactions, and no isolation level pulls an outside query into the transaction."
+      }
+    },
+    {
+      "id": "nodejs.database.019",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "database",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "API Node.js chạy 12 instance, mỗi instance có `pg` Pool với `max: 20`, kết nối tới PostgreSQL có `max_connections = 200`. Lúc cao điểm xuất hiện lỗi `timeout exceeded when trying to connect` và DB quá tải. Bạn lập luận về kích thước pool và xử lý thế nào?",
+        "en": "A Node.js API runs 12 instances, each with a `pg` Pool of `max: 20`, against PostgreSQL with `max_connections = 200`. At peak you see `timeout exceeded when trying to connect` and the DB is overloaded. How do you reason about pool sizing and fix it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Tổng = số instance × pool max phải nằm trong ngân sách `max_connections`",
+          "en": "Instances × pool max must fit the `max_connections` budget"
+        },
+        {
+          "vi": "Pool lớn không nhanh hơn; DB đạt đỉnh với ít kết nối hoạt động, xếp hàng ở app",
+          "en": "Bigger pools are not faster; the DB peaks with few active connections, so queue in the app"
+        },
+        {
+          "vi": "Tìm query chậm/transaction mở lâu giữ kết nối; `release()` trong `finally`",
+          "en": "Find slow queries/long transactions holding connections; `release()` in `finally`"
+        },
+        {
+          "vi": "PgBouncer transaction pooling khi có nhiều instance",
+          "en": "PgBouncer transaction pooling with many instances"
+        },
+        {
+          "vi": "Đặt timeout cho pool và statement, theo dõi `waitingCount`",
+          "en": "Pool and statement timeouts; monitor `waitingCount`"
+        }
+      ],
+      "explanation": {
+        "vi": "Tổng kết nối có thể mở là 12 × 20 = 240, vượt `max_connections` (chưa kể kết nối dự phòng, migration, job), và autoscaling càng nhân con số này lên. Pool lớn không làm nhanh hơn: throughput của PostgreSQL thường đạt đỉnh với số kết nối đang hoạt động cỡ vài lần số core, nhiều hơn chỉ tăng tranh chấp; tốt hơn là để request xếp hàng trong pool của app. Kiểm tra `pg_stat_activity` tìm query chậm hoặc transaction mở lâu (`idle in transaction`) đang giữ kết nối, và chắc chắn `client.release()` nằm trong `finally`. Khi số instance lớn, đặt PgBouncer ở transaction pooling. Cấu hình `connectionTimeoutMillis`, `idleTimeoutMillis`, `statement_timeout`, và theo dõi `pool.waitingCount`.",
+        "en": "The total connections that can be opened is 12 × 20 = 240, above `max_connections` (before reserved connections, migrations and jobs), and autoscaling multiplies it further. Bigger pools are not faster: PostgreSQL throughput usually peaks at active connections around a few times the core count, and more just adds contention; it is better for requests to queue in the app's pool. Check `pg_stat_activity` for slow queries or long-open transactions (`idle in transaction`) holding connections, and make sure `client.release()` sits in `finally`. With many instances, put PgBouncer in transaction pooling mode. Configure `connectionTimeoutMillis`, `idleTimeoutMillis` and `statement_timeout`, and monitor `pool.waitingCount`."
+      }
+    },
+    {
+      "id": "nodejs.database.020",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "database",
+      "level": "senior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Khi tải cao, thỉnh thoảng giao dịch chuyển tiền lỗi `deadlock detected`, nhất là khi hai người chuyển tiền cho nhau cùng lúc. Nguyên nhân gốc và cách sửa đúng là gì?",
+        "en": "Under load, transfers occasionally fail with `deadlock detected`, especially when two users send money to each other at the same moment. What is the root cause and the right fix?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "async function transfer(fromId, toId, amount) {\n  const client = await pool.connect();\n  try {\n    await client.query('BEGIN');\n    await client.query(\n      'UPDATE accounts SET balance = balance - $1 WHERE id = $2',\n      [amount, fromId],\n    );\n    await client.query(\n      'UPDATE accounts SET balance = balance + $1 WHERE id = $2',\n      [amount, toId],\n    );\n    await client.query('COMMIT');\n  } catch (err) {\n    await client.query('ROLLBACK');\n    throw err;\n  } finally {\n    client.release();\n  }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`pool.connect()` cấp cùng một kết nối cho hai request nên chúng khoá lẫn nhau",
+            "en": "`pool.connect()` hands the same connection to both requests, so they block each other"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Thiếu `SELECT ... FOR UPDATE` nên PostgreSQL không hề khoá các dòng, và chính điều đó gây ra deadlock",
+            "en": "Without `SELECT ... FOR UPDATE`, PostgreSQL never locks the rows at all, and that is exactly what causes the deadlock"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Hai transaction khoá cùng hai dòng theo thứ tự ngược nhau; khoá theo thứ tự id cố định và retry khi deadlock",
+            "en": "Two transactions lock the same rows in opposite order; lock in a fixed id order and retry on deadlock"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Cần nâng isolation level của transaction lên `SERIALIZABLE`; khi đó deadlock không thể xảy ra nữa",
+            "en": "Raise the transaction isolation level to `SERIALIZABLE`; deadlocks can then no longer happen in any case"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Mỗi `UPDATE` khoá dòng nó sửa tới khi transaction kết thúc. Transfer A→B khoá A rồi chờ B, trong khi B→A khoá B rồi chờ A, nên PostgreSQL phát hiện chu trình và huỷ một bên. Sửa bằng cách luôn khoá theo một thứ tự cố định, ví dụ `SELECT ... WHERE id = ANY($1) ORDER BY id FOR UPDATE` trước khi cập nhật (hoặc cập nhật theo id tăng dần), và vẫn retry có giới hạn khi gặp lỗi `40P01` vì deadlock không bao giờ loại trừ được hoàn toàn. Pool không cấp cùng một kết nối cho hai request; `UPDATE` vốn đã khoá dòng; còn `SERIALIZABLE` vẫn có thể deadlock và thêm lỗi serialization phải retry.",
+        "en": "Each `UPDATE` locks the row it modifies until the transaction ends. A transfer A→B locks A and waits for B, while B→A locks B and waits for A, so PostgreSQL detects the cycle and aborts one of them. Fix it by always locking in a fixed order, e.g. `SELECT ... WHERE id = ANY($1) ORDER BY id FOR UPDATE` before updating (or updating in ascending id order), and still retry a bounded number of times on error `40P01`, since deadlocks can never be ruled out completely. The pool never hands one connection to two requests; `UPDATE` already locks rows; `SERIALIZABLE` can still deadlock and adds serialization failures that need retries."
+      }
+    },
+    {
+      "id": "nodejs.database.021",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "database",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Service lõi viết bằng Node.js phải chuyển dữ liệu `orders` từ MongoDB sang PostgreSQL trong khi vẫn online (khoảng 3.000 lượt ghi mỗi phút). Bạn lập kế hoạch migration thế nào?",
+        "en": "Your core Node.js service must move its `orders` data from MongoDB to PostgreSQL while staying online (about 3,000 writes per minute). How do you plan the migration?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Thiết kế schema, quy tắc map và kiểm tra chất lượng dữ liệu",
+          "en": "Design the schema and mapping rules, and audit data quality"
+        },
+        {
+          "vi": "Repository + feature flag để đổi storage trong code",
+          "en": "A repository plus feature flags to switch storage in code"
+        },
+        {
+          "vi": "Backfill theo lô + bắt thay đổi (dual write hoặc CDC), upsert idempotent",
+          "en": "Batched backfill + change capture (dual write or CDC), idempotent upserts"
+        },
+        {
+          "vi": "Shadow read, so sánh và đối soát số lượng/checksum",
+          "en": "Shadow reads, comparing and reconciling counts/checksums"
+        },
+        {
+          "vi": "Chuyển dần đọc rồi ghi, có rollback, tắt nguồn cũ sau khi ổn định",
+          "en": "Shift reads then writes gradually, with rollback; retire the old store once stable"
+        }
+      ],
+      "explanation": {
+        "vi": "Bắt đầu bằng thiết kế schema quan hệ và quy tắc map cho các document không đồng nhất, kèm kiểm tra chất lượng dữ liệu (field thiếu, kiểu lẫn lộn). Trong code, gom truy cập dữ liệu sau một repository để đổi storage bằng feature flag. Chuyển dữ liệu gồm backfill lịch sử theo lô và bắt các thay đổi đang diễn ra, bằng dual write hoặc CDC qua MongoDB change streams, ghi vào PostgreSQL bằng upsert idempotent để chạy lại an toàn. Trước khi chuyển, bật shadow read: đọc cả hai nguồn, so sánh và log khác biệt, đối soát số lượng và checksum. Chuyển đọc rồi đến ghi theo tỉ lệ hoặc theo tenant, luôn có đường rollback, và chỉ tắt MongoDB sau một thời gian ổn định.",
+        "en": "Start by designing the relational schema and mapping rules for inconsistent documents, with a data-quality audit (missing fields, mixed types). In code, put data access behind a repository so storage can be switched by feature flag. Moving data means a batched backfill of history plus capturing ongoing changes, via dual writes or CDC from MongoDB change streams, writing to PostgreSQL with idempotent upserts so reruns are safe. Before cutting over, enable shadow reads: read both sources, compare and log differences, and reconcile counts and checksums. Shift reads and then writes by percentage or by tenant, always keep a rollback path, and decommission MongoDB only after a stable period."
+      }
+    },
+    {
+      "id": "nodejs.security.018",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "security",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn nhận webhook được ký bằng header `X-Signature: hex(HMAC-SHA256(secret, body))`. Cách xác thực nào đúng?",
+        "en": "You receive webhooks signed with the header `X-Signature: hex(HMAC-SHA256(secret, body))`. Which verification approach is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Tính HMAC trên raw body (trước khi parse JSON) và so sánh bằng `crypto.timingSafeEqual` sau khi kiểm tra độ dài",
+            "en": "Compute the HMAC over the raw body bytes and compare with `crypto.timingSafeEqual` after a length check"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tính HMAC trên `JSON.stringify(req.body)` rồi so sánh với header bằng `===`",
+            "en": "Compute the HMAC over `JSON.stringify(req.body)` and compare it with `===`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Dùng secret giải mã chữ ký để lấy lại body gốc, rồi so sánh với body nhận được từ request",
+            "en": "Decrypt the signature with the secret to recover the original body, then compare it with the received one"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chỉ cần kiểm tra IP nguồn thuộc dải của nhà cung cấp; chữ ký chỉ là tuỳ chọn thêm, không bắt buộc phải kiểm tra",
+            "en": "Checking that the source IP is in the provider's range is enough; the signature is an optional extra check"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Chữ ký được tính trên đúng các byte mà bên gửi đã gửi, nên phải lấy raw body (ví dụ `express.raw({ type: 'application/json' })` hoặc tuỳ chọn `verify` của `express.json`) trước khi parse. `JSON.stringify(req.body)` có thể khác bản gốc ở khoảng trắng, thứ tự key hay cách viết số. So sánh bằng `crypto.timingSafeEqual` để không lộ thông tin qua thời gian so sánh, và kiểm tra độ dài trước vì hàm này ném lỗi khi hai buffer khác độ dài. HMAC là hàm băm một chiều nên không \"giải mã\" được; danh sách IP chỉ là lớp phụ. Nên kiểm tra thêm timestamp trong chữ ký để chống replay.",
+        "en": "The signature covers exactly the bytes the sender sent, so you must capture the raw body (e.g. `express.raw({ type: 'application/json' })` or the `verify` option of `express.json`) before parsing. `JSON.stringify(req.body)` can differ from the original in whitespace, key order or number formatting. Compare with `crypto.timingSafeEqual` so timing does not leak information, and check the lengths first because it throws when the buffers differ in length. An HMAC is a one-way hash, so it cannot be \"decrypted\"; IP allowlists are only an extra layer. Also check a signed timestamp to prevent replays."
+      }
+    },
+    {
+      "id": "nodejs.security.019",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "security",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một developer vô tình push file `.env` production chứa mật khẩu database và API key thanh toán lên một repo GitHub public; file ở trạng thái public 40 phút. Việc gì phải làm trước tiên?",
+        "en": "A developer accidentally pushed a production `.env` with the database password and a payment API key to a public GitHub repo; it was public for 40 minutes. What must happen first?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Xoá commit bằng `git push --force` là đủ, vì secret chỉ public trong 40 phút",
+            "en": "A `git push --force` removing the commit is enough, since it was only public for 40 minutes"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Thu hồi và xoay vòng ngay mọi secret bị lộ, rồi rà log truy cập; dọn lịch sử Git là bước sau",
+            "en": "Revoke and rotate every leaked secret now, then audit access logs; purging Git history comes later"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chuyển repo sang private, rồi theo dõi xem có dấu hiệu tấn công nào không trước khi quyết định có cần xoay vòng secret",
+            "en": "Make the repo private, then watch for signs of an attack before deciding whether the secrets need rotating"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Commit một bản `.env` mới mã hoá base64 để che các giá trị cũ, vì GitHub chỉ hiển thị phiên bản mới nhất",
+            "en": "Commit a new base64-encoded `.env` over the old one, since GitHub only displays the latest file version"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Secret bị lộ trên repo public phải coi như đã bị lấy: bot quét GitHub tìm credential chỉ trong vài phút, và bản sao có thể đã nằm ở fork, cache hay bản clone. Việc đầu tiên là thu hồi và xoay vòng mọi secret (đổi mật khẩu DB, tạo key mới và vô hiệu key cũ), rồi rà log truy cập DB và nhà cung cấp thanh toán để tìm dấu hiệu lạm dụng. Xoá khỏi lịch sử Git (`git filter-repo`, liên hệ GitHub xoá cache) là bước sau và không thay thế được việc xoay vòng. Sau sự cố: bật secret scanning và push protection, pre-commit hook, chuyển secret sang secret manager, và postmortem không đổ lỗi.",
+        "en": "A secret exposed in a public repo must be treated as stolen: bots scan GitHub for credentials within minutes, and copies may already exist in forks, caches or clones. The first step is to revoke and rotate every secret (change the DB password, issue new keys and disable the old ones), then review DB and payment-provider access logs for signs of abuse. Purging Git history (`git filter-repo`, asking GitHub to clear caches) comes later and never replaces rotation. Afterwards: enable secret scanning and push protection, add pre-commit hooks, move secrets to a secret manager, and run a blameless postmortem."
+      }
+    },
+    {
+      "id": "nodejs.scaling.018",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "scaling",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bộ nhớ của một API Node.js tăng đều cho tới khi container bị OOM-kill, cứ vài ngày một lần. Bạn tìm và sửa memory leak thế nào?",
+        "en": "The memory of a Node.js API grows steadily until the container is OOM-killed every couple of days. How do you find and fix the leak?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Xác nhận bằng metric: `heapUsed` hay RSS tăng (heap JS hay native)",
+          "en": "Confirm with metrics: is `heapUsed` or RSS growing (JS heap or native)"
+        },
+        {
+          "vi": "Chụp và so sánh nhiều heap snapshot, xem chuỗi retainer",
+          "en": "Take and compare several heap snapshots; inspect retainer chains"
+        },
+        {
+          "vi": "Nguyên nhân thường gặp: cache không giới hạn, listener, closure, timer",
+          "en": "Usual causes: unbounded caches, listeners, closures, timers"
+        },
+        {
+          "vi": "Sửa bằng LRU có TTL, gỡ listener, `WeakMap`; xác nhận bằng load test",
+          "en": "Fix with a TTL'd LRU, removed listeners, `WeakMap`; confirm with a load test"
+        },
+        {
+          "vi": "`--max-old-space-size` chỉ là giảm nhẹ, không phải cách sửa",
+          "en": "`--max-old-space-size` is a mitigation, not a fix"
+        }
+      ],
+      "explanation": {
+        "vi": "Trước hết xác nhận bằng metric theo thời gian: `heapUsed` tăng mãi là leak trong heap JS, còn RSS tăng mà heap phẳng thì nghi buffer hoặc native addon. Chụp heap snapshot (`--inspect` với Chrome DevTools, `v8.writeHeapSnapshot()` hoặc `--heapsnapshot-near-heap-limit`) hai, ba lần cách nhau dưới tải, rồi so sánh object nào tăng và xem chuỗi retainer giữ chúng. Nguyên nhân hay gặp: cache/`Map` không giới hạn, listener không gỡ, closure giữ request, `setInterval` không clear, Promise không bao giờ settle. Sửa bằng LRU có giới hạn và TTL, gỡ listener, dùng `WeakMap` khi hợp lý, rồi tái hiện bằng load test (autocannon) để xác nhận. Chỉnh `--max-old-space-size` theo limit container chỉ là giảm nhẹ, không phải sửa.",
+        "en": "First confirm with metrics over time: an ever-growing `heapUsed` means a JS heap leak, while RSS growing with a flat heap points to buffers or native addons. Take two or three heap snapshots some time apart under load (`--inspect` with Chrome DevTools, `v8.writeHeapSnapshot()` or `--heapsnapshot-near-heap-limit`), then compare which objects grow and inspect the retainer chains holding them. Common causes: unbounded caches/`Map`s, listeners never removed, closures holding requests, uncleared `setInterval`s, Promises that never settle. Fix with a bounded LRU with TTL, remove listeners, use `WeakMap` where appropriate, and confirm with a load test (autocannon). Tuning `--max-old-space-size` to the container limit is only a mitigation, not a fix."
+      }
+    },
+    {
+      "id": "nodejs.scaling.019",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "scaling",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một API resize ảnh upload bằng một thư viện JavaScript thuần, nặng CPU. Phiên bản đầu tạo `new Worker('./resize.js')` cho mỗi request; khi tải cao, latency và bộ nhớ tăng vọt. Thiết kế nào tốt hơn?",
+        "en": "An API resizes uploaded images with a CPU-heavy, pure JavaScript library. The first version creates `new Worker('./resize.js')` per request; under load, latency and memory explode. What is a better design?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Bỏ worker, chạy resize trong một `async function` để nó không còn chặn event loop nữa",
+            "en": "Drop the workers and run the resize inside an `async function` so it no longer blocks the event loop"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tăng `UV_THREADPOOL_SIZE` lên 128 để mỗi worker có thêm thread",
+            "en": "Raise `UV_THREADPOOL_SIZE` to 128 so each worker gets more threads"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Dùng pool worker cố định (ví dụ Piscina) cỡ số core và truyền dữ liệu bằng `ArrayBuffer` transferable",
+            "en": "Use a fixed worker pool (e.g. Piscina) sized to the cores and pass transferable `ArrayBuffer`s"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Dùng `cluster` với 50 process cho mỗi core để mỗi request có hẳn một process riêng xử lý ảnh",
+            "en": "Use `cluster` with 50 processes per core so that every request gets its own dedicated image process"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Mỗi `Worker` là một V8 isolate riêng với heap và event loop riêng, khởi tạo mất hàng chục mili giây và vài MB bộ nhớ; tạo một cái cho mỗi request vừa chậm vừa không giới hạn tài nguyên. Pool cố định (ví dụ Piscina) cỡ số core tái sử dụng worker, xếp hàng job khi bận (có giới hạn hàng đợi để trả 503 khi quá tải), và truyền ảnh bằng `ArrayBuffer` dạng transferable để tránh copy. `async function` không đưa code CPU ra khỏi main thread; `UV_THREADPOOL_SIZE` chỉ ảnh hưởng các tác vụ của libuv như `fs`, `crypto`, `zlib`; hàng trăm process chỉ tăng tranh chấp CPU.",
+        "en": "Each `Worker` is a separate V8 isolate with its own heap and event loop, costing tens of milliseconds and several MB to start; creating one per request is slow and unbounded. A fixed pool (e.g. Piscina) sized to the cores reuses workers, queues jobs when busy (with a bounded queue so you can return 503 under overload), and passes images as transferable `ArrayBuffer`s to avoid copying. An `async function` does not move CPU work off the main thread; `UV_THREADPOOL_SIZE` only affects libuv tasks such as `fs`, `crypto` and `zlib`; hundreds of processes only add CPU contention."
+      }
+    },
+    {
+      "id": "nodejs.scaling.020",
+      "contentVersion": 1,
+      "trackId": "nodejs",
+      "topicId": "scaling",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Sau khi scale lên 30 pod, trong một chiến dịch khuyến mãi, riêng key Redis `product:bestseller` nhận khoảng 150.000 lệnh GET mỗi giây; CPU của Redis primary chạm 100% và làm chậm mọi key khác. Cách xử lý hiệu quả nhất là gì?",
+        "en": "After scaling to 30 pods, during a campaign a single Redis key, `product:bestseller`, receives about 150,000 GETs per second; the Redis primary's CPU hits 100% and slows every other key. What is the most effective fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thêm cache in-process nhỏ (LRU, TTL vài giây) trước Redis cho key hot, kèm gộp request đồng thời",
+            "en": "Add a small in-process LRU cache (TTL of a few seconds) before Redis for hot keys, plus request coalescing"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tăng RAM cho Redis vì key hot đang chiếm hết bộ nhớ",
+            "en": "Give Redis more RAM, since the hot key is using up all of its memory"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chuyển sang Redis Cluster; key hot sẽ tự động được chia đều lên mọi shard trong cluster để chia tải",
+            "en": "Move to Redis Cluster, which automatically spreads that single hot key evenly across every shard to share the load"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Giảm TTL của key xuống 1 giây để Redis phải phục vụ ít dữ liệu hơn",
+            "en": "Lower the key's TTL to 1 second so Redis has less data to serve"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Redis xử lý lệnh trên một luồng chính, và một key luôn nằm trên một node, nên hot key là nút thắt mà thêm RAM hay chuyển sang Redis Cluster đều không giải quyết (Cluster đặt một key vào đúng một slot). Cache in-process nhỏ (LRU, TTL vài giây) trước Redis biến 150.000 GET/giây thành vài chục lần đọc mỗi giây trên 30 pod, chấp nhận dữ liệu cũ vài giây; thêm request coalescing để các miss đồng thời trong một pod chỉ đọc Redis một lần. Phương án khác là đọc từ replica hoặc nhân bản key thành nhiều bản có hậu tố. Giảm TTL chỉ làm tăng số lần rebuild.",
+        "en": "Redis executes commands on one main thread, and a key always lives on a single node, so a hot key is a bottleneck that neither more RAM nor Redis Cluster fixes (Cluster maps one key to exactly one slot). A small in-process cache (LRU, TTL of a few seconds) in front of Redis turns 150,000 GETs/s into a few dozen reads per second across 30 pods, accepting a few seconds of staleness; add request coalescing so concurrent misses within a pod read Redis only once. Alternatives are reading from replicas or replicating the key under several suffixed names. A shorter TTL only causes more rebuilds."
+      }
     }
   ]
 }

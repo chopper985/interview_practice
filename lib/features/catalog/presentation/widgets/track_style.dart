@@ -232,6 +232,20 @@ class TrackStyle {
       percentColor: AppPalette.onSurfaceVariant,
       barColor: Color(0xFFF05032),
     ),
+    'data_analyst': TrackStyle(
+      monogram: TrackMonogram('DA', color: Color(0xFFFFB86B)),
+      badgeBackground: Color(0x33FFB86B),
+      badgeForeground: Color(0xFFFFB86B),
+      percentColor: AppPalette.onSurfaceVariant,
+      barColor: Color(0xFFFF9F43),
+    ),
+    'business_analyst': TrackStyle(
+      monogram: TrackMonogram('BA', color: Color(0xFF7FDBCA)),
+      badgeBackground: Color(0x337FDBCA),
+      badgeForeground: Color(0xFF7FDBCA),
+      percentColor: AppPalette.onSurfaceVariant,
+      barColor: Color(0xFF2EC4B6),
+    ),
     'testing': TrackStyle(
       monogram: TrackMonogram('QA', color: Color(0xFF8CE99A)),
       badgeBackground: Color(0x338CE99A),

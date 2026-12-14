@@ -5858,6 +5858,1097 @@
         "vi": "`int64` cần căn lề 8 byte, nên trong `A` sau `a` có 7 byte đệm, rồi sau `c` lại thêm 7 byte để kích thước là bội của 8: tổng 24. Trong `B`, hai `bool` nằm liền nhau sau `b`, chỉ cần 6 byte đệm cuối: tổng 16. Compiler Go không tự sắp xếp lại field, nên với hàng chục triệu phần tử, việc xếp field từ lớn đến nhỏ (linter `fieldalignment` gợi ý) tiết kiệm đáng kể bộ nhớ và cache.",
         "en": "`int64` needs 8-byte alignment, so in `A` there are 7 padding bytes after `a`, then 7 more after `c` to round the size to a multiple of 8: 24 in total. In `B` the two `bool`s sit together after `b`, needing only 6 bytes of tail padding: 16 in total. The Go compiler does not reorder fields, so with tens of millions of elements, ordering fields from largest to smallest (as the `fieldalignment` linter suggests) saves significant memory and cache."
       }
+    },
+    {
+      "id": "go.basics.017",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "basics",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Module dùng Go 1.23. Chương trình sau in ra gì (các dòng được nối bằng dấu phẩy)?",
+        "en": "The module uses Go 1.23. What does this program print (lines joined by commas)?"
+      },
+      "code": {
+        "language": "go",
+        "source": "package main\n\nimport (\n\t\"fmt\"\n\t\"iter\"\n)\n\nfunc Count(n int) iter.Seq[int] {\n\treturn func(yield func(int) bool) {\n\t\tfor i := 0; i < n; i++ {\n\t\t\tfmt.Println(\"yield\", i)\n\t\t\tif !yield(i) {\n\t\t\t\tfmt.Println(\"stop\")\n\t\t\t\treturn\n\t\t\t}\n\t\t}\n\t}\n}\n\nfunc main() {\n\tfor v := range Count(5) {\n\t\tif v == 1 {\n\t\t\tbreak\n\t\t}\n\t\tfmt.Println(\"got\", v)\n\t}\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`yield 0`, `got 0`, `yield 1`, `stop`",
+            "en": "`yield 0`, `got 0`, `yield 1`, `stop`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`yield 0`, `got 0`, `yield 1`",
+            "en": "`yield 0`, `got 0`, `yield 1`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`yield 0`, `got 0`, `yield 1`, `yield 2`, `yield 3`, `yield 4`",
+            "en": "`yield 0`, `got 0`, `yield 1`, `yield 2`, `yield 3`, `yield 4`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`yield 0`, `got 0`, `yield 1`, `got 1`, `stop`",
+            "en": "`yield 0`, `got 0`, `yield 1`, `got 1`, `stop`"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Với range-over-func, thân vòng `for` được biên dịch thành hàm `yield`; khi gặp `break`, `yield` trả về `false`. Iterator kiểm tra giá trị đó, in `stop` rồi `return`, nên `got 1` không bao giờ được in. Nếu iterator bỏ qua `false` và gọi `yield` tiếp, runtime sẽ panic, vì vậy mọi iterator tự viết phải tôn trọng giá trị trả về của `yield` và dọn tài nguyên trước khi return.",
+        "en": "With range-over-func, the `for` body is compiled into the `yield` function; on `break`, `yield` returns `false`. The iterator checks that value, prints `stop` and returns, so `got 1` is never printed. If the iterator ignored `false` and kept calling `yield`, the runtime would panic, so every hand-written iterator must honour `yield`'s result and clean up before returning."
+      }
+    },
+    {
+      "id": "go.basics.018",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "basics",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Từ Go 1.23 có thể trả về `iter.Seq[T]`. Một đồng nghiệp muốn mọi method repository như `ListOrders` trả `iter.Seq[Order]` thay vì `[]Order`. Bạn quyết định thế nào và chỉ ra những bẫy gì?",
+        "en": "Since Go 1.23 you can return `iter.Seq[T]`. A teammate wants every repository method like `ListOrders` to return `iter.Seq[Order]` instead of `[]Order`. How do you decide, and which pitfalls do you point out?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Iterator hợp với dữ liệu lớn/stream hoặc tính lazy, dừng sớm bằng `break` mà không cấp phát cả slice; slice hợp với kết quả nhỏ cần index, sort, dùng lại",
+          "en": "Iterators suit large, streamed or lazily computed data and early exit via `break` without allocating a whole slice; slices suit small results that callers index, sort or reuse"
+        },
+        {
+          "vi": "`iter.Seq` không có kênh báo lỗi: dùng `iter.Seq2[T, error]` hoặc method `Err()`, và ghi rõ hành vi trong doc",
+          "en": "`iter.Seq` has no error channel: use `iter.Seq2[T, error]` or an `Err()` method, and document the behaviour"
+        },
+        {
+          "vi": "Dọn tài nguyên (rows, file) phải nằm trong iterator, chạy khi vòng lặp kết thúc hoặc `yield` trả `false`",
+          "en": "Resource cleanup (rows, files) must live inside the iterator and run when the loop ends or `yield` returns `false`"
+        },
+        {
+          "vi": "Phải ghi rõ sequence dùng được một lần hay lặp lại được nhiều lần",
+          "en": "Document whether the sequence is single-use or can be iterated again"
+        },
+        {
+          "vi": "`slices.Collect`, `slices.Values`, `maps.Keys` nối hai phong cách; đo allocation/hiệu năng trước khi đổi hàng loạt",
+          "en": "`slices.Collect`, `slices.Values` and `maps.Keys` bridge both styles; measure allocations and performance before a mass change"
+        }
+      ],
+      "explanation": {
+        "vi": "Iterator là công cụ mới mạnh nhưng không phải lúc nào cũng tốt hơn slice: nó khó debug hơn, khó báo lỗi và dễ rò rỉ tài nguyên nếu viết sai. Ứng viên middle nên chọn theo đặc điểm dữ liệu và cách caller dùng, không theo trào lưu. Nêu được cách xử lý lỗi và cleanup là dấu hiệu đã thật sự dùng iterator trong code production.",
+        "en": "Iterators are a powerful new tool but not always better than slices: they are harder to debug, awkward for error reporting and leak resources when written carelessly. A middle candidate should choose based on the data and how callers use it, not on fashion. Explaining error handling and cleanup shows real experience with iterators in production code."
+      }
+    },
+    {
+      "id": "go.structs.017",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "structs",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "API được kỳ vọng trả `{\"Time\":...,\"name\":\"deploy\"}`, nhưng client chỉ nhận được `\"2024-01-02T00:00:00Z\"`. Vì sao?",
+        "en": "The API is expected to return `{\"Time\":...,\"name\":\"deploy\"}`, but the client only receives `\"2024-01-02T00:00:00Z\"`. Why?"
+      },
+      "code": {
+        "language": "go",
+        "source": "type Event struct {\n\ttime.Time\n\tName string `json:\"name\"`\n}\n\nfunc main() {\n\te := Event{\n\t\tTime: time.Date(2024, 1, 2, 0, 0, 0, 0, time.UTC),\n\t\tName: \"deploy\",\n\t}\n\tb, _ := json.Marshal(e)\n\tfmt.Println(string(b))\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`encoding/json` bỏ qua các field khai báo sau struct embedded nếu chúng không có option `omitempty`",
+            "en": "`encoding/json` skips fields declared after an embedded struct unless they have the `omitempty` option"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`time.Time` có field unexported nên `json.Marshal` dùng `String()` của nó cho cả struct",
+            "en": "`time.Time` has unexported fields, so `json.Marshal` uses its `String()` for the whole struct"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Embedding đẩy `MarshalJSON` của `time.Time` lên, nên `Event` thành `json.Marshaler`; dùng field có tên",
+            "en": "Embedding promotes `time.Time`'s `MarshalJSON`, so `Event` becomes a `json.Marshaler`; use a named field"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Tag `json:\"name\"` phải viết hoa thành `json:\"Name\"` để khớp tên field",
+            "en": "The tag `json:\"name\"` must be capitalised to `json:\"Name\"` to match the field"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Method của type được embed được promote lên type bên ngoài, kể cả `MarshalJSON` (receiver giá trị của `time.Time`). Vì `Event` thỏa `json.Marshaler`, `encoding/json` gọi method đó và chỉ in thời gian, bỏ qua `Name`. Đây là bẫy phổ biến khi embed `time.Time`, `sync.Mutex` hay type có method đặc biệt; hãy dùng field có tên, hoặc tự viết `MarshalJSON` cho `Event`.",
+        "en": "Methods of an embedded type are promoted to the outer type, including `MarshalJSON` (a value-receiver method on `time.Time`). Because `Event` now satisfies `json.Marshaler`, `encoding/json` calls it and emits only the time, dropping `Name`. This is a common trap when embedding `time.Time`, `sync.Mutex` or types with special methods; use a named field, or write `MarshalJSON` for `Event` yourself."
+      }
+    },
+    {
+      "id": "go.structs.018",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "structs",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn viết một thư viện client Go nội bộ (`payments.NewClient`) dùng bởi 15 service. Nó cần các tùy chọn: timeout, số lần retry, logger, base URL. Bạn thiết kế constructor thế nào để có thể mở rộng mà không làm vỡ nơi gọi?",
+        "en": "You are writing an internal Go client library (`payments.NewClient`) used by 15 services. It needs optional settings: timeout, retries, logger, base URL. How do you design the constructor so it can evolve without breaking callers?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Hai lựa chọn: struct config (`Config{Timeout: ...}`) với zero value hữu ích, hoặc functional options (`WithTimeout(...)`); cả hai đều thêm tùy chọn mà không vỡ API",
+          "en": "Two options: a config struct (`Config{Timeout: ...}`) with useful zero values, or functional options (`WithTimeout(...)`); both let you add settings without breaking the API"
+        },
+        {
+          "vi": "Validate và gán giá trị mặc định ở một chỗ; `NewClient` trả về `error` thay vì panic",
+          "en": "Validate and apply defaults in one place; `NewClient` returns an `error` instead of panicking"
+        },
+        {
+          "vi": "Trả về `*Client` cụ thể, nhận dependency có thể thay (`*http.Client`, `*slog.Logger`) để inject và test",
+          "en": "Return a concrete `*Client` and accept replaceable dependencies (`*http.Client`, `*slog.Logger`) for injection and testing"
+        },
+        {
+          "vi": "Giữ bề mặt export nhỏ (helper vào `internal/`) vì mỗi identifier export là một cam kết tương thích; theo semver, breaking change cần `/v2`",
+          "en": "Keep the exported surface small (helpers in `internal/`) because every exported identifier is a compatibility promise; follow semver, with `/v2` for breaking changes"
+        },
+        {
+          "vi": "Client an toàn khi dùng đồng thời và ghi rõ điều đó trong doc",
+          "en": "Make the client safe for concurrent use and document it"
+        }
+      ],
+      "explanation": {
+        "vi": "Câu hỏi đánh giá tư duy thiết kế API trong Go, nơi không có overload hay tham số mặc định. Struct config đơn giản và dễ đọc, functional options linh hoạt hơn khi tùy chọn cần logic; điều quan trọng là giải thích được đánh đổi. Ứng viên tốt nhắc tới tương thích ngược, vì thư viện nội bộ cũng có \"khách hàng\" là các team khác.",
+        "en": "This question tests API design thinking in Go, which has no overloads or default parameters. A config struct is simple and readable, while functional options are more flexible when settings need logic; what matters is explaining the trade-off. A good candidate mentions backward compatibility, because an internal library also has \"customers\": the other teams."
+      }
+    },
+    {
+      "id": "go.errors.017",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "errors",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một validator gom mọi lỗi bằng `err = errors.Join(err, e)`, bắt đầu từ `var err error`. `ErrEmail` và `ErrAge` là sentinel error và cả hai kiểm tra đều fail. Phát biểu nào đúng?",
+        "en": "A validator collects every error with `err = errors.Join(err, e)`, starting from `var err error`. `ErrEmail` and `ErrAge` are sentinel errors and both checks fail. Which statement is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`errors.Is(err, ErrAge)` là `false`, vì `errors.Is` chỉ kiểm tra lỗi đầu tiên trong một join",
+            "en": "`errors.Is(err, ErrAge)` is `false`, because `errors.Is` only checks the first error in a join"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`errors.Is(err, ErrAge)` là `true`, và `err.Error()` nối hai message bằng ký tự xuống dòng",
+            "en": "`errors.Is(err, ErrAge)` is `true`, and `err.Error()` joins both messages with a newline"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`errors.Join(nil, e)` gây panic, nên `err` phải được khởi tạo bằng `errors.New(\"\")`",
+            "en": "`errors.Join(nil, e)` panics, so `err` must be initialised with `errors.New(\"\")`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`err.Error()` chỉ trả message cuối cùng, còn các lỗi trước đó được giữ lại để lấy ra lần lượt bằng `errors.Unwrap(err)`",
+            "en": "`err.Error()` returns only the last message, while the earlier errors are kept for retrieval one by one via `errors.Unwrap(err)`"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`errors.Join` (Go 1.20) bỏ qua các giá trị `nil` và trả về lỗi có `Unwrap() []error`; `errors.Is`/`errors.As` duyệt toàn bộ cây đó. `Error()` nối các message bằng `\\n`. Lưu ý `errors.Unwrap` chỉ làm việc với `Unwrap() error` nên trả về `nil` cho lỗi join; join lồng nhau nhiều lần cũng tạo cây sâu, nên nếu cần danh sách phẳng hãy gom vào slice rồi join một lần.",
+        "en": "`errors.Join` (Go 1.20) discards `nil` values and returns an error with `Unwrap() []error`; `errors.Is`/`errors.As` walk that whole tree. `Error()` joins the messages with `\\n`. Note that `errors.Unwrap` only handles `Unwrap() error`, so it returns `nil` for a joined error; repeated joining also builds a deep tree, so if you want a flat list, collect into a slice and join once."
+      }
+    },
+    {
+      "id": "go.errors.018",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "errors",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Job export đôi khi tạo file bị cụt trên volume mạng (NFS), nhưng `writeReport` luôn trả về `nil`. Lỗi nằm ở đâu?",
+        "en": "The export job sometimes produces truncated files on a network volume (NFS), yet `writeReport` always returns `nil`. Where is the bug?"
+      },
+      "code": {
+        "language": "go",
+        "source": "func writeReport(path string, rows []Row) error {\n\tf, err := os.Create(path)\n\tif err != nil {\n\t\treturn err\n\t}\n\tdefer f.Close()\n\n\tw := bufio.NewWriter(f)\n\tfor _, r := range rows {\n\t\tif _, err := fmt.Fprintln(w, r.String()); err != nil {\n\t\t\treturn err\n\t\t}\n\t}\n\treturn w.Flush()\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`bufio.Writer` âm thầm làm mất dữ liệu mỗi khi buffer bên trong đầy, nên phải gọi `Flush()` bên trong vòng lặp",
+            "en": "`bufio.Writer` silently loses data whenever its internal buffer fills up, so `Flush()` must be called inside the loop"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`defer` chạy trước khi `return w.Flush()` được tính, nên file đã đóng trước lúc flush",
+            "en": "`defer` runs before `return w.Flush()` is evaluated, so the file is closed before the flush"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`os.Create` mở file ở chế độ append, nên nội dung cũ còn lại và làm hỏng report",
+            "en": "`os.Create` opens the file in append mode, so old content remains and corrupts the report"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Lỗi của `f.Close()` bị bỏ qua, mà trên NFS lỗi ghi có thể chỉ lộ ra khi close; hãy trả nó về",
+            "en": "`f.Close()`'s error is discarded, yet on NFS write errors may only surface at close; return it"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Với nhiều filesystem (đặc biệt NFS), `write` có thể thành công vào cache còn lỗi thực sự (hết quota, mất kết nối) chỉ được báo ở `close`. `defer f.Close()` vứt bỏ lỗi đó nên hàm báo thành công dù dữ liệu chưa được ghi đủ. Cách sửa: dùng named result `(err error)` và trong defer gán lỗi close nếu `err == nil`, hoặc gọi `f.Sync()`/`f.Close()` tường minh trước khi return.",
+        "en": "On many filesystems (especially NFS), `write` can succeed into a cache while the real error (quota exceeded, lost connection) is only reported at `close`. `defer f.Close()` throws that error away, so the function reports success even though the data was not fully written. Fix it with a named result `(err error)` and, in the defer, assign the close error when `err == nil`, or call `f.Sync()`/`f.Close()` explicitly before returning."
+      }
+    },
+    {
+      "id": "go.goroutines.019",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "goroutines",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Khi review code, bạn thấy `make(chan Event, 10000)` kèm comment \"buffer lớn để producer không bao giờ bị chặn\". Bạn lập luận thế nào về kích thước buffer của channel, và khi nào buffer là công cụ đúng?",
+        "en": "In code review you see `make(chan Event, 10000)` with the comment \"big buffer so the producer never blocks\". How do you reason about channel buffer size, and when is buffering the right tool?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Unbuffered là đồng bộ/bàn giao; buffer chỉ hấp thụ đợt tăng ngắn, không tăng throughput nếu consumer chậm hơn về trung bình",
+          "en": "Unbuffered means synchronisation/handoff; a buffer absorbs short bursts but does not raise throughput if the consumer is slower on average"
+        },
+        {
+          "vi": "Buffer khổng lồ che giấu backpressure: bộ nhớ tăng, độ trễ tăng, và dữ liệu trong buffer mất khi crash/shutdown",
+          "en": "A huge buffer hides backpressure: memory and latency grow, and buffered items are lost on a crash or shutdown"
+        },
+        {
+          "vi": "Chọn kích thước có lý do (độ lớn burst, số worker, semaphore), thường là 0 hoặc 1 (ví dụ channel tín hiệu `chan struct{}` buffer 1)",
+          "en": "Pick a size for a reason (burst size, number of workers, semaphores), often 0 or 1 (e.g. a signal channel `chan struct{}` with buffer 1)"
+        },
+        {
+          "vi": "Khi quá tải phải quyết định rõ: chặn, bỏ bớt bằng `select` + `default` kèm metric, hoặc tăng consumer",
+          "en": "Decide explicitly what happens under overload: block, drop via `select` + `default` with a metric, or add consumers"
+        },
+        {
+          "vi": "Đo độ dài channel/thời gian chờ, nhớ rằng `len(ch)` chỉ là ảnh chụp tức thời",
+          "en": "Measure channel length and wait times, remembering that `len(ch)` is only a snapshot"
+        }
+      ],
+      "explanation": {
+        "vi": "Buffer lớn thường là cách trì hoãn vấn đề thay vì giải quyết: nếu consumer chậm hơn producer, buffer nào cũng sẽ đầy. Ứng viên tốt coi việc producer bị chặn là tín hiệu backpressure có ích và thiết kế hành vi quá tải một cách có chủ đích. Họ cũng biết những trường hợp buffer nhỏ là đúng ngữ nghĩa, như semaphore hay tín hiệu không bị mất.",
+        "en": "A big buffer usually postpones a problem instead of solving it: if the consumer is slower than the producer, any buffer eventually fills up. A good candidate treats a blocked producer as useful backpressure and designs overload behaviour deliberately. They also know where a small buffer is semantically right, such as semaphores or signals that must not be lost."
+      }
+    },
+    {
+      "id": "go.sync.019",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "sync",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một package khởi tạo client theo kiểu lazy: `var getClient = sync.OnceValues(func() (*Client, error) { return dial(cfg) })`. Lúc khởi động mạng chập chờn và `dial` fail một lần. Các lần gọi `getClient()` sau đó thế nào?",
+        "en": "A package lazily creates a client with `var getClient = sync.OnceValues(func() (*Client, error) { return dial(cfg) })`. During startup the network blips and `dial` fails once. What happens on later `getClient()` calls?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chúng tiếp tục trả về đúng lỗi đó: `OnceValues` lưu kết quả của lần gọi đầu, kể cả error",
+            "en": "They keep returning the same error: `OnceValues` caches the first call's results, errors included"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chúng gọi lại `dial`, vì `OnceValues` chỉ ghi nhớ những lần gọi có error bằng `nil`",
+            "en": "They call `dial` again, because `OnceValues` only memoises calls whose error is `nil`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Lần fail đầu khiến `OnceValues` panic với lỗi đã lưu ở mọi lần gọi sau",
+            "en": "The first failure makes `OnceValues` panic with the stored error on every later call"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chúng bị chặn mãi vì `sync.Once` bên trong chưa được đánh dấu xong khi `f` lỗi",
+            "en": "They block forever, since the inner `sync.Once` is never marked done after an error"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`sync.OnceValues` (Go 1.21) chạy `f` đúng một lần và trả lại cùng cặp kết quả cho mọi lần gọi, không phân biệt lỗi hay thành công; chỉ khi `f` panic thì mọi lần gọi mới panic lại với cùng giá trị. Vì vậy nó không hợp với khởi tạo có thể lỗi tạm thời. Hãy fail fast khi khởi động, hoặc tự viết khởi tạo có mutex, retry và backoff chỉ lưu kết quả thành công.",
+        "en": "`sync.OnceValues` (Go 1.21) runs `f` exactly once and returns the same result pair to every caller, whether it was an error or a success; only if `f` panics does every call panic again with the same value. That makes it a poor fit for initialisation that can fail transiently. Either fail fast at startup, or write your own initialiser with a mutex, retries and backoff that caches only successful results."
+      }
+    },
+    {
+      "id": "go.sync.020",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "sync",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một đồng nghiệp áp dụng triệt để \"share memory by communicating\": mọi counter và cache dùng chung trong service đều thành một goroutine giữ trạng thái và nhận yêu cầu qua channel. Bạn chọn giữa mutex và channel như thế nào?",
+        "en": "A teammate applies \"share memory by communicating\" everywhere: every shared counter and cache in the service becomes a goroutine that owns the state and serves requests over channels. How do you choose between a mutex and channels?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Channel: chuyển quyền sở hữu dữ liệu, pipeline, phát tín hiệu/phối hợp, chia việc cho worker",
+          "en": "Channels: transferring ownership of data, pipelines, signalling/coordination, distributing work to workers"
+        },
+        {
+          "vi": "Mutex (hoặc `atomic`): bảo vệ một trạng thái với vùng găng ngắn (counter, cache); đơn giản và nhanh hơn",
+          "en": "Mutex (or `atomic`): guarding a piece of state with short critical sections (counters, caches); simpler and faster"
+        },
+        {
+          "vi": "Mẫu goroutine sở hữu trạng thái thêm độ trễ, thêm vòng đời cần quản lý (shutdown, leak) và có thể thành nút cổ chai",
+          "en": "The owner-goroutine pattern adds latency and another lifecycle to manage (shutdown, leaks), and can become a bottleneck"
+        },
+        {
+          "vi": "Chọn cách khiến code dễ suy luận nhất; đóng gói việc khóa bên trong type, không để caller tự lock",
+          "en": "Choose whatever makes the code easiest to reason about; encapsulate locking inside the type rather than making callers lock"
+        },
+        {
+          "vi": "Kiểm chứng bằng `-race` và benchmark dưới tải tranh chấp",
+          "en": "Validate with `-race` and benchmarks under contention"
+        }
+      ],
+      "explanation": {
+        "vi": "Wiki của Go khuyên dùng thứ gì đơn giản và biểu đạt rõ nhất, không phải lúc nào cũng là channel. Channel tỏa sáng khi điều phối luồng công việc; mutex phù hợp hơn để bảo vệ trạng thái nhỏ. Ứng viên middle nên chỉ ra chi phí ẩn của mẫu goroutine sở hữu trạng thái thay vì chỉ trích dẫn khẩu hiệu.",
+        "en": "The Go wiki advises using whichever is simplest and most expressive, which is not always a channel. Channels shine for orchestrating work; mutexes fit better for protecting small pieces of state. A middle candidate should point out the hidden costs of the owner-goroutine pattern rather than just quoting the slogan."
+      }
+    },
+    {
+      "id": "go.memory.017",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "memory",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một map session trong bộ nhớ tăng lên 10 triệu phần tử lúc cao điểm; sau đó 95% bị xóa bằng `delete`, nhưng heap vẫn ở gần mức đỉnh. Giải thích và cách sửa?",
+        "en": "An in-memory session map grows to 10 million entries at peak; afterwards 95% are removed with `delete`, yet the heap stays near its peak. What is the explanation and the fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`delete` chỉ đánh dấu tombstone cho tới khi gọi `runtime.GC()` thủ công, lúc đó map mới được nén lại",
+            "en": "`delete` only marks tombstones until you call `runtime.GC()` manually, which then compacts the map"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Giá trị đã xóa được giữ lại cho tới lần `range` tiếp theo trên map, vì việc nén chỉ được kích hoạt trong lúc duyệt các phần tử",
+            "en": "Deleted values are kept until the next `range` over the map, because compaction is only triggered while iterating over the entries"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Map Go không thu nhỏ vùng lưu trữ sau `delete`; định kỳ chép phần tử còn sống sang map mới",
+            "en": "Go maps never shrink their storage after `delete`; periodically copy live entries into a new map"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "GC không giải phóng được value kiểu struct trong map; hãy lưu con trỏ",
+            "en": "The GC cannot free struct values stored in a map; store pointers instead"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Map của Go (kể cả bản Swiss table từ Go 1.24) không bao giờ thu nhỏ số bucket/group đã cấp phát; `delete` chỉ làm trống slot để dùng lại. Dữ liệu mà value trỏ tới vẫn được GC thu hồi, nhưng bản thân bảng băm vẫn giữ kích thước đỉnh. Với cache có kích thước dao động mạnh, hãy tạo lại map định kỳ, chia shard, hoặc dùng cấu trúc có giới hạn kích thước.",
+        "en": "Go maps (including the Swiss-table implementation since Go 1.24) never shrink their allocated buckets/groups; `delete` only frees slots for reuse. Data that values point to is still reclaimed by the GC, but the hash table itself keeps its peak size. For caches whose size swings widely, rebuild the map periodically, shard it, or use a size-bounded structure."
+      }
+    },
+    {
+      "id": "go.memory.018",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "memory",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Trong một hot path, đồng nghiệp đổi mọi `[]Order` thành `[]*Order` và mọi tham số hàm thành con trỏ \"để tránh copy\". Bạn đánh giá thay đổi này thế nào?",
+        "en": "In a hot path, a teammate converts every `[]Order` to `[]*Order` and every function parameter to a pointer \"to avoid copying\". How do you evaluate the change?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Copy struct nhỏ/vừa rất rẻ (liền mạch, trên stack); con trỏ có thể khiến biến escape lên heap và tăng việc quét của GC",
+          "en": "Copying small or medium structs is cheap (contiguous, on the stack); pointers can make values escape to the heap and add GC scanning work"
+        },
+        {
+          "vi": "`[]Order` liền mạch, thân thiện cache; `[]*Order` thêm một lần cấp phát mỗi phần tử và phải nhảy con trỏ",
+          "en": "`[]Order` is contiguous and cache-friendly; `[]*Order` adds an allocation per element plus pointer chasing"
+        },
+        {
+          "vi": "Dùng con trỏ khi: cần sửa đổi, struct rất lớn, type không được copy (`sync.Mutex`), cần chia sẻ danh tính",
+          "en": "Use pointers when you need mutation, the struct is very large, the type must not be copied (`sync.Mutex`) or identity is shared"
+        },
+        {
+          "vi": "Ngữ nghĩa (chia sẻ hay sao chép) và tính nhất quán receiver của một type quan trọng hơn tối ưu vi mô",
+          "en": "Semantics (sharing versus copying) and consistent receiver kinds per type matter more than micro-optimisation"
+        },
+        {
+          "vi": "Quyết định bằng benchmark (`-benchmem`) và `-gcflags=-m`, không bằng giả định",
+          "en": "Decide with benchmarks (`-benchmem`) and `-gcflags=-m`, not assumptions"
+        }
+      ],
+      "explanation": {
+        "vi": "\"Con trỏ luôn nhanh hơn\" là ngộ nhận phổ biến từ ngôn ngữ khác. Trong Go, giá trị liền mạch giúp tận dụng cache CPU và giảm áp lực GC, trong khi con trỏ thường dẫn tới cấp phát heap. Câu trả lời tốt nêu tiêu chí rõ ràng và yêu cầu số liệu benchmark trước khi chấp nhận thay đổi hàng loạt.",
+        "en": "\"Pointers are always faster\" is a common misconception carried over from other languages. In Go, contiguous values make good use of CPU caches and reduce GC pressure, while pointers often lead to heap allocations. A good answer gives clear criteria and asks for benchmark numbers before accepting a sweeping change."
+      }
+    },
+    {
+      "id": "go.http.017",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "http",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một `RoundTripper` tự viết retry các request `POST` thất bại bằng cách gọi lại `next.RoundTrip(req)`. Ở các lần retry, server nhận được body rỗng. Vì sao, và cách sửa đúng?",
+        "en": "A custom `RoundTripper` retries failed `POST` requests by calling `next.RoundTrip(req)` again. On retries the server receives an empty body. Why, and what is the right fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`http.Transport` tự bỏ body ở các lần retry trừ khi `Content-Length` được đặt là `-1`",
+            "en": "`http.Transport` strips the body from retries unless `Content-Length` is set to `-1`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`RoundTrip` đóng kết nối sau lần đầu, nên các request sau bị gửi với `Transfer-Encoding: chunked` mà không có dữ liệu",
+            "en": "`RoundTrip` closes the connection after the first attempt, so later requests go out as `Transfer-Encoding: chunked` with no data"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Body chỉ được gửi qua HTTP/2, nên cần đặt `ForceAttemptHTTP2: true` cho `http.Transport`",
+            "en": "Bodies are only sent over HTTP/2, so set `ForceAttemptHTTP2: true` on the `Transport`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Lần đầu đã đọc cạn `req.Body`; mỗi retry gọi `req.GetBody()` (chỉ với idempotent)",
+            "en": "First try drained `req.Body`; call `req.GetBody()` per retry (idempotent only)"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`Request.Body` là một `io.ReadCloser` chỉ đọc được một lần; sau lần gửi đầu nó đã cạn (và bị đóng). `http.NewRequest` tự đặt `GetBody` khi body là `*bytes.Buffer`, `*bytes.Reader` hoặc `*strings.Reader`, nên `RoundTripper` có thể clone request và gắn body mới cho mỗi lần thử. Ngoài ra, retry `POST` chỉ an toàn khi server hỗ trợ idempotency key, nếu không có thể tạo giao dịch trùng.",
+        "en": "`Request.Body` is an `io.ReadCloser` that can be read only once; after the first send it is drained (and closed). `http.NewRequest` sets `GetBody` automatically when the body is a `*bytes.Buffer`, `*bytes.Reader` or `*strings.Reader`, so a `RoundTripper` can clone the request and attach a fresh body for each attempt. Also, retrying a `POST` is only safe when the server supports idempotency keys; otherwise you may create duplicate transactions."
+      }
+    },
+    {
+      "id": "go.http.018",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "http",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Một service Go chuyển tiếp payload JSON chứa ID kiểu `int64` từ hệ thống khác. Chương trình sau in ra gì?",
+        "en": "A Go service forwards JSON payloads containing `int64` IDs from another system. What does this program print?"
+      },
+      "code": {
+        "language": "go",
+        "source": "package main\n\nimport (\n\t\"encoding/json\"\n\t\"fmt\"\n)\n\nfunc main() {\n\tvar m map[string]any\n\t_ = json.Unmarshal([]byte(`{\"id\": 9007199254740993}`), &m)\n\tfmt.Println(int64(m[\"id\"].(float64)))\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`9007199254740993`",
+            "en": "`9007199254740993`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`9007199254740992`",
+            "en": "`9007199254740992`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`9.007199254740993e+15`",
+            "en": "`9.007199254740993e+15`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Panic `interface conversion`, vì `m[\"id\"]` có kiểu `int64`",
+            "en": "An `interface conversion` panic, because `m[\"id\"]` is an `int64`"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Khi decode vào `any`, `encoding/json` biểu diễn mọi số JSON bằng `float64`, vốn chỉ chính xác tuyệt đối tới 2^53. Giá trị 2^53 + 1 bị làm tròn về 9007199254740992, nên ID bị sai âm thầm. Hãy decode vào struct có field `int64`, hoặc dùng `Decoder.UseNumber()` để giữ `json.Number`; với client JavaScript, nên gửi ID lớn dưới dạng chuỗi.",
+        "en": "When decoding into `any`, `encoding/json` represents every JSON number as a `float64`, which is only exact up to 2^53. The value 2^53 + 1 is rounded to 9007199254740992, so the ID is silently wrong. Decode into a struct with an `int64` field, or use `Decoder.UseNumber()` to keep a `json.Number`; for JavaScript clients, send large IDs as strings."
+      }
+    },
+    {
+      "id": "go.tooling.015",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "tooling",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Test của một component có goroutine, timeout và retry đang dùng `time.Sleep` và hay fail ngẫu nhiên trên CI. Bạn làm cho chúng xác định và nhanh thế nào?",
+        "en": "Tests for a component with goroutines, timeouts and retries rely on `time.Sleep` and fail randomly on CI. How do you make them deterministic and fast?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Thay sleep bằng đồng bộ hóa: chờ trên channel/`WaitGroup`, hoặc poll có deadline thay vì chờ cố định",
+          "en": "Replace sleeps with synchronisation: wait on channels/`WaitGroup`, or poll with a deadline instead of fixed delays"
+        },
+        {
+          "vi": "Inject thời gian: interface clock hoặc duration cấu hình được; `testing/synctest` (thử nghiệm ở Go 1.24, chính thức từ 1.25) chạy code với đồng hồ giả",
+          "en": "Inject time: a clock interface or configurable durations; `testing/synctest` (experimental in Go 1.24, stable since 1.25) runs code with a fake clock"
+        },
+        {
+          "vi": "Dùng `t.Context()` (Go 1.24) hoặc context hủy được cùng `t.Cleanup` để dừng goroutine; kiểm tra leak bằng `goleak`",
+          "en": "Use `t.Context()` (Go 1.24) or a cancellable context with `t.Cleanup` to stop goroutines; check for leaks with `goleak`"
+        },
+        {
+          "vi": "Chạy với `-race`, `-count=N` và `-shuffle=on` để lộ lỗi phụ thuộc thứ tự",
+          "en": "Run with `-race`, `-count=N` and `-shuffle=on` to expose ordering bugs"
+        },
+        {
+          "vi": "Tách logic khỏi phần đồng thời thành đơn vị nhỏ có interface xác định để test riêng",
+          "en": "Separate logic from the concurrency into small units with deterministic interfaces and test them on their own"
+        }
+      ],
+      "explanation": {
+        "vi": "`time.Sleep` trong test vừa chậm vừa không đảm bảo: máy CI bận là đủ để test fail. Test tốt chờ đúng sự kiện cần chờ và kiểm soát thời gian thay vì chịu phụ thuộc vào đồng hồ thật. Ứng viên middle nên biết các công cụ có sẵn của Go và cách chạy lặp nhiều lần để tái hiện flaky test.",
+        "en": "`time.Sleep` in tests is both slow and unreliable: a busy CI machine is enough to make a test fail. Good tests wait for exactly the event they need and control time instead of depending on the real clock. A middle candidate should know Go's built-in tools and how to run tests repeatedly to reproduce flakiness."
+      }
+    },
+    {
+      "id": "go.tooling.016",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "tooling",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "`go.mod` khai báo `go 1.23.0`. Một developer cài Go 1.22, để `GOTOOLCHAIN` mặc định (`auto`) và chạy `go build`. Điều gì xảy ra?",
+        "en": "`go.mod` declares `go 1.23.0`. A developer has Go 1.22 installed, leaves `GOTOOLCHAIN` at its default (`auto`) and runs `go build`. What happens?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Lệnh go tải toolchain 1.23.0 (đã xác minh checksum) rồi build bằng nó",
+            "en": "The go command fetches Go 1.23.0 (checksum-verified) and builds with it"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Build bằng Go 1.22 và chỉ in cảnh báo, vì dòng `go` chỉ mang tính tham khảo",
+            "en": "It builds with Go 1.22 and prints a warning, since the `go` line is only advisory"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Fail ngay với `go.mod requires go >= 1.23.0` và không thể tiếp tục nếu developer không tự nâng cấp Go bằng tay",
+            "en": "It fails immediately with `go.mod requires go >= 1.23.0` and cannot continue unless the developer upgrades Go by hand"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Build bằng Go 1.22 nhưng tắt các tính năng ngôn ngữ mới hơn như range-over-func",
+            "en": "It builds with Go 1.22 but disables newer language features such as range-over-func"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Từ Go 1.21, dòng `go` là yêu cầu tối thiểu bắt buộc, và với `GOTOOLCHAIN=auto` lệnh go sẽ tự chuyển sang toolchain đủ mới, tải về như một module có kiểm chứng. Lỗi `requires go >= 1.23.0` chỉ xuất hiện khi đặt `GOTOOLCHAIN=local`. Team nên thống nhất phiên bản qua `go`/`toolchain` trong `go.mod` và cân nhắc môi trường CI không có mạng.",
+        "en": "Since Go 1.21 the `go` line is a mandatory minimum, and with `GOTOOLCHAIN=auto` the go command switches to a new enough toolchain, downloading it as a verified module. The `requires go >= 1.23.0` error only appears with `GOTOOLCHAIN=local`. Teams should agree on versions via `go`/`toolchain` in `go.mod` and plan for CI environments without network access."
+      }
+    },
+    {
+      "id": "go.basics.019",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "basics",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn phụ trách nâng 40 service Go từ Go 1.20 lên Go 1.23. Bạn lập kế hoạch và triển khai an toàn thế nào?",
+        "en": "You own the upgrade of 40 Go services from Go 1.20 to Go 1.23. How do you plan and roll it out safely?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Đọc release note về thay đổi hành vi: biến vòng lặp theo từng lần lặp (1.22) chỉ có hiệu lực khi nâng dòng `go` trong `go.mod`; thay đổi timer (1.23); mặc định GODEBUG gắn với dòng `go`",
+          "en": "Read the release notes for behaviour changes: per-iteration loop variables (1.22) take effect only when the `go` line in `go.mod` is raised; timer changes (1.23); GODEBUG defaults tied to the `go` line"
+        },
+        {
+          "vi": "Tách hai bước: build bằng toolchain mới nhưng giữ dòng `go` cũ, sau đó mới nâng dòng `go` từng module",
+          "en": "Split it in two steps: build with the new toolchain while keeping the old `go` line, then raise the `go` line module by module"
+        },
+        {
+          "vi": "Dùng thiết lập GODEBUG (`//go:debug`, khối `godebug` trong `go.mod`) để tạm giữ hành vi cũ, và công cụ `bisect` để khoanh vùng lỗi",
+          "en": "Use GODEBUG settings (`//go:debug`, a `godebug` block in `go.mod`) to keep old behaviour temporarily, and the `bisect` tool to pinpoint failures"
+        },
+        {
+          "vi": "Chạy toàn bộ test với `-race`, `go vet`, linter; canary deploy và so sánh latency/bộ nhớ/GC",
+          "en": "Run the full test suite with `-race`, `go vet` and linters; canary deploy and compare latency, memory and GC metrics"
+        },
+        {
+          "vi": "Triển khai theo đợt, tự động hóa qua các repo, thông báo cho team; dùng tính năng mới sau khi đã ổn định",
+          "en": "Roll out in waves, automate across repos and communicate with teams; adopt new features once things are stable"
+        }
+      ],
+      "explanation": {
+        "vi": "Go giữ cam kết tương thích, nhưng một số thay đổi ngữ nghĩa được gắn với dòng `go` của module, nên nâng phiên bản là việc có hai pha. Senior cần biết các cơ chế GODEBUG để rollback hành vi mà không rollback compiler. Phần tổ chức (theo đợt, tự động hóa, đo lường) quyết định việc nâng cấp 40 service có trơn tru hay không.",
+        "en": "Go keeps its compatibility promise, but some semantic changes are tied to a module's `go` line, so upgrading is a two-phase job. A senior engineer should know the GODEBUG mechanisms for rolling back behaviour without rolling back the compiler. The organisational side (waves, automation, measurement) decides whether upgrading 40 services goes smoothly."
+      }
+    },
+    {
+      "id": "go.structs.019",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "structs",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Trong codebase Go 150k dòng, gần như struct nào cũng có một interface đi kèm (`UserService` / `userServiceImpl`) sinh ra \"để mock\". Đọc code rất khổ và mock vỡ sau mỗi thay đổi. Là tech lead, bạn định hướng team thế nào?",
+        "en": "In a 150k-line Go codebase, almost every struct has a matching interface (`UserService` / `userServiceImpl`) created \"for mocking\". Navigating the code is painful and mocks break on every change. As tech lead, how do you steer the team?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Giải thích idiom Go: interface được thỏa ngầm định, nên khai báo interface nhỏ ở phía sử dụng khi cần; trả về type cụ thể",
+          "en": "Explain the Go idiom: interfaces are satisfied implicitly, so declare small interfaces on the consumer side when needed and return concrete types"
+        },
+        {
+          "vi": "Interface phía producer chỉ có một implementation thêm tầng gián tiếp mà không có giá trị; \"go to definition\" không còn dẫn tới code thật",
+          "en": "Producer-side interfaces with a single implementation add indirection without value; \"go to definition\" no longer leads to real code"
+        },
+        {
+          "vi": "Thay thế cho mock: fake cho biên thật (DB, API ngoài), implementation thật với DB test container, `httptest`",
+          "en": "Alternatives to mocks: fakes for real boundaries (DB, external APIs), real implementations against test DB containers, `httptest`"
+        },
+        {
+          "vi": "Chuyển đổi dần: code mới theo hướng dẫn, refactor khi chạm vào code cũ, checklist review/lint; không làm big-bang",
+          "en": "Migrate incrementally: new code follows the guideline, refactor code as you touch it, add review/lint checklists; no big bang"
+        },
+        {
+          "vi": "Ghi thành văn bản (ADR, style guide), pair/review để kèm cặp, đo kết quả (số file mock, độ trễ review)",
+          "en": "Write it down (ADR, style guide), mentor through pairing and reviews, and measure outcomes (number of mock files, review friction)"
+        }
+      ],
+      "explanation": {
+        "vi": "Đây là vấn đề văn hóa mang từ Java/C# sang Go hơn là lỗi kỹ thuật. Senior cần giải thích lý do bằng đặc tính của ngôn ngữ, đưa ra lựa chọn test thay thế, và dẫn dắt thay đổi dần dần thay vì ra lệnh. Thể hiện được cách kèm cặp và đo lường là điểm cộng lớn ở câu hỏi này.",
+        "en": "This is a cultural habit carried from Java/C# into Go rather than a technical bug. A senior engineer must explain the reasoning through language properties, offer alternative testing approaches and lead gradual change rather than issue orders. Showing how to mentor and measure progress earns significant credit here."
+      }
+    },
+    {
+      "id": "go.errors.019",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "errors",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Codebase 200k dòng so sánh lỗi bằng `err == ErrNotFound` và đôi chỗ `strings.Contains(err.Error(), \"not found\")`. Bạn muốn các repository bắt đầu wrap lỗi bằng `fmt.Errorf(\"...: %w\", err)`. Thứ tự migrate an toàn nhất là gì?",
+        "en": "A 200k-line codebase checks errors with `err == ErrNotFound` and sometimes `strings.Contains(err.Error(), \"not found\")`. You want repositories to start wrapping errors with `fmt.Errorf(\"...: %w\", err)`. What is the safest migration order?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thêm `%w` khắp nơi một lần; `==` vẫn khớp vì `fmt.Errorf` trả về chính sentinel gốc khi wrap",
+            "en": "Add `%w` everywhere at once; `==` still matches because `fmt.Errorf` returns the original sentinel when wrapping"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Wrap bằng `%v` trước để so khớp chuỗi vẫn chạy, rồi đổi sang `%w` khi test xanh",
+            "en": "Wrap with `%v` first so string matching keeps working, then switch to `%w` once tests pass"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đổi mọi phép so sánh sang `errors.Is`/`errors.As` trước (ép bằng `errorlint`), rồi thêm `%w` từng tầng",
+            "en": "Switch every comparison to `errors.Is`/`errors.As` first (enforced by `errorlint`), then add `%w` per layer"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Giữ `==` nhưng cài method `Is(target error) bool` cho sentinel để phép `==` tự động duyệt qua toàn bộ chuỗi lỗi đã wrap",
+            "en": "Keep `==` but implement `Is(target error) bool` on the sentinel so that `==` automatically walks the whole wrapped chain"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`errors.Is` hoạt động cả với lỗi chưa wrap, nên đổi phép so sánh trước là bước an toàn, không thay đổi hành vi. Khi mọi nơi đã dùng `errors.Is`, thêm `%w` không làm vỡ nhánh xử lý nào. Ngược lại, wrap trước sẽ âm thầm khiến `==` trả `false` và các nhánh như \"trả 404\" ngừng chạy; `%v` thì cắt đứt chuỗi lỗi, còn `==` của Go không bao giờ gọi method `Is`.",
+        "en": "`errors.Is` works on unwrapped errors too, so converting the comparisons first is a safe, behaviour-preserving step. Once every site uses `errors.Is`, adding `%w` breaks no branch. Wrapping first would silently make `==` return `false` and branches like \"return 404\" would stop firing; `%v` breaks the error chain, and Go's `==` never calls an `Is` method."
+      }
+    },
+    {
+      "id": "go.goroutines.020",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "goroutines",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Số goroutine của một service production tăng từ 2 nghìn lên 1,5 triệu trong hai ngày cho tới khi pod bị OOMKilled. Trình bày cách bạn tìm nguyên nhân gốc và ngăn tái diễn.",
+        "en": "Goroutines in a production service climb from 2k to 1.5M over two days until the pod is OOMKilled. Walk through how you find the root cause and prevent a recurrence."
+      },
+      "keyPoints": [
+        {
+          "vi": "Giảm thiệt hại trước (restart/rollback, xem deploy gần đây) nhưng giữ bằng chứng: lấy `/debug/pprof/goroutine?debug=2` trước khi restart",
+          "en": "Mitigate first (restart/rollback, check recent deploys) while keeping evidence: capture `/debug/pprof/goroutine?debug=2` before restarting"
+        },
+        {
+          "vi": "Nhóm stack theo vị trí: phần lớn goroutine rò rỉ chặn tại cùng một lệnh gửi/nhận channel, lock hoặc lời gọi mạng không timeout",
+          "en": "Group stacks by location: most leaked goroutines block on the same channel send/receive, lock or network call without a timeout"
+        },
+        {
+          "vi": "Nguyên nhân thường gặp: gửi vào channel không còn ai đọc sau khi return sớm, thiếu hủy `ctx`, HTTP không timeout, không đóng `resp.Body`/ticker",
+          "en": "Typical causes: sends to channels nobody reads after an early return, missing `ctx` cancellation, HTTP calls without timeouts, unclosed `resp.Body`/tickers"
+        },
+        {
+          "vi": "Sửa quyền sở hữu: mỗi goroutine có đường thoát rõ ràng gắn với `context`, và số lượng có giới hạn",
+          "en": "Fix ownership: every goroutine has a clear exit path tied to a `context`, and concurrency is bounded"
+        },
+        {
+          "vi": "Phòng ngừa: cảnh báo theo metric `go_goroutines`, `goleak` trong test, quy tắc timeout trong review/lint, postmortem không đổ lỗi",
+          "en": "Prevent it: alert on `go_goroutines`, run `goleak` in tests, make timeouts a review/lint rule, and hold a blameless postmortem"
+        }
+      ],
+      "explanation": {
+        "vi": "Goroutine rò rỉ hiếm khi gây lỗi ngay mà tích lũy dần thành sự cố bộ nhớ, nên cần cả kỹ năng điều tra lẫn cơ chế phát hiện sớm. Goroutine profile với stack đầy đủ thường chỉ thẳng vào dòng code gây chặn. Ở cấp senior, điểm khác biệt là biến bài học thành quy tắc, metric và test để cả team không lặp lại lỗi.",
+        "en": "Goroutine leaks rarely fail immediately; they accumulate into a memory incident, so you need both investigation skills and early detection. A goroutine profile with full stacks usually points straight at the blocking line. At senior level, the difference is turning the lesson into rules, metrics and tests so the whole team does not repeat the mistake."
+      }
+    },
+    {
+      "id": "go.sync.021",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "sync",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một service Go chạy một instance và dùng `sync.Mutex` cùng cờ `sent` trong bộ nhớ để gửi email tổng kết hằng ngày đúng một lần. Sau khi scale lên 6 replica, khách hàng nhận email tới 6 lần. Cách sửa nào phù hợp nhất?",
+        "en": "A Go service ran as a single instance and used a `sync.Mutex` plus an in-memory `sent` flag to send the daily summary email exactly once. After scaling to 6 replicas, customers receive the email up to 6 times. Which fix is most appropriate?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thay `sync.Mutex` bằng `sync.RWMutex` để các replica đọc cờ song song nhưng ghi độc quyền",
+            "en": "Replace `sync.Mutex` with `sync.RWMutex` so replicas read the flag concurrently but write it exclusively"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Đặt đảm bảo vào trạng thái dùng chung: unique key theo (khách hàng, ngày) trong DB, hoặc scheduler có leader election",
+            "en": "Put the guarantee in shared state: a DB unique key per (customer, day), or a scheduler with leader election"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Lưu cờ trong `atomic.Bool`, được runtime Go đồng bộ giữa các process qua shared memory",
+            "en": "Store the flag in an `atomic.Bool`, which the Go runtime synchronises across processes via shared memory"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Cho mỗi replica một độ trễ khởi động ngẫu nhiên để chỉ replica đầu tiên gửi, còn các replica khác kịp thấy cờ đã được bật và bỏ qua",
+            "en": "Give each replica a random startup delay so only the first one sends, while the others see that the flag is already set and skip"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`sync.Mutex`, `atomic` và biến trong bộ nhớ chỉ có tác dụng trong một process; 6 replica là 6 bộ nhớ độc lập, nên mỗi replica đều thấy cờ `false`. Đảm bảo \"đúng một lần\" phải nằm ở hệ thống dùng chung: ràng buộc unique hoặc bản ghi idempotency trong DB, hoặc một lease/leader cho job định kỳ. Thực tế nên kết hợp cả hai, vì leader election vẫn có khoảnh khắc hai leader, còn ràng buộc DB là chốt chặn cuối.",
+        "en": "`sync.Mutex`, `atomic` and in-memory variables only work within one process; 6 replicas mean 6 independent memories, so each sees the flag as `false`. An \"exactly once\" guarantee must live in a shared system: a unique constraint or idempotency record in the DB, or a lease/leader for the scheduled job. In practice combine both, since leader election can briefly have two leaders and the DB constraint is the final safeguard."
+      }
+    },
+    {
+      "id": "go.sync.022",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "sync",
+      "level": "senior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Service hot-reload giới hạn qua `atomic.Pointer`. `go test -race` báo race giữa `reload` và `limitFor`, và thỉnh thoảng service crash với `fatal error: concurrent map read and map write`. Lỗi nằm ở đâu?",
+        "en": "The service hot-reloads limits through an `atomic.Pointer`. `go test -race` reports a race between `reload` and `limitFor`, and the service occasionally crashes with `fatal error: concurrent map read and map write`. Where is the bug?"
+      },
+      "code": {
+        "language": "go",
+        "source": "type Config struct {\n\tLimits map[string]int\n}\n\nvar cfg atomic.Pointer[Config]\n\nfunc limitFor(tenant string) int {\n\treturn cfg.Load().Limits[tenant]\n}\n\nfunc reload(tenant string, limit int) {\n\tc := cfg.Load()\n\tc.Limits[tenant] = limit\n\tcfg.Store(c)\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`atomic.Pointer` chỉ bảo vệ con trỏ tới kiểu cơ bản, nên map bên trong phải thay bằng `sync.Map`",
+            "en": "`atomic.Pointer` only protects pointers to basic types, so the map inside must be replaced with `sync.Map`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`cfg.Store(c)` lưu lại cùng con trỏ nên `atomic.Pointer` coi là no-op và bỏ qua cập nhật",
+            "en": "`cfg.Store(c)` stores the same pointer, so `atomic.Pointer` treats it as a no-op and drops the update"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`cfg.Load()` trả về bản sao của `Config`, nên `reload` ghi vào một giá trị tạm mà `Store` công bố quá muộn so với reader",
+            "en": "`cfg.Load()` returns a copy of `Config`, so `reload` writes to a temporary value that `Store` publishes too late for readers"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`reload` sửa map mà reader đang giữ; hãy chép map vào một `Config` mới rồi `Store` bản đó",
+            "en": "`reload` mutates the map readers already hold; copy the map into a new `Config` and `Store` that"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`atomic.Pointer` chỉ làm cho việc đọc/ghi con trỏ là atomic; dữ liệu mà con trỏ trỏ tới phải được coi là bất biến sau khi publish. Ở đây mọi reader cùng giữ một `*Config` và `reload` ghi vào map của nó, nên đó là truy cập map đồng thời. Mẫu đúng là copy-on-write: sao chép map, sửa bản sao, `Store` con trỏ mới; nếu có nhiều writer, dùng mutex (hoặc `CompareAndSwap`) để không mất cập nhật.",
+        "en": "`atomic.Pointer` only makes loading and storing the pointer atomic; the data it points to must be treated as immutable once published. Here every reader holds the same `*Config` and `reload` writes into its map, which is concurrent map access. The correct pattern is copy-on-write: copy the map, modify the copy, `Store` a new pointer; with several writers, use a mutex (or `CompareAndSwap`) so updates are not lost."
+      }
+    },
+    {
+      "id": "go.memory.019",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "memory",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một service Go trên Kubernetes (memory limit 2 GiB) bị OOMKilled vài giờ một lần, nhưng dashboard cho thấy heap Go (`HeapAlloc`) chỉ khoảng 700 MiB. Bạn điều tra và thay đổi gì?",
+        "en": "A Go service on Kubernetes (memory limit 2 GiB) is OOMKilled every few hours, yet dashboards show the Go heap (`HeapAlloc`) at only about 700 MiB. How do you investigate, and what do you change?"
+      },
+      "keyPoints": [
+        {
+          "vi": "RSS khác heap: với `GOGC=100` heap có thể lên gần gấp đôi dữ liệu sống trước khi GC, cộng stack goroutine, bộ nhớ đã free chưa trả OS, cấp phát cgo/C, file mmap",
+          "en": "RSS is not the heap: with `GOGC=100` the heap can approach twice the live data before a GC, plus goroutine stacks, freed-but-unreturned memory, cgo/C allocations and mmapped files"
+        },
+        {
+          "vi": "So sánh `runtime/metrics` (`/memory/classes/...`) với RSS/working set của container; lấy heap profile (`inuse_space`) lúc đỉnh và đếm goroutine",
+          "en": "Compare `runtime/metrics` (`/memory/classes/...`) with the container's RSS/working set; take a heap profile (`inuse_space`) at peak and count goroutines"
+        },
+        {
+          "vi": "Đặt `GOMEMLIMIT` khoảng 80–90% limit container để GC làm việc nhiều hơn trước khi OOM, kết hợp chỉnh `GOGC`, cảnh giác GC death spiral",
+          "en": "Set `GOMEMLIMIT` to about 80–90% of the container limit so the GC works harder before an OOM, tune `GOGC` alongside it, and watch for GC death spirals"
+        },
+        {
+          "vi": "Tìm các đợt tăng đột biến: body request lớn không có `http.MaxBytesReader`, cache/hàng đợi không giới hạn, `io.ReadAll` file lớn",
+          "en": "Find spikes: large request bodies without `http.MaxBytesReader`, unbounded caches or queues, `io.ReadAll` on big files"
+        },
+        {
+          "vi": "Thêm cảnh báo, load test, và tự động chụp profile khi bộ nhớ gần ngưỡng",
+          "en": "Add alerts, load-test, and capture profiles automatically when memory nears the limit"
+        }
+      ],
+      "explanation": {
+        "vi": "Con số heap trên dashboard thường là giá trị trung bình hoặc sau GC, trong khi OOM xảy ra theo RSS tức thời, nên hai con số lệch nhau là bình thường. Senior cần hiểu các thành phần bộ nhớ của runtime Go và cơ chế `GOMEMLIMIT` để GC phản ứng theo giới hạn container. Quan trọng không kém là tìm nguồn cấp phát đột biến thay vì chỉ tăng limit.",
+        "en": "The heap figure on a dashboard is often an average or a post-GC value, while an OOM happens on instantaneous RSS, so a gap between the two is normal. A senior engineer must understand the Go runtime's memory classes and how `GOMEMLIMIT` makes the GC react to the container limit. Equally important is finding the source of allocation spikes instead of just raising the limit."
+      }
+    },
+    {
+      "id": "go.http.019",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "http",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Mỗi request vào service Go của bạn gọi 5 dịch vụ downstream. Khi một trong số đó chậm, toàn bộ API bị ảnh hưởng. Bạn thiết kế khả năng chịu lỗi thế nào?",
+        "en": "Every request to your Go service calls 5 downstream services. When one of them slows down, the whole API suffers. How do you design for resilience?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Ngân sách thời gian cho mỗi request truyền qua `context.WithTimeout`; timeout của từng lời gọi ngắn hơn deadline tổng",
+          "en": "A per-request time budget propagated via `context.WithTimeout`; each call's timeout is shorter than the overall deadline"
+        },
+        {
+          "vi": "Chỉ retry lỗi tạm thời và request idempotent, với exponential backoff + jitter và retry budget để tránh retry storm",
+          "en": "Retry only transient failures on idempotent requests, with exponential backoff plus jitter and a retry budget to avoid retry storms"
+        },
+        {
+          "vi": "Circuit breaker để fail nhanh, kèm fallback (dữ liệu cache, phản hồi giảm cấp) cho dependency không quan trọng",
+          "en": "Circuit breakers to fail fast, with fallbacks (cached data, degraded responses) for non-critical dependencies"
+        },
+        {
+          "vi": "Bulkhead: giới hạn kết nối/đồng thời riêng cho từng downstream (`MaxConnsPerHost`, semaphore) để một dependency chậm không chiếm hết tài nguyên",
+          "en": "Bulkheads: separate connection/concurrency limits per downstream (`MaxConnsPerHost`, semaphores) so one slow dependency cannot exhaust everything"
+        },
+        {
+          "vi": "Quan sát: metric latency/lỗi theo từng dependency, tracing (OpenTelemetry), load test và chaos test",
+          "en": "Observability: per-dependency latency/error metrics, tracing (OpenTelemetry), load and chaos testing"
+        }
+      ],
+      "explanation": {
+        "vi": "Khi phụ thuộc vào nhiều dịch vụ, xác suất có ít nhất một dịch vụ chậm là rất cao, nên thiết kế phải giả định lỗi là bình thường. Các kỹ thuật timeout, retry có kiểm soát, circuit breaker và bulkhead bổ sung cho nhau; dùng sai (ví dụ retry không giới hạn) có thể làm sự cố tệ hơn. Senior nên nêu được cả cách kiểm chứng thiết kế bằng quan sát và thử nghiệm lỗi.",
+        "en": "With many dependencies, the chance that at least one is slow is very high, so the design must treat failure as normal. Timeouts, controlled retries, circuit breakers and bulkheads complement each other; misused (e.g. unbounded retries), they can make an incident worse. A senior candidate should also explain how to validate the design through observability and fault testing."
+      }
+    },
+    {
+      "id": "go.http.020",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "http",
+      "level": "senior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Mỗi lần deploy (pod nhận SIGTERM), một số request đang xử lý bị reset kết nối, dù code đã gọi `Shutdown` với timeout 25 giây. Lỗi nằm ở đâu?",
+        "en": "On every deploy (the pod receives SIGTERM), some in-flight requests get their connections reset, even though the code calls `Shutdown` with a 25-second timeout. Where is the bug?"
+      },
+      "code": {
+        "language": "go",
+        "source": "func main() {\n\tsrv := &http.Server{Addr: \":8080\", Handler: newRouter()}\n\n\tgo func() {\n\t\tsig := make(chan os.Signal, 1)\n\t\tsignal.Notify(sig, syscall.SIGTERM)\n\t\t<-sig\n\n\t\tctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)\n\t\tdefer cancel()\n\t\tif err := srv.Shutdown(ctx); err != nil {\n\t\t\tlog.Printf(\"shutdown: %v\", err)\n\t\t}\n\t}()\n\n\tif err := srv.ListenAndServe(); err != http.ErrServerClosed {\n\t\tlog.Fatal(err)\n\t}\n\tlog.Println(\"bye\")\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`ListenAndServe` trả về ngay khi `Shutdown` bắt đầu, `main` thoát sớm; phải chờ `Shutdown`",
+            "en": "`ListenAndServe` returns once `Shutdown` starts, so `main` exits early; wait for `Shutdown`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`signal.Notify` yêu cầu channel không buffer, nên SIGTERM bị bỏ lỡ và process bị kill ngay lập tức",
+            "en": "`signal.Notify` requires an unbuffered channel, so SIGTERM is missed and the process is killed at once"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`Shutdown` không chờ các kết nối đang hoạt động; phải gọi `srv.Close()` trước để drain chúng",
+            "en": "`Shutdown` does not wait for active connections; call `srv.Close()` first to drain them gracefully"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`context.Background()` đã bị hủy sẵn khi có tín hiệu, nên `Shutdown` trả về ngay lập tức mà không chờ các request đang chạy hoàn tất",
+            "en": "`context.Background()` is already cancelled when a signal arrives, so `Shutdown` returns immediately without waiting for running requests"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Tài liệu `net/http` nêu rõ: khi gọi `Shutdown`, `ListenAndServe` trả về `ErrServerClosed` ngay lập tức, và chương trình phải chờ `Shutdown` hoàn tất. Ở đây `main` log `bye` rồi thoát, kéo theo goroutine đang `Shutdown` và mọi request dở dang. Sửa bằng cách cho goroutine shutdown báo hiệu qua channel (hoặc gọi `Shutdown` trong `main`) và chờ nó; `signal.Notify` cần channel có buffer, còn `Close` thì cắt kết nối chứ không drain.",
+        "en": "The `net/http` docs state it plainly: once `Shutdown` is called, `ListenAndServe` immediately returns `ErrServerClosed`, and the program must wait for `Shutdown` to complete. Here `main` logs `bye` and exits, taking down the goroutine running `Shutdown` and every in-flight request. Fix it by having the shutdown goroutine signal completion over a channel (or calling `Shutdown` in `main`) and waiting for it; `signal.Notify` needs a buffered channel, and `Close` cuts connections rather than draining them."
+      }
+    },
+    {
+      "id": "go.tooling.017",
+      "contentVersion": 1,
+      "trackId": "go",
+      "topicId": "tooling",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Công ty có một monorepo Go với 30 service và các thư viện dùng chung. Các team tranh luận giữa một `go.mod` duy nhất và mỗi service một module. Bạn quyết định thế nào, và giữ dependency lành mạnh ra sao?",
+        "en": "Your company has a Go monorepo with 30 services and shared libraries. Teams argue between a single `go.mod` and one module per service. How do you decide, and how do you keep dependencies healthy?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Một module: thay đổi atomic, một đồ thị dependency, đơn giản; nhưng mỗi lần nâng dependency ảnh hưởng mọi service và CI phải chọn test theo package thay đổi",
+          "en": "Single module: atomic changes, one dependency graph, simplicity; but every upgrade affects all services and CI must select tests by changed packages"
+        },
+        {
+          "vi": "Nhiều module: version và chu kỳ release độc lập, nhưng lệch phiên bản và dễ lạm dụng `replace`; `go.work` hỗ trợ phát triển local chứ không phải cơ chế release",
+          "en": "Multiple modules: independent versions and release cycles, but version skew and `replace` abuse; `go.work` helps local development and is not a release mechanism"
+        },
+        {
+          "vi": "Dùng `internal/` để ép ranh giới bất kể cách chia module",
+          "en": "Use `internal/` to enforce boundaries regardless of the module layout"
+        },
+        {
+          "vi": "Vệ sinh dependency: bot tự nâng cấp, `govulncheck` trong CI, kiểm tra `go mod tidy`, hạn chế thư viện bên thứ ba",
+          "en": "Dependency hygiene: automated upgrade bots, `govulncheck` in CI, a `go mod tidy` check, and few third-party libraries"
+        },
+        {
+          "vi": "Quyết định theo mô hình sở hữu của team và mức gắn kết release; ghi lại bằng ADR",
+          "en": "Decide based on team ownership and how coupled releases are; record the decision in an ADR"
+        }
+      ],
+      "explanation": {
+        "vi": "Không có đáp án tuyệt đối: một module giảm ma sát khi thay đổi xuyên service, nhiều module cho phép team độc lập nhưng tốn công đồng bộ phiên bản. Senior cần gắn lựa chọn kỹ thuật với cấu trúc tổ chức và quy trình release. Phần vệ sinh dependency và bảo mật chuỗi cung ứng là trách nhiệm liên tục, bất kể chọn mô hình nào.",
+        "en": "There is no absolute answer: one module reduces friction for cross-service changes, while many modules let teams move independently at the cost of version syncing. A senior engineer should tie the technical choice to the organisation's structure and release process. Dependency hygiene and supply-chain security are ongoing responsibilities whichever model you pick."
+      }
     }
   ]
 }

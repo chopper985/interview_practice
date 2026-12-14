@@ -30,35 +30,40 @@ class ResultScreen extends StatelessWidget {
       body: BlocBuilder<ResultCubit, ResultState>(
         builder: (context, state) {
           final loaded = state is ResultLoaded ? state : null;
-          return Column(
-            children: [
-              ResultHeader(
-                onBack: () => _back(context),
-                bundle: loaded?.bundle,
-              ),
-              Expanded(
-                child: switch (state) {
-                  ResultLoading() =>
-                    const Center(child: CircularProgressIndicator()),
-                  ResultNotFound() => Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(24.dsp),
-                        child: Text(
-                          Strings.resultNotFound.i18n,
-                          textAlign: TextAlign.center,
-                          style: AppText.sans(
-                            14,
-                            height: 20,
-                            color: AppPalette.onSurfaceVariant,
+          // Edge-to-edge: keep the list and the ad above the system
+          // navigation bar (the top bar handles the status bar itself).
+          return SafeArea(
+            top: false,
+            child: Column(
+              children: [
+                ResultHeader(
+                  onBack: () => _back(context),
+                  bundle: loaded?.bundle,
+                ),
+                Expanded(
+                  child: switch (state) {
+                    ResultLoading() =>
+                      const Center(child: CircularProgressIndicator()),
+                    ResultNotFound() => Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(24.dsp),
+                          child: Text(
+                            Strings.resultNotFound.i18n,
+                            textAlign: TextAlign.center,
+                            style: AppText.sans(
+                              14,
+                              height: 20,
+                              color: AppPalette.onSurfaceVariant,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ResultLoaded() => _Body(state: state),
-                },
-              ),
-              const AdBanner(),
-            ],
+                    ResultLoaded() => _Body(state: state),
+                  },
+                ),
+                const AdBanner(),
+              ],
+            ),
           );
         },
       ),

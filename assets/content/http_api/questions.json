@@ -5979,6 +5979,1085 @@
         "vi": "API key là secret sống lâu, nên thiết kế phải giả định có ngày nó bị lộ và giảm thiệt hại khi điều đó xảy ra. Lưu hash giúp database bị lộ cũng không làm lộ key, và vì key ngẫu nhiên dài nên băm nhanh là đủ, khác với mật khẩu người dùng. Cho phép hai key song song là điều kiện để đối tác xoay vòng mà không gián đoạn. Với yêu cầu bảo mật cao hơn, có thể chuyển sang OAuth client credentials hoặc mTLS.",
         "en": "An API key is a long-lived secret, so the design must assume it will leak someday and limit the damage when it does. Storing a hash means a leaked database does not expose keys, and since keys are long and random a fast hash is enough, unlike user passwords. Allowing two keys in parallel is what lets partners rotate without downtime. For stricter needs, move to OAuth client credentials or mTLS."
       }
+    },
+    {
+      "id": "http_api.http.018",
+      "contentVersion": 1,
+      "trackId": "http_api",
+      "topicId": "http",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Sau khi bật HTTP/2, một số request tới `admin.example.com` lại bị gửi tới server của `www.example.com` và nhận `421 Misdirected Request`. Hai domain dùng chung một certificate wildcard và cùng IP. Nguyên nhân là gì?",
+        "en": "After enabling HTTP/2, some requests to `admin.example.com` reach the server for `www.example.com` and get `421 Misdirected Request`. Both domains share a wildcard certificate and the same IP. What is the cause?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "HTTP/2 bắt buộc mỗi domain có certificate riêng, nên trình duyệt từ chối wildcard certificate và rơi về virtual host mặc định",
+            "en": "HTTP/2 requires a separate certificate per domain, so the browser rejects the wildcard certificate and falls back to the default virtual host"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Trình duyệt coalesce, tái dùng connection của `www` vì certificate và IP khớp cả hai; `421` yêu cầu mở connection mới",
+            "en": "The browser reuses (coalesces) the `www` connection since the certificate and IP cover both; `421` tells it to reconnect"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "HTTP/2 bỏ hoàn toàn header `Host`, nên server không có cách nào biết mỗi request dành cho domain nào trong hai domain",
+            "en": "HTTP/2 drops the `Host` header entirely, so the server has no way to tell which of the two domains each request is meant for"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "DNS cache của trình duyệt bị sai, cần giảm TTL của bản ghi DNS",
+            "en": "The browser's DNS cache is wrong; the DNS record TTL must be lowered"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "HTTP/2 cho phép client tái dùng một connection cho nhiều origin nếu certificate hợp lệ cho origin đó và địa chỉ IP trùng khớp (connection coalescing), nhằm giảm số handshake. Khi reverse proxy định tuyến theo SNI hoặc vhost của connection thay vì theo `:authority` của từng request, request của `admin` sẽ rơi vào backend của `www`. `421 Misdirected Request` (RFC 9110) báo cho client rằng connection này không phục vụ được origin đó và client nên retry trên connection mới. Cách xử lý: route theo `:authority`, tách certificate/IP, hoặc trả `421` đúng chỗ. HTTP/2 vẫn có `Host` dưới dạng pseudo-header `:authority`.",
+        "en": "HTTP/2 lets a client reuse one connection for several origins when the certificate is valid for that origin and the IP matches (connection coalescing), saving handshakes. If the reverse proxy routes by the connection's SNI or vhost instead of each request's `:authority`, `admin` requests land on the `www` backend. `421 Misdirected Request` (RFC 9110) tells the client this connection cannot serve that origin and it should retry on a new connection. Fixes: route by `:authority`, split certificates/IPs, or return `421` correctly. HTTP/2 still carries the host as the `:authority` pseudo-header."
+      }
+    },
+    {
+      "id": "http_api.http.019",
+      "contentVersion": 1,
+      "trackId": "http_api",
+      "topicId": "http",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một service Node.js đứng sau load balancer thỉnh thoảng trả `502 Bad Gateway`, và lạ là lỗi xảy ra nhiều hơn khi traffic thấp. Bạn debug thế nào?",
+        "en": "A Node.js service behind a load balancer sporadically returns `502 Bad Gateway`, and oddly it happens more when traffic is low. How do you debug it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Phân biệt `502` (upstream trả lỗi hoặc đóng connection) với `504` (upstream quá timeout) bằng log của load balancer",
+          "en": "Use the load balancer logs to tell `502` (upstream errored or closed the connection) from `504` (upstream timed out)"
+        },
+        {
+          "vi": "Nghi ngờ race của keep-alive: upstream đóng connection idle đúng lúc load balancer gửi request mới trên connection đó",
+          "en": "Suspect a keep-alive race: the upstream closes an idle connection just as the load balancer sends a new request on it"
+        },
+        {
+          "vi": "So sánh idle timeout: keep-alive timeout của app (Node mặc định 5 giây) phải lớn hơn idle timeout của load balancer (vd. 60 giây)",
+          "en": "Compare idle timeouts: the app's keep-alive timeout (Node defaults to 5 s) must be longer than the load balancer's idle timeout (e.g. 60 s)"
+        },
+        {
+          "vi": "Xác nhận bằng log/tcpdump thấy connection reset, rồi tăng `keepAliveTimeout` (và `headersTimeout`) của server và theo dõi tỉ lệ `502`",
+          "en": "Confirm with logs or tcpdump showing connection resets, then raise the server's `keepAliveTimeout` (and `headersTimeout`) and watch the `502` rate"
+        }
+      ],
+      "explanation": {
+        "vi": "Khi traffic thấp, connection giữa load balancer và app nằm idle lâu hơn. Nếu app đóng connection idle sau 5 giây trong khi load balancer nghĩ connection còn sống tới 60 giây, sẽ có lúc load balancer gửi request đúng lúc app gửi FIN/RST, và load balancer trả `502`. Quy tắc là phía nhận (upstream) phải giữ connection lâu hơn phía gửi (proxy). Debug dựa trên dữ liệu: log của load balancer thường ghi rõ lý do (target reset, connection closed), tương quan với thời điểm idle, rồi đổi cấu hình và đo lại.",
+        "en": "At low traffic, connections between the load balancer and the app sit idle longer. If the app closes idle connections after 5 seconds while the load balancer believes they live for 60, sometimes the load balancer sends a request exactly as the app sends FIN/RST, and the load balancer returns `502`. The rule is that the receiving side (upstream) must keep connections open longer than the sending side (proxy). Debug with data: load balancer logs usually state the reason (target reset, connection closed), correlate with idle periods, then change the config and measure again."
+      }
+    },
+    {
+      "id": "http_api.status.018",
+      "contentVersion": 1,
+      "trackId": "http_api",
+      "topicId": "status",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Client nhận response sau. Sớm nhất là khi nào client nên gửi lại request này?",
+        "en": "The client receives this response. What is the earliest time it should resend the request?"
+      },
+      "code": {
+        "language": "http",
+        "source": "HTTP/1.1 429 Too Many Requests\nDate: Wed, 21 Oct 2026 10:00:00 GMT\nRetry-After: Wed, 21 Oct 2026 10:05:00 GMT\nContent-Type: application/problem+json\n\n{\"type\": \"https://api.example.com/errors/rate-limit\", \"title\": \"Too many requests\"}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Ngay lập tức, sau đó dùng exponential backoff có jitter nếu lại nhận `429`",
+            "en": "Immediately, then with exponential backoff and jitter if it receives `429` again"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Không bao giờ, vì `429` nghĩa là đã hết quota vĩnh viễn",
+            "en": "Never, because `429` means the quota is permanently exhausted"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Lúc 10:00:05, vì `Retry-After` luôn tính bằng giây",
+            "en": "At 10:00:05, because `Retry-After` is always in seconds"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Sau 10:05:00, tức khoảng 5 phút sau thời điểm `Date` của response",
+            "en": "After 10:05:00, i.e. about 5 minutes after the response's `Date`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`Retry-After` có hai dạng hợp lệ theo RFC 9110: số giây (`Retry-After: 120`) hoặc một HTTP-date. Ở đây là HTTP-date, nên client phải đợi tới 10:05:00 GMT. So sánh với header `Date` của server thay vì đồng hồ máy client giúp tránh sai lệch giờ. Client tốt tôn trọng `Retry-After` trước, chỉ dùng backoff có jitter khi server không gửi header này. `429` là giới hạn tạm thời, không phải khoá vĩnh viễn.",
+        "en": "`Retry-After` has two valid forms under RFC 9110: a number of seconds (`Retry-After: 120`) or an HTTP-date. Here it is an HTTP-date, so the client must wait until 10:05:00 GMT. Comparing against the server's `Date` header rather than the client clock avoids clock skew. A well-behaved client honours `Retry-After` first and only falls back to jittered backoff when the header is absent. `429` is a temporary limit, not a permanent ban."
+      }
+    },
+    {
+      "id": "http_api.status.019",
+      "contentVersion": 1,
+      "trackId": "http_api",
+      "topicId": "status",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Để chống lost update, API muốn bắt buộc mọi `PUT /api/documents/{id}` phải kèm `If-Match`. Client gửi `PUT` không có `If-Match`. Status nào phù hợp nhất?",
+        "en": "To prevent lost updates, the API wants every `PUT /api/documents/{id}` to carry `If-Match`. A client sends a `PUT` without `If-Match`. Which status fits best?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`428 Precondition Required`, yêu cầu gửi request có điều kiện",
+            "en": "`428 Precondition Required`, asking for a conditional request"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`412 Precondition Failed`, vì điều kiện bắt buộc của request không được thoả",
+            "en": "`412 Precondition Failed`, because the required precondition was not satisfied"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`409 Conflict`, vì request xung đột với trạng thái hiện tại của tài liệu",
+            "en": "`409 Conflict`, since the request conflicts with the current state of the document"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`400 Bad Request`, vì thiếu một header mà API đã ghi trong tài liệu là bắt buộc",
+            "en": "`400 Bad Request`, because a header the API documents as mandatory is missing"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`428 Precondition Required` (RFC 6585) được định nghĩa đúng cho tình huống server yêu cầu request phải có điều kiện (`If-Match`, `If-Unmodified-Since`) nhưng client không gửi. `412` dành cho khi client có gửi điều kiện nhưng điều kiện sai, vd. ETag đã đổi. `409` mô tả xung đột với trạng thái tài nguyên, còn `400` quá chung chung và không giúp client biết phải đọc ETag trước. Dùng đúng `428` giúp SDK tự động `GET` lấy ETag rồi retry.",
+        "en": "`428 Precondition Required` (RFC 6585) is defined precisely for when the server requires a conditional request (`If-Match`, `If-Unmodified-Since`) and the client did not send one. `412` is for when the client sent a condition that evaluated false, e.g. the ETag changed. `409` describes a conflict with resource state, and `400` is too generic to tell the client it must fetch the ETag first. Using `428` lets SDKs automatically `GET` the ETag and retry."
+      }
+    },
+    {
+      "id": "http_api.rest.018",
+      "contentVersion": 1,
+      "trackId": "http_api",
+      "topicId": "rest",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Team muốn thêm giá trị mới `\"partially_refunded\"` vào field enum `status` trong response của API đang có nhiều client. Nhận định nào đúng?",
+        "en": "The team wants to add a new value `\"partially_refunded\"` to the `status` enum field in a response of an API with many clients. Which statement is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Luôn an toàn, vì thêm giá trị mới là thay đổi bổ sung (additive), không có gì cũ bị xoá hay đổi tên",
+            "en": "It is always safe, because adding a new value is an additive change and nothing existing is removed or renamed"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chỉ được làm khi đổi kiểu field trong OpenAPI từ `enum` sang `string`",
+            "en": "It is only allowed after changing the field type in OpenAPI from `enum` to `string`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Client parse enum chặt có thể vỡ; nên ghi rõ enum là mở và client phải có nhánh \"unknown\"",
+            "en": "Clients that parse enums strictly may break; document enums as open and require an \"unknown\" fallback"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Bắt buộc phát hành major version mới, vì theo định nghĩa mọi thay đổi enum, kể cả thêm giá trị, đều là breaking change",
+            "en": "A new major version is mandatory, because any change to an enum, even adding a value, is a breaking change by definition"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Thêm giá trị enum trong response là thay đổi \"bổ sung\" về mặt schema nhưng vẫn có thể phá client: Swift/Kotlin generated code thường crash khi decode giá trị lạ, và `switch` exhaustive bỏ sót trường hợp mới. Cách bền vững là tuyên bố từ đầu rằng enum trong response có thể mở rộng (tolerant reader), yêu cầu client map giá trị lạ về `unknown`, và kiểm tra bằng contract test. Với client cũ chưa tuân thủ, có thể chỉ trả giá trị mới khi client opt-in qua version hoặc feature flag.",
+        "en": "Adding an enum value to a response is \"additive\" schema-wise but can still break clients: generated Swift/Kotlin code often crashes when decoding unknown values, and exhaustive `switch` statements miss the new case. The durable approach is to declare up front that response enums are extensible (tolerant reader), require clients to map unknown values to `unknown`, and verify it with contract tests. For older clients that do not comply, return the new value only when they opt in via a version or feature flag."
+      }
+    },
+    {
+      "id": "http_api.rest.019",
+      "contentVersion": 1,
+      "trackId": "http_api",
+      "topicId": "rest",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "API danh sách đơn hàng dùng cursor pagination như dưới. Thỉnh thoảng người dùng thấy đơn bị lặp hoặc bị mất khi cuộn. Lỗi nằm ở đâu?",
+        "en": "The orders list API uses cursor pagination as below. Users occasionally see orders duplicated or missing while scrolling. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "app.get('/api/orders', async (req, res) => {\n  const after = req.query.after ?? '1970-01-01T00:00:00Z';\n  const rows = await db.query(\n    'SELECT * FROM orders WHERE created_at > $1 ORDER BY created_at LIMIT 20',\n    [after]\n  );\n  const last = rows[rows.length - 1];\n  res.json({ data: rows, nextCursor: last?.created_at });\n});"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Cursor chỉ dựa trên `created_at`; nhiều đơn trùng timestamp nên `>` bỏ sót bản ghi ở ranh giới trang. Cần sort và so sánh theo cặp `(created_at, id)`",
+            "en": "The cursor uses only `created_at`; many orders share a timestamp, so `>` skips rows at page boundaries. Sort and compare on the pair `(created_at, id)`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Phải dùng `OFFSET` thay cho cursor thì kết quả mới ổn định",
+            "en": "It must use `OFFSET` instead of a cursor to get stable results"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`LIMIT 20` quá nhỏ, nên tăng lên 100 để giảm số trang",
+            "en": "`LIMIT 20` is too small; raise it to 100 to reduce the number of pages"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Cursor phải được mã hoá base64, nếu không database sẽ so sánh sai kiểu dữ liệu",
+            "en": "The cursor must be base64-encoded, otherwise the database compares the wrong data types"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Cursor pagination chỉ ổn định khi khoá sắp xếp là duy nhất. Với `created_at` có độ phân giải giây (hoặc import hàng loạt), nhiều đơn có cùng giá trị; nếu trang trước kết thúc giữa nhóm đó, điều kiện `>` bỏ qua phần còn lại, còn `>=` thì trả trùng. Thêm `id` làm tie-breaker: `ORDER BY created_at, id` và `WHERE (created_at, id) > ($1, $2)`, cursor encode cả hai giá trị, kèm index tương ứng. Base64 chỉ để cursor opaque, không sửa được lỗi này; `OFFSET` còn tệ hơn khi dữ liệu thay đổi.",
+        "en": "Cursor pagination is only stable when the sort key is unique. With second-resolution `created_at` (or bulk imports) many orders share a value; if the previous page ends mid-group, `>` skips the rest, while `>=` returns duplicates. Add `id` as a tie-breaker: `ORDER BY created_at, id` and `WHERE (created_at, id) > ($1, $2)`, with the cursor encoding both values and a matching index. Base64 only makes the cursor opaque and does not fix this; `OFFSET` is worse when data changes."
+      }
+    },
+    {
+      "id": "http_api.auth.017",
+      "contentVersion": 1,
+      "trackId": "http_api",
+      "topicId": "auth",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Các service xác minh JWT access token bằng public key. Bạn cần xoay vòng (rotate) signing key định kỳ mà không làm người dùng bị đăng xuất hàng loạt. Thiết kế thế nào?",
+        "en": "Services verify JWT access tokens with a public key. You need to rotate the signing key regularly without mass-logging users out. How do you design it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Dùng khoá bất đối xứng (RS256/ES256): chỉ auth server giữ private key, các service chỉ cần public key",
+          "en": "Use asymmetric keys (RS256/ES256): only the auth server holds the private key, services only need public keys"
+        },
+        {
+          "vi": "Mỗi token có header `kid`; public key được công bố qua endpoint JWKS chứa nhiều key cùng lúc",
+          "en": "Every token carries a `kid` header; public keys are published via a JWKS endpoint that can hold several keys at once"
+        },
+        {
+          "vi": "Công bố key mới trong JWKS trước khi bắt đầu ký bằng nó, đủ lâu để mọi service đã refresh cache JWKS",
+          "en": "Publish the new key in JWKS before signing with it, long enough for every service to refresh its JWKS cache"
+        },
+        {
+          "vi": "Giữ key cũ trong JWKS ít nhất bằng thời gian sống tối đa của token rồi mới gỡ",
+          "en": "Keep the old key in JWKS for at least the maximum token lifetime before removing it"
+        },
+        {
+          "vi": "Service cache JWKS có TTL và refetch khi gặp `kid` lạ (có giới hạn tần suất), không hard-code key",
+          "en": "Services cache JWKS with a TTL and refetch on an unknown `kid` (rate-limited), never hard-coding keys"
+        }
+      ],
+      "explanation": {
+        "vi": "Rotation an toàn là quá trình chồng lấn: key mới xuất hiện trong JWKS trước khi được dùng để ký, và key cũ còn ở đó cho tới khi mọi token ký bằng nó đã hết hạn. `kid` cho phép service chọn đúng key mà không thử từng key. Refetch khi gặp `kid` lạ giúp xử lý trường hợp cache chưa kịp cập nhật, nhưng cần rate limit để kẻ tấn công không dùng `kid` ngẫu nhiên làm quá tải auth server. Khi key bị lộ, quy trình tương tự nhưng gỡ key cũ ngay và chấp nhận người dùng phải đăng nhập lại.",
+        "en": "Safe rotation is an overlapping process: the new key appears in JWKS before it is used to sign, and the old key stays until every token it signed has expired. `kid` lets services pick the right key without trying each one. Refetching on an unknown `kid` handles stale caches, but must be rate-limited so attackers cannot use random `kid`s to overload the auth server. If a key is compromised, the process is the same except the old key is removed immediately and users accept having to log in again."
+      }
+    },
+    {
+      "id": "http_api.auth.018",
+      "contentVersion": 1,
+      "trackId": "http_api",
+      "topicId": "auth",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Middleware xác minh JWT (token được ký RS256) như dưới. Lỗ hổng nghiêm trọng nhất là gì?",
+        "en": "This middleware verifies JWTs (signed with RS256). What is the most serious vulnerability?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "const PUBLIC_KEY = fs.readFileSync('jwt-public.pem', 'utf8');\n\nfunction auth(req, res, next) {\n  const token = req.headers.authorization?.replace('Bearer ', '');\n  const header = JSON.parse(base64url.decode(token.split('.')[0]));\n  req.user = jwt.verify(token, PUBLIC_KEY, { algorithms: [header.alg] });\n  next();\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Tự decode header bằng `base64url` chậm hơn nhiều so với để thư viện làm, nên bước xác minh bị timeout khi tải cao",
+            "en": "Decoding the header by hand with `base64url` is much slower than letting the library do it, so verification times out under heavy load"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Public key nên được lưu trong biến môi trường thay vì đọc từ file",
+            "en": "The public key should live in an environment variable instead of a file"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`alg` lấy từ header của kẻ tấn công: token `HS256` ký bằng public key làm secret vẫn qua (algorithm confusion)",
+            "en": "`alg` comes from the attacker-controlled header: an `HS256` token signed with the public key as secret passes (algorithm confusion)"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Thiếu `try/catch`, nên token hết hạn sẽ làm crash cả process Node.js",
+            "en": "There is no `try/catch`, so an expired token crashes the whole Node.js process"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Danh sách thuật toán cho phép phải do server quyết định, không lấy từ token. Nếu cho phép `alg` từ header, kẻ tấn công đổi thành `HS256` và dùng public key (vốn công khai) làm HMAC secret; một số thư viện sẽ chấp nhận vì cùng một chuỗi key được dùng cho cả hai kiểu. Biến thể khác là `alg: none`. Cách sửa: cố định `algorithms: ['RS256']`, đồng thời kiểm tra `iss`, `aud`, `exp`. Lỗi throw đồng bộ trong middleware được Express bắt và trả 500 chứ không làm crash process, và cũng không phải vấn đề bảo mật chính ở đây.",
+        "en": "The allowed algorithm list must be decided by the server, not taken from the token. If `alg` comes from the header, an attacker switches it to `HS256` and uses the public key (which is public) as the HMAC secret; some libraries accept it because the same key string is used for both kinds. Another variant is `alg: none`. Fix: pin `algorithms: ['RS256']` and also check `iss`, `aud`, `exp`. A synchronous throw inside Express middleware is caught and turned into a 500 rather than crashing the process, and is not the main security issue here."
+      }
+    },
+    {
+      "id": "http_api.security.018",
+      "contentVersion": 1,
+      "trackId": "http_api",
+      "topicId": "security",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "API giới hạn 10 lần đăng nhập/phút theo IP. Sau khi đặt sau CDN, vào giờ cao điểm rất nhiều người dùng cùng lúc bị `429`. Nguyên nhân và cách sửa đúng là gì?",
+        "en": "The API limits logins to 10 per minute per IP. After moving behind a CDN, at peak time many users get `429` at the same time. What is the cause and the right fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "CDN cache response `429` rồi trả cho mọi người dùng; chỉ cần thêm `Cache-Control: no-store` vào các response lỗi là xong",
+            "en": "The CDN caches the `429` response and serves it to every user; adding `Cache-Control: no-store` to error responses is enough to fix it"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Server thấy IP của CDN; lấy IP client từ `X-Forwarded-For`, chỉ tin các hop do dải IP của CDN thêm vào",
+            "en": "The server sees the CDN's IP; take the client IP from `X-Forwarded-For`, trusting only hops added by the CDN's IP ranges"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Lấy phần tử đầu tiên của `X-Forwarded-For` làm IP người dùng",
+            "en": "Use the first element of `X-Forwarded-For` as the user IP"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Tăng giới hạn lên 1000 lần/phút để không ai bị chặn nhầm",
+            "en": "Raise the limit to 1000 per minute so nobody is blocked by mistake"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Sau proxy hoặc CDN, địa chỉ TCP mà server thấy là của proxy, nên tất cả người dùng đi qua cùng một PoP chia nhau một bucket. IP thật nằm trong `X-Forwarded-For` (hoặc header riêng như `CF-Connecting-IP`), nhưng header này client tự thêm được: phần tử đầu tiên có thể bị giả mạo để né rate limit. Cách đúng là cấu hình danh sách proxy tin cậy và lấy IP ngoài cùng bên phải chưa thuộc danh sách đó. Với login, nên kết hợp thêm limit theo tài khoản, không chỉ theo IP.",
+        "en": "Behind a proxy or CDN, the TCP address the server sees belongs to the proxy, so every user routed through the same PoP shares one bucket. The real IP is in `X-Forwarded-For` (or a vendor header like `CF-Connecting-IP`), but clients can add that header themselves: the first element can be spoofed to dodge rate limits. The right approach is to configure trusted proxies and take the right-most address not in that list. For logins, also limit per account, not just per IP."
+      }
+    },
+    {
+      "id": "http_api.security.019",
+      "contentVersion": 1,
+      "trackId": "http_api",
+      "topicId": "security",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Thiết kế rate limiting cho một public API chạy trên 10 instance phía sau load balancer.",
+        "en": "Design rate limiting for a public API running on 10 instances behind a load balancer."
+      },
+      "keyPoints": [
+        {
+          "vi": "Chọn khoá giới hạn phù hợp: API key hoặc user cho request đã xác thực, IP (lấy đúng sau proxy) cho request ẩn danh",
+          "en": "Choose the right limit key: API key or user for authenticated calls, IP (resolved correctly behind proxies) for anonymous ones"
+        },
+        {
+          "vi": "Trạng thái đếm dùng chung (vd. Redis) với thao tác atomic (`INCR`, Lua script), chọn thuật toán như token bucket hoặc sliding window",
+          "en": "Shared counter state (e.g. Redis) with atomic operations (`INCR`, Lua scripts), using an algorithm such as token bucket or sliding window"
+        },
+        {
+          "vi": "Giới hạn khác nhau theo endpoint và theo chi phí (login, search, export nặng hơn đọc đơn giản), theo gói của khách hàng",
+          "en": "Different limits per endpoint and cost (login, search, export weigh more than simple reads) and per customer plan"
+        },
+        {
+          "vi": "Trả `429` kèm `Retry-After` và header quota (vd. `RateLimit`, `RateLimit-Policy`) để client tự điều tiết",
+          "en": "Return `429` with `Retry-After` and quota headers (e.g. `RateLimit`, `RateLimit-Policy`) so clients can self-throttle"
+        },
+        {
+          "vi": "Quyết định fail-open hay fail-closed khi Redis lỗi, và có lớp chặn sớm ở edge/gateway cho traffic bất thường",
+          "en": "Decide fail-open vs fail-closed when Redis is down, and add an early layer at the edge/gateway for abusive traffic"
+        }
+      ],
+      "explanation": {
+        "vi": "Đếm trong bộ nhớ từng instance làm giới hạn thực tế bị nhân 10 và lệch theo cách load balancer phân phối, nên cần store dùng chung với thao tác atomic để tránh race. Rate limit vừa bảo vệ hệ thống vừa là một phần của sản phẩm (gói Free/Pro), nên khoá và mức giới hạn phải gắn với danh tính khách hàng. Header phản hồi giúp client tốt tự giảm tốc thay vì retry dồn dập. Khi Redis chết, fail-open giữ dịch vụ chạy nhưng mất bảo vệ, fail-closed thì ngược lại; nhiều hệ thống fail-open kèm limit cục bộ thô làm lưới an toàn.",
+        "en": "Counting in each instance's memory multiplies the real limit by 10 and skews with load balancer distribution, so a shared store with atomic operations is needed to avoid races. Rate limiting both protects the system and is part of the product (Free/Pro plans), so keys and limits should be tied to customer identity. Response headers let good clients slow down instead of hammering retries. When Redis dies, fail-open keeps the service up without protection while fail-closed does the opposite; many systems fail open with a coarse local limit as a safety net."
+      }
+    },
+    {
+      "id": "http_api.caching.017",
+      "contentVersion": 1,
+      "trackId": "http_api",
+      "topicId": "caching",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "API `GET /products/{id}` được cache ở CDN với `max-age=600`. Khi admin đổi giá, khách vẫn thấy giá cũ tới 10 phút và bị khiếu nại. Bạn xử lý thế nào mà vẫn giữ hit ratio cao?",
+        "en": "The `GET /products/{id}` API is cached at the CDN with `max-age=600`. When an admin changes a price, customers still see the old price for up to 10 minutes and complain. How do you fix this while keeping a high hit ratio?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Purge chủ động khi dữ liệu đổi: gắn surrogate key/cache tag (vd. `product-42`) vào response và purge theo tag từ sự kiện cập nhật",
+          "en": "Purge on change: attach surrogate keys/cache tags (e.g. `product-42`) to responses and purge by tag from the update event"
+        },
+        {
+          "vi": "Tách TTL: `s-maxage` dài cho CDN (vì đã purge được) nhưng `max-age` ngắn hoặc `no-cache` cho trình duyệt, nơi không purge được",
+          "en": "Split TTLs: a long `s-maxage` for the CDN (since it can be purged) but a short `max-age` or `no-cache` for browsers, which cannot be purged"
+        },
+        {
+          "vi": "Dùng `stale-while-revalidate` để giữ latency thấp khi refresh và ETag để revalidate rẻ",
+          "en": "Use `stale-while-revalidate` to keep latency low during refresh, and ETags for cheap revalidation"
+        },
+        {
+          "vi": "Dữ liệu nhạy cảm như giá ở bước thanh toán luôn được kiểm tra lại từ nguồn, không tin vào bản cache",
+          "en": "Sensitive data such as the price at checkout is always re-checked against the source, never trusted from cache"
+        }
+      ],
+      "explanation": {
+        "vi": "Giảm TTL xuống vài giây sửa được triệu chứng nhưng làm hit ratio sụt và tăng tải origin. Cách tốt hơn là cache lâu ở nơi mình kiểm soát được (CDN, có API purge) và cache ngắn ở nơi không kiểm soát được (trình duyệt, proxy trung gian). Purge theo tag cho phép xoá mọi biến thể liên quan tới một sản phẩm (trang chi tiết, danh sách, các ngôn ngữ) bằng một lệnh. Cuối cùng, cache là tối ưu hiệu năng, nên luồng có tính đúng đắn quan trọng như tính tiền phải đọc dữ liệu gốc.",
+        "en": "Cutting the TTL to a few seconds fixes the symptom but tanks the hit ratio and loads the origin. Better to cache long where you have control (the CDN, which has a purge API) and short where you do not (browsers, intermediate proxies). Tag-based purge removes every variant related to a product (detail page, listings, languages) with one call. Finally, caching is a performance optimisation, so correctness-critical flows such as charging must read the source of truth."
+      }
+    },
+    {
+      "id": "http_api.caching.018",
+      "contentVersion": 1,
+      "trackId": "http_api",
+      "topicId": "caching",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Trang sản phẩm \"hot\" dùng Redis cache như dưới. Cứ khoảng mỗi phút, database lại tăng vọt CPU và API timeout vài giây. Vấn đề là gì?",
+        "en": "A \"hot\" product page uses the Redis cache below. Roughly every minute the database CPU spikes and the API times out for a few seconds. What is the problem?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "async function getProduct(id) {\n  const cached = await redis.get(`product:${id}`);\n  if (cached) return JSON.parse(cached);\n\n  const product = await db.loadProductWithStats(id); // ~800 ms\n  await redis.set(`product:${id}`, JSON.stringify(product), 'EX', 60);\n  return product;\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`JSON.parse` trên chuỗi lớn chặn event loop mỗi phút",
+            "en": "`JSON.parse` on a large string blocks the event loop every minute"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Redis không hỗ trợ TTL 60 giây cho key dạng chuỗi, nên key bị xoá ngay",
+            "en": "Redis does not support a 60-second TTL on string keys, so the key is deleted immediately"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Nên dùng in-memory cache thay cho Redis vì Redis chậm hơn database",
+            "en": "An in-memory cache should replace Redis because Redis is slower than the database"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Cache stampede: key hot hết hạn, hàng nghìn request cùng miss và cùng chạy query 800ms; cần request coalescing/lock, làm mới sớm hoặc TTL có jitter",
+            "en": "Cache stampede: the hot key expires, thousands of requests miss together and all run the 800 ms query; use request coalescing/locks, early refresh or jittered TTLs"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Cache-aside ngây thơ hoạt động tốt với key ít truy cập, nhưng với key hot, khoảnh khắc key hết hạn mọi request đang tới đều miss và cùng đánh vào database (thundering herd). Query nặng càng chạy chậm khi chạy song song, kéo dài cửa sổ miss. Cách xử lý: chỉ một request được rebuild (lock `SET NX` hoặc single-flight trong process), các request khác chờ hoặc trả bản cũ; làm mới trước khi hết hạn (probabilistic early expiration, stale-while-revalidate); thêm jitter cho TTL để nhiều key không hết hạn cùng lúc.",
+        "en": "Naive cache-aside works for rarely accessed keys, but for a hot key, the moment it expires every in-flight request misses and hits the database together (thundering herd). The heavy query gets slower when run in parallel, widening the miss window. Fixes: let only one request rebuild (`SET NX` lock or in-process single-flight) while others wait or serve the old value; refresh before expiry (probabilistic early expiration, stale-while-revalidate); add jitter to TTLs so many keys do not expire together."
+      }
+    },
+    {
+      "id": "http_api.formats.016",
+      "contentVersion": 1,
+      "trackId": "http_api",
+      "topicId": "formats",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "App cần cho người dùng upload video tới 2 GB qua mạng di động. Thiết kế nào hợp lý nhất?",
+        "en": "The app needs to let users upload videos of up to 2 GB over mobile networks. Which design is most reasonable?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Encode file thành base64 bên trong body JSON để có thể validate toàn bộ request bằng schema",
+            "en": "Encode the file as base64 inside a JSON body so the whole request can be validated against the schema"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Gửi một request `multipart/form-data` duy nhất qua API server, tăng timeout lên 30 phút",
+            "en": "Send a single `multipart/form-data` request through the API server and raise the timeout to 30 minutes"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Presigned URL để upload thẳng lên object storage theo từng phần, resume được",
+            "en": "Presigned URLs for direct, resumable multipart uploads to object storage"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chia video thành nhiều chunk nhỏ ở client rồi stream lên API qua một WebSocket",
+            "en": "Split the video into small chunks on the client and stream them to the API over a WebSocket"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "File lớn đi qua API server chiếm connection, bộ nhớ và băng thông của tầng ứng dụng, và mạng di động chập chờn khiến một request 2 GB gần như chắc chắn thất bại giữa chừng rồi phải gửi lại từ đầu. Presigned URL (S3/GCS) giao việc truyền tải cho object storage; multipart upload hoặc giao thức resumable (vd. tus) cho phép retry từng phần. API chỉ nhận metadata và callback khi hoàn tất. Base64 làm tăng kích thước khoảng 33%, còn WebSocket phải tự xây lại cơ chế resume.",
+        "en": "Large files going through the API server tie up connections, memory and bandwidth in the application tier, and flaky mobile networks make a single 2 GB request almost certain to fail midway and restart from zero. Presigned URLs (S3/GCS) hand the transfer to object storage; multipart uploads or a resumable protocol (e.g. tus) allow retrying individual parts. The API only handles metadata and the completion callback. Base64 inflates size by about 33%, and a WebSocket means rebuilding resume logic yourself."
+      }
+    },
+    {
+      "id": "http_api.formats.017",
+      "contentVersion": 1,
+      "trackId": "http_api",
+      "topicId": "formats",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Nhiều lần backend đổi API làm app mobile crash vì \"không ai để ý đó là breaking change\". Bạn thiết lập quy trình API-first với OpenAPI thế nào để bắt lỗi này sớm?",
+        "en": "Several times backend changes have crashed the mobile app because \"nobody noticed it was a breaking change\". How do you set up an API-first OpenAPI workflow to catch this early?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Spec OpenAPI nằm trong repo, được review trong PR như code và là nguồn sự thật cho contract",
+          "en": "The OpenAPI spec lives in the repo, is reviewed in PRs like code, and is the source of truth for the contract"
+        },
+        {
+          "vi": "Lint spec trong CI (vd. Spectral) theo style guide chung: naming, error format, pagination",
+          "en": "Lint the spec in CI (e.g. Spectral) against a shared style guide: naming, error format, pagination"
+        },
+        {
+          "vi": "So sánh spec với bản đã release (vd. `oasdiff`) và chặn merge khi có breaking change chưa được duyệt",
+          "en": "Diff the spec against the released version (e.g. `oasdiff`) and block merges with unapproved breaking changes"
+        },
+        {
+          "vi": "Kiểm tra implementation khớp spec bằng contract test hoặc validate response trong test/staging",
+          "en": "Verify the implementation matches the spec with contract tests or response validation in tests/staging"
+        },
+        {
+          "vi": "Generate client SDK và mock server từ spec để mobile làm song song và phát hiện lệch sớm",
+          "en": "Generate client SDKs and a mock server from the spec so mobile can work in parallel and catch drift early"
+        }
+      ],
+      "explanation": {
+        "vi": "Breaking change lọt qua vì contract chỉ tồn tại ngầm trong code. Đưa spec vào repo và review như code biến thay đổi API thành thứ nhìn thấy được. Công cụ diff tự động phát hiện những gì con người hay bỏ sót: xoá field, đổi kiểu, field optional thành required, thêm enum. Spec chỉ có giá trị khi khớp thực tế, nên cần contract test để tránh tài liệu \"nói một đằng, chạy một nẻo\". Mock server và SDK sinh tự động giúp client phát hiện lệch trước khi lên production.",
+        "en": "Breaking changes slip through because the contract only exists implicitly in code. Keeping the spec in the repo and reviewing it like code makes API changes visible. Automated diff tools catch what humans miss: removed fields, type changes, optional fields becoming required, new enum values. A spec is only useful if it matches reality, so contract tests prevent docs that say one thing while the server does another. Generated mock servers and SDKs let clients spot drift before production."
+      }
+    },
+    {
+      "id": "http_api.alternatives.016",
+      "contentVersion": 1,
+      "trackId": "http_api",
+      "topicId": "alternatives",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Hệ thống của bạn nhận webhook thanh toán từ một payment provider. Thiết kế phía nhận webhook thế nào để không mất sự kiện, không xử lý trùng và an toàn?",
+        "en": "Your system receives payment webhooks from a payment provider. How do you design the receiving side so events are not lost, not processed twice, and handled securely?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Xác minh chữ ký HMAC trên raw body và kiểm tra timestamp để chống replay",
+          "en": "Verify the HMAC signature over the raw body and check the timestamp to prevent replay"
+        },
+        {
+          "vi": "Lưu sự kiện vào queue/bảng inbox rồi trả `2xx` ngay, xử lý bất đồng bộ để không bị provider timeout và retry",
+          "en": "Store the event in a queue/inbox table and return `2xx` immediately, processing asynchronously so the provider does not time out and retry"
+        },
+        {
+          "vi": "Khử trùng lặp theo event id bằng unique constraint, vì provider giao hàng at-least-once",
+          "en": "Deduplicate by event id with a unique constraint, because the provider delivers at least once"
+        },
+        {
+          "vi": "Không dựa vào thứ tự đến: so sánh phiên bản/timestamp hoặc gọi API của provider để lấy trạng thái mới nhất",
+          "en": "Do not rely on arrival order: compare versions/timestamps or call the provider API to fetch the latest state"
+        },
+        {
+          "vi": "Có job đối soát định kỳ với API của provider để bù sự kiện bị lỡ",
+          "en": "Run a periodic reconciliation job against the provider API to recover missed events"
+        }
+      ],
+      "explanation": {
+        "vi": "Webhook là giao hàng at-least-once, không theo thứ tự và có thể bị giả mạo. Phía nhận cần ba lớp: xác thực (chữ ký trên đúng raw body, timestamp trong cửa sổ ngắn), bền vững (ghi nhận trước, xử lý sau, để lỗi nội bộ không làm mất sự kiện) và idempotent (event id duy nhất). Sự kiện `payment.succeeded` có thể tới sau `payment.refunded`, nên logic phải dựa trên trạng thái chứ không phải thứ tự. Đối soát định kỳ là lưới an toàn cuối cùng khi endpoint từng bị sập lâu hơn thời gian retry của provider.",
+        "en": "Webhooks are at-least-once, unordered and spoofable. The receiver needs three layers: authenticity (signature over the exact raw body, timestamp within a short window), durability (record first, process later, so internal failures do not lose events) and idempotency (unique event ids). `payment.succeeded` may arrive after `payment.refunded`, so logic must be state-based, not order-based. Periodic reconciliation is the final safety net for when the endpoint was down longer than the provider's retry window."
+      }
+    },
+    {
+      "id": "http_api.http.020",
+      "contentVersion": 1,
+      "trackId": "http_api",
+      "topicId": "http",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Chuỗi gọi là mobile → gateway → BFF → order service → payment service, và mỗi tầng đều retry 3 lần khi lỗi. Khi payment service chậm, hệ thống sập dây chuyền. Chiến lược nào đúng nhất?",
+        "en": "The call chain is mobile → gateway → BFF → order service → payment service, and every layer retries 3 times on failure. When the payment service slows down, the whole system collapses. Which strategy is most correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chỉ retry ở một tầng (thường gần client hoặc gateway), dùng retry budget và backoff có jitter, truyền deadline xuống các tầng dưới",
+            "en": "Retry at only one layer (usually near the client or gateway), with a retry budget and jittered backoff, propagating deadlines downstream"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tăng timeout ở mọi tầng lên 60 giây để request chậm không bị coi là lỗi",
+            "en": "Raise every timeout to 60 seconds so slow requests are not treated as failures"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Giữ retry ở mọi tầng nhưng giảm xuống 2 lần",
+            "en": "Keep retries at every layer but reduce them to 2"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Thêm cache phía trước payment service để giảm tải",
+            "en": "Add a cache in front of the payment service to reduce load"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Retry ở mỗi tầng nhân lên theo cấp số: 3 lần ở 4 tầng là tới 4⁴ = 256 request vào payment service cho một thao tác người dùng, đúng lúc nó đang quá tải. Giảm còn 2 lần ở mọi tầng vẫn là 3⁴ = 81. Nguyên tắc: retry ở một chỗ, giới hạn tỉ lệ retry (vd. không quá 10% traffic), kèm circuit breaker. Deadline propagation giúp tầng dưới bỏ việc mà tầng trên đã bỏ cuộc. Tăng timeout chỉ làm cạn connection pool nhanh hơn, còn cache không áp dụng cho thao tác ghi như thanh toán.",
+        "en": "Retries at every layer multiply: 3 attempts at 4 layers is up to 4⁴ = 256 requests hitting the payment service for one user action, exactly when it is overloaded. Cutting to 2 retries everywhere still gives 3⁴ = 81. The principle: retry in one place, cap the retry ratio (e.g. no more than 10% of traffic), and add circuit breakers. Deadline propagation lets lower layers drop work the upper layer has already given up on. Longer timeouts just exhaust connection pools faster, and caching does not apply to writes such as payments."
+      }
+    },
+    {
+      "id": "http_api.status.020",
+      "contentVersion": 1,
+      "trackId": "http_api",
+      "topicId": "status",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Team mobile đề xuất mọi API luôn trả `200 OK` kèm `{\"success\": false, \"code\": ...}` khi lỗi, \"cho dễ xử lý\". Team backend phản đối. Bạn là tech lead, bạn ra quyết định và triển khai thế nào?",
+        "en": "The mobile team proposes that every API always returns `200 OK` with `{\"success\": false, \"code\": ...}` on errors, \"to make handling easier\". The backend team objects. As tech lead, how do you decide and roll it out?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Lắng nghe vấn đề thật phía mobile (parse lỗi khó, format không nhất quán) thay vì tranh luận về hình thức",
+          "en": "Listen to the mobile team's real problem (hard-to-parse, inconsistent errors) instead of arguing about form"
+        },
+        {
+          "vi": "Giữ status code đúng ngữ nghĩa vì hạ tầng phụ thuộc vào nó: CDN, retry, monitoring/alert, rate limit, SDK",
+          "en": "Keep semantically correct status codes because infrastructure relies on them: CDNs, retries, monitoring/alerts, rate limiting, SDKs"
+        },
+        {
+          "vi": "Giải quyết nhu cầu bằng một error format thống nhất (vd. `application/problem+json` với `type`, `code` ổn định) và một lớp xử lý lỗi dùng chung ở client",
+          "en": "Meet the need with one consistent error format (e.g. `application/problem+json` with a stable `type`/`code`) and a shared client error layer"
+        },
+        {
+          "vi": "Ghi quyết định thành ADR/API guideline, có lint và ví dụ, để không phải tranh luận lại",
+          "en": "Record the decision as an ADR/API guideline with linting and examples so it is not re-argued"
+        },
+        {
+          "vi": "Chuyển đổi dần các endpoint cũ, có giai đoạn tương thích cho app version cũ",
+          "en": "Migrate legacy endpoints gradually, with a compatibility period for old app versions"
+        }
+      ],
+      "explanation": {
+        "vi": "Câu hỏi đánh giá khả năng ra quyết định kỹ thuật có lý do và dẫn dắt team, không chỉ kiến thức status code. \"Luôn 200\" làm cache có thể lưu response lỗi, gateway không retry đúng `503`, dashboard tỉ lệ lỗi luôn 0%, và mọi công cụ HTTP chuẩn mất tác dụng. Nhưng phản ứng của mobile thường bắt nguồn từ lỗi không nhất quán, nên giải pháp là chuẩn hoá body lỗi và cung cấp lớp xử lý chung. Ghi lại quyết định và tự động hoá việc tuân thủ quan trọng không kém bản thân quyết định.",
+        "en": "This question tests reasoned technical decision-making and leading a team, not just status code knowledge. \"Always 200\" lets caches store error responses, stops gateways from retrying `503` correctly, keeps error-rate dashboards at 0%, and defeats standard HTTP tooling. But the mobile pushback usually stems from inconsistent errors, so the fix is to standardise the error body and provide a shared handling layer. Recording the decision and automating compliance matter as much as the decision itself."
+      }
+    },
+    {
+      "id": "http_api.rest.020",
+      "contentVersion": 1,
+      "trackId": "http_api",
+      "topicId": "rest",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Công ty có 30 team cùng xây REST API cho khách hàng bên ngoài, và mỗi API một kiểu (naming, phân trang, lỗi, auth). Bạn được giao xây dựng API governance. Bạn làm gì?",
+        "en": "The company has 30 teams building REST APIs for external customers, and every API looks different (naming, pagination, errors, auth). You are asked to set up API governance. What do you do?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Viết API style guide ngắn gọn với quyết định cụ thể: naming, error format, pagination, versioning, idempotency, ví dụ đúng/sai",
+          "en": "Write a concise API style guide with concrete decisions: naming, error format, pagination, versioning, idempotency, good/bad examples"
+        },
+        {
+          "vi": "Tự động hoá tuân thủ: lint OpenAPI trong CI, template/thư viện dùng chung, thay vì dựa vào review thủ công",
+          "en": "Automate compliance: OpenAPI linting in CI, shared templates/libraries, rather than relying on manual review"
+        },
+        {
+          "vi": "Review thiết kế nhẹ cho API mới hoặc thay đổi lớn (design-first), tập trung vào contract chứ không vào implementation",
+          "en": "Lightweight design review for new APIs or major changes (design-first), focused on the contract, not the implementation"
+        },
+        {
+          "vi": "Chính sách breaking change và deprecation thống nhất toàn công ty, có catalog API và chủ sở hữu rõ ràng",
+          "en": "A company-wide breaking change and deprecation policy, with an API catalog and clear ownership"
+        },
+        {
+          "vi": "Triển khai dần: áp dụng cho API mới trước, ưu tiên sửa API cũ theo mức độ ảnh hưởng, đo bằng chỉ số tuân thủ và phản hồi của khách hàng",
+          "en": "Roll out gradually: apply to new APIs first, fix old ones by impact, and measure via compliance metrics and customer feedback"
+        }
+      ],
+      "explanation": {
+        "vi": "Governance thất bại khi trở thành một hội đồng phê duyệt chậm chạp hoặc một tài liệu dài không ai đọc. Cách hiệu quả là kết hợp vài quyết định rõ ràng, công cụ tự động thực thi chúng và con đường dễ nhất (template, thư viện) trùng với con đường đúng. API cũ không thể sửa hết ngay vì sẽ phá khách hàng, nên cần chính sách tương thích và lộ trình. Ứng viên senior nên nói về cân bằng giữa tính nhất quán và quyền tự chủ của team.",
+        "en": "Governance fails when it becomes a slow approval board or a long document nobody reads. What works is a few clear decisions, tooling that enforces them automatically, and making the easiest path (templates, libraries) the right path. Legacy APIs cannot all be fixed at once without breaking customers, so a compatibility policy and roadmap are needed. A senior candidate should talk about balancing consistency against team autonomy."
+      }
+    },
+    {
+      "id": "http_api.auth.019",
+      "contentVersion": 1,
+      "trackId": "http_api",
+      "topicId": "auth",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Hệ thống monolith đang dùng session cookie cho hàng triệu người dùng web và mobile. Công ty muốn chuyển sang một identity provider tập trung (OAuth 2.0/OIDC) cho nhiều sản phẩm. Bạn lên kế hoạch migration thế nào để người dùng không bị đăng xuất hàng loạt?",
+        "en": "A monolith uses session cookies for millions of web and mobile users. The company wants to move to a central identity provider (OAuth 2.0/OIDC) for multiple products. How do you plan the migration so users are not mass-logged out?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Chạy song song: hệ thống chấp nhận cả session cũ lẫn token mới trong giai đoạn chuyển tiếp",
+          "en": "Run both in parallel: the system accepts both old sessions and new tokens during the transition"
+        },
+        {
+          "vi": "Đổi session cũ sang token mới một cách trong suốt (vd. endpoint token exchange khi session còn hợp lệ) thay vì bắt đăng nhập lại",
+          "en": "Transparently exchange old sessions for new tokens (e.g. a token exchange endpoint while the session is valid) instead of forcing re-login"
+        },
+        {
+          "vi": "Migrate dữ liệu người dùng và password hash; nếu thuật toán hash khác thì rehash dần khi người dùng đăng nhập",
+          "en": "Migrate user data and password hashes; if the hash algorithm differs, rehash lazily when users log in"
+        },
+        {
+          "vi": "Mobile app cũ không update được: giữ đường session cũ tới khi phiên bản đó dưới ngưỡng, kết hợp force-update",
+          "en": "Old mobile apps that never update: keep the session path until that version falls below a threshold, combined with force-update"
+        },
+        {
+          "vi": "Rollout theo phần trăm với feature flag, theo dõi tỉ lệ đăng nhập thất bại và có kế hoạch rollback",
+          "en": "Percentage rollout with feature flags, monitoring login failure rates, with a rollback plan"
+        }
+      ],
+      "explanation": {
+        "vi": "Migration xác thực là thay đổi rủi ro cao vì lỗi nhỏ có thể khoá toàn bộ người dùng hoặc mở lỗ hổng. Nguyên tắc là không có \"big bang\": hai cơ chế cùng tồn tại, người dùng được chuyển dần mà không nhận ra. Password hash thường không chuyển đổi được trực tiếp, nên rehash khi đăng nhập hoặc bọc hash cũ là kỹ thuật phổ biến. Phân khúc khó nhất là app mobile cũ, đòi hỏi chiến lược version support riêng. Theo dõi chỉ số đăng nhập theo thời gian thực quyết định tốc độ rollout.",
+        "en": "An authentication migration is high-risk because a small mistake can lock out every user or open a hole. The principle is no \"big bang\": both mechanisms coexist and users move over without noticing. Password hashes usually cannot be converted directly, so rehash-on-login or wrapping old hashes are common techniques. The hardest segment is old mobile apps, which need their own version support strategy. Real-time login metrics decide how fast the rollout goes."
+      }
+    },
+    {
+      "id": "http_api.auth.020",
+      "contentVersion": 1,
+      "trackId": "http_api",
+      "topicId": "auth",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Nền tảng có 200 microservice xác minh JWT access token (sống 15 phút) cục bộ. Bộ phận rủi ro yêu cầu thu hồi quyền ngay lập tức cho các thao tác nhạy cảm như chuyển tiền. Phương án nào cân bằng nhất?",
+        "en": "A platform has 200 microservices verifying JWT access tokens (15-minute lifetime) locally. Risk management requires immediate revocation for sensitive operations such as money transfers. Which option is most balanced?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chuyển toàn bộ sang opaque token và để mọi service gọi endpoint introspection cho từng request nhận được, không có ngoại lệ",
+            "en": "Switch everything to opaque tokens and have every service call the introspection endpoint on every single request it receives"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Giảm thời gian sống của JWT xuống 10 giây cho tất cả token",
+            "en": "Reduce every JWT lifetime to 10 seconds"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Giữ nguyên, vì 15 phút là đủ ngắn cho mọi thao tác",
+            "en": "Keep it as is, because 15 minutes is short enough for every operation"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Giữ JWT cục bộ cho phần lớn request; thao tác nhạy cảm thì introspect và yêu cầu step-up auth",
+            "en": "Keep local JWT checks for most calls; for sensitive operations, introspect and require step-up auth"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "JWT tự chứa giúp scale vì không phải gọi auth server, đổi lại không thu hồi được trước khi hết hạn. Introspection ở mọi request cho khả năng thu hồi tức thì nhưng biến auth server thành điểm nghẽn và điểm lỗi duy nhất cho 200 service. Rút thời gian sống xuống vài giây làm refresh liên tục, gây tải lớn tương tự. Cách thực tế là phân tầng theo rủi ro: thao tác thường chấp nhận độ trễ thu hồi vài phút, thao tác nhạy cảm trả thêm chi phí kiểm tra trực tiếp và xác thực lại (step-up, `acr`).",
+        "en": "Self-contained JWTs scale because no call to the auth server is needed, at the cost of not being revocable before expiry. Introspecting every request gives instant revocation but makes the auth server a bottleneck and single point of failure for 200 services. Cutting lifetimes to seconds causes constant refreshes and similar load. The practical approach is risk-tiered: ordinary operations accept a few minutes of revocation delay, while sensitive ones pay for a direct check and re-authentication (step-up, `acr`)."
+      }
+    },
+    {
+      "id": "http_api.security.020",
+      "contentVersion": 1,
+      "trackId": "http_api",
+      "topicId": "security",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một đối tác báo API key production của họ vừa bị lộ trên một repo GitHub công khai, và bạn thấy traffic bất thường từ key đó trong 6 giờ qua. Bạn xử lý sự cố này thế nào?",
+        "en": "A partner reports their production API key was just exposed in a public GitHub repo, and you see abnormal traffic from that key over the past 6 hours. How do you handle the incident?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Ngăn chặn ngay: thu hồi hoặc vô hiệu key (phối hợp cấp key mới cho đối tác), chặn IP/pattern bất thường nếu cần",
+          "en": "Contain immediately: revoke or disable the key (coordinating a new key for the partner), block abnormal IPs/patterns if needed"
+        },
+        {
+          "vi": "Đánh giá phạm vi từ access log: endpoint nào bị gọi, dữ liệu nào bị đọc/sửa, từ khi nào",
+          "en": "Assess scope from access logs: which endpoints were called, what data was read/modified, and since when"
+        },
+        {
+          "vi": "Khắc phục hậu quả: rollback thay đổi trái phép, thông báo cho đối tác/người dùng bị ảnh hưởng theo nghĩa vụ pháp lý",
+          "en": "Remediate: roll back unauthorised changes, notify affected partners/users per legal obligations"
+        },
+        {
+          "vi": "Giao tiếp rõ ràng theo timeline, một người chỉ huy sự cố, ghi lại mọi hành động",
+          "en": "Communicate clearly on a timeline, with a single incident commander, logging every action"
+        },
+        {
+          "vi": "Postmortem không đổ lỗi và phòng ngừa: key có scope và giới hạn IP, secret scanning (GitHub push protection), cảnh báo bất thường theo key",
+          "en": "Blameless postmortem and prevention: scoped and IP-restricted keys, secret scanning (GitHub push protection), per-key anomaly alerts"
+        }
+      ],
+      "explanation": {
+        "vi": "Thứ tự ưu tiên là ngăn chặn trước, điều tra sau: mỗi phút key còn hiệu lực là thêm rủi ro, và việc xoá repo GitHub không đủ vì bot quét secret chỉ mất vài phút. Log truy cập chi tiết theo key là điều kiện để biết phạm vi thiệt hại; thiếu log thì phải giả định trường hợp xấu nhất. Sự cố bảo mật còn có khía cạnh pháp lý (thông báo vi phạm dữ liệu) và quan hệ đối tác. Giá trị lâu dài nằm ở postmortem: làm cho lần sau key lộ ít gây hại hơn và được phát hiện sớm hơn.",
+        "en": "The priority is contain first, investigate second: every minute the key stays valid adds risk, and deleting the GitHub repo is not enough because secret-scanning bots take minutes. Detailed per-key access logs are what let you know the damage; without them you must assume the worst. Security incidents also have legal (breach notification) and partner-relationship dimensions. The lasting value is in the postmortem: making the next leaked key less harmful and detected sooner."
+      }
+    },
+    {
+      "id": "http_api.security.021",
+      "contentVersion": 1,
+      "trackId": "http_api",
+      "topicId": "security",
+      "level": "senior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Rate limiter fixed-window dưới đây cho phép 100 request/phút cho mỗi API key. Khi load test với 50 request song song, có key gửi được hơn 300 request trong một phút. Lỗi chính là gì?",
+        "en": "The fixed-window rate limiter below allows 100 requests per minute per API key. In a load test with 50 concurrent requests, some keys get more than 300 requests through in one minute. What is the main bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "async function allow(apiKey) {\n  const key = `rl:${apiKey}`;\n  const count = Number(await redis.get(key)) || 0;\n  if (count >= 100) return false;\n  await redis.set(key, count + 1, 'EX', 60);\n  return true;\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`Number()` trả `NaN` khi key chưa tồn tại, nên phép so sánh `count >= 100` luôn sai và không request nào bị chặn",
+            "en": "`Number()` returns `NaN` when the key does not exist yet, so the `count >= 100` comparison is always false and nothing is ever blocked"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "TTL 60 giây quá ngắn; Redis cần ít nhất 300 giây để đếm chính xác",
+            "en": "A 60-second TTL is too short; Redis needs at least 300 seconds to count accurately"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đọc rồi ghi không atomic: request song song đọc cùng giá trị và đều qua; dùng `INCR` + `EXPIRE NX`",
+            "en": "Non-atomic read-then-write: concurrent requests read the same count and all pass; use `INCR` + `EXPIRE NX`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Phải dùng sliding window thay cho fixed window; fixed window luôn cho lọt gấp nhiều lần giới hạn ở ranh giới cửa sổ",
+            "en": "It must use a sliding window instead of a fixed window; a fixed window always lets several times the limit through at boundaries"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Giữa `GET` và `SET` có khoảng trống: 50 request song song có thể cùng đọc `count = 10` và cùng ghi `11`, nên bộ đếm tăng chậm hơn nhiều so với số request thật. `INCR` là atomic nên mỗi request nhận một giá trị riêng; `EXPIRE ... NX` (Redis 7) hoặc Lua script đặt TTL chỉ một lần. Lỗi phụ: `SET ... EX 60` reset TTL mỗi lần ghi, khiến cửa sổ trôi theo request cuối. Fixed window có thể cho burst gấp đôi ở ranh giới cửa sổ, nhưng không giải thích được việc vượt gấp 3 lần. `Number(null) || 0` trả 0, không phải `NaN`.",
+        "en": "There is a gap between `GET` and `SET`: 50 concurrent requests can all read `count = 10` and all write `11`, so the counter rises far slower than the real request count. `INCR` is atomic, so each request gets its own value; `EXPIRE ... NX` (Redis 7) or a Lua script sets the TTL only once. A secondary bug: `SET ... EX 60` resets the TTL on every write, so the window slides with the last request. Fixed windows can allow a double burst at window boundaries, but that does not explain a 3x overrun. `Number(null) || 0` yields 0, not `NaN`."
+      }
+    },
+    {
+      "id": "http_api.caching.019",
+      "contentVersion": 1,
+      "trackId": "http_api",
+      "topicId": "caching",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một kỹ sư bấm \"purge all\" trên CDN lúc cao điểm, origin nhận traffic gấp 40 lần và sập trong 20 phút. Bạn dẫn dắt postmortem và đề xuất thiết kế để chuyện này không lặp lại thế nào?",
+        "en": "An engineer hit \"purge all\" on the CDN at peak time; the origin received 40x traffic and was down for 20 minutes. How do you lead the postmortem and what design changes do you propose so it does not happen again?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Postmortem không đổ lỗi cá nhân: câu hỏi là vì sao hệ thống cho phép một thao tác gây sập toàn bộ",
+          "en": "Blameless postmortem: the question is why the system allowed a single action to take everything down"
+        },
+        {
+          "vi": "Thay purge-all bằng purge theo tag/URL, soft purge (đánh dấu stale thay vì xoá) và có quyền/xác nhận cho thao tác nguy hiểm",
+          "en": "Replace purge-all with tag/URL purges, soft purge (mark stale instead of delete) and permissions/confirmation for dangerous actions"
+        },
+        {
+          "vi": "Bật origin shield/tiered cache và request collapsing để nhiều miss cùng URL chỉ tạo một request về origin",
+          "en": "Enable origin shield/tiered caching and request collapsing so many misses for the same URL make one origin request"
+        },
+        {
+          "vi": "Dùng `stale-while-revalidate` và `stale-if-error` để CDN tiếp tục phục vụ bản cũ khi origin chậm hoặc lỗi",
+          "en": "Use `stale-while-revalidate` and `stale-if-error` so the CDN keeps serving stale copies while the origin is slow or failing"
+        },
+        {
+          "vi": "Origin có load shedding/rate limit và capacity test cho kịch bản cache lạnh",
+          "en": "The origin has load shedding/rate limiting and is capacity-tested for a cold-cache scenario"
+        }
+      ],
+      "explanation": {
+        "vi": "Sự cố cho thấy origin chỉ sống được nhờ hit ratio cao, tức cache trở thành thành phần bắt buộc chứ không còn là tối ưu. Senior cần nhìn vào thiết kế chứ không vào người bấm nút: thao tác có bán kính ảnh hưởng toàn cục phải khó thực hiện và có phương án an toàn hơn. Soft purge kết hợp `stale-while-revalidate` cho phép làm mới dần thay vì dồn toàn bộ traffic về origin cùng lúc. Kiểm thử kịch bản cache lạnh giúp biết trước giới hạn thật của hệ thống.",
+        "en": "The incident shows the origin only survives thanks to a high hit ratio, meaning the cache has become a required component rather than an optimisation. A senior looks at the design, not the person who clicked: actions with a global blast radius should be hard to perform and have safer alternatives. Soft purge combined with `stale-while-revalidate` lets content refresh gradually instead of sending all traffic to the origin at once. Testing the cold-cache scenario reveals the real limits of the system ahead of time."
+      }
+    },
+    {
+      "id": "http_api.alternatives.017",
+      "contentVersion": 1,
+      "trackId": "http_api",
+      "topicId": "alternatives",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn là architect cho một nền tảng có: public API cho hàng nghìn đối tác, giao tiếp giữa 100 microservice nội bộ, và app mobile/web với nhiều màn hình phức tạp. Bạn chọn REST, gRPC hay GraphQL cho từng phần và vì sao?",
+        "en": "You are the architect of a platform with a public API for thousands of partners, communication between 100 internal microservices, and mobile/web apps with many complex screens. Do you choose REST, gRPC or GraphQL for each part, and why?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Public API: REST/JSON với OpenAPI vì phổ biến, dễ dùng với mọi ngôn ngữ, cache HTTP và công cụ sẵn có",
+          "en": "Public API: REST/JSON with OpenAPI, because it is ubiquitous, works from any language, and has HTTP caching and tooling"
+        },
+        {
+          "vi": "Nội bộ service-to-service: gRPC với Protobuf cho contract chặt, hiệu năng, streaming và code generation",
+          "en": "Internal service-to-service: gRPC with Protobuf for strict contracts, performance, streaming and code generation"
+        },
+        {
+          "vi": "Client UI phức tạp: GraphQL hoặc BFF để gom dữ liệu theo màn hình, tránh over-fetching và nhiều round-trip trên mobile",
+          "en": "Complex UI clients: GraphQL or a BFF to aggregate data per screen, avoiding over-fetching and many round-trips on mobile"
+        },
+        {
+          "vi": "Cân nhắc chi phí vận hành: kỹ năng của team, observability, bảo mật (query cost của GraphQL), hỗ trợ trình duyệt cho gRPC",
+          "en": "Weigh operational cost: team skills, observability, security (GraphQL query cost), browser support for gRPC"
+        },
+        {
+          "vi": "Không cần một giao thức cho tất cả; quan trọng là ranh giới rõ ràng và cơ chế quản lý contract nhất quán",
+          "en": "There is no need for one protocol everywhere; what matters is clear boundaries and consistent contract governance"
+        }
+      ],
+      "explanation": {
+        "vi": "Câu trả lời tốt không chọn \"người thắng\" mà khớp công cụ với đặc điểm từng ranh giới: ai là người dùng API, mức kiểm soát với client, yêu cầu hiệu năng và khả năng tiến hoá. Đối tác bên ngoài cần sự đơn giản và ổn định; service nội bộ cần hiệu năng và contract kiểu chặt; UI cần linh hoạt theo màn hình. Mỗi lựa chọn có chi phí: GraphQL cần kiểm soát độ phức tạp query và cache khó hơn, gRPC cần gRPC-Web hoặc proxy cho trình duyệt. Senior cũng nên nói về việc tránh có quá nhiều công nghệ cho một team nhỏ.",
+        "en": "A good answer does not pick a \"winner\" but matches tools to each boundary: who consumes the API, how much control you have over clients, performance needs and evolvability. External partners need simplicity and stability; internal services need performance and strictly typed contracts; UIs need per-screen flexibility. Each choice has costs: GraphQL needs query complexity limits and caching is harder, gRPC needs gRPC-Web or a proxy for browsers. A senior should also mention avoiding too many technologies for a small team."
+      }
+    },
+    {
+      "id": "http_api.alternatives.018",
+      "contentVersion": 1,
+      "trackId": "http_api",
+      "topicId": "alternatives",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Hàng chục service dùng chung file Protobuf cho gRPC, và mỗi service deploy độc lập. Thay đổi nào sau đây là an toàn về tương thích ngược?",
+        "en": "Dozens of services share Protobuf files for gRPC, and each service deploys independently. Which of the following changes is backward compatible?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Xoá field `discount = 7` không còn dùng rồi tái sử dụng số `7` cho field mới `coupon_code`",
+            "en": "Remove the unused field `discount = 7` and reuse tag `7` for a new `coupon_code` field"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Thêm field với tag mới chưa từng dùng và `reserved` các tag đã xoá",
+            "en": "Add a field with a new tag number and `reserved` the removed ones"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đổi kiểu field `amount` từ `int32` sang `string` nhưng giữ nguyên số tag",
+            "en": "Change the `amount` field type from `int32` to `string` while keeping its tag"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đổi tên RPC `GetOrder` thành `FetchOrder` cho rõ nghĩa, giữ nguyên message request và response",
+            "en": "Rename the RPC `GetOrder` to `FetchOrder` for clarity, keeping the same request and response messages"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Protobuf mã hoá theo số tag chứ không theo tên field, nên thêm field mới với tag mới là an toàn: code cũ bỏ qua field lạ, code mới thấy giá trị mặc định khi đọc message cũ. Tái sử dụng tag cũ làm service chưa deploy hiểu sai dữ liệu (đọc `coupon_code` như `discount`), một lỗi âm thầm rất nguy hiểm, vì vậy cần `reserved`. Đổi kiểu có wire format khác làm hỏng việc giải mã. Tên RPC nằm trong đường dẫn HTTP/2 (`/package.Service/GetOrder`), nên đổi tên phá mọi client cũ.",
+        "en": "Protobuf encodes by tag number, not field name, so adding a field with a new tag is safe: old code skips unknown fields and new code sees defaults when reading old messages. Reusing an old tag makes not-yet-deployed services misread data (reading `coupon_code` as `discount`), a silent and dangerous bug, hence `reserved`. Changing to a type with a different wire format breaks decoding. The RPC name is part of the HTTP/2 path (`/package.Service/GetOrder`), so renaming it breaks every old client."
+      }
     }
   ]
 }

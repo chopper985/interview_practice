@@ -2218,6 +2218,752 @@
         "vi": "Trên HTTP/2, mỗi `EventSource` là một stream trên cùng kết nối TCP, nên vấn đề hết kết nối của HTTP/1.1 khi mở nhiều tab không còn; giới hạn mới là số stream đồng thời (thường ~100) do server cấu hình. PING của HTTP/2 chỉ đi giữa hai đầu của một chặng, các proxy/LB phía sau vẫn có idle timeout riêng, nên vẫn cần heartbeat ở tầng ứng dụng. Server push là cơ chế khác, đã bị các trình duyệt lớn bỏ, và chưa bao giờ thay thế được SSE.",
         "en": "On HTTP/2 each `EventSource` is a stream on the same TCP connection, so HTTP/1.1's connection exhaustion with many tabs goes away; the new limit is the number of concurrent streams (often ~100) configured by the server. HTTP/2 PING only travels across one hop, and proxies/LBs further along have their own idle timeouts, so application-level heartbeats are still needed. Server push is a different mechanism, has been dropped by major browsers, and never replaced SSE."
       }
+    },
+    {
+      "id": "realtime.protocol.014",
+      "contentVersion": 1,
+      "trackId": "realtime",
+      "topicId": "protocol",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "URL `ws://` và `wss://` khác nhau thế nào?",
+        "en": "How do `ws://` and `wss://` URLs differ?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`wss://` là WebSocket chạy trên UDP nên nhanh hơn, còn `ws://` chạy trên TCP",
+            "en": "`wss://` runs WebSocket over UDP so it is faster, while `ws://` runs over TCP"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`wss://` là WebSocket qua TLS (như `https://`, cổng 443); `ws://` không mã hoá, cổng 80",
+            "en": "`wss://` is WebSocket over TLS (like `https://`, port 443); `ws://` is unencrypted on port 80"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`wss://` là scheme riêng của Socket.IO, client WebSocket thuần chỉ dùng được `ws://`",
+            "en": "`wss://` is a Socket.IO-only scheme; plain WebSocket clients can only use `ws://`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Không khác gì, trình duyệt tự chọn có mã hoá hay không theo mạng và chứng chỉ server",
+            "en": "No difference; the browser picks encryption based on the network and the server certificate"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`wss://` là WebSocket bọc trong TLS, tương tự quan hệ giữa `https://` và `http://`; cổng mặc định là 443, còn `ws://` là 80. Trang tải qua HTTPS mà mở `ws://` sẽ bị trình duyệt chặn vì mixed content. Ngoài bảo mật, `wss://` còn hay đi qua proxy doanh nghiệp tốt hơn vì proxy không đọc được và không \"sửa\" nội dung kết nối. Production nên luôn dùng `wss://`.",
+        "en": "`wss://` is WebSocket wrapped in TLS, just like `https://` versus `http://`; the default port is 443, while `ws://` uses 80. A page served over HTTPS that opens `ws://` is blocked by the browser as mixed content. Besides security, `wss://` also gets through corporate proxies more reliably, because they cannot inspect or tamper with the stream. Production should always use `wss://`."
+      }
+    },
+    {
+      "id": "realtime.protocol.015",
+      "contentVersion": 1,
+      "trackId": "realtime",
+      "topicId": "protocol",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Phát biểu nào về text frame và binary frame trong WebSocket là đúng?",
+        "en": "Which statement about WebSocket text and binary frames is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chỉ gửi được text; dữ liệu nhị phân như ảnh luôn phải mã hoá Base64 thành chuỗi trước khi gọi `send()`",
+            "en": "Only text can be sent; binary data such as images must always be Base64-encoded into a string before `send()`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Binary frame luôn được trình duyệt nén tự động, nên luôn nhỏ hơn cùng dữ liệu đó gửi dưới dạng JSON",
+            "en": "Binary frames are always compressed automatically by the browser, so they are smaller than the same data as JSON"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Một kết nối phải chọn một loại frame lúc handshake và không được trộn hai loại",
+            "en": "A connection picks one frame type during the handshake and can never mix the two"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Text frame phải là UTF-8 hợp lệ; binary frame chứa byte tuỳ ý (trình duyệt trả `Blob` hoặc `ArrayBuffer`)",
+            "en": "Text frames must be valid UTF-8; binary frames carry any bytes (a `Blob` or `ArrayBuffer` in browsers)"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "WebSocket có hai loại data frame: text (opcode `0x1`, nội dung bắt buộc là UTF-8 hợp lệ) và binary (opcode `0x2`, byte tuỳ ý). Cùng một kết nối có thể trộn cả hai. Trên trình duyệt, `send()` nhận string, `ArrayBuffer`, `Blob` hoặc typed array; khi nhận, binary frame mặc định là `Blob`, đặt `ws.binaryType = \"arraybuffer\"` để nhận `ArrayBuffer`. Nén chỉ có khi hai bên bật extension `permessage-deflate`.",
+        "en": "WebSocket has two data frame types: text (opcode `0x1`, which must be valid UTF-8) and binary (opcode `0x2`, arbitrary bytes). A single connection may mix both. In the browser, `send()` accepts strings, `ArrayBuffer`, `Blob` or typed arrays; on receipt, binary frames arrive as `Blob` by default, and setting `ws.binaryType = \"arraybuffer\"` gives you an `ArrayBuffer`. Compression only happens when both sides negotiate the `permessage-deflate` extension."
+      }
+    },
+    {
+      "id": "realtime.socketio.014",
+      "contentVersion": 1,
+      "trackId": "realtime",
+      "topicId": "socketio",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Với cấu hình mặc định của Socket.IO v4, client kết nối tới server theo cách nào?",
+        "en": "With the default Socket.IO v4 configuration, how does the client connect to the server?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Mở kết nối HTTP long-polling trước, sau đó thử nâng cấp lên WebSocket nếu được",
+            "en": "It opens an HTTP long-polling connection first, then tries to upgrade to WebSocket"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Kết nối bằng WebSocket trước và chỉ chuyển sang long-polling khi WebSocket bị chặn",
+            "en": "It connects over WebSocket first and only falls back to long-polling if WebSocket is blocked"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chỉ dùng WebSocket, vì long-polling đã bị loại khỏi Socket.IO từ phiên bản v3",
+            "en": "It uses WebSocket only, because long-polling was removed from Socket.IO back in v3"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Dùng Server-Sent Events cho chiều server → client và request `fetch` cho chiều ngược lại",
+            "en": "It uses Server-Sent Events for server → client and `fetch` requests for the other direction"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Mặc định `transports` là `[\"polling\", \"websocket\"]`: Engine.IO mở kết nối long-polling (luôn chạy được qua proxy, firewall), rồi thử nâng cấp lên WebSocket và chuyển hẳn sang đó nếu thành công. Vì có giai đoạn polling nên nhiều instance cần sticky session. Nếu chắc chắn môi trường hỗ trợ WebSocket, có thể đặt `transports: [\"websocket\"]` để bỏ bước polling và không cần sticky session.",
+        "en": "By default `transports` is `[\"polling\", \"websocket\"]`: Engine.IO opens a long-polling connection (which works through proxies and firewalls), then tries to upgrade to WebSocket and switches over if that succeeds. Because of the polling phase, multiple instances need sticky sessions. If you know WebSocket is always available, you can set `transports: [\"websocket\"]` to skip polling and drop the sticky-session requirement."
+      }
+    },
+    {
+      "id": "realtime.socketio.015",
+      "contentVersion": 1,
+      "trackId": "realtime",
+      "topicId": "socketio",
+      "level": "fresher",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Client đã kết nối thành công. Đoạn code phía client in ra gì, theo thứ tự?",
+        "en": "The client is already connected. What does the client-side code print, in order?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "// server\nio.on('connection', (socket) => {\n  socket.on('add', (a, b, callback) => {\n    callback(a * b);\n  });\n});\n\n// client\nsocket.emit('add', 2, 3, (result) => {\n  console.log('ack', result);\n});\nconsole.log('sent');"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`ack 6` rồi `sent`",
+            "en": "`ack 6` then `sent`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`sent`, sau đó `ack 5`",
+            "en": "`sent`, then `ack 5`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`sent`, rồi `ack 6`",
+            "en": "`sent`, then `ack 6`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chỉ `sent`, vì callback cần `.timeout()` mới được gọi",
+            "en": "Only `sent`, because the callback needs `.timeout()` to be called"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Khi tham số cuối của `emit` là một hàm, Socket.IO coi đó là acknowledgement: server gọi `callback(...)` thì giá trị được gửi ngược về và hàm phía client chạy. `emit` không chặn, nên `sent` được in ngay; `ack 6` chỉ in sau khi gói tin đi một vòng tới server. `.timeout(ms)` là tuỳ chọn để nhận lỗi khi server không trả lời, không bắt buộc.",
+        "en": "When the last argument of `emit` is a function, Socket.IO treats it as an acknowledgement: when the server calls `callback(...)`, the value travels back and the client function runs. `emit` does not block, so `sent` is printed immediately; `ack 6` only appears after the round trip to the server. `.timeout(ms)` is optional and lets you get an error when the server never answers."
+      }
+    },
+    {
+      "id": "realtime.socketio.016",
+      "contentVersion": 1,
+      "trackId": "realtime",
+      "topicId": "socketio",
+      "level": "fresher",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Socket.IO bổ sung những gì so với WebSocket thuần? Cái giá phải trả là gì?",
+        "en": "What does Socket.IO add on top of plain WebSocket, and what does it cost?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Mô hình event có tên (`emit`/`on`) kèm acknowledgement thay vì chỉ gửi chuỗi/byte",
+          "en": "Named events (`emit`/`on`) with acknowledgements instead of raw strings/bytes"
+        },
+        {
+          "vi": "Tự reconnect với backoff và buffer các event phát ra khi đang mất kết nối",
+          "en": "Automatic reconnection with backoff, buffering events emitted while disconnected"
+        },
+        {
+          "vi": "Room, namespace và broadcast; adapter (Redis...) để chạy nhiều instance",
+          "en": "Rooms, namespaces and broadcasting; adapters (Redis...) for multiple instances"
+        },
+        {
+          "vi": "Fallback HTTP long-polling khi WebSocket bị chặn, heartbeat có sẵn",
+          "en": "HTTP long-polling fallback when WebSocket is blocked, plus built-in heartbeats"
+        },
+        {
+          "vi": "Giá: giao thức riêng nên client WebSocket thuần không nói chuyện được, thêm overhead và phụ thuộc thư viện ở mọi client",
+          "en": "Cost: a custom protocol that plain WebSocket clients cannot speak, extra overhead, and a library dependency on every client"
+        }
+      ],
+      "explanation": {
+        "vi": "Socket.IO chạy trên Engine.IO và có giao thức riêng. Nó giải quyết sẵn những việc mà WebSocket thuần bắt bạn tự viết: định tuyến theo event, ack, reconnect, heartbeat, room, broadcast nhiều node và fallback khi mạng chặn WebSocket. Đổi lại, mọi client (web, mobile) phải dùng thư viện Socket.IO tương thích phiên bản, mỗi gói tin có thêm header nhỏ, và server phải là server Socket.IO. Với hệ thống đơn giản hoặc cần client đa dạng (IoT, công cụ bên thứ ba), WebSocket thuần có thể hợp hơn.",
+        "en": "Socket.IO runs on Engine.IO and has its own protocol. It solves things plain WebSocket leaves to you: event routing, acks, reconnection, heartbeats, rooms, multi-node broadcasting and a fallback when networks block WebSocket. In return, every client (web, mobile) needs a compatible Socket.IO library, each packet carries a small extra header, and the server must be a Socket.IO server. For simple systems, or when clients are diverse (IoT, third-party tools), plain WebSocket may fit better."
+      }
+    },
+    {
+      "id": "realtime.scaling.013",
+      "contentVersion": 1,
+      "trackId": "realtime",
+      "topicId": "scaling",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "So với một REST API thông thường, điều gì khiến việc scale server WebSocket khác biệt?",
+        "en": "Compared with a typical REST API, what makes scaling a WebSocket server different?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "WebSocket hoàn toàn không chạy được sau load balancer, nên chỉ có thể scale dọc bằng cách chuyển sang máy ngày càng mạnh hơn",
+            "en": "WebSocket cannot run behind a load balancer at all, so it can only be scaled vertically by moving to bigger and bigger machines"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Server WebSocket là stateless nên chỉ cần thêm instance như REST là đủ",
+            "en": "WebSocket servers are stateless, so adding instances works just like REST"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Mỗi client giữ kết nối lâu dài với một server, nên dung lượng tính theo số kết nối đồng thời (RAM, file descriptor)",
+            "en": "Each client keeps a long-lived connection to one server, so capacity is about concurrent connections (RAM, file descriptors)"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Mỗi message WebSocket ngầm mở một kết nối TCP mới, nên khi tải cao nó tốn tài nguyên hơn nhiều so với request HTTP",
+            "en": "Each WebSocket message quietly opens a new TCP connection, so under load it costs far more than plain HTTP requests"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Request REST ngắn và độc lập, load balancer phân phối từng request. Kết nối WebSocket thì sống hàng giờ trên đúng một server, giữ bộ nhớ, file descriptor và trạng thái (room, user). Vì thế cần tính dung lượng theo số kết nối đồng thời, có cơ chế đưa message tới client đang nằm ở server khác (pub/sub, adapter), và lưu ý rằng thêm server mới không tự chuyển các kết nối cũ sang.",
+        "en": "REST requests are short and independent, so a load balancer spreads them one by one. A WebSocket connection lives for hours on exactly one server, holding memory, a file descriptor and state (rooms, user). So capacity is planned around concurrent connections, you need a way to reach clients connected to other servers (pub/sub, adapters), and adding a server does not move existing connections onto it."
+      }
+    },
+    {
+      "id": "realtime.scaling.014",
+      "contentVersion": 1,
+      "trackId": "realtime",
+      "topicId": "scaling",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Nhiều instance realtime dùng Redis Pub/Sub để chuyển message cho nhau. Phát biểu nào về Redis Pub/Sub là đúng?",
+        "en": "Several realtime instances relay messages to each other through Redis Pub/Sub. Which statement about Redis Pub/Sub is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Message không được lưu: subscriber đang offline lúc publish sẽ mất message đó",
+            "en": "Messages are not stored: a subscriber that is offline at publish time misses them"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Redis giữ mọi message trong 24 giờ và tự gửi lại phần còn thiếu khi subscriber kết nối lại",
+            "en": "Redis keeps every message for 24 hours and replays the backlog automatically when a subscriber reconnects"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Mỗi message chỉ được giao cho một subscriber, nhờ đó các instance chia đều tải",
+            "en": "Each message is delivered to only one subscriber, so the instances share the load evenly"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Publish chỉ thành công khi mọi subscriber đã xác nhận đã nhận",
+            "en": "A publish only succeeds once every subscriber has acknowledged it"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Redis Pub/Sub là kiểu \"fire-and-forget\": message được đẩy tới các subscriber đang kết nối rồi biến mất, không có lưu trữ hay ack. Mọi subscriber của channel đều nhận cùng một message (fan-out). Vì vậy nếu một instance đang khởi động lại thì nó bỏ lỡ message; khi cần độ bền hãy dùng Redis Streams hoặc message queue, và để client đồng bộ lại dữ liệu khi reconnect.",
+        "en": "Redis Pub/Sub is fire-and-forget: a message is pushed to the currently connected subscribers and then gone, with no storage and no acks. Every subscriber of the channel gets the same message (fan-out). So an instance that is restarting misses messages; when you need durability, use Redis Streams or a message queue, and have clients resync their data on reconnect."
+      }
+    },
+    {
+      "id": "realtime.alternatives.013",
+      "contentVersion": 1,
+      "trackId": "realtime",
+      "topicId": "alternatives",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Đâu là một giới hạn của API `EventSource` (SSE) trên trình duyệt?",
+        "en": "Which is a limitation of the browser `EventSource` (SSE) API?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Không tự kết nối lại khi mất mạng, nên bạn phải tự viết toàn bộ vòng lặp reconnect",
+            "en": "It never reconnects after a network drop, so you have to write the whole reconnect loop yourself"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chỉ nhận được frame nhị phân, nên mọi message phải tự giải mã sang text trước",
+            "en": "It only receives binary frames, so every message must be decoded into text by hand first"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Chỉ chạy qua `ws://` hoặc `wss://`",
+            "en": "It only works over `ws://` or `wss://`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chỉ gửi request `GET` và không đặt được header tuỳ ý như `Authorization`",
+            "en": "It only sends `GET` requests and cannot set custom headers such as `Authorization`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`EventSource` luôn gửi `GET`, chỉ cho chọn `withCredentials` chứ không cho thêm header, và chỉ nhận dữ liệu text UTF-8. Bù lại nó tự reconnect và gửi `Last-Event-ID`. Muốn gửi token thì dùng cookie, token ngắn hạn trên query string, hoặc dùng `fetch()` đọc stream thủ công (hay thư viện polyfill) để tự đặt header.",
+        "en": "`EventSource` always sends `GET`, only lets you choose `withCredentials` rather than add headers, and only carries UTF-8 text. On the plus side, it reconnects automatically and sends `Last-Event-ID`. To pass a token, use a cookie, a short-lived token in the query string, or read the stream yourself with `fetch()` (or a polyfill library) so you can set headers."
+      }
+    },
+    {
+      "id": "realtime.protocol.016",
+      "contentVersion": 1,
+      "trackId": "realtime",
+      "topicId": "protocol",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Khi mở trang, console báo `InvalidStateError` và server không bao giờ nhận được lệnh subscribe. Lỗi nằm ở đâu?",
+        "en": "On page load the console shows `InvalidStateError`, and the server never receives the subscribe command. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "const ws = new WebSocket('wss://api.example.com/ws');\n\nws.send(JSON.stringify({ type: 'subscribe', room: 'prices' }));\n\nws.onmessage = (event) => {\n  render(JSON.parse(event.data));\n};"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Phải gán `onmessage` trước khi gọi `send()`, nếu không trình duyệt lặng lẽ bỏ mọi phản hồi tới sớm",
+            "en": "`onmessage` must be assigned before `send()` is called, otherwise the browser silently drops any early reply"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Gọi `send()` khi socket còn CONNECTING; phải gửi trong `onopen` (và sau mỗi lần reconnect)",
+            "en": "`send()` runs while the socket is still CONNECTING; send from `onopen` (and after each reconnect)"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "WebSocket không gửi được JSON; phải dùng `ArrayBuffer`",
+            "en": "WebSocket cannot send JSON; it must use an `ArrayBuffer`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "URL `wss://` phải ghi rõ cổng `:443`, nếu không trình duyệt không bắt đầu TLS handshake",
+            "en": "The `wss://` URL needs an explicit `:443` port, otherwise the browser never starts the TLS handshake"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`new WebSocket()` trả về ngay khi handshake còn chưa xong (`readyState` là `0`). Gọi `send()` lúc này ném `InvalidStateError`. Message đầu tiên phải gửi trong `onopen` hoặc sau sự kiện `open`; và vì mỗi lần reconnect là một kết nối mới, logic subscribe nên nằm trong handler `open` để tự chạy lại.",
+        "en": "`new WebSocket()` returns immediately while the handshake is still in progress (`readyState` is `0`). Calling `send()` at that point throws `InvalidStateError`. The first message must be sent in `onopen` or after the `open` event; and since every reconnect is a new connection, the subscribe logic belongs in the `open` handler so it runs again automatically."
+      }
+    },
+    {
+      "id": "realtime.protocol.017",
+      "contentVersion": 1,
+      "trackId": "realtime",
+      "topicId": "protocol",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Server cần chủ động đóng kết nối WebSocket vì token của người dùng không hợp lệ, và client không nên tự reconnect. Nên đóng thế nào?",
+        "en": "The server must close a WebSocket because the user's token is invalid, and the client should not auto-reconnect. How should it close?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đóng với `1008` hoặc mã riêng 4000–4999 kèm reason, để client biết không cần reconnect",
+            "en": "Close with `1008` or an app code (4000–4999) plus a reason, so the client knows not to reconnect"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Đóng với mã `1006` để client biết đây là lỗi xác thực",
+            "en": "Close with code `1006` so the client knows it is an auth failure"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đóng với `1000` vì mọi lần server chủ động đóng đều là \"bình thường\" và client sẽ tự hiểu",
+            "en": "Close with `1000`, because any server-initiated close is \"normal\" and the client will figure it out"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Gọi `terminate()` để cắt kết nối TCP ngay lập tức; khi đó client nhận mã đóng `1011` kèm reason",
+            "en": "Call `terminate()` to cut the TCP connection right away; the client then receives close code `1011` and a reason"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`1006` là mã dành riêng, không được gửi trong close frame; nó chỉ xuất hiện phía nhận khi kết nối đứt bất thường. `1000` nghĩa là kết thúc bình thường, không mang thông tin lỗi. `1008` (policy violation) hoặc dải 4000–4999 dành cho ứng dụng cho phép client phân biệt \"token hết hạn, hãy refresh\" với \"mất mạng, hãy reconnect\". `terminate()` không gửi close frame nào nên client chỉ thấy `1006`.",
+        "en": "`1006` is reserved and must never be sent in a close frame; it only appears on the receiving side when a connection drops abnormally. `1000` means a normal closure and carries no error information. `1008` (policy violation) or the application range 4000–4999 lets the client tell \"token expired, refresh it\" apart from \"network lost, reconnect\". `terminate()` sends no close frame, so the client only sees `1006`."
+      }
+    },
+    {
+      "id": "realtime.socketio.017",
+      "contentVersion": 1,
+      "trackId": "realtime",
+      "topicId": "socketio",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Với Socket.IO v4, cách chuẩn để client gửi JWT khi kết nối và server kiểm tra nó là gì?",
+        "en": "With Socket.IO v4, what is the standard way for the client to send a JWT when connecting and for the server to verify it?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Client emit event `login` ngay sau khi kết nối, server kiểm tra token bên trong `io.on(\"connection\")`",
+            "en": "The client emits a `login` event right after connecting, and the server verifies the token inside `io.on(\"connection\")`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Client đặt header `Authorization` qua `extraHeaders`; cách này chạy với mọi transport, kể cả WebSocket, trên mọi trình duyệt",
+            "en": "The client sets an `Authorization` header via `extraHeaders`; this works with every transport, including WebSocket, in all browsers"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Client truyền `auth: { token }` vào `io()`; server check `socket.handshake.auth.token` ở `io.use()`",
+            "en": "Client passes `auth: { token }` to `io()`; server checks `socket.handshake.auth.token` in `io.use()`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Socket.IO tự động đọc JWT trong `localStorage`, giải mã rồi gắn thông tin user vào `socket.user` cho bạn",
+            "en": "Socket.IO automatically reads the JWT from `localStorage` and attaches the decoded user to `socket.user`"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Option `auth` được gửi trong gói CONNECT của namespace, nên server đọc được ở `socket.handshake.auth` trước khi kết nối được chấp nhận. Middleware `io.use((socket, next) => ...)` xác thực token, gắn user vào `socket.data`, hoặc gọi `next(err)` để client nhận `connect_error`. Kiểm tra sau khi đã `connection` (event `login`) để lộ một khoảng thời gian kết nối chưa xác thực. `extraHeaders` chỉ có tác dụng với long-polling trên trình duyệt, vì WebSocket API không cho đặt header.",
+        "en": "The `auth` option is sent in the namespace CONNECT packet, so the server can read it at `socket.handshake.auth` before the connection is accepted. An `io.use((socket, next) => ...)` middleware verifies the token, stores the user in `socket.data`, or calls `next(err)` so the client gets `connect_error`. Checking after `connection` (a `login` event) leaves a window where the socket is unauthenticated. `extraHeaders` only works for long-polling in browsers, because the WebSocket API cannot set headers."
+      }
+    },
+    {
+      "id": "realtime.socketio.018",
+      "contentVersion": 1,
+      "trackId": "realtime",
+      "topicId": "socketio",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Service nội bộ gọi endpoint bên dưới để báo cho user 42, nhưng client của user đó không bao giờ nhận được `notification`. Lỗi nằm ở đâu?",
+        "en": "An internal service calls the endpoint below to notify user 42, but that user's client never receives `notification`. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "io.use(authMiddleware); // sets socket.data.user from the JWT\n\nio.on('connection', (socket) => {\n  const user = socket.data.user; // { id: 42, name: 'An' }\n  socket.join(user.id);\n});\n\napp.post('/internal/notify/:userId', express.json(), (req, res) => {\n  io.to(req.params.userId).emit('notification', req.body);\n  res.sendStatus(202);\n});"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`io.to()` chỉ dùng được bên trong handler `connection`, nên gọi từ route Express sẽ bị bỏ qua mà không báo lỗi",
+            "en": "`io.to()` only works inside the `connection` handler, so calling it from an Express route is silently ignored"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Join room `42` (number) nhưng emit tới `\"42\"` (string); tên room phải khớp, dùng `user:42`",
+            "en": "Joins room `42` (number) but emits to `\"42\"` (string); names must match, so use `user:42`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Phải `await socket.join()`, nếu không room chưa tồn tại khi route Express emit tới nó sau đó",
+            "en": "It must `await socket.join()`, otherwise the room does not exist yet when the Express route later emits to it"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`emit` không gửi được object thuần, nên `req.body` bị bỏ qua trước khi kịp tới được phía client",
+            "en": "`emit` cannot send plain objects, so `req.body` is dropped before it ever reaches the client"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Adapter mặc định lưu room trong `Map`, nên `42` (number) và `\"42\"` (string) là hai room khác nhau. `req.params` luôn là string nên không socket nào nằm trong room `\"42\"`. Hãy đặt tên room bằng chuỗi có tiền tố rõ ràng như `` `user:${id}` `` ở cả hai phía; điều này cũng tránh trùng giữa id user và id phòng chat. `io.to()` gọi được ở bất cứ đâu có tham chiếu `io`, và `join()` với adapter in-memory là đồng bộ.",
+        "en": "The default adapter keeps rooms in a `Map`, so `42` (number) and `\"42\"` (string) are different rooms. `req.params` values are always strings, so no socket is in room `\"42\"`. Name rooms with prefixed strings such as `` `user:${id}` `` on both sides; that also avoids clashes between user ids and chat-room ids. `io.to()` works anywhere you have `io`, and `join()` is synchronous with the in-memory adapter."
+      }
+    },
+    {
+      "id": "realtime.scaling.015",
+      "contentVersion": 1,
+      "trackId": "realtime",
+      "topicId": "scaling",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "WebSocket chạy tốt khi gọi thẳng vào Node.js, nhưng qua Nginx thì handshake thất bại. Cấu hình `location` nào là cần thiết?",
+        "en": "WebSocket works when hitting Node.js directly, but the handshake fails through Nginx. Which `location` configuration is required?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chỉ cần `proxy_pass` tới upstream là đủ; Nginx tự nhận diện request WebSocket và tự chuyển tiếp yêu cầu nâng cấp",
+            "en": "Just `proxy_pass` to the upstream is enough; Nginx detects WebSocket requests and forwards the upgrade by itself"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Bật `proxy_buffering on;` để Nginx gom các frame WebSocket lại rồi mới chuyển tiếp cho client và backend",
+            "en": "Enable `proxy_buffering on;` so Nginx batches WebSocket frames before passing them on to the client and backend"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`listen 443 http2;` vì WebSocket chỉ chạy được trên HTTP/2",
+            "en": "`listen 443 http2;` because WebSocket only runs over HTTP/2"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`proxy_http_version 1.1;` cùng `proxy_set_header Upgrade $http_upgrade;` và `proxy_set_header Connection \"upgrade\";`",
+            "en": "`proxy_http_version 1.1;` plus `proxy_set_header Upgrade $http_upgrade;` and `proxy_set_header Connection \"upgrade\";`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Nginx mặc định proxy bằng HTTP/1.0 và không chuyển tiếp các header hop-by-hop như `Upgrade` và `Connection`, nên backend không bao giờ thấy yêu cầu nâng cấp. Cần `proxy_http_version 1.1` và đặt lại hai header đó. Ngoài ra nên tăng `proxy_read_timeout` (mặc định 60 giây) hoặc có heartbeat, nếu không kết nối im lặng sẽ bị Nginx cắt.",
+        "en": "Nginx proxies with HTTP/1.0 by default and does not forward hop-by-hop headers like `Upgrade` and `Connection`, so the backend never sees the upgrade request. You need `proxy_http_version 1.1` and to set both headers explicitly. Also raise `proxy_read_timeout` (60 seconds by default) or use heartbeats, otherwise Nginx cuts idle connections."
+      }
+    },
+    {
+      "id": "realtime.scaling.016",
+      "contentVersion": 1,
+      "trackId": "realtime",
+      "topicId": "scaling",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một cron job (process riêng, không phải server Socket.IO) cần gửi event tới các client đang kết nối vào cụm Socket.IO dùng Redis adapter. Cách phù hợp là gì?",
+        "en": "A cron job (a separate process, not a Socket.IO server) must send events to clients connected to a Socket.IO cluster that uses the Redis adapter. What is the right approach?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Cron job mở một kết nối Socket.IO client tới từng node trong cụm và emit lần lượt",
+            "en": "Have the cron job open a Socket.IO client connection to every single node and emit to each one"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Ghi event vào database và để mọi client đang kết nối tự polling mỗi giây một lần",
+            "en": "Write the event to the database and let every connected client poll for it once per second"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Gọi `io.emit()` trong cron job sau khi `require` file server",
+            "en": "Call `io.emit()` in the cron job after `require`-ing the server file"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Dùng `@socket.io/redis-emitter` trong cron job để publish qua Redis tới các node",
+            "en": "Use `@socket.io/redis-emitter` in the cron job to publish through Redis to the nodes"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Redis emitter tạo đúng định dạng gói tin mà Redis adapter đang lắng nghe, nên process bên ngoài có thể `emitter.to(\"room\").emit(...)` mà không cần là server Socket.IO hay giữ kết nối client. Mở client tới từng node vừa rườm rà vừa sai khi số node thay đổi; `require` file server sẽ khởi động thêm một server mới không có client nào.",
+        "en": "The Redis emitter produces exactly the packets the Redis adapter listens for, so an external process can call `emitter.to(\"room\").emit(...)` without being a Socket.IO server or holding client connections. Opening a client to every node is clumsy and breaks as nodes come and go; `require`-ing the server file just starts another server with no clients."
+      }
+    },
+    {
+      "id": "realtime.alternatives.014",
+      "contentVersion": 1,
+      "trackId": "realtime",
+      "topicId": "alternatives",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Dashboard ở `https://app.example.com` mở `EventSource` tới `https://api.example.com/stream`, nhưng request tới server không có cookie phiên. Cần sửa gì?",
+        "en": "A dashboard on `https://app.example.com` opens an `EventSource` to `https://api.example.com/stream`, but the request arrives without the session cookie. What needs to change?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thêm `headers: { Cookie: document.cookie }` vào option của `EventSource`",
+            "en": "Add `headers: { Cookie: document.cookie }` to the `EventSource` options"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Client: `new EventSource(url, { withCredentials: true })`; server: CORS với đúng origin và `Access-Control-Allow-Credentials: true`",
+            "en": "Client: `new EventSource(url, { withCredentials: true })`; server: CORS with the exact origin and `Access-Control-Allow-Credentials: true`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Server chỉ cần trả `Access-Control-Allow-Origin: *`; khi đó trình duyệt tự gắn cookie vào mọi request `EventSource` cross-origin",
+            "en": "The server only needs `Access-Control-Allow-Origin: *`; the browser then attaches cookies to every cross-origin `EventSource` request"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "SSE hoàn toàn không hỗ trợ cross-origin, nên chỉ có thể đưa stream về cùng origin hoặc chuyển sang WebSocket",
+            "en": "SSE does not support cross-origin requests at all, so you must serve the stream same-origin or switch to WebSocket"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Request `EventSource` cross-origin mặc định không kèm credential. Đặt `withCredentials: true` để gửi cookie, và server phải cho phép bằng CORS có credential: `Access-Control-Allow-Origin` phải là origin cụ thể (không được `*`) cùng `Access-Control-Allow-Credentials: true`. Cookie cũng cần thuộc tính `SameSite` và `Secure` phù hợp. `EventSource` không có option `headers`.",
+        "en": "Cross-origin `EventSource` requests carry no credentials by default. Set `withCredentials: true` to send cookies, and the server must allow it with credentialed CORS: `Access-Control-Allow-Origin` must be the exact origin (not `*`) together with `Access-Control-Allow-Credentials: true`. The cookie also needs suitable `SameSite` and `Secure` attributes. `EventSource` has no `headers` option."
+      }
+    },
+    {
+      "id": "realtime.alternatives.015",
+      "contentVersion": 1,
+      "trackId": "realtime",
+      "topicId": "alternatives",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "App chat mobile dùng WebSocket. Vì sao không thể dựa vào WebSocket để nhận tin khi app ở background, và bạn kết hợp với gì?",
+        "en": "A mobile chat app uses WebSocket. Why can't it rely on WebSocket to receive messages while in the background, and what do you combine it with?"
+      },
+      "keyPoints": [
+        {
+          "vi": "iOS và Android tạm dừng app ở background (Doze, App Standby, giới hạn background), socket bị đóng hoặc không được xử lý",
+          "en": "iOS and Android suspend background apps (Doze, App Standby, background limits), so the socket is closed or never serviced"
+        },
+        {
+          "vi": "Giữ kết nối liên tục tốn pin và dữ liệu, hệ điều hành và người dùng đều phạt điều đó",
+          "en": "Keeping a connection open drains battery and data, and both the OS and users penalise it"
+        },
+        {
+          "vi": "Dùng push (FCM/APNs) để báo tin khi app không ở foreground; WebSocket chỉ cho lúc app đang mở",
+          "en": "Use push (FCM/APNs) to signal new messages when the app is not in the foreground; WebSocket only while it is open"
+        },
+        {
+          "vi": "Khi app quay lại foreground: reconnect và gọi API đồng bộ theo cursor/`lastMessageId` để lấy tin bị lỡ",
+          "en": "When the app returns to the foreground: reconnect and call a sync API with a cursor/`lastMessageId` to fetch missed messages"
+        },
+        {
+          "vi": "Khử trùng lặp theo id message vì cùng một tin có thể tới qua push, sync và socket",
+          "en": "Deduplicate by message id, since one message can arrive via push, sync and the socket"
+        }
+      ],
+      "explanation": {
+        "vi": "WebSocket là kênh tốt khi app đang mở, nhưng hệ điều hành mobile không cho app chạy tự do ở background: iOS suspend app sau vài giây, Android có Doze và các hạn chế background. Hệ thống push là kênh duy nhất được OS duy trì sẵn để đánh thức hoặc hiển thị thông báo. Thiết kế chuẩn: server gửi push khi người dùng không có kết nối foreground, app khi mở lại thì reconnect và đồng bộ theo cursor, mọi message có id duy nhất để không hiển thị trùng.",
+        "en": "WebSocket is a good channel while the app is open, but mobile OSes do not let apps run freely in the background: iOS suspends apps after a few seconds, Android has Doze and background restrictions. Push is the one channel the OS keeps alive to wake the app or show a notification. The standard design: the server sends a push when the user has no foreground connection, the app reconnects and syncs by cursor when reopened, and every message has a unique id so nothing is shown twice."
+      }
     }
   ]
 }

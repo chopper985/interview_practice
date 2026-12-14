@@ -6028,6 +6028,1109 @@
         "vi": "Với dữ liệu lớn, chi phí chính thường là đưa dữ liệu từ RAM vào cache chứ không phải phép tính. Khi mỗi `Particle` lớn mà vòng lặp chỉ cần vài field, phần lớn băng thông bị lãng phí cho field không dùng; struct-of-arrays sửa điều đó và mở đường cho SIMD. Quyết định senior là đo trước, đổi bố cục ở nơi nóng nhất và chấp nhận độ phức tạp có kiểm soát.",
         "en": "With large data, the main cost is often moving data from RAM into cache, not the arithmetic. When each `Particle` is large but the loop needs only a few fields, most bandwidth is wasted on unused fields; struct-of-arrays fixes that and enables SIMD. The senior decision is to measure first, change the layout where it is hottest, and accept controlled complexity."
       }
+    },
+    {
+      "id": "rust.ownership.016",
+      "contentVersion": 1,
+      "trackId": "rust",
+      "topicId": "ownership",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Bạn muốn lấy `buf` ra khỏi `Conn` mà không clone, nhưng hàm `into_buf` không compile với `E0509`. Nguyên nhân và cách sửa phù hợp là gì?",
+        "en": "You want to take `buf` out of `Conn` without cloning, but `into_buf` fails with `E0509`. What is the cause and an appropriate fix?"
+      },
+      "code": {
+        "language": "rust",
+        "source": "struct Conn {\n    buf: Vec<u8>,\n}\n\nimpl Drop for Conn {\n    fn drop(&mut self) {\n        println!(\"closing\");\n    }\n}\n\nfn into_buf(c: Conn) -> Vec<u8> {\n    c.buf\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`Vec<u8>` không implement `Copy`, nên cách duy nhất là trả về bản sao đầy đủ qua `c.buf.clone()`",
+            "en": "`Vec<u8>` is not `Copy`, so the only option is returning a full copy of the buffer via `c.buf.clone()`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Không được move field khỏi type có `Drop`; nhận `mut c` rồi dùng `std::mem::take(&mut c.buf)`",
+            "en": "You cannot move a field out of a type with `Drop`; take `mut c` and use `std::mem::take(&mut c.buf)`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`c` được truyền theo giá trị nên đã bị drop trước khi đọc `c.buf`; cần đổi tham số thành `&Conn` để giữ nó sống",
+            "en": "`c` is passed by value, so it is dropped before `c.buf` is read; change the parameter to `&Conn` to keep it alive"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`Conn` thiếu `#[derive(Clone)]`, nên compiler không cho move field `buf` ra khỏi struct",
+            "en": "`Conn` lacks `#[derive(Clone)]`, so the compiler refuses to move the `buf` field out of the struct"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`Conn` implement `Drop`, nên khi `c` ra khỏi scope, `drop(&mut self)` vẫn chạy và có thể đọc `buf`. Nếu cho move `c.buf` ra ngoài, `drop` sẽ thấy một field đã bị move, vì vậy Rust cấm partial move khỏi type có `Drop` (`E0509: cannot move out of type Conn, which implements the Drop trait`). `std::mem::take(&mut c.buf)` để lại một `Vec` rỗng (không cấp phát) nên struct vẫn hợp lệ, `drop` vẫn in `closing`, còn caller nhận buffer gốc mà không copy. Cách khác là đổi field thành `Option<Vec<u8>>` rồi `take()`, hoặc tách logic dọn dẹp sang một type bên trong.",
+        "en": "`Conn` implements `Drop`, so when `c` goes out of scope `drop(&mut self)` still runs and may read `buf`. Allowing `c.buf` to be moved out would leave `drop` looking at a moved-from field, so Rust forbids partial moves out of types with `Drop` (`E0509: cannot move out of type Conn, which implements the Drop trait`). `std::mem::take(&mut c.buf)` leaves an empty `Vec` (no allocation) behind, so the struct stays valid, `drop` still prints `closing`, and the caller gets the original buffer without a copy. Alternatives are making the field `Option<Vec<u8>>` and calling `take()`, or moving the cleanup logic into an inner type."
+      }
+    },
+    {
+      "id": "rust.ownership.017",
+      "contentVersion": 1,
+      "trackId": "rust",
+      "topicId": "ownership",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một đồng nghiệp nói \"move trong Rust là miễn phí, cứ truyền struct theo giá trị\". Struct `Frame` của bạn chứa mảng `[u8; 64 * 1024]` và được truyền qua 5 hàm theo giá trị. Move thực sự làm gì ở mức máy, khi nào nó tốn kém và bạn xử lý thế nào?",
+        "en": "A colleague says \"moves in Rust are free, so just pass structs by value\". Your `Frame` struct holds a `[u8; 64 * 1024]` array and is passed by value through five functions. What does a move really do at the machine level, when is it expensive, and how would you handle it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Move là bitwise copy (memcpy) phần inline của giá trị, sau đó biến nguồn bị vô hiệu; dữ liệu trên heap không bị deep copy",
+          "en": "A move is a bitwise copy (memcpy) of the value's inline part, after which the source is invalidated; heap data is never deep-copied"
+        },
+        {
+          "vi": "Với `String`/`Vec`/`Box` chỉ chép 1–3 word nên rẻ; struct chứa mảng lớn inline thì mỗi lần move có thể chép 64 KB",
+          "en": "For `String`/`Vec`/`Box` only 1–3 words are copied, so it is cheap; a struct with a large inline array may copy 64 KB on every move"
+        },
+        {
+          "vi": "Optimizer thường loại được các bản sao này nhưng không đảm bảo, nhất là ở debug build hoặc qua hàm không inline; mảng lớn trên stack còn có nguy cơ stack overflow",
+          "en": "The optimizer often elides these copies but does not guarantee it, especially in debug builds or across non-inlined calls; large stack arrays also risk stack overflow"
+        },
+        {
+          "vi": "Cách xử lý: đặt dữ liệu lớn sau `Box<[u8]>`/`Vec<u8>`, hoặc truyền `&Frame`/`&mut Frame` khi hàm không cần ownership",
+          "en": "Fixes: put large data behind `Box<[u8]>`/`Vec<u8>`, or pass `&Frame`/`&mut Frame` when the function does not need ownership"
+        },
+        {
+          "vi": "Xác nhận bằng đo đạc: xem `size_of::<Frame>()`, profiler hoặc assembly (`cargo asm`) để tìm `memcpy`, thay vì đoán",
+          "en": "Confirm by measuring: check `size_of::<Frame>()`, a profiler or the assembly (`cargo asm`) for `memcpy` calls instead of guessing"
+        }
+      ],
+      "explanation": {
+        "vi": "Move rẻ hay đắt phụ thuộc vào kích thước phần inline của giá trị chứ không phải vào ngữ nghĩa ownership. Các type quen thuộc như `String` hay `Vec` chỉ có vài word nên move gần như miễn phí, còn mảng lớn nằm trực tiếp trong struct thì mỗi lần move là một lần `memcpy`. Cách đơn giản là đưa dữ liệu lớn lên heap hoặc truyền tham chiếu, và luôn xác nhận bằng đo đạc.",
+        "en": "Whether a move is cheap depends on the size of the value's inline part, not on ownership semantics. Familiar types like `String` or `Vec` are only a few words, so moving them is almost free, but a large array stored directly in a struct means a `memcpy` on every move. The simple fix is to put large data on the heap or pass references, and always confirm by measuring."
+      }
+    },
+    {
+      "id": "rust.borrowing.018",
+      "contentVersion": 1,
+      "trackId": "rust",
+      "topicId": "borrowing",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Đoạn code dưới đây có compile không? Nếu có, in ra gì?",
+        "en": "Does the code below compile? If so, what does it print?"
+      },
+      "code": {
+        "language": "rust",
+        "source": "fn main() {\n    let mut v = vec![10, 20];\n    v.push(v.len());\n    let n: usize = v.iter().sum();\n    println!(\"{v:?} {n}\");\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Không compile: `E0502`, vì `v.len()` mượn `v` trong lúc `push` đã giữ `&mut v`",
+            "en": "Does not compile: `E0502`, because `v.len()` borrows `v` while `push` already holds `&mut v`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`[10, 20, 3] 33`, vì `len()` được tính sau khi phần tử mới đã vào vector",
+            "en": "`[10, 20, 3] 33`, because `len()` is evaluated after the new element is in the vector"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`[10, 20, 2] 32`",
+            "en": "`[10, 20, 2] 32`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`[10, 20] 30`",
+            "en": "`[10, 20] 30`"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Code compile nhờ two-phase borrow: với lời gọi method có autoref như `v.push(...)`, `&mut v` cho receiver ban đầu chỉ được \"đặt chỗ\", các đối số được tính trước (lúc này `v.len()` mượn chung và trả về `2`), sau đó borrow khả biến mới được kích hoạt. Vì vậy vector thành `[10, 20, 2]` và tổng là 32. Lưu ý quy tắc này chỉ áp dụng cho autoref của method và phép gán kết hợp; viết `Vec::push(&mut v, v.len())` thì vẫn lỗi `E0502`.",
+        "en": "It compiles thanks to two-phase borrows: for an autoref method call like `v.push(...)`, the `&mut v` for the receiver is only \"reserved\" at first, the arguments are evaluated (here `v.len()` takes a shared borrow and returns `2`), and only then is the mutable borrow activated. So the vector becomes `[10, 20, 2]` and the sum is 32. Note that this rule only covers method autoref and compound assignment; writing `Vec::push(&mut v, v.len())` still fails with `E0502`."
+      }
+    },
+    {
+      "id": "rust.borrowing.019",
+      "contentVersion": 1,
+      "trackId": "rust",
+      "topicId": "borrowing",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Method `even_ids` dưới đây compile trên edition 2024 nhưng lỗi `E0700` (hidden type captures lifetime that does not appear in bounds) trên edition 2021. Nhận định nào đúng?",
+        "en": "The `even_ids` method below compiles on edition 2024 but fails with `E0700` (hidden type captures lifetime that does not appear in bounds) on edition 2021. Which statement is correct?"
+      },
+      "code": {
+        "language": "rust",
+        "source": "struct Doc {\n    ids: Vec<u32>,\n}\n\nimpl Doc {\n    fn even_ids(&self) -> impl Iterator<Item = u32> {\n        self.ids.iter().copied().filter(|id| id % 2 == 0)\n    }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Edition 2024 cho `impl Trait` trả về capture mọi lifetime; 2021 cần `+ '_`",
+            "en": "Edition 2024's `impl Trait` return captures all in-scope lifetimes; 2021 needs `+ '_`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Edition 2024 ngầm clone `self.ids` vào iterator, nên kết quả không còn mượn `self`",
+            "en": "Edition 2024 silently clones `self.ids` into the iterator, so the result no longer borrows `self`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Ở edition 2021, iterator chứa closure không thể trả về qua `impl Trait`; bắt buộc đổi sang `Box<dyn Iterator>` và chấp nhận cấp phát",
+            "en": "In edition 2021, an iterator holding a closure cannot be returned through `impl Trait`; you must switch to `Box<dyn Iterator>` and accept an allocation"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Lỗi nằm ở `copied()`; chỉ cần đổi sang `cloned()` thì code compile được ở cả hai edition",
+            "en": "The error comes from `copied()`; switch to `cloned()` and the code compiles in both editions"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Ở edition 2021, `impl Trait` ở vị trí trả về chỉ tự capture các type parameter, không capture lifetime không xuất hiện trong bound. Iterator ở đây mượn `self.ids`, nên phải nói rõ bằng `+ '_` hoặc cú pháp precise capturing `+ use<'_>` (Rust 1.82+). Edition 2024 đổi mặc định: mọi lifetime trong scope đều được capture, muốn loại bớt thì ghi `use<..>`. Khi nâng edition, kết quả trả về có thể giữ borrow `self` lâu hơn trước và làm lộ lỗi borrow mới ở caller; `cargo fix --edition` sẽ thêm `use<..>` ở những chỗ cần giữ hành vi cũ.",
+        "en": "In edition 2021, return-position `impl Trait` only captures type parameters automatically, not lifetimes that do not appear in its bounds. The iterator here borrows `self.ids`, so you must say so with `+ '_` or the precise-capturing syntax `+ use<'_>` (Rust 1.82+). Edition 2024 changes the default: every in-scope lifetime is captured, and you write `use<..>` to opt out. When migrating editions, returned values may now keep `self` borrowed longer and surface new borrow errors at call sites; `cargo fix --edition` adds `use<..>` where the old behaviour must be kept."
+      }
+    },
+    {
+      "id": "rust.types.016",
+      "contentVersion": 1,
+      "trackId": "rust",
+      "topicId": "types",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Crate `payments` do team khác quản lý công bố `pub enum Status { Pending, Paid, Failed }`. Họ muốn sau này thêm các variant như `Refunded` ở bản minor mà không làm vỡ code của các crate đang dùng. Cách nào đúng?",
+        "en": "The `payments` crate, owned by another team, exposes `pub enum Status { Pending, Paid, Failed }`. They want to add variants such as `Refunded` later in minor releases without breaking the crates that use it. What is the right approach?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thêm variant luôn tương thích ngược, vì code cũ chưa từng thấy `Refunded`",
+            "en": "Adding a variant is always backward compatible, since old code never saw `Refunded`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Thêm `#[derive(Default)]` để `match` ở crate khác tự rơi vào giá trị mặc định",
+            "en": "Add `#[derive(Default)]` so `match` in other crates falls back to the default value"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Dùng `#[repr(u8)]` để variant có giá trị cố định, nhờ đó thêm variant không đổi ABI",
+            "en": "Use `#[repr(u8)]` so variants have fixed values, so adding one does not change the ABI"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đánh dấu enum `#[non_exhaustive]` ngay từ đầu, buộc crate bên ngoài có nhánh `_` khi `match`",
+            "en": "Mark the enum `#[non_exhaustive]` from the start, forcing outside crates to have a `_` arm"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Crate bên ngoài thường `match` đủ mọi variant, nên thêm variant mới làm họ lỗi `E0004: non-exhaustive patterns`, tức là breaking change theo semver. `#[non_exhaustive]` buộc code ngoài crate luôn có nhánh `_`, nhờ đó thêm variant chỉ cần bản minor. Thuộc tính này phải có từ đầu, vì thêm nó vào sau cũng là breaking change. Đánh đổi: crate dùng không còn được compiler nhắc khi có variant mới, nên nhánh `_` nên ghi log hoặc trả lỗi rõ ràng; bên trong crate định nghĩa, `match` vẫn được kiểm tra đầy đủ.",
+        "en": "Downstream crates usually `match` every variant, so a new variant breaks them with `E0004: non-exhaustive patterns`, a semver-breaking change. `#[non_exhaustive]` forces code outside the crate to always have a `_` arm, so adding variants only needs a minor release. It must be there from the start, since adding it later is itself breaking. The trade-off: downstream crates no longer get a compiler reminder about new variants, so their `_` arm should log or return a clear error; inside the defining crate, `match` is still checked exhaustively."
+      }
+    },
+    {
+      "id": "rust.types.017",
+      "contentVersion": 1,
+      "trackId": "rust",
+      "topicId": "types",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Struct `Order` có các field `is_paid: bool`, `is_shipped: bool`, `cancelled_at: Option<DateTime>` và `tracking_code: Option<String>`. Bug hay gặp là đơn vừa bị huỷ vừa đã giao, hoặc đã giao mà không có mã vận đơn. Bạn refactor bằng enum thế nào, và đánh đổi là gì?",
+        "en": "The `Order` struct has fields `is_paid: bool`, `is_shipped: bool`, `cancelled_at: Option<DateTime>` and `tracking_code: Option<String>`. Common bugs are orders that are both cancelled and shipped, or shipped without a tracking code. How would you refactor it with an enum, and what are the trade-offs?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Mô hình hoá trạng thái bằng enum mà mỗi variant mang đúng dữ liệu của nó, ví dụ `Shipped { tracking_code: String }`, `Cancelled { at: DateTime }`",
+          "en": "Model the state as an enum where each variant carries exactly its own data, e.g. `Shipped { tracking_code: String }`, `Cancelled { at: DateTime }`"
+        },
+        {
+          "vi": "Trạng thái vô lý (vừa huỷ vừa giao, giao mà thiếu mã vận đơn) không còn biểu diễn được, nên bớt validate rải rác",
+          "en": "Nonsensical states (cancelled and shipped, shipped without a tracking code) can no longer be represented, so scattered validation shrinks"
+        },
+        {
+          "vi": "Chuyển trạng thái viết thành method nhận `self` và trả `Result<Order, TransitionError>`, gom luật nghiệp vụ vào một chỗ",
+          "en": "Write transitions as methods taking `self` and returning `Result<Order, TransitionError>`, keeping business rules in one place"
+        },
+        {
+          "vi": "`match` exhaustive buộc mọi nơi xử lý phải cân nhắc lại khi thêm trạng thái mới",
+          "en": "Exhaustive `match` forces every handler to be revisited when a new state is added"
+        },
+        {
+          "vi": "Đánh đổi: phải map sang/từ cột DB hoặc JSON (ví dụ `#[serde(tag = \"status\")]`), và dữ liệu dùng chung (id, items) nên để ở struct bao ngoài enum",
+          "en": "Trade-offs: you must map to and from DB columns or JSON (e.g. `#[serde(tag = \"status\")]`), and shared data (id, items) belongs in a wrapping struct outside the enum"
+        }
+      ],
+      "explanation": {
+        "vi": "Bốn field độc lập tạo ra 16+ tổ hợp trong khi nghiệp vụ chỉ có vài trạng thái hợp lệ; enum mang dữ liệu thu hẹp không gian đó về đúng những gì được phép (\"make invalid states unrepresentable\"). Luật chuyển trạng thái tập trung vào một chỗ và `match` exhaustive giúp không quên trường hợp. Cái giá là thêm code mapping khi lưu trữ và một chút bất tiện khi truy cập dữ liệu chung.",
+        "en": "Four independent fields allow 16+ combinations while the business has only a few valid states; a data-carrying enum shrinks that space to exactly what is allowed (\"make invalid states unrepresentable\"). Transition rules live in one place and exhaustive `match` keeps you from forgetting a case. The cost is extra mapping code for storage and some friction when accessing shared data."
+      }
+    },
+    {
+      "id": "rust.traits.019",
+      "contentVersion": 1,
+      "trackId": "rust",
+      "topicId": "traits",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Hàm `ids` dưới đây lỗi `E0308: if and else have incompatible types` dù cả hai nhánh đều là `Iterator<Item = u32>`. Nguyên nhân và cách sửa hợp lý là gì?",
+        "en": "The `ids` function below fails with `E0308: if and else have incompatible types` even though both branches are `Iterator<Item = u32>`. What is the cause and a reasonable fix?"
+      },
+      "code": {
+        "language": "rust",
+        "source": "fn ids(only_even: bool, v: &[u32]) -> impl Iterator<Item = u32> + '_ {\n    if only_even {\n        v.iter().copied().filter(|x| x % 2 == 0)\n    } else {\n        v.iter().copied()\n    }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`impl Trait` chỉ được dùng ở vị trí tham số, không dùng ở kiểu trả về khi có lifetime `'_`",
+            "en": "`impl Trait` is only allowed in argument position, not in a return type that has a `'_` lifetime"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`impl Trait` vẫn là một kiểu cụ thể duy nhất; dùng `Box<dyn Iterator<Item = u32> + '_>` hoặc enum kiểu `Either`",
+            "en": "`impl Trait` is still one concrete type; use `Box<dyn Iterator<Item = u32> + '_>` or an `Either`-style enum"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Kiểu trả về thiếu bound `Send`; thêm `+ Send` thì hai nhánh khớp nhau",
+            "en": "The return type lacks a `Send` bound; adding `+ Send` makes both branches match"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Phải `collect()` cả hai nhánh vào `Vec<u32>`, vì iterator không trả về được qua `if`",
+            "en": "Both branches must `collect()` into a `Vec<u32>`, since iterators cannot be returned through an `if`"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`impl Trait` ở vị trí trả về chỉ che tên kiểu chứ không phải dynamic dispatch: hàm vẫn phải trả về đúng một kiểu cụ thể. Ở đây một nhánh là `Filter<Copied<Iter<u32>>, {closure}>`, nhánh kia là `Copied<Iter<u32>>`, nên không khớp. Có thể dùng `Box<dyn Iterator<Item = u32> + '_>` (một lần cấp phát và gọi qua vtable), một enum hai nhánh kiểu `either::Either`, hoặc viết lại thành một chuỗi duy nhất như `filter(move |x| !only_even || x % 2 == 0)` để giữ static dispatch.",
+        "en": "Return-position `impl Trait` only hides the type's name; it is not dynamic dispatch, so the function must still return exactly one concrete type. Here one branch is `Filter<Copied<Iter<u32>>, {closure}>` and the other is `Copied<Iter<u32>>`, so they do not match. You can use `Box<dyn Iterator<Item = u32> + '_>` (one allocation plus vtable calls), a two-armed enum like `either::Either`, or rewrite it as a single chain such as `filter(move |x| !only_even || x % 2 == 0)` to keep static dispatch."
+      }
+    },
+    {
+      "id": "rust.errors.018",
+      "contentVersion": 1,
+      "trackId": "rust",
+      "topicId": "errors",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Service khởi động thất bại và log chỉ có `Error: No such file or directory (os error 2)`, không biết là file nào. Code dùng `?` trên `fs::read_to_string` ở nhiều chỗ và trả về `anyhow::Result`. Cách cải thiện tốt nhất là gì?",
+        "en": "A service fails at startup and the log only says `Error: No such file or directory (os error 2)`, with no hint of which file. The code uses `?` on `fs::read_to_string` in many places and returns `anyhow::Result`. What is the best improvement?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Thay mọi `?` bằng `.unwrap()` để panic message hiển thị file và số dòng trong code",
+            "en": "Replace every `?` with `.unwrap()` so the panic message shows the source file and line number"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Bật `RUST_BACKTRACE=1` trên production; backtrace sẽ cho biết đường dẫn file bị thiếu",
+            "en": "Enable `RUST_BACKTRACE=1` in production; the backtrace will show the missing file path"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Gắn ngữ cảnh: `.with_context(|| format!(\"reading {path}\"))`, in bằng `{:#}`",
+            "en": "Add context: `.with_context(|| format!(\"reading {path}\"))`, print with `{:#}`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Bọc `io::Error` trong `Box<dyn Error>` để nó tự ghi nhớ đường dẫn của file đã mở khi lỗi xảy ra",
+            "en": "Wrap the `io::Error` in `Box<dyn Error>` so it automatically records the path of the file that was open when the error occurred"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`io::Error` từ hệ điều hành không chứa đường dẫn, còn `?` chỉ chuyển kiểu qua `From` mà không thêm thông tin. `anyhow::Context` bọc lỗi gốc bằng một lớp mô tả, và in `{:#}` cho ra `reading config /etc/app.toml: No such file or directory (os error 2)` (hoặc `{:?}` kèm danh sách `Caused by`). Với library dùng `thiserror`, tương đương là thêm field `path` vào variant lỗi. Backtrace chỉ cho biết vị trí trong code chứ không cho biết đường dẫn, còn `unwrap()` biến lỗi cấu hình thành panic.",
+        "en": "An `io::Error` from the OS carries no path, and `?` only converts the type via `From` without adding information. `anyhow::Context` wraps the original error in a descriptive layer, and printing `{:#}` gives `reading config /etc/app.toml: No such file or directory (os error 2)` (or `{:?}` with a `Caused by` list). In a library using `thiserror`, the equivalent is adding a `path` field to the error variant. A backtrace only shows the code location, not the path, and `unwrap()` turns a configuration error into a panic."
+      }
+    },
+    {
+      "id": "rust.errors.019",
+      "contentVersion": 1,
+      "trackId": "rust",
+      "topicId": "errors",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Kết quả được `collect()` vào `Result<Vec<_>, _>`. Đoạn code dưới đây in ra gì?",
+        "en": "The results are collected into `Result<Vec<_>, _>`. What does the code below print?"
+      },
+      "code": {
+        "language": "rust",
+        "source": "fn main() {\n    let r: Result<Vec<i32>, String> = [\"1\", \"x\", \"3\", \"y\"]\n        .iter()\n        .map(|s| {\n            print!(\"{s} \");\n            s.parse::<i32>().map_err(|_| format!(\"bad {s}\"))\n        })\n        .collect();\n    println!(\"{r:?}\");\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`1 x Err(\"bad x\")`",
+            "en": "`1 x Err(\"bad x\")`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`Err(\"bad x\")`",
+            "en": "`Err(\"bad x\")`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`1 x 3 y Err(\"bad y\")`",
+            "en": "`1 x 3 y Err(\"bad y\")`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`1 x 3 y Ok([1, 3])`, vì phần tử lỗi bị bỏ qua",
+            "en": "`1 x 3 y Ok([1, 3])`, since failing elements are skipped"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`collect()` vào `Result<Vec<T>, E>` dừng ngay ở phần tử `Err` đầu tiên và trả về lỗi đó. Vì iterator lazy, `map` chỉ chạy cho `\"1\"` và `\"x\"`; `\"3\"` và `\"y\"` không bao giờ được xử lý nên không được in. Nếu cần gom mọi lỗi (ví dụ validate form), hãy dùng `partition` hoặc vòng lặp tự gom thay vì `collect` vào `Result`.",
+        "en": "Collecting into `Result<Vec<T>, E>` stops at the first `Err` element and returns that error. Because iterators are lazy, `map` only runs for `\"1\"` and `\"x\"`; `\"3\"` and `\"y\"` are never processed, so they are not printed. If you need every error (e.g. form validation), use `partition` or a loop that accumulates errors instead of collecting into `Result`."
+      }
+    },
+    {
+      "id": "rust.collections.018",
+      "contentVersion": 1,
+      "trackId": "rust",
+      "topicId": "collections",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn viết hàm lấy danh sách user đang active từ `&[User]`. Nên trả về `Vec<&User>`, `impl Iterator<Item = &User>` hay nhận một closure callback? Phân tích đánh đổi.",
+        "en": "You are writing a function that returns the active users from a `&[User]`. Should it return `Vec<&User>`, `impl Iterator<Item = &User>`, or take a callback closure? Analyse the trade-offs."
+      },
+      "keyPoints": [
+        {
+          "vi": "`impl Iterator` lazy và không cấp phát; caller tự quyết `take`, `count` hay `collect`, nên không lãng phí khi chỉ cần vài phần tử",
+          "en": "`impl Iterator` is lazy and allocates nothing; callers decide whether to `take`, `count` or `collect`, so nothing is wasted when they need only a few items"
+        },
+        {
+          "vi": "Nhưng iterator giữ borrow dữ liệu nguồn suốt vòng đời, kiểu khó đặt tên để lưu vào field, và duyệt lại thì phải tính lại",
+          "en": "But the iterator keeps the source borrowed for its whole life, its type is hard to name for storing in a field, and traversing again recomputes everything"
+        },
+        {
+          "vi": "`Vec` đơn giản, duyệt nhiều lần, có `len()` và truy cập ngẫu nhiên, nhưng tốn cấp phát và tính hết ngay cả khi không cần",
+          "en": "A `Vec` is simple, can be traversed repeatedly, has `len()` and random access, but costs an allocation and computes everything even when not needed"
+        },
+        {
+          "vi": "Callback tránh được lifetime phức tạp nhưng khó compose, khó dừng sớm và kém idiomatic hơn iterator trong Rust",
+          "en": "A callback avoids complex lifetimes but is hard to compose, hard to stop early, and less idiomatic than iterators in Rust"
+        },
+        {
+          "vi": "Nếu các nhánh trả về iterator khác kiểu thì cần `Box<dyn Iterator>` hoặc enum; ở hot path hãy benchmark trước khi chọn",
+          "en": "If branches return different iterator types you need `Box<dyn Iterator>` or an enum; on hot paths, benchmark before choosing"
+        }
+      ],
+      "explanation": {
+        "vi": "Không có lựa chọn đúng tuyệt đối: iterator tối ưu cho việc compose và tránh cấp phát, `Vec` tối ưu cho sự đơn giản và dùng lại nhiều lần. Trong code nội bộ, trả `impl Iterator` là mặc định hợp lý; khi caller cần lưu trữ hoặc duyệt nhiều lần thì trả `Vec`. Ở hot path, quyết định dựa trên đo đạc.",
+        "en": "There is no universally right answer: iterators are best for composition and avoiding allocation, while a `Vec` is best for simplicity and repeated use. In internal code, returning `impl Iterator` is a sensible default; when callers need to store or traverse the result several times, return a `Vec`. On hot paths, decide by measuring."
+      }
+    },
+    {
+      "id": "rust.collections.019",
+      "contentVersion": 1,
+      "trackId": "rust",
+      "topicId": "collections",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Trong code review, một đồng nghiệp viết lại `for i in 0..v.len() { sum += v[i] * w[i]; }` thành `v.iter().zip(&w).map(|(a, b)| a * b).sum()` và nói bản mới nhanh hơn. Giải thích vì sao điều đó có thể đúng, khi nào không, và bạn kiểm chứng thế nào.",
+        "en": "In code review, a colleague rewrites `for i in 0..v.len() { sum += v[i] * w[i]; }` as `v.iter().zip(&w).map(|(a, b)| a * b).sum()` and claims the new version is faster. Explain why that may be true, when it is not, and how you would verify it."
+      },
+      "keyPoints": [
+        {
+          "vi": "Iterator là zero-cost abstraction: sau khi inline, chuỗi adapter thường biên dịch ra vòng lặp tương đương vòng lặp viết tay",
+          "en": "Iterators are a zero-cost abstraction: once inlined, an adapter chain usually compiles to a loop equivalent to a hand-written one"
+        },
+        {
+          "vi": "`v[i]` và `w[i]` có bounds check; `zip` cho compiler biết độ dài nên bỏ được kiểm tra, mở đường cho auto-vectorization (SIMD)",
+          "en": "`v[i]` and `w[i]` are bounds-checked; `zip` tells the compiler the length so the checks go away, enabling auto-vectorization (SIMD)"
+        },
+        {
+          "vi": "Hành vi khác nhau: `zip` dừng ở slice ngắn hơn, còn bản dùng index panic nếu `w` ngắn hơn; có thể giữ index và cắt trước `let w = &w[..v.len()];` để bỏ bounds check",
+          "en": "Behaviour differs: `zip` stops at the shorter slice while the indexed version panics if `w` is shorter; you can keep indexing and pre-slice `let w = &w[..v.len()];` to remove bounds checks"
+        },
+        {
+          "vi": "Không phải lúc nào cũng nhanh hơn: tổng số thực `f32`/`f64` không được tự vectorize vì phép cộng không kết hợp, còn `Box<dyn Iterator>` chặn inline",
+          "en": "It is not always faster: `f32`/`f64` sums are not auto-vectorized because float addition is not associative, and `Box<dyn Iterator>` blocks inlining"
+        },
+        {
+          "vi": "Kiểm chứng bằng benchmark (`criterion`) ở release build và xem assembly, không dựa vào cảm giác",
+          "en": "Verify with benchmarks (`criterion`) in a release build and by inspecting the assembly, not by intuition"
+        }
+      ],
+      "explanation": {
+        "vi": "Iterator trong Rust được thiết kế để sau khi inline thì không tốn chi phí trừu tượng, và việc biết trước độ dài giúp compiler bỏ bounds check, điều thường cản trở vectorization. Nhưng lợi ích phụ thuộc kiểu dữ liệu và cách viết, và hai phiên bản không hoàn toàn tương đương về hành vi. Câu trả lời chắc chắn chỉ đến từ benchmark ở release build.",
+        "en": "Rust iterators are designed to have no abstraction cost once inlined, and knowing the length up front lets the compiler drop bounds checks, which often block vectorization. But the gain depends on the data type and how the code is written, and the two versions are not quite equivalent in behaviour. The only reliable answer comes from benchmarks in a release build."
+      }
+    },
+    {
+      "id": "rust.smart_pointers.016",
+      "contentVersion": 1,
+      "trackId": "rust",
+      "topicId": "smart_pointers",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "`Arc::make_mut` thực hiện clone-on-write. Đoạn code dưới đây in ra gì?",
+        "en": "`Arc::make_mut` performs clone-on-write. What does the code below print?"
+      },
+      "code": {
+        "language": "rust",
+        "source": "use std::sync::Arc;\n\nfn main() {\n    let mut a = Arc::new(vec![1, 2]);\n    let b = Arc::clone(&a);\n    Arc::make_mut(&mut a).push(3);\n    Arc::make_mut(&mut a).push(4);\n    println!(\"{:?} {:?} {}\", a, b, Arc::strong_count(&b));\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`[1, 2, 3, 4] [1, 2, 3, 4] 2`",
+            "en": "`[1, 2, 3, 4] [1, 2, 3, 4] 2`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Panic, vì không được gọi `make_mut` khi `Arc` còn bản sao khác",
+            "en": "A panic, because `make_mut` must not be called while other `Arc` copies exist"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`[1, 2, 3, 4] [1, 2] 2`",
+            "en": "`[1, 2, 3, 4] [1, 2] 2`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`[1, 2, 3, 4] [1, 2] 1`",
+            "en": "`[1, 2, 3, 4] [1, 2] 1`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Lần gọi `make_mut` đầu tiên thấy `Arc` đang được chia sẻ (strong count = 2), nên clone `Vec` sang một allocation mới cho `a`, còn `b` giữ nguyên `[1, 2]` và giờ là chủ sở hữu duy nhất của bản cũ. Lần thứ hai `a` đã là duy nhất nên `make_mut` sửa tại chỗ, không clone nữa. Kết quả: `a = [1, 2, 3, 4]`, `b = [1, 2]`, `strong_count(&b) = 1`. Mẫu này hữu ích cho snapshot/cấu hình chia sẻ: reader giữ bản cũ, writer chỉ trả chi phí clone một lần khi còn người dùng chung.",
+        "en": "The first `make_mut` call sees the `Arc` is shared (strong count 2), so it clones the `Vec` into a new allocation for `a`, while `b` keeps `[1, 2]` and is now the sole owner of the old one. On the second call `a` is already unique, so `make_mut` mutates in place without cloning. Result: `a = [1, 2, 3, 4]`, `b = [1, 2]`, `strong_count(&b) = 1`. This pattern suits shared snapshots or configuration: readers keep the old version and the writer pays for a clone only once while it is shared."
+      }
+    },
+    {
+      "id": "rust.smart_pointers.017",
+      "contentVersion": 1,
+      "trackId": "rust",
+      "topicId": "smart_pointers",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Team port một module đồ thị (node trỏ tới node khác, có chu trình) từ Java sang Rust và dùng `Rc<RefCell<Node>>` khắp nơi. Code chạy được nhưng thỉnh thoảng panic `BorrowMutError` và rò bộ nhớ. Bạn đề xuất thiết kế lại thế nào?",
+        "en": "The team ported a graph module (nodes pointing to other nodes, with cycles) from Java to Rust and used `Rc<RefCell<Node>>` everywhere. It works but sometimes panics with `BorrowMutError` and leaks memory. How would you redesign it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`Rc<RefCell<..>>` dời kiểm tra borrow sang runtime và chu trình `Rc` không bao giờ được giải phóng; đây là dấu hiệu bê mô hình GC sang Rust",
+          "en": "`Rc<RefCell<..>>` moves borrow checking to runtime and `Rc` cycles are never freed; it is a sign of carrying a GC model into Rust"
+        },
+        {
+          "vi": "Dùng arena: lưu node trong `Vec<Node>` và tham chiếu nhau bằng index/ID (`NodeId(u32)`), đồ thị sở hữu toàn bộ node",
+          "en": "Use an arena: store nodes in a `Vec<Node>` and reference them by index/ID (`NodeId(u32)`), with the graph owning every node"
+        },
+        {
+          "vi": "Cần xoá node an toàn thì dùng generational index (crate `slotmap`) để phát hiện ID cũ, hoặc dùng thư viện như `petgraph`",
+          "en": "To delete nodes safely, use generational indices (the `slotmap` crate) to detect stale IDs, or a library such as `petgraph`"
+        },
+        {
+          "vi": "Mutation đi qua `&mut Graph` nên borrow checker kiểm tra ở compile time, đồng thời bố cục liền mạch thân thiện với cache",
+          "en": "Mutation goes through `&mut Graph`, so the borrow checker verifies it at compile time, and the contiguous layout is cache-friendly"
+        },
+        {
+          "vi": "Nếu buộc giữ cấu trúc con trỏ, dùng `Weak` cho cạnh ngược/cạnh tạo chu trình và giữ `borrow_mut()` thật ngắn",
+          "en": "If you must keep a pointer structure, use `Weak` for back or cycle-forming edges and keep `borrow_mut()` scopes very short"
+        }
+      ],
+      "explanation": {
+        "vi": "`Rc<RefCell<..>>` khắp nơi là dấu hiệu đang mô phỏng heap có GC: mất kiểm tra borrow ở compile time và chu trình không được giải phóng. Arena với ID đưa ownership về một chỗ duy nhất (đồ thị), mutation đi qua `&mut Graph` nên compiler kiểm tra được, và bố cục bộ nhớ liền mạch. Cái giá là ID có thể trỏ tới node đã xoá, nên cần generational index hoặc thư viện chuyên dụng.",
+        "en": "`Rc<RefCell<..>>` everywhere is a sign of emulating a garbage-collected heap: compile-time borrow checking is lost and cycles are never freed. An arena with IDs puts ownership in a single place (the graph), mutation goes through `&mut Graph` so the compiler can check it, and memory layout is contiguous. The cost is that IDs can point to deleted nodes, which calls for generational indices or a dedicated library."
+      }
+    },
+    {
+      "id": "rust.concurrency.017",
+      "contentVersion": 1,
+      "trackId": "rust",
+      "topicId": "concurrency",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Service nhận event từ socket và đẩy vào `tokio::sync::mpsc::unbounded_channel()` cho một consumer ghi DB. Khi DB chậm, RAM tăng dần tới lúc process bị OOM kill. Cách sửa phù hợp nhất là gì?",
+        "en": "A service reads events from a socket and pushes them into `tokio::sync::mpsc::unbounded_channel()` for a consumer that writes to the DB. When the DB is slow, memory grows until the process is OOM-killed. What is the most suitable fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Tăng số worker thread của runtime để consumer xử lý nhanh hơn",
+            "en": "Increase the runtime's worker threads so the consumer runs faster"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Thay bằng `std::sync::mpsc::channel()`, vì channel của thư viện chuẩn luôn có giới hạn bộ nhớ mặc định và tự chặn producer",
+            "en": "Switch to `std::sync::mpsc::channel()`, since the standard library channel always has a default memory cap and blocks the producer itself"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Dùng `mpsc::channel(n)` có giới hạn: `send().await` chờ khi đầy, tạo backpressure về producer",
+            "en": "Use a bounded `mpsc::channel(n)`: `send().await` waits when full, creating backpressure on the producer"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Gọi `tokio::task::yield_now()` sau mỗi lần gửi để consumer kịp chạy và dọn hàng đợi trước khi producer gửi tiếp",
+            "en": "Call `tokio::task::yield_now()` after each send so the consumer can run and drain the queue before the producer sends more"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Channel không giới hạn che giấu chênh lệch tốc độ giữa producer và consumer: hàng đợi cứ dài ra cho tới khi hết RAM. Channel có giới hạn khiến `send().await` chờ khi đầy, làm producer đọc socket chậm lại và TCP flow control đẩy áp lực ngược về phía client (backpressure). Nếu producer không được phép chờ, dùng `try_send` và chủ động loại bớt tải kèm metric. Thêm thread không giúp gì khi nút thắt là DB, và `std::sync::mpsc::channel()` cũng không giới hạn (bản có giới hạn là `sync_channel`).",
+        "en": "An unbounded channel hides the rate mismatch between producer and consumer: the queue keeps growing until memory runs out. A bounded channel makes `send().await` wait when full, so the producer reads the socket more slowly and TCP flow control pushes pressure back to clients (backpressure). If the producer must not wait, use `try_send` and shed load deliberately with a metric. More threads do not help when the DB is the bottleneck, and `std::sync::mpsc::channel()` is unbounded too (the bounded one is `sync_channel`)."
+      }
+    },
+    {
+      "id": "rust.concurrency.018",
+      "contentVersion": 1,
+      "trackId": "rust",
+      "topicId": "concurrency",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn dùng `AtomicU64` để đếm request và `AtomicBool` `READY` để báo cho thread khác rằng dữ liệu cấu hình đã khởi tạo xong. Nên chọn `Ordering` nào cho từng trường hợp, và vì sao?",
+        "en": "You use an `AtomicU64` to count requests and an `AtomicBool` `READY` to tell other threads that configuration data has been initialized. Which `Ordering` should each use, and why?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Bộ đếm thống kê chỉ cần tính nguyên tử của chính nó, nên `fetch_add(1, Relaxed)` là đủ",
+          "en": "A statistics counter only needs its own atomicity, so `fetch_add(1, Relaxed)` is enough"
+        },
+        {
+          "vi": "Cờ công bố dữ liệu cần cặp `Release` khi `store(true)` và `Acquire` khi `load`, để mọi ghi trước đó hiện ra ở thread đọc",
+          "en": "A publishing flag needs `Release` on `store(true)` and `Acquire` on `load`, so every earlier write is visible to the reading thread"
+        },
+        {
+          "vi": "Dùng `Relaxed` cho cờ có thể khiến thread đọc thấy `READY = true` nhưng vẫn đọc phải dữ liệu chưa khởi tạo xong, nhất là trên ARM",
+          "en": "Using `Relaxed` for the flag can let a reader see `READY = true` yet still read half-initialized data, especially on ARM"
+        },
+        {
+          "vi": "`SeqCst` thêm một thứ tự toàn cục, chỉ thật sự cần cho thuật toán phụ thuộc nhiều biến atomic; an toàn nhưng có thể chậm hơn",
+          "en": "`SeqCst` adds a single global order and is only truly needed for algorithms that depend on several atomics; it is safe but can be slower"
+        },
+        {
+          "vi": "Thực tế nên ưu tiên `OnceLock`/`LazyLock`, `Mutex` hoặc channel, và kiểm thử code lock-free tự viết bằng `loom`",
+          "en": "In practice prefer `OnceLock`/`LazyLock`, `Mutex` or channels, and test hand-written lock-free code with `loom`"
+        }
+      ],
+      "explanation": {
+        "vi": "Memory ordering quyết định các thao tác bộ nhớ xung quanh một atomic được nhìn thấy theo thứ tự nào giữa các thread. Bộ đếm thuần tuý không bảo vệ dữ liệu nào khác nên `Relaxed` là đủ, còn cờ dùng để công bố dữ liệu cần quan hệ happens-before của cặp Release/Acquire. Trong code ứng dụng, các primitive có sẵn thường an toàn và đủ nhanh hơn tự viết.",
+        "en": "Memory ordering decides in what order memory operations around an atomic become visible to other threads. A pure counter protects no other data, so `Relaxed` is enough, while a flag that publishes data needs the happens-before relation of a Release/Acquire pair. In application code, ready-made primitives are usually safer and fast enough compared with hand-rolled ones."
+      }
+    },
+    {
+      "id": "rust.ownership.018",
+      "contentVersion": 1,
+      "trackId": "rust",
+      "topicId": "ownership",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Một service Rust không có `unsafe` chạy vài ngày thì RSS tăng từ 300 MB lên 6 GB rồi bị OOM kill. Rust không có GC, vậy những nguyên nhân nào có thể gây ra điều này, và bạn điều tra, xử lý thế nào?",
+        "en": "A Rust service with no `unsafe` code runs for a few days and its RSS grows from 300 MB to 6 GB before being OOM-killed. Rust has no GC, so what could cause this, and how would you investigate and fix it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Safe Rust vẫn có thể rò: chu trình `Rc`/`Arc`, `Box::leak`/`mem::forget`, task hoặc thread không bao giờ kết thúc vẫn giữ dữ liệu",
+          "en": "Safe Rust can still leak: `Rc`/`Arc` cycles, `Box::leak`/`mem::forget`, and tasks or threads that never finish while holding data"
+        },
+        {
+          "vi": "Phổ biến hơn là rò logic: cache, `HashMap` hay channel không giới hạn tăng mãi, hoặc `Vec` giữ capacity lớn sau một đợt peak",
+          "en": "More common are logical leaks: unbounded caches, `HashMap`s or channels that keep growing, or a `Vec` keeping a huge capacity after a peak"
+        },
+        {
+          "vi": "Phân mảnh allocator có thể khiến RSS không giảm dù đã free; thử `jemalloc`/`mimalloc` và so sánh",
+          "en": "Allocator fragmentation can keep RSS high even after frees; try `jemalloc`/`mimalloc` and compare"
+        },
+        {
+          "vi": "Điều tra bằng heap profiler (`heaptrack`, jemalloc profiling, `dhat`) và metric kích thước các cấu trúc chính theo thời gian",
+          "en": "Investigate with a heap profiler (`heaptrack`, jemalloc profiling, `dhat`) and metrics on the size of key structures over time"
+        },
+        {
+          "vi": "Khắc phục: cache có giới hạn và TTL (LRU), channel có giới hạn, `shrink_to_fit` sau peak, theo dõi số task và kích thước hàng đợi trên dashboard",
+          "en": "Fix: bounded caches with TTL (LRU), bounded channels, `shrink_to_fit` after peaks, and dashboards for task counts and queue sizes"
+        }
+      ],
+      "explanation": {
+        "vi": "Ownership đảm bảo bộ nhớ được giải phóng khi chủ sở hữu bị drop, nhưng không đảm bảo chủ sở hữu sẽ bị drop. Phần lớn sự cố \"rò bộ nhớ\" trong Rust là dữ liệu vẫn còn được tham chiếu hợp lệ (cache, hàng đợi, task treo) hoặc do allocator. Cần dữ liệu từ heap profiler và metric thay vì đoán, rồi đặt giới hạn rõ ràng cho mọi cấu trúc có thể tăng trưởng.",
+        "en": "Ownership guarantees memory is freed when its owner is dropped, but not that the owner ever is. Most Rust \"memory leaks\" are data that is still legitimately referenced (caches, queues, stuck tasks) or allocator behaviour. Get data from a heap profiler and metrics instead of guessing, then put explicit bounds on every structure that can grow."
+      }
+    },
+    {
+      "id": "rust.borrowing.020",
+      "contentVersion": 1,
+      "trackId": "rust",
+      "topicId": "borrowing",
+      "level": "senior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Trong code review, một đồng nghiệp dùng `transmute` để \"sửa\" lỗi bound `'static` khi đưa tên job vào thread. Code compile và chạy thử vẫn in ra `4`. Vấn đề thực sự là gì?",
+        "en": "In code review, a colleague uses `transmute` to \"fix\" a `'static` bound error when passing a job name to a thread. The code compiles and a trial run prints `4`. What is the real problem?"
+      },
+      "code": {
+        "language": "rust",
+        "source": "struct Job {\n    name: String,\n}\n\nimpl Job {\n    fn name_static(&self) -> &'static str {\n        unsafe { std::mem::transmute::<&str, &'static str>(self.name.as_str()) }\n    }\n}\n\nfn main() {\n    let job = Job { name: \"sync\".to_string() };\n    let name = job.name_static();\n    drop(job);\n    let h = std::thread::spawn(move || name.len());\n    println!(\"{}\", h.join().unwrap());\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Không có vấn đề: `transmute` giữa hai kiểu `&str` cùng kích thước và layout nên luôn an toàn, chỉ là trông hơi lạ",
+            "en": "No problem: `transmute` between two `&str` types with the same size and layout is always safe, it just looks unusual"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chỉ lỗi trên Windows, nơi thread không được phép dùng tham chiếu `'static`",
+            "en": "It only breaks on Windows, where threads may not use `'static` references"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`thread::spawn` tự clone chuỗi khi closure là `move`, nên cái giá duy nhất là thêm một lần cấp phát",
+            "en": "`thread::spawn` clones the string itself when the closure is `move`, so the only cost is an extra allocation"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "UB: `name` trỏ vào buffer đã bị free ở `drop(job)`; hãy chuyển `String`/`Arc<str>` sở hữu vào thread",
+            "en": "UB: `name` points into a buffer freed at `drop(job)`; move an owned `String`/`Arc<str>` into the thread"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Lifetime là bằng chứng để compiler kiểm tra, và `transmute` sang `&'static str` là nói dối compiler: chuỗi vẫn thuộc về `job.name` và bị free ở `drop(job)`, nên thread đọc vùng nhớ đã giải phóng. Đây là undefined behavior; việc in ra `4` chỉ là may mắn, và Miri (`cargo +nightly miri run`) sẽ báo use-after-free. Cách đúng là chuyển dữ liệu sở hữu vào thread (`job.name.clone()`, `Arc<str>`) hoặc dùng `thread::scope` nếu thread chắc chắn kết thúc trước. Ở mức team, nên có `#![deny(unsafe_code)]` mặc định, yêu cầu comment `// SAFETY:` và chạy Miri trong CI cho các module có `unsafe`.",
+        "en": "Lifetimes are a proof the compiler checks, and transmuting to `&'static str` lies to it: the string still belongs to `job.name` and is freed at `drop(job)`, so the thread reads freed memory. This is undefined behavior; printing `4` is pure luck, and Miri (`cargo +nightly miri run`) reports a use-after-free. The right fix is to move owned data into the thread (`job.name.clone()`, `Arc<str>`) or use `thread::scope` if the thread surely finishes first. At team level, make `#![deny(unsafe_code)]` the default, require `// SAFETY:` comments and run Miri in CI for modules with `unsafe`."
+      }
+    },
+    {
+      "id": "rust.types.018",
+      "contentVersion": 1,
+      "trackId": "rust",
+      "topicId": "types",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Enum `Event` được serialize bằng serde sang JSON và gửi qua Kafka giữa 6 service Rust deploy độc lập. Bạn cần thêm variant và field mới thường xuyên. Bạn đặt thiết kế và quy trình thế nào để không làm vỡ consumer cũ?",
+        "en": "An `Event` enum is serialized to JSON with serde and sent over Kafka between six independently deployed Rust services. New variants and fields are added often. What design and process would you set so old consumers never break?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Dùng biểu diễn có tag tường minh (`#[serde(tag = \"type\")]`) và cố định tên trên dây bằng `rename`, không phụ thuộc tên trong code",
+          "en": "Use an explicitly tagged representation (`#[serde(tag = \"type\")]`) and pin wire names with `rename`, independent of names in code"
+        },
+        {
+          "vi": "Consumer cũ phải chịu được variant lạ: thêm variant `#[serde(other)] Unknown` rồi bỏ qua và ghi log, thay vì lỗi deserialize làm kẹt partition",
+          "en": "Old consumers must tolerate unknown variants: add a `#[serde(other)] Unknown` variant and skip it with a log, instead of a deserialization error that blocks the partition"
+        },
+        {
+          "vi": "Field mới luôn là `Option` hoặc có `#[serde(default)]`, không dùng `deny_unknown_fields`; không đổi kiểu hay xoá field đang dùng mà thêm field mới rồi bỏ dần",
+          "en": "New fields are always `Option` or `#[serde(default)]`, without `deny_unknown_fields`; never change the type of or remove a live field, add a new one and phase the old out"
+        },
+        {
+          "vi": "Thứ tự rollout: consumer hiểu định dạng mới deploy trước, producer bắt đầu gửi sau; thay đổi lớn thì đưa version vào payload",
+          "en": "Rollout order: consumers that understand the new format deploy first, producers start sending it later; for big changes, put a version in the payload"
+        },
+        {
+          "vi": "Kiểm tra tương thích tự động bằng test với payload mẫu của các version cũ, hoặc dùng schema registry (Avro/Protobuf) khi nhiều team cùng dùng",
+          "en": "Check compatibility automatically with tests against sample payloads from older versions, or use a schema registry (Avro/Protobuf) when many teams share the stream"
+        }
+      ],
+      "explanation": {
+        "vi": "Hệ thống phân tán luôn có lúc producer và consumer chạy phiên bản khác nhau, nên định dạng trên dây phải là hợp đồng có kiểm soát chứ không phải hệ quả của tên kiểu trong code. Consumer phải chịu được dữ liệu mới hơn nó, producer chỉ dùng định dạng mới khi mọi consumer đã sẵn sàng. Một message không đọc được có thể làm kẹt cả partition, nên khả năng chịu lỗi này rất quan trọng.",
+        "en": "A distributed system always has moments where producers and consumers run different versions, so the wire format must be a managed contract, not a side effect of type names in code. Consumers must tolerate data newer than themselves, and producers only use a new format once every consumer is ready. One unreadable message can block a whole partition, so this tolerance matters a lot."
+      }
+    },
+    {
+      "id": "rust.traits.020",
+      "contentVersion": 1,
+      "trackId": "rust",
+      "topicId": "traits",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn thiết kế trait `Repository` cho tầng storage với các method async, cần cả implementation Postgres lẫn bản mock trong test, và muốn chọn implementation lúc runtime theo config. Với `async fn` trong trait (stable từ Rust 1.75), bạn cân nhắc những gì?",
+        "en": "You are designing a `Repository` trait for the storage layer with async methods. You need both a Postgres implementation and a mock for tests, and want to pick the implementation at runtime from config. With `async fn` in traits (stable since Rust 1.75), what do you weigh?"
+      },
+      "keyPoints": [
+        {
+          "vi": "`async fn` trong trait chạy tốt với generic (`R: Repository`, `impl Repository`) và không cần cấp phát `Box` cho mỗi lần gọi",
+          "en": "`async fn` in traits works well with generics (`R: Repository`, `impl Repository`) and needs no `Box` allocation per call"
+        },
+        {
+          "vi": "Trait có `async fn` không dyn compatible, nên muốn `Box<dyn Repository>` phải dùng crate `async-trait` (boxed future) hoặc tự trả `Pin<Box<dyn Future + Send>>`",
+          "en": "A trait with `async fn` is not dyn compatible, so `Box<dyn Repository>` needs the `async-trait` crate (boxed futures) or methods returning `Pin<Box<dyn Future + Send>>`"
+        },
+        {
+          "vi": "Future trả về không tự có bound `Send`, nên `tokio::spawn` báo lỗi ở caller generic; khai báo `-> impl Future<Output = ..> + Send` hoặc dùng `trait_variant::make`",
+          "en": "The returned future has no automatic `Send` bound, so `tokio::spawn` fails in generic callers; declare `-> impl Future<Output = ..> + Send` or use `trait_variant::make`"
+        },
+        {
+          "vi": "Generic lan khắp codebase làm tăng thời gian compile; chọn theo config có thể dùng enum dispatch hoặc `dyn` tại một ranh giới duy nhất",
+          "en": "Generics spreading through the codebase raise compile times; choosing by config can use enum dispatch or `dyn` at a single boundary"
+        },
+        {
+          "vi": "Chi phí một lần cấp phát cho boxed future thường không đáng kể so với I/O tới DB; quyết định theo khả năng bảo trì và số đo thực tế",
+          "en": "One allocation per boxed future is usually negligible next to DB I/O; decide on maintainability and real measurements"
+        }
+      ],
+      "explanation": {
+        "vi": "`async fn` trong trait giải quyết tốt trường hợp generic, nhưng các yêu cầu \"chọn lúc runtime\" và \"spawn lên runtime đa luồng\" kéo theo vấn đề dyn compatibility và bound `Send`. Quyết định kiến trúc là đặt ranh giới dynamic dispatch ở đâu và chấp nhận chi phí gì. Với tầng storage, chi phí boxing gần như luôn nhỏ hơn I/O, nên ưu tiên API dễ dùng và dễ test.",
+        "en": "`async fn` in traits handles the generic case well, but \"choose at runtime\" and \"spawn onto a multi-threaded runtime\" bring in dyn compatibility and `Send` bound issues. The architectural decision is where to put the dynamic-dispatch boundary and which cost to accept. For a storage layer, boxing costs are almost always dwarfed by I/O, so favour an API that is easy to use and test."
+      }
+    },
+    {
+      "id": "rust.traits.021",
+      "contentVersion": 1,
+      "trackId": "rust",
+      "topicId": "traits",
+      "level": "senior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Sau khi một PR thêm so sánh email không phân biệt hoa thường, hệ thống đôi khi gửi trùng mail cho cùng một người dù đã khử trùng bằng `HashSet`. Đoạn code dưới đây in ra `2`. Lỗi nằm ở đâu?",
+        "en": "After a PR added case-insensitive email comparison, the system sometimes sends duplicate mail to the same person even though recipients are deduplicated with a `HashSet`. The code below prints `2`. Where is the bug?"
+      },
+      "code": {
+        "language": "rust",
+        "source": "use std::collections::HashSet;\n\n#[derive(Debug, Hash)]\nstruct Email(String);\n\nimpl PartialEq for Email {\n    fn eq(&self, other: &Self) -> bool {\n        self.0.eq_ignore_ascii_case(&other.0)\n    }\n}\nimpl Eq for Email {}\n\nfn main() {\n    let mut seen = HashSet::new();\n    seen.insert(Email(\"An@Shop.vn\".into()));\n    seen.insert(Email(\"an@shop.vn\".into()));\n    println!(\"{}\", seen.len());\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`Hash` được derive trên chuỗi gốc nên trái với `PartialEq`: giá trị bằng nhau phải có cùng hash; tự implement `Hash` trên chuỗi đã chuẩn hoá",
+            "en": "`Hash` is derived on the raw string, contradicting `PartialEq`: equal values must hash equally; implement `Hash` on the normalized string"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`eq_ignore_ascii_case` chỉ xử lý ký tự ASCII nên trả về `false` với hai địa chỉ này",
+            "en": "`eq_ignore_ascii_case` only handles ASCII, so it returns `false` for these two addresses"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`HashSet` không bao giờ gọi `PartialEq` mà chỉ so sánh hash, nên phải dùng `BTreeSet`",
+            "en": "`HashSet` never calls `PartialEq` and only compares hashes, so a `BTreeSet` is required"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`insert` lần hai trả về `false`, nhưng `len()` vẫn đếm cả phần tử bị từ chối",
+            "en": "The second `insert` returns `false`, but `len()` still counts the rejected element"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`HashSet`/`HashMap` dựa trên hợp đồng: nếu `a == b` thì `hash(a) == hash(b)`. `PartialEq` tự viết coi hai email là bằng nhau, nhưng `#[derive(Hash)]` băm chuỗi gốc nên hai giá trị rơi vào bucket khác nhau và `eq` không bao giờ được gọi. Vi phạm này không phải UB nhưng là lỗi logic khó phát hiện; Clippy có lint `derived_hash_with_manual_eq` để bắt. Thiết kế tốt hơn là chuẩn hoá ngay khi tạo newtype (lưu email đã lowercase) rồi derive cả `PartialEq`, `Eq` và `Hash`.",
+        "en": "`HashSet`/`HashMap` rely on a contract: if `a == b` then `hash(a) == hash(b)`. The hand-written `PartialEq` treats the two emails as equal, but `#[derive(Hash)]` hashes the raw string, so the values land in different buckets and `eq` is never called. Breaking this is not UB but a subtle logic bug; Clippy's `derived_hash_with_manual_eq` lint catches it. A better design normalizes when constructing the newtype (store the lowercased email) and then derives `PartialEq`, `Eq` and `Hash` together."
+      }
+    },
+    {
+      "id": "rust.errors.020",
+      "contentVersion": 1,
+      "trackId": "rust",
+      "topicId": "errors",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Codebase 200 nghìn dòng có hơn 3.000 lời gọi `unwrap()`, và mỗi tháng có vài sự cố production do panic. Bạn lên kế hoạch cải thiện thế nào mà không chặn team phát triển tính năng?",
+        "en": "A 200k-line codebase has over 3,000 `unwrap()` calls, and a few production incidents each month come from panics. How would you plan the improvement without blocking feature work?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Phân loại: `unwrap` trên input bên ngoài (request, file, DB, network) là lỗi cần sửa; `unwrap` trên bất biến đã chứng minh thì đổi sang `expect(\"lý do\")`",
+          "en": "Classify: `unwrap` on external input (requests, files, DB, network) is a bug to fix; `unwrap` on a proven invariant becomes `expect(\"reason\")`"
+        },
+        {
+          "vi": "Ưu tiên theo rủi ro: dựa vào log panic, sự cố và các đường code nóng để sửa trước, không sửa tràn lan một lần",
+          "en": "Prioritize by risk: use panic logs, incidents and hot code paths to decide what to fix first, rather than a big-bang rewrite"
+        },
+        {
+          "vi": "Chặn thêm mới bằng lint `clippy::unwrap_used`/`expect_used`, cho phép ngoại lệ có chú thích, và bật dần theo từng crate",
+          "en": "Stop new ones with the `clippy::unwrap_used`/`expect_used` lints, allowing annotated exceptions, enabled crate by crate"
+        },
+        {
+          "vi": "Có lưới an toàn: panic trong một handler phải bị cô lập (tokio task, `CatchPanicLayer`) và được báo cáo kèm context, không làm sập cả process",
+          "en": "Add a safety net: a panic in one handler must be isolated (tokio tasks, `CatchPanicLayer`) and reported with context, not bring down the process"
+        },
+        {
+          "vi": "Thống nhất kiểu lỗi và hướng dẫn chung, đưa vào checklist review, và đo số panic theo thời gian để thấy tiến độ",
+          "en": "Agree on error types and shared guidelines, add them to the review checklist, and track panic counts over time to show progress"
+        }
+      ],
+      "explanation": {
+        "vi": "Không phải mọi `unwrap` đều sai, nên mục tiêu là phân biệt bất biến đã được chứng minh với chỗ đang bỏ qua lỗi thật, rồi xử lý theo rủi ro. Lint ngăn nợ kỹ thuật tăng thêm, lưới an toàn ở runtime giới hạn thiệt hại trong lúc chuyển đổi, còn metric giúp chứng minh tiến độ với team và quản lý. Cách tiếp cận từng bước giúp team vẫn ship tính năng song song.",
+        "en": "Not every `unwrap` is wrong, so the goal is to tell proven invariants apart from places that ignore real errors, then act by risk. Lints stop the debt from growing, runtime safety nets limit damage during the transition, and metrics show progress to the team and management. An incremental approach keeps feature work shipping in parallel."
+      }
+    },
+    {
+      "id": "rust.collections.020",
+      "contentVersion": 1,
+      "trackId": "rust",
+      "topicId": "collections",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn cần giữ trong bộ nhớ một index ánh xạ 50 triệu mã SKU (chuỗi khoảng 20 byte) sang `u32`; dữ liệu chủ yếu được đọc và được rebuild mỗi đêm. Bản đầu dùng `HashMap<String, u32>` tốn hơn 4 GB. Bạn thiết kế lại thế nào?",
+        "en": "You need an in-memory index mapping 50 million SKUs (strings of about 20 bytes) to `u32`; it is read-mostly and rebuilt nightly. The first version uses `HashMap<String, u32>` and takes over 4 GB. How would you redesign it?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Ước lượng chi phí mỗi entry: `String` tốn 24 byte header cộng một lần cấp phát heap riêng, thêm overhead và load factor của bảng băm, dễ gấp 3–4 lần dữ liệu thật",
+          "en": "Estimate per-entry cost: a `String` has a 24-byte header plus its own heap allocation, on top of hash table overhead and load factor, easily 3–4 times the real data"
+        },
+        {
+          "vi": "Lưu mọi chuỗi liền nhau trong một buffer lớn và tham chiếu bằng offset `u32`, hoặc ít nhất dùng `Box<str>` để bỏ capacity thừa",
+          "en": "Store all strings contiguously in one big buffer referenced by `u32` offsets, or at least use `Box<str>` to drop spare capacity"
+        },
+        {
+          "vi": "Dữ liệu chỉ đọc nên có thể sắp xếp vào `Vec` rồi `binary_search`, hoặc dùng cấu trúc tĩnh như FST hay minimal perfect hash",
+          "en": "Because the data is read-only, sort it into a `Vec` and `binary_search`, or use a static structure such as an FST or a minimal perfect hash"
+        },
+        {
+          "vi": "Build với `with_capacity` để tránh rehash; dựng index mới bên cạnh rồi hoán đổi qua `Arc` để reader đang chạy vẫn giữ snapshot cũ",
+          "en": "Build with `with_capacity` to avoid rehashing; construct the new index alongside and swap it in via an `Arc` so running readers keep the old snapshot"
+        },
+        {
+          "vi": "Đo cả bộ nhớ thực tế lẫn độ trễ tra cứu bằng benchmark, rồi chọn điểm cân bằng giữa tốc độ O(1) và mức tiết kiệm RAM",
+          "en": "Benchmark both real memory and lookup latency, then pick the balance between O(1) speed and RAM savings"
+        }
+      ],
+      "explanation": {
+        "vi": "Với hàng chục triệu entry nhỏ, chi phí cố định trên mỗi entry (header `String`, cấp phát riêng, metadata của bảng băm) lấn át dữ liệu thật. Vì dữ liệu chỉ đọc và build theo lô, có thể đổi sang bố cục liền mạch và cấu trúc tĩnh, chấp nhận tra cứu chậm hơn một chút để tiết kiệm nhiều lần bộ nhớ. Quy trình build và thay index cũng cần thiết kế để không làm tăng gấp đôi bộ nhớ đỉnh hay chặn đọc.",
+        "en": "With tens of millions of small entries, the fixed per-entry cost (the `String` header, a separate allocation, hash table metadata) dwarfs the real data. Since the data is read-only and built in batches, you can switch to contiguous layouts and static structures, trading slightly slower lookups for several times less memory. The build-and-swap process also needs design so it does not double peak memory or block readers."
+      }
+    },
+    {
+      "id": "rust.smart_pointers.018",
+      "contentVersion": 1,
+      "trackId": "rust",
+      "topicId": "smart_pointers",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Service chạy trên máy 64 core đọc config ở mọi request qua `RwLock<Arc<Config>>`, trong khi config chỉ đổi vài lần mỗi ngày. Profiler cho thấy nhiều thời gian nằm ở thao tác atomic trên bộ đếm reader của `RwLock` (cache-line contention). Giải pháp phù hợp nhất là gì?",
+        "en": "A service on a 64-core machine reads its config on every request through `RwLock<Arc<Config>>`, while the config changes only a few times a day. The profiler shows a lot of time in atomic operations on the `RwLock` reader count (cache-line contention). What is the most suitable solution?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đổi sang `Mutex<Arc<Config>>`, vì mutex nhẹ hơn `RwLock` nên sẽ loại bỏ được tranh chấp giữa các thread",
+            "en": "Switch to `Mutex<Arc<Config>>`, since a mutex is lighter than an `RwLock` and removes the contention"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`ArcSwap<Config>` (`arc-swap`): reader `load()` rẻ, writer thay `Arc` mới",
+            "en": "`ArcSwap<Config>` (`arc-swap`): readers `load()` cheaply, writers swap in a new `Arc`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Bọc `Config` trong `RefCell` để handler ở mọi thread đều mượn được mà không cần khoá",
+            "en": "Wrap `Config` in a `RefCell` so every handler thread can borrow it without taking a lock"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Clone toàn bộ `Config` vào từng handler lúc khởi tạo rồi bỏ hẳn khoá, để các thread không bao giờ tranh chấp với nhau nữa",
+            "en": "Deep-clone the whole `Config` into each handler at creation and drop the lock entirely, so threads never contend with each other again"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Ngay cả khoá đọc của `RwLock` cũng phải ghi vào một bộ đếm dùng chung, nên với nhiều core, cache line chứa bộ đếm liên tục bị chuyển qua lại giữa các core. `arc-swap` cho reader lấy một snapshot `Arc` gần như không tranh chấp, còn writer thay hẳn `Arc` mới (kiểu RCU); reader đang giữ snapshot cũ vẫn an toàn. `Mutex` còn tệ hơn vì reader phải chờ nhau, `RefCell` không `Sync`, còn clone config cho mỗi handler lúc khởi tạo thì không bao giờ thấy được config mới. Các lựa chọn khác là cache theo thread kèm số version, hoặc crate `left-right`.",
+        "en": "Even an `RwLock` read lock must write to a shared counter, so on many cores the cache line holding it bounces between cores constantly. `arc-swap` lets readers grab an `Arc` snapshot with almost no contention while writers swap in a whole new `Arc` (RCU-style); readers holding the old snapshot remain safe. A `Mutex` is worse because readers wait on each other, `RefCell` is not `Sync`, and cloning the config into each handler at creation never sees updates. Other options are per-thread caches with a version number, or the `left-right` crate."
+      }
+    },
+    {
+      "id": "rust.concurrency.019",
+      "contentVersion": 1,
+      "trackId": "rust",
+      "topicId": "concurrency",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Vòng lặp dưới đây đọc từng dòng từ socket (`reader` là `tokio::io::BufReader`) và mỗi giây gửi heartbeat. Thỉnh thoảng một phần dữ liệu của dòng bị mất. Nguyên nhân có khả năng nhất là gì?",
+        "en": "The loop below reads lines from a socket (`reader` is a `tokio::io::BufReader`) and sends a heartbeat every second. Occasionally part of a line is lost. What is the most likely cause?"
+      },
+      "code": {
+        "language": "rust",
+        "source": "loop {\n    let mut line = String::new();\n    tokio::select! {\n        res = reader.read_line(&mut line) => {\n            res?;\n            handle(&line).await;\n        }\n        _ = ticker.tick() => send_heartbeat().await?,\n    }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`ticker.tick()` chạy trên thread khác nên giành mất dữ liệu của socket",
+            "en": "`ticker.tick()` runs on another thread and steals data from the socket"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`select!` chạy cả hai nhánh tới khi xong rồi mới chọn kết quả, nên một số dòng bị đọc chồng lên nhau",
+            "en": "`select!` runs both branches to completion before picking a result, so some lines get read over each other"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`read_line` không cancellation safe: khi tick thắng, phần dòng đã đọc dở bị mất",
+            "en": "`read_line` is not cancellation safe: when the tick wins, the half-read line is lost"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Thiếu `biased;` trong `select!`, nên tokio chọn nhánh ngẫu nhiên và đôi khi bỏ qua hẳn dữ liệu đang chờ trong socket",
+            "en": "`biased;` is missing from `select!`, so tokio picks branches at random and sometimes skips data waiting in the socket entirely"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Khi một nhánh của `select!` hoàn thành, các future còn lại bị drop. Tài liệu tokio ghi rõ `read_line` không cancellation safe: các byte của dòng đang đọc dở đã bị lấy khỏi buffer của `BufReader`, nên khi tick thắng và future bị drop thì phần đó mất (nội dung `buf` lúc bị huỷ cũng không được đảm bảo). Cách sửa: dùng `read_until(b'\n', &mut buf)` với `buf: Vec<u8>` khai báo ngoài vòng lặp (phần đọc dở được giữ lại trong `buf`) và chỉ `clear()` sau khi xử lý xong một dòng, hoặc dùng `FramedRead` với `LinesCodec` rồi `StreamExt::next()` (cancel-safe), hoặc tách việc đọc sang task riêng gửi qua channel. Khi review code async, cần kiểm tra cancellation safety của mọi future đặt trong `select!` hoặc `timeout`.",
+        "en": "When one `select!` branch completes, the other futures are dropped. Tokio's docs state that `read_line` is not cancellation safe: the bytes of the half-read line have already been taken from the `BufReader`'s buffer, so when the tick wins and the future is dropped they are lost (the contents of `buf` after cancellation are not guaranteed either). Fixes: use `read_until(b'\n', &mut buf)` with a `buf: Vec<u8>` declared outside the loop (partial data stays in `buf`) and only `clear()` it after a full line is handled, or use `FramedRead` with `LinesCodec` and `StreamExt::next()` (cancel-safe), or move reading into its own task that sends over a channel. When reviewing async code, check the cancellation safety of every future placed in `select!` or `timeout`."
+      }
+    },
+    {
+      "id": "rust.concurrency.020",
+      "contentVersion": 1,
+      "trackId": "rust",
+      "topicId": "concurrency",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Service `tokio` chạy trên Kubernetes; mỗi lần deploy, một số request đang xử lý bị cắt ngang và vài job nền ghi dở dữ liệu. Bạn thiết kế graceful shutdown thế nào?",
+        "en": "A `tokio` service runs on Kubernetes; on every deploy some in-flight requests are cut off and a few background jobs leave half-written data. How would you design graceful shutdown?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Bắt `SIGTERM` (`tokio::signal`), cho readiness probe thất bại để ngừng nhận traffic mới, trong khi request đang chạy vẫn tiếp tục",
+          "en": "Catch `SIGTERM` (`tokio::signal`) and fail the readiness probe to stop new traffic, while in-flight requests continue"
+        },
+        {
+          "vi": "Lan truyền tín hiệu dừng bằng `CancellationToken` (tokio-util) hoặc `watch` channel tới mọi task; task kiểm tra token tại các điểm an toàn",
+          "en": "Propagate the stop signal with a `CancellationToken` (tokio-util) or a `watch` channel to every task; tasks check it at safe points"
+        },
+        {
+          "vi": "Theo dõi task bằng `JoinSet`/`TaskTracker` và chờ chúng xong với timeout ngắn hơn `terminationGracePeriodSeconds`",
+          "en": "Track tasks with `JoinSet`/`TaskTracker` and wait for them with a timeout shorter than `terminationGracePeriodSeconds`"
+        },
+        {
+          "vi": "Job nền phải idempotent hoặc ghi theo transaction/checkpoint, để bị dừng giữa chừng cũng không để lại dữ liệu dở dang",
+          "en": "Background jobs must be idempotent or write via transactions/checkpoints, so being stopped midway leaves no half-written data"
+        },
+        {
+          "vi": "Cuối cùng flush log/metric/tracing và đóng pool kết nối; dùng sẵn hỗ trợ của framework như `axum::serve(..).with_graceful_shutdown(..)`",
+          "en": "Finally flush logs/metrics/traces and close connection pools; use framework support such as `axum::serve(..).with_graceful_shutdown(..)`"
+        }
+      ],
+      "explanation": {
+        "vi": "Graceful shutdown là một quy trình có thứ tự: ngừng nhận việc mới, báo cho mọi task biết, chờ việc đang làm xong trong một khoảng thời gian có giới hạn, rồi mới giải phóng tài nguyên. Trong tokio, task không tự biết process sắp dừng, nên tín hiệu huỷ phải được truyền tường minh. Song song đó, job phải được thiết kế để bị dừng giữa chừng vẫn an toàn, vì process vẫn có thể bị kill bất cứ lúc nào.",
+        "en": "Graceful shutdown is an ordered procedure: stop accepting new work, notify every task, wait for in-flight work within a bounded time, then release resources. In tokio, tasks do not know the process is stopping, so cancellation must be propagated explicitly. Meanwhile, jobs must be designed to be safe when stopped midway, because the process can still be killed at any moment."
+      }
     }
   ]
 }

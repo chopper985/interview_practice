@@ -2231,6 +2231,756 @@
         "vi": "Credentials của instance role là tạm thời nhưng vẫn dùng được tới khi hết hạn, nên bước đầu là revoke session cũ (gắn policy deny theo `aws:TokenIssueTime`) và cô lập instance, đồng thời snapshot để điều tra. CloudTrail theo access key bị lộ cho biết kẻ tấn công đã đọc dữ liệu hay tạo user, key, instance nào để dọn sạch. Tính năng tải ảnh từ URL là dấu hiệu SSRF: với IMDSv1 chỉ một request GET tới `169.254.169.254` là lấy được credentials, còn IMDSv2 yêu cầu token qua PUT kèm header nên chặn được phần lớn SSRF. Ứng dụng phải kiểm tra URL đích, chặn dải nội bộ và link-local, và role chỉ nên có đúng quyền cần thiết để giảm thiệt hại nếu bị lộ lần nữa.",
         "en": "Instance role credentials are temporary but remain valid until they expire, so first revoke existing sessions (a deny policy on `aws:TokenIssueTime`) and isolate the instance, taking snapshots for forensics. CloudTrail filtered by the leaked access key shows whether the attacker read data or created users, keys or instances that must be cleaned up. Fetching images from URLs is a classic SSRF vector: with IMDSv1 a single GET to `169.254.169.254` returns credentials, while IMDSv2 requires a token obtained via PUT with a header, which blocks most SSRF. The app must validate destination URLs and block private and link-local ranges, and the role should have only the permissions it needs to limit damage if it leaks again."
       }
+    },
+    {
+      "id": "aws.compute.014",
+      "contentVersion": 1,
+      "trackId": "aws",
+      "topicId": "compute",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một EC2 instance lưu dữ liệu tạm trên instance store volume và dữ liệu chính trên EBS volume. Sau khi bạn stop rồi start lại instance, điều gì xảy ra?",
+        "en": "An EC2 instance keeps scratch data on an instance store volume and its main data on an EBS volume. After you stop and then start the instance, what happens?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Cả hai vẫn còn, vì stop chỉ tắt hệ điều hành còn ổ đĩa luôn được giữ nguyên",
+            "en": "Both survive, because stop only shuts down the OS and disks are always kept"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Cả hai đều mất; chỉ snapshot mới giữ được dữ liệu",
+            "en": "Both are lost; only snapshots keep data"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Dữ liệu trên instance store bị mất, còn dữ liệu trên EBS vẫn còn nguyên",
+            "en": "The instance store data is lost, while the EBS data is still there"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Dữ liệu EBS bị mất, còn instance store được giữ vì nó nằm ngay trên host vật lý",
+            "en": "The EBS data is lost, but the instance store survives since it sits on the physical host"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Instance store là ổ đĩa gắn vật lý vào host. Khi stop, hibernate hoặc terminate, instance thường được chuyển sang host khác nên dữ liệu instance store mất (reboot thì vẫn giữ). EBS là block storage qua mạng, tồn tại độc lập với vòng đời instance, nên stop/start không ảnh hưởng (chỉ root volume có `DeleteOnTermination` mới bị xoá khi terminate). Vì vậy instance store chỉ hợp với cache, buffer, dữ liệu tạm; dữ liệu cần giữ phải nằm trên EBS hoặc S3.",
+        "en": "An instance store is a disk physically attached to the host. On stop, hibernate or terminate, the instance usually moves to another host, so instance store data is lost (a reboot keeps it). EBS is network block storage that lives independently of the instance lifecycle, so stop/start doesn't affect it (only a root volume with `DeleteOnTermination` is deleted on terminate). That is why instance store suits caches, buffers and scratch data; anything you must keep belongs on EBS or S3."
+      }
+    },
+    {
+      "id": "aws.compute.015",
+      "contentVersion": 1,
+      "trackId": "aws",
+      "topicId": "compute",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong AWS, Availability Zone (AZ) là gì, và vì sao nên chạy ứng dụng trên ít nhất 2 AZ?",
+        "en": "In AWS, what is an Availability Zone (AZ), and why should an application run in at least 2 AZs?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Một hoặc nhiều data center tách biệt trong cùng Region, có điện và mạng riêng; chạy nhiều AZ giúp app sống sót khi một AZ gặp sự cố",
+            "en": "One or more isolated data centers in a Region with their own power and network; spanning AZs lets the app survive one AZ failing"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Một Region khác ở cùng quốc gia; chạy 2 AZ nghĩa là dữ liệu tự động được sao chép sang hai Region và có sẵn failover giữa chúng",
+            "en": "Another Region in the same country; running in 2 AZs means data is copied to two Regions automatically, with failover built in"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Một edge location của CloudFront, dùng để cache nội dung gần người dùng",
+            "en": "A CloudFront edge location used to cache content close to users"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Nhóm máy ảo dùng chung một host vật lý; chạy 2 AZ chủ yếu để giảm độ trễ",
+            "en": "A group of virtual machines sharing one physical host; using 2 AZs mainly cuts latency"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Mỗi Region gồm nhiều AZ; mỗi AZ là một hoặc nhiều data center có nguồn điện, làm mát và mạng độc lập, nối với nhau bằng mạng độ trễ thấp. Sự cố mất điện hay đứt mạng thường chỉ ảnh hưởng một AZ, nên đặt instance sau ALB trong Auto Scaling group trải trên 2-3 AZ và bật Multi-AZ cho database là nền tảng của high availability. Chạy nhiều AZ không tự sao chép dữ liệu sang Region khác; đó là bài toán multi-Region riêng. Edge location là hạ tầng của CloudFront, không phải AZ.",
+        "en": "Each Region has several AZs; each AZ is one or more data centers with independent power, cooling and networking, linked by low-latency networking. A power or network outage usually hits a single AZ, so putting instances behind an ALB in an Auto Scaling group spread over 2-3 AZs and enabling Multi-AZ for the database are the foundations of high availability. Running in several AZs does not copy data to another Region; that is a separate multi-Region concern. Edge locations are CloudFront infrastructure, not AZs."
+      }
+    },
+    {
+      "id": "aws.storage.014",
+      "contentVersion": 1,
+      "trackId": "aws",
+      "topicId": "storage",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong S3, một object có key `invoices/2026/inv-001.pdf`. Phần `invoices/2026/` thực chất là gì?",
+        "en": "In S3, an object has the key `invoices/2026/inv-001.pdf`. What is `invoices/2026/` really?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Một thư mục thật trong file system của bucket, phải tạo trước khi upload object vào",
+            "en": "A real directory in the bucket's file system that must be created before uploading into it"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tên một bucket con nằm trong bucket cha, có quyền truy cập và hoá đơn tách riêng",
+            "en": "The name of a child bucket nested inside the parent bucket, with its own permissions and billing"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Một access point riêng; mỗi prefix tự động có bucket policy và cấu hình mã hoá tách biệt",
+            "en": "A separate access point; each prefix automatically gets its own bucket policy and encryption settings"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Một phần của key (prefix); S3 lưu phẳng, \"thư mục\" trên console chỉ là cách hiển thị theo prefix",
+            "en": "Part of the key (a prefix); S3 is flat, and console \"folders\" are only a prefix-based view of keys"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "S3 là object storage với namespace phẳng: bucket chứa object, mỗi object được định danh bằng một key. Dấu `/` chỉ là ký tự trong key; console và `ListObjectsV2` với `Delimiter=\"/\"` nhóm các key theo prefix để trông giống thư mục. Không cần tạo \"thư mục\" trước khi upload. Prefix vẫn rất hữu ích: lifecycle rule, điều kiện IAM (`s3:prefix`) và giới hạn request rate đều có thể áp dụng theo prefix.",
+        "en": "S3 is object storage with a flat namespace: a bucket holds objects, and each object is identified by a key. The `/` is just a character in the key; the console and `ListObjectsV2` with `Delimiter=\"/\"` group keys by prefix so they look like folders. There is no need to create a \"folder\" before uploading. Prefixes are still useful: lifecycle rules, IAM conditions (`s3:prefix`) and request-rate limits can all apply per prefix."
+      }
+    },
+    {
+      "id": "aws.storage.015",
+      "contentVersion": 1,
+      "trackId": "aws",
+      "topicId": "storage",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một service ghi đè object `config.json` trong S3 bằng `PutObject`, nhận `200 OK`, rồi ngay lập tức gọi `GetObject` với cùng key. Nó nhận được gì?",
+        "en": "A service overwrites the object `config.json` in S3 with `PutObject`, gets `200 OK`, and immediately calls `GetObject` on the same key. What does it get?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Có thể vẫn là nội dung cũ trong vài giây, vì thao tác ghi đè trong S3 chỉ đạt eventual consistency giữa các node lưu trữ",
+            "en": "Possibly the old content for a few seconds, because S3 overwrites are only eventually consistent across its storage nodes"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Nội dung mới; S3 có strong read-after-write consistency",
+            "en": "The new content; S3 has strong read-after-write consistency"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Lỗi `404` cho tới khi object được replicate sang đủ số Availability Zone",
+            "en": "A `404` until the object has been replicated across enough Availability Zones"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Nội dung mới, nhưng chỉ khi bucket bật versioning; nếu không sẽ là bản cũ",
+            "en": "The new content, but only if versioning is on; otherwise the old one"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Từ tháng 12/2020, S3 cung cấp strong read-after-write consistency cho mọi PUT (kể cả ghi đè) và DELETE, cũng như cho thao tác LIST, tự động và không tốn thêm phí. Câu \"ghi đè chỉ eventual consistency\" là kiến thức cũ. Nếu có hai bên ghi cùng lúc thì bên ghi sau cùng thắng. Lưu ý: nếu phía trước có CloudFront, người dùng vẫn có thể thấy bản cũ, nhưng đó là do cache chứ không phải S3.",
+        "en": "Since December 2020, S3 provides strong read-after-write consistency for all PUTs (overwrites included) and DELETEs, as well as for LIST operations, automatically and at no extra cost. \"Overwrites are only eventually consistent\" is outdated knowledge. With two concurrent writers, the last write wins. Note: with CloudFront in front, users can still see the old version, but that comes from the cache, not from S3."
+      }
+    },
+    {
+      "id": "aws.database.013",
+      "contentVersion": 1,
+      "trackId": "aws",
+      "topicId": "database",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Ứng dụng dùng RDS MySQL; các báo cáo nặng chỉ đọc làm chậm truy vấn của người dùng. Read replica giúp gì, và nó có đặc điểm quan trọng nào?",
+        "en": "An app uses RDS MySQL, and heavy read-only reports slow down user queries. How does a read replica help, and what is its key trait?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Chuyển bớt tải đọc sang bản sao replicate bất đồng bộ, nên dữ liệu có thể trễ vài giây so với primary",
+            "en": "It offloads reads to an asynchronously replicated copy, so its data can lag the primary by seconds"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Nó nhận cả ghi lẫn đọc, chia đều tải ghi với primary",
+            "en": "It accepts both writes and reads, sharing the write load with the primary"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Nó là bản standby đồng bộ, tự động thay primary khi primary lỗi, nhưng không bao giờ phục vụ bất kỳ truy vấn đọc nào",
+            "en": "It is a synchronous standby that takes over automatically when the primary fails, but it never serves any read traffic"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Nó là snapshot hằng ngày được mount ở chế độ chỉ đọc",
+            "en": "It is a daily snapshot mounted in read-only mode"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Read replica dùng replication bất đồng bộ của engine và có endpoint riêng; ứng dụng phải tự gửi truy vấn đọc (báo cáo, analytics) sang endpoint đó. Vì bất đồng bộ nên có replica lag: dữ liệu vừa ghi có thể chưa xuất hiện trên replica. Replica còn có thể được promote thành instance độc lập khi cần. Bản standby đồng bộ, tự failover và không phục vụ đọc là Multi-AZ DB instance, một tính năng khác.",
+        "en": "A read replica uses the engine's asynchronous replication and has its own endpoint; the application must send read queries (reports, analytics) to that endpoint itself. Being asynchronous, it has replica lag: freshly written data may not be on the replica yet. A replica can also be promoted to a standalone instance when needed. A synchronous standby that fails over automatically and serves no reads is a Multi-AZ DB instance, a different feature."
+      }
+    },
+    {
+      "id": "aws.database.014",
+      "contentVersion": 1,
+      "trackId": "aws",
+      "topicId": "database",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bảng DynamoDB `orders` có partition key `customerId` và sort key `createdAt`. Để lấy các đơn hàng của một khách hàng, nên dùng thao tác nào?",
+        "en": "The DynamoDB table `orders` has partition key `customerId` and sort key `createdAt`. Which operation should fetch one customer's orders?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`Scan` cả bảng rồi lọc `customerId` bằng `FilterExpression`, vì filter chạy phía server nên không tốn thêm chi phí đọc",
+            "en": "`Scan` the whole table and filter `customerId` with a `FilterExpression`, which runs server-side so reads cost nothing extra"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`GetItem` chỉ với `customerId`",
+            "en": "`GetItem` with only `customerId`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`Query` với `customerId` trong key condition, chỉ đọc các item thuộc partition đó",
+            "en": "`Query` with `customerId` in the key condition, reading only that partition's items"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`BatchGetItem` với danh sách mọi giá trị `createdAt` có thể có của khách đó, lấy theo từng lô 100 key",
+            "en": "`BatchGetItem` with a list of every possible `createdAt` value for that customer, fetched 100 keys at a time"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`Query` dùng partition key (và tuỳ chọn điều kiện trên sort key như `begins_with`, `between`) để đọc đúng một partition, trả kết quả theo thứ tự sort key; `ScanIndexForward=False` cho đơn mới nhất trước. `Scan` đọc toàn bảng và tính RCU cho mọi item đã đọc, kể cả item bị `FilterExpression` loại bỏ, nên chậm và tốn kém. `GetItem` cần đủ khoá chính (cả sort key) và chỉ trả về một item.",
+        "en": "`Query` uses the partition key (plus optional sort key conditions such as `begins_with` or `between`) to read exactly one partition, returning results in sort key order; `ScanIndexForward=False` returns the newest orders first. `Scan` reads the whole table and charges RCUs for every item read, including those dropped by a `FilterExpression`, so it is slow and expensive. `GetItem` needs the full primary key (sort key included) and returns a single item."
+      }
+    },
+    {
+      "id": "aws.security_network.013",
+      "contentVersion": 1,
+      "trackId": "aws",
+      "topicId": "security_network",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Trong VPC, điều gì làm một subnet trở thành \"public subnet\"?",
+        "en": "In a VPC, what makes a subnet a \"public subnet\"?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Subnet được đặt tên có chữ `public` khi tạo",
+            "en": "The subnet was created with `public` in its name"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Route table của subnet có route `0.0.0.0/0` trỏ tới Internet Gateway",
+            "en": "Its route table has a `0.0.0.0/0` route pointing to an Internet Gateway"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Nó nằm trong một AZ riêng mà AWS dành cho tài nguyên hướng internet và không gắn network ACL nào",
+            "en": "It sits in a dedicated AZ that AWS reserves for internet-facing resources and has no network ACL"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Route `0.0.0.0/0` trỏ tới NAT Gateway, để instance trong đó nhận được kết nối từ internet",
+            "en": "A `0.0.0.0/0` route to a NAT Gateway, so its instances can accept connections from the internet"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Subnet là public khi route table của nó có default route tới Internet Gateway. Để instance thực sự truy cập được từ internet còn cần public IPv4/Elastic IP và security group cho phép. NAT Gateway (đặt trong public subnet) chỉ cho instance ở private subnet kết nối đi ra, không nhận kết nối từ ngoài vào. Tên subnet không có ý nghĩa kỹ thuật, và AZ không có loại \"dành cho internet\".",
+        "en": "A subnet is public when its route table has a default route to an Internet Gateway. For an instance to actually be reachable from the internet, it also needs a public IPv4/Elastic IP and a security group that allows the traffic. A NAT Gateway (placed in a public subnet) only lets private-subnet instances make outbound connections; it never accepts inbound ones. A subnet's name has no technical meaning, and there is no \"internet-facing\" kind of AZ."
+      }
+    },
+    {
+      "id": "aws.security_network.014",
+      "contentVersion": 1,
+      "trackId": "aws",
+      "topicId": "security_network",
+      "level": "fresher",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Giải thích mô hình shared responsibility (trách nhiệm chung) của AWS. Phần việc bảo mật của bạn khác nhau thế nào khi dùng EC2 so với Lambda hoặc RDS?",
+        "en": "Explain the AWS shared responsibility model. How does your share of the security work differ between EC2 and Lambda or RDS?"
+      },
+      "keyPoints": [
+        {
+          "vi": "AWS lo bảo mật của bản thân hạ tầng cloud: data center, phần cứng, mạng vật lý, lớp ảo hoá",
+          "en": "AWS secures the cloud itself: data centers, hardware, the physical network and the virtualization layer"
+        },
+        {
+          "vi": "Khách hàng lo những gì chạy trong cloud: IAM, dữ liệu, mã hoá, cấu hình mạng và security group",
+          "en": "The customer secures what runs in the cloud: IAM, data, encryption, network and security group settings"
+        },
+        {
+          "vi": "Với EC2, bạn còn phải vá hệ điều hành, quản lý phần mềm cài trên máy và hardening",
+          "en": "On EC2 you also patch the OS, manage installed software and harden the host"
+        },
+        {
+          "vi": "Với dịch vụ managed (Lambda, RDS), AWS vá OS/engine; bạn vẫn chịu trách nhiệm IAM, code, dữ liệu và cấu hình truy cập",
+          "en": "With managed services (Lambda, RDS) AWS patches the OS/engine; you still own IAM, code, data and access settings"
+        },
+        {
+          "vi": "Ví dụ: bucket S3 bị public do cấu hình sai là trách nhiệm của khách hàng",
+          "en": "Example: an S3 bucket left public by misconfiguration is the customer's responsibility"
+        }
+      ],
+      "explanation": {
+        "vi": "AWS chịu trách nhiệm bảo mật \"của\" cloud: cơ sở vật chất, phần cứng, mạng và hypervisor. Khách hàng chịu trách nhiệm bảo mật \"trong\" cloud, và ranh giới dịch chuyển theo loại dịch vụ. Với EC2 (IaaS), bạn vá OS, cấu hình firewall, quản lý agent và phần mềm. Với Lambda hay RDS, AWS lo OS và runtime/engine, nhưng bạn vẫn phải cấu hình IAM theo least privilege, mã hoá, backup, security group, và bảo vệ dữ liệu cũng như code của mình. Phần lớn sự cố bảo mật trên cloud đến từ cấu hình sai phía khách hàng.",
+        "en": "AWS is responsible for security \"of\" the cloud: facilities, hardware, networking and the hypervisor. The customer is responsible for security \"in\" the cloud, and the boundary shifts with the service type. On EC2 (IaaS) you patch the OS, configure firewalls and manage agents and software. With Lambda or RDS, AWS handles the OS and runtime/engine, but you still configure least-privilege IAM, encryption, backups and security groups, and protect your own data and code. Most cloud security incidents stem from customer-side misconfiguration."
+      }
+    },
+    {
+      "id": "aws.compute.016",
+      "contentVersion": 1,
+      "trackId": "aws",
+      "topicId": "compute",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Lambda (Node.js) dưới đây nhận batch 10 record từ SQS và ghi từng record vào DynamoDB. Hàm luôn trả về thành công, nhưng thường chỉ vài record được ghi, số còn lại biến mất. Lỗi nằm ở đâu?",
+        "en": "The Node.js Lambda below receives a batch of 10 SQS records and writes each one to DynamoDB. It always returns success, yet often only a few records get written and the rest vanish. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "import { DynamoDBClient } from '@aws-sdk/client-dynamodb';\nimport { DynamoDBDocumentClient, PutCommand } from '@aws-sdk/lib-dynamodb';\n\nconst db = DynamoDBDocumentClient.from(new DynamoDBClient({}));\n\nexport const handler = async (event) => {\n  event.Records.forEach(async (record) => {\n    const order = JSON.parse(record.body);\n    await db.send(new PutCommand({ TableName: 'orders', Item: order }));\n  });\n  return { ok: true };\n};"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Client DynamoDB phải được tạo bên trong handler; dùng lại nó giữa các lần gọi khiến các lệnh ghi sau đi vào một kết nối đã cũ",
+            "en": "The DynamoDB client must be created inside the handler; reusing it across invocations sends later writes to a stale connection"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`PutCommand` chỉ ghi được tối đa 1 item mỗi giây",
+            "en": "`PutCommand` can write at most 1 item per second"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`JSON.parse` ném lỗi với body của message SQS, nên mọi record còn lại trong batch bị bỏ qua mà không báo lỗi",
+            "en": "`JSON.parse` throws on the SQS message bodies, so every remaining record in the batch is silently skipped"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`forEach` không chờ callback async; handler trả về trước khi các lệnh ghi xong và môi trường bị đóng băng",
+            "en": "`forEach` doesn't await async callbacks; the handler returns before the writes finish and the environment freezes"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`Array.prototype.forEach` bỏ qua promise mà callback trả về, nên handler `async` resolve ngay khi chạy tới `return`. Lambda coi lần gọi là thành công, đóng băng execution environment, các request còn dang dở có thể không bao giờ hoàn tất, trong khi SQS đã xoá message, nên dữ liệu mất. Sửa: `await Promise.all(event.Records.map(...))` hoặc dùng `for...of` với `await`; tốt hơn nữa là bật `ReportBatchItemFailures` để chỉ retry record lỗi. Tạo client ngoài handler là cách làm được khuyến nghị.",
+        "en": "`Array.prototype.forEach` ignores the promises its callback returns, so the `async` handler resolves as soon as it hits `return`. Lambda treats the invocation as successful and freezes the execution environment; pending requests may never complete, while SQS has already deleted the messages, so data is lost. Fix: `await Promise.all(event.Records.map(...))` or a `for...of` loop with `await`; better still, enable `ReportBatchItemFailures` so only failed records are retried. Creating the client outside the handler is the recommended practice."
+      }
+    },
+    {
+      "id": "aws.compute.017",
+      "contentVersion": 1,
+      "trackId": "aws",
+      "topicId": "compute",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn sửa user data của một EC2 instance đang chạy để cài thêm package, rồi stop và start lại instance. Script mới không chạy. Vì sao?",
+        "en": "You edit a running EC2 instance's user data to install an extra package, then stop and start the instance. The new script doesn't run. Why?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "User data chỉ được đọc khi instance được tạo từ launch template, không phải từ console",
+            "en": "User data is only read when the instance is created from a launch template, never from the console"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Mặc định cloud-init chỉ chạy script user data ở lần boot đầu tiên của instance",
+            "en": "By default cloud-init runs the user data script only on the instance's first boot"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Phải reboot thay vì stop/start thì user data mới chạy",
+            "en": "You must reboot instead of stop/start for user data to run"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "User data luôn chạy mỗi lần boot, nên lỗi chắc chắn do instance thiếu quyền IAM để tải script mới về",
+            "en": "User data always runs on every boot, so the instance must lack the IAM permission to fetch the new script"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Script user data dạng shell được cloud-init chạy một lần cho mỗi instance, ở lần boot đầu tiên; các lần boot sau bỏ qua dù nội dung đã đổi. Có thể ép chạy mỗi lần boot bằng cấu hình cloud-config (`scripts-user` với tần suất `always`), nhưng cách bền vững hơn là coi instance là bất biến: cập nhật launch template hoặc AMI rồi thay instance, hoặc dùng SSM Run Command để thay đổi cấu hình. Khi debug, xem `/var/log/cloud-init-output.log`.",
+        "en": "Shell-script user data is run by cloud-init once per instance, on its first boot; later boots skip it even if the content changed. You can force it to run on every boot through cloud-config (`scripts-user` with frequency `always`), but the more robust approach is treating instances as immutable: update the launch template or AMI and replace the instance, or use SSM Run Command for configuration changes. When debugging, check `/var/log/cloud-init-output.log`."
+      }
+    },
+    {
+      "id": "aws.storage.016",
+      "contentVersion": 1,
+      "trackId": "aws",
+      "topicId": "storage",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Frontend ở `https://app.example.com` upload file thẳng lên S3 bằng presigned URL (`PUT`). Trình duyệt báo lỗi CORS, dù cùng URL đó dùng `curl` thì thành công. Bucket được cấu hình CORS bằng đoạn code dưới đây. Lỗi nằm ở đâu?",
+        "en": "A frontend at `https://app.example.com` uploads files straight to S3 with a presigned URL (`PUT`). The browser reports a CORS error, although the same URL works with `curl`. The bucket's CORS is configured with the code below. Where is the bug?"
+      },
+      "code": {
+        "language": "python",
+        "source": "import boto3\n\ns3 = boto3.client(\"s3\")\n\ns3.put_bucket_cors(\n    Bucket=\"user-uploads\",\n    CORSConfiguration={\n        \"CORSRules\": [\n            {\n                \"AllowedOrigins\": [\"https://app.example.com\"],\n                \"AllowedMethods\": [\"GET\"],\n                \"AllowedHeaders\": [\"*\"],\n                \"ExposeHeaders\": [\"ETag\"],\n                \"MaxAgeSeconds\": 3000,\n            }\n        ]\n    },\n)"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`AllowedOrigins` phải là `*` vì presigned URL không hỗ trợ origin cụ thể",
+            "en": "`AllowedOrigins` must be `*` because presigned URLs don't support specific origins"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`ExposeHeaders` không được chứa `ETag`",
+            "en": "`ExposeHeaders` must not include `ETag`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`AllowedMethods` thiếu `PUT`, nên S3 từ chối preflight `OPTIONS` của trình duyệt",
+            "en": "`AllowedMethods` lacks `PUT`, so S3 rejects the browser's `OPTIONS` preflight"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Presigned URL không dùng được từ trình duyệt; phải upload qua backend hoặc tắt Block Public Access của bucket",
+            "en": "Presigned URLs can't be used from browsers; upload through the backend or turn off the bucket's Block Public Access"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`curl` không áp dụng CORS, còn trình duyệt gửi preflight `OPTIONS` kèm `Access-Control-Request-Method: PUT`. S3 tìm rule khớp cả origin, method và header; không rule nào cho phép `PUT` nên trả `403` và trình duyệt chặn request. Sửa: thêm `PUT` (và `POST` nếu dùng presigned POST) vào `AllowedMethods`, giữ origin cụ thể. `ExposeHeaders: [\"ETag\"]` là cần thiết khi upload multipart từ trình duyệt để đọc ETag của từng part.",
+        "en": "`curl` doesn't enforce CORS, but the browser sends an `OPTIONS` preflight with `Access-Control-Request-Method: PUT`. S3 looks for a rule matching the origin, method and headers; no rule allows `PUT`, so it returns `403` and the browser blocks the request. Fix: add `PUT` (and `POST` if you use presigned POST) to `AllowedMethods`, keeping the specific origin. `ExposeHeaders: [\"ETag\"]` is needed for browser multipart uploads to read each part's ETag."
+      }
+    },
+    {
+      "id": "aws.storage.017",
+      "contentVersion": 1,
+      "trackId": "aws",
+      "topicId": "storage",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Job backup gọi `put_object` để upload một file 6 GB lên S3 và luôn thất bại với lỗi `EntityTooLarge`. Cách xử lý đúng là gì?",
+        "en": "A backup job calls `put_object` to upload a 6 GB file to S3 and always fails with `EntityTooLarge`. What is the right fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Một lần PUT tối đa 5 GB; dùng multipart upload (`upload_file` của boto3 tự làm)",
+            "en": "Single PUTs cap at 5 GB; use multipart upload (boto3's `upload_file` does it)"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Gửi yêu cầu tăng giới hạn kích thước object tối đa của bucket qua Service Quotas",
+            "en": "Raise the bucket's maximum object size limit through a Service Quotas increase request"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Bật S3 Transfer Acceleration cho bucket, vì tính năng này gỡ bỏ giới hạn kích thước của một request",
+            "en": "Enable S3 Transfer Acceleration on the bucket, which removes the single-request size limit"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Cắt file thành các phần `.gz` dưới 100 MB, vì S3 không thể lưu object lớn hơn 5 GB dưới bất kỳ hình thức nào",
+            "en": "Split the file into `.gz` chunks under 100 MB, because S3 cannot store objects larger than 5 GB in any form"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Một request `PutObject` chỉ nhận tối đa 5 GB; object lớn hơn phải dùng multipart upload, và AWS khuyến nghị multipart cho file từ khoảng 100 MB trở lên vì các part được upload song song và retry riêng lẻ. `upload_file` của boto3 hay `aws s3 cp` tự chuyển sang multipart khi file vượt ngưỡng. Nên thêm lifecycle rule `AbortIncompleteMultipartUpload` để dọn các part dở dang, vì chúng vẫn bị tính phí lưu trữ. Transfer Acceleration chỉ tăng tốc đường truyền, không đổi giới hạn kích thước.",
+        "en": "A single `PutObject` request accepts at most 5 GB; larger objects require multipart upload, which AWS recommends from about 100 MB because parts upload in parallel and retry individually. boto3's `upload_file` and `aws s3 cp` switch to multipart automatically above a threshold. Add an `AbortIncompleteMultipartUpload` lifecycle rule to clean up unfinished parts, since they are still billed as storage. Transfer Acceleration only speeds up the network path; it doesn't change size limits."
+      }
+    },
+    {
+      "id": "aws.database.015",
+      "contentVersion": 1,
+      "trackId": "aws",
+      "topicId": "database",
+      "level": "junior",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Bảng DynamoDB `counters` có partition key `pk` và đang trống. Đoạn code sau in ra gì?",
+        "en": "The DynamoDB table `counters` has partition key `pk` and is empty. What does this code print?"
+      },
+      "code": {
+        "language": "python",
+        "source": "import boto3\n\ntable = boto3.resource(\"dynamodb\").Table(\"counters\")\n\n\ndef hit(page):\n    resp = table.update_item(\n        Key={\"pk\": page},\n        UpdateExpression=\"ADD visits :one\",\n        ExpressionAttributeValues={\":one\": 1},\n        ReturnValues=\"UPDATED_NEW\",\n    )\n    return resp[\"Attributes\"][\"visits\"]\n\n\nprint(hit(\"home\"), hit(\"home\"), hit(\"about\"))"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`1 1 1`",
+            "en": "`1 1 1`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`None 1 None`",
+            "en": "`None 1 None`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Lần gọi đầu ném `ValidationException` vì item chưa tồn tại",
+            "en": "The first call raises `ValidationException` because the item doesn't exist yet"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`1 2 1`",
+            "en": "`1 2 1`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`UpdateItem` hoạt động như upsert: nếu item chưa có, DynamoDB tạo item mới với key đã cho. `ADD` trên thuộc tính số chưa tồn tại coi giá trị ban đầu là 0, nên lần đầu cho `1`, lần hai trên cùng key cho `2`, còn `about` là item khác nên cho `1`. `ReturnValues=\"UPDATED_NEW\"` trả về giá trị sau cập nhật; boto3 resource trả số dạng `Decimal`, khi in ra là `1`, `2`. Đây là cách làm atomic counter mà không cần đọc trước rồi ghi.",
+        "en": "`UpdateItem` behaves as an upsert: if the item doesn't exist, DynamoDB creates it with the given key. `ADD` on a missing number attribute treats the starting value as 0, so the first call gives `1`, the second on the same key gives `2`, and `about` is a different item, so it gives `1`. `ReturnValues=\"UPDATED_NEW\"` returns the updated values; the boto3 resource returns numbers as `Decimal`, which print as `1`, `2`. This is how you build an atomic counter without a read-then-write."
+      }
+    },
+    {
+      "id": "aws.database.016",
+      "contentVersion": 1,
+      "trackId": "aws",
+      "topicId": "database",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Lúc 14:05 một lập trình viên lỡ chạy `DELETE FROM orders` không có `WHERE` trên RDS PostgreSQL production. Bạn khôi phục dữ liệu thế nào, và cần lưu ý gì?",
+        "en": "At 14:05 a developer accidentally ran `DELETE FROM orders` without a `WHERE` on the production RDS PostgreSQL. How do you recover the data, and what should you watch out for?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Automated backup cùng transaction log cho phép point-in-time restore tới thời điểm ngay trước 14:05, trong retention period",
+          "en": "Automated backups plus transaction logs allow a point-in-time restore to just before 14:05, within the retention period"
+        },
+        {
+          "vi": "PITR luôn tạo instance mới với endpoint mới, không ghi đè instance hiện tại",
+          "en": "PITR always creates a new instance with a new endpoint; it never overwrites the current one"
+        },
+        {
+          "vi": "Chép bảng `orders` từ instance khôi phục về instance chính (vd `pg_dump`/`pg_restore`) hoặc chuyển ứng dụng sang instance mới",
+          "en": "Copy the `orders` table from the restored instance back to the main one (e.g. `pg_dump`/`pg_restore`) or switch the app to the new instance"
+        },
+        {
+          "vi": "Đối soát dữ liệu ghi sau 14:05 để không mất đơn hàng mới",
+          "en": "Reconcile rows written after 14:05 so new orders aren't lost"
+        },
+        {
+          "vi": "Phòng ngừa: retention đủ dài, snapshot thủ công trước thay đổi rủi ro, hạn chế quyền ghi trực tiếp vào production",
+          "en": "Prevention: adequate retention, manual snapshots before risky changes, limited direct write access to production"
+        }
+      ],
+      "explanation": {
+        "vi": "RDS lưu automated backup hằng ngày cùng transaction log, cho phép khôi phục tới gần như bất kỳ giây nào trong retention period (tối đa 35 ngày). Restore luôn tạo một DB instance mới, nên cách an toàn là khôi phục tới khoảng 14:04, kiểm tra dữ liệu, rồi chép bảng `orders` về instance chính thay vì đổi hẳn sang instance mới (vì instance mới thiếu các thay đổi hợp lệ sau 14:05 ở các bảng khác). Cần đối soát các đơn phát sinh sau sự cố. Sau đó làm postmortem: giới hạn quyền ghi trực tiếp, bắt buộc review/transaction khi chạy lệnh tay trên production.",
+        "en": "RDS keeps daily automated backups plus transaction logs, allowing restores to almost any second within the retention period (up to 35 days). A restore always creates a new DB instance, so the safe path is restoring to about 14:04, verifying the data and copying the `orders` table back to the main instance rather than switching over entirely (the new instance lacks valid post-14:05 changes in other tables). Orders created after the incident need reconciling. Then run a postmortem: limit direct write access and require review or explicit transactions for manual production commands."
+      }
+    },
+    {
+      "id": "aws.security_network.015",
+      "contentVersion": 1,
+      "trackId": "aws",
+      "topicId": "security_network",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Các instance API dùng security group `sg-app` và đứng sau một ALB có security group `sg-alb`. Sau khi chạy lệnh dưới đây cho security group của RDS (`sg-db`), API vẫn timeout khi kết nối PostgreSQL. Lỗi nằm ở đâu?",
+        "en": "The API instances use security group `sg-app` and sit behind an ALB with security group `sg-alb`. After running the command below for the RDS security group (`sg-db`), the API still times out connecting to PostgreSQL. Where is the bug?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "aws ec2 authorize-security-group-ingress \\\n  --group-id sg-db \\\n  --protocol tcp \\\n  --port 5432 \\\n  --source-group sg-alb"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Phải mở thêm outbound `5432` trên `sg-db`, vì security group không tự cho phép gói tin trả về",
+            "en": "You must also open outbound `5432` on `sg-db`, because security groups don't allow return traffic automatically"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Nguồn phải là `sg-app`, vì kết nối tới DB đi từ các instance API chứ không phải từ ALB",
+            "en": "The source must be `sg-app`, since DB connections come from the API instances, not the ALB"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Port phải là `3306`",
+            "en": "The port must be `3306`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`--source-group` không hợp lệ; security group chỉ nhận dải CIDR như `10.0.0.0/16`",
+            "en": "`--source-group` is invalid; security groups only accept CIDR ranges like `10.0.0.0/16`"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Rule tham chiếu security group khác cho phép traffic từ các network interface gắn security group đó. ALB chỉ chuyển tiếp HTTP tới API, còn kết nối PostgreSQL xuất phát từ instance API mang `sg-app`, nên rule hiện tại không khớp. Sửa: dùng `--source-group sg-app` và xoá rule cho `sg-alb` theo nguyên tắc least privilege. Security group là stateful nên không cần mở outbound cho gói tin trả về; `5432` là port mặc định của PostgreSQL.",
+        "en": "A rule referencing another security group allows traffic from network interfaces that carry that group. The ALB only forwards HTTP to the API, while PostgreSQL connections originate from the API instances in `sg-app`, so the current rule never matches. Fix: use `--source-group sg-app` and remove the `sg-alb` rule, following least privilege. Security groups are stateful, so return traffic needs no outbound rule; `5432` is PostgreSQL's default port."
+      }
+    },
+    {
+      "id": "aws.security_network.016",
+      "contentVersion": 1,
+      "trackId": "aws",
+      "topicId": "security_network",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Một Lambda mới chạy bình thường nhưng không có log nào trong CloudWatch Logs; execution role của nó chỉ có policy đọc DynamoDB. Nguyên nhân và cách sửa là gì?",
+        "en": "A new Lambda runs fine, but nothing shows up in CloudWatch Logs; its execution role only has a DynamoDB read policy. What is the cause and the fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Lambda chỉ ghi log khi bật X-Ray tracing",
+            "en": "Lambda only writes logs once X-Ray tracing is on"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Phải dùng thư viện logging riêng, vì output của `print`/`console.log` thông thường không bao giờ được gửi lên CloudWatch",
+            "en": "You need a dedicated logging library, because plain `print`/`console.log` output is never shipped to CloudWatch"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Role thiếu quyền `logs:CreateLogStream`/`logs:PutLogEvents`; gắn thêm `AWSLambdaBasicExecutionRole`",
+            "en": "The role lacks `logs:CreateLogStream`/`logs:PutLogEvents`; attach `AWSLambdaBasicExecutionRole`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Log chỉ xuất hiện khi hàm được gọi qua API Gateway, vì các lần gọi thử trên console bị tắt log để tiết kiệm chi phí",
+            "en": "Logs only appear when the function is invoked through API Gateway, since console test runs have logging off to save cost"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Lambda tự gửi stdout/stderr của hàm lên CloudWatch Logs, nhưng dùng quyền của execution role: `logs:CreateLogGroup`, `logs:CreateLogStream`, `logs:PutLogEvents` (có sẵn trong managed policy `AWSLambdaBasicExecutionRole`). Thiếu các quyền này thì hàm vẫn chạy nhưng log bị bỏ qua trong im lặng. Sau khi sửa, log nằm ở log group `/aws/lambda/<tên hàm>`; nên đặt retention để tránh lưu vô thời hạn.",
+        "en": "Lambda ships the function's stdout/stderr to CloudWatch Logs, but it uses the execution role's permissions: `logs:CreateLogGroup`, `logs:CreateLogStream` and `logs:PutLogEvents` (bundled in the `AWSLambdaBasicExecutionRole` managed policy). Without them the function still runs, but logs are silently dropped. Once fixed, logs land in the `/aws/lambda/<function name>` log group; set a retention period so they aren't kept forever."
+      }
     }
   ]
 }

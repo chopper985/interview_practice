@@ -6029,6 +6029,1093 @@
         "vi": "Platform channel mặc định chỉ gắn với root isolate. Từ Flutter 3.7, isolate nền có thể dùng plugin dựa trên platform channel nếu nhận `RootIsolateToken` từ root isolate và gọi `BackgroundIsolateBinaryMessenger.ensureInitialized(token)` trước khi gọi plugin. `WidgetsFlutterBinding.ensureInitialized()` dành cho root isolate có UI và không giải quyết lỗi này, còn `@pragma('vm:entry-point')` chỉ giữ hàm khỏi bị tree-shaking cho các callback được gọi từ native.",
         "en": "Platform channels are bound to the root isolate by default. Since Flutter 3.7, a background isolate can use platform-channel plugins if it receives a `RootIsolateToken` from the root isolate and calls `BackgroundIsolateBinaryMessenger.ensureInitialized(token)` before calling the plugin. `WidgetsFlutterBinding.ensureInitialized()` is meant for the root UI isolate and does not fix this, and `@pragma('vm:entry-point')` only keeps a function from being tree-shaken for callbacks invoked from native code."
       }
+    },
+    {
+      "id": "flutter.widget.018",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "widget",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Kết quả so sánh key quyết định Element có được tái sử dụng hay không. Đoạn code sau in ra gì?",
+        "en": "Key equality decides whether an Element is reused. What does the following code print?"
+      },
+      "code": {
+        "language": "dart",
+        "source": "void main() {\n  print(const ValueKey(1) == const ValueKey(1));\n  print(const ValueKey<int>(1) == const ValueKey<num>(1));\n  print(UniqueKey() == UniqueKey());\n  final tags = ['a'];\n  print(ObjectKey(tags) == ObjectKey(['a']));\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "true / true / false / false",
+            "en": "true / true / false / false"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "true / false / false / false",
+            "en": "true / false / false / false"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "true / true / false / true",
+            "en": "true / true / false / true"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "false / false / false / false",
+            "en": "false / false / false / false"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`ValueKey` chỉ bằng nhau khi cùng `runtimeType` và cùng `value`: dòng 1 là `true`, nhưng `ValueKey<int>` và `ValueKey<num>` khác `runtimeType` nên dòng 2 là `false` dù value đều là `1`. `UniqueKey` chỉ bằng chính nó nên dòng 3 là `false`. `ObjectKey` so sánh bằng `identical`, hai list khác instance dù cùng nội dung nên dòng 4 là `false`. Vì vậy nếu tạo key với kiểu generic không nhất quán hoặc dùng `ObjectKey` với object mới tạo mỗi lần build, Flutter sẽ coi là widget khác và tạo lại State.",
+        "en": "`ValueKey`s are equal only when they share the same `runtimeType` and `value`: line 1 is `true`, but `ValueKey<int>` and `ValueKey<num>` have different `runtimeType`s, so line 2 is `false` even though both values are `1`. A `UniqueKey` equals only itself, so line 3 is `false`. `ObjectKey` compares with `identical`, and the two lists are different instances despite the same contents, so line 4 is `false`. So if you build keys with inconsistent generic types or wrap objects recreated on every build in an `ObjectKey`, Flutter treats them as different widgets and recreates their State."
+      }
+    },
+    {
+      "id": "flutter.widget.019",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "widget",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bạn xây bộ component dùng chung (button, text field, card) cho cả app, hỗ trợ light/dark và hai brand khác nhau. Bạn thiết kế API và cách theming thế nào để các màn hình không hard-code màu hay kích thước?",
+        "en": "You are building shared components (button, text field, card) for the whole app, supporting light/dark and two different brands. How would you design their API and theming so screens never hard-code colors or sizes?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Đưa token (màu, spacing, typography) vào `ThemeData` và `ThemeExtension` riêng, đọc qua `Theme.of(context).extension<T>()`",
+          "en": "Put tokens (colors, spacing, typography) in `ThemeData` and custom `ThemeExtension`s, read via `Theme.of(context).extension<T>()`"
+        },
+        {
+          "vi": "API dùng variant/size dạng enum hoặc named constructor (`AppButton.primary`) thay vì cho truyền màu tự do",
+          "en": "Expose enum variants/sizes or named constructors (`AppButton.primary`) instead of free-form color parameters"
+        },
+        {
+          "vi": "Implement `copyWith` và `lerp` cho extension để chuyển theme mượt và override cục bộ bằng `Theme(data: ...)`",
+          "en": "Implement `copyWith` and `lerp` on extensions for smooth theme transitions and local overrides with `Theme(data: ...)`"
+        },
+        {
+          "vi": "Ưu tiên composition (slot `icon`, `child`) và `const` constructor thay vì hàng chục tham số boolean",
+          "en": "Prefer composition (`icon`, `child` slots) and `const` constructors over dozens of boolean parameters"
+        },
+        {
+          "vi": "Có catalog (ví dụ Widgetbook) và golden test cho từng variant/theme để bắt thay đổi giao diện ngoài ý muốn",
+          "en": "Keep a catalog (e.g. Widgetbook) and golden tests per variant/theme to catch unintended visual changes"
+        }
+      ],
+      "explanation": {
+        "vi": "Token thiết kế nên nằm trong `ThemeData` và các `ThemeExtension` riêng, component đọc qua `Theme.of(context).extension<T>()` nên đổi theme hay brand chỉ cần đổi data. API component nên giới hạn bằng variant/size dạng enum hoặc named constructor để màn hình không truyền màu tùy ý, và dùng composition (slot `icon`, `child`) thay cho hàng loạt cờ boolean. `copyWith`/`lerp` giúp chuyển theme mượt và override cục bộ, còn catalog và golden test bắt thay đổi giao diện ngoài ý muốn.",
+        "en": "Design tokens should live in `ThemeData` and custom `ThemeExtension`s that components read via `Theme.of(context).extension<T>()`, so switching theme or brand only swaps data. Constrain the component API with enum variants/sizes or named constructors so screens cannot pass arbitrary colors, and prefer composition (`icon`, `child` slots) over piles of boolean flags. `copyWith`/`lerp` enable smooth theme transitions and local overrides, while a component catalog and golden tests catch unintended visual changes."
+      }
+    },
+    {
+      "id": "flutter.state.018",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "state",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Với Riverpod, `productProvider(id)` là một `FutureProvider.autoDispose.family`. Mỗi lần người dùng rời màn hình chi tiết rồi quay lại, API lại bị gọi. Bạn muốn giữ kết quả thêm khoảng 5 phút sau khi không còn widget nào listen. Cách nào phù hợp?",
+        "en": "With Riverpod, `productProvider(id)` is a `FutureProvider.autoDispose.family`. Every time the user leaves the detail screen and comes back, the API is called again. You want to keep the result for about 5 more minutes after no widget listens to it. Which approach fits?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Bỏ `autoDispose` để provider sống suốt vòng đời app, mỗi `id` được cache vĩnh viễn",
+            "en": "Remove `autoDispose` so the provider lives for the whole app lifetime, caching every `id` forever"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Dùng `ref.read` thay vì `ref.watch` trong màn hình để provider không bị dispose",
+            "en": "Use `ref.read` instead of `ref.watch` on the screen so the provider is never disposed"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Gọi `ref.keepAlive()`, trong `ref.onCancel` hẹn `Timer` 5 phút để đóng link",
+            "en": "Call `ref.keepAlive()` and, in `ref.onCancel`, start a 5-minute `Timer` that closes the link"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Lưu kết quả vào một biến static trong widget và kiểm tra nó trước khi `watch` provider",
+            "en": "Store the result in a static variable on the widget and check it before watching the provider"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`ref.keepAlive()` trả về một link giữ provider sống dù không còn listener; khi `onCancel` (listener cuối rời đi) thì hẹn `Timer` để `close()` link, và hủy timer trong `onResume` nếu có người listen lại. Bỏ `autoDispose` làm mọi `id` từng mở nằm mãi trong bộ nhớ. `ref.read` trong widget không giữ provider sống và cũng không cập nhật UI khi dữ liệu đổi. Biến static tự quản lý thì đi vòng qua cơ chế cache và invalidation của Riverpod.",
+        "en": "`ref.keepAlive()` returns a link that keeps the provider alive with no listeners; in `onCancel` (the last listener left) start a `Timer` that calls `close()` on the link, and cancel that timer in `onResume` if someone listens again. Removing `autoDispose` keeps every `id` ever opened in memory forever. `ref.read` in a widget neither keeps the provider alive nor updates the UI when data changes. A hand-rolled static variable bypasses Riverpod's caching and invalidation."
+      }
+    },
+    {
+      "id": "flutter.state.019",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "state",
+      "level": "middle",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Đoạn code sau in ra gì?",
+        "en": "What does the following code print?"
+      },
+      "code": {
+        "language": "dart",
+        "source": "final items = ValueNotifier<List<int>>([1]);\nvar calls = 0;\nitems.addListener(() => calls++);\n\nitems.value.add(2);\nitems.value = items.value;\nitems.value = [...items.value];\nitems.value = [1, 2];\nprint('${items.value} $calls');"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "[1, 2] 4",
+            "en": "[1, 2] 4"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "[1, 2] 3",
+            "en": "[1, 2] 3"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "[1] 2",
+            "en": "[1] 2"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "[1, 2] 2",
+            "en": "[1, 2] 2"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Setter `value` của `ValueNotifier` chỉ gọi `notifyListeners` khi giá trị mới khác giá trị cũ theo `==`, mà `List` so sánh bằng identity. `items.value.add(2)` sửa list tại chỗ nên không có thông báo nào; gán lại chính list đó (`items.value = items.value`) cũng bị bỏ qua vì cùng instance. Hai lần gán list mới (spread và literal `[1, 2]`) là instance khác nên mỗi lần thông báo một lần, tổng cộng `calls` là 2. Đây là lý do UI không cập nhật khi chỉ sửa list trong `ValueNotifier`.",
+        "en": "`ValueNotifier`'s `value` setter only calls `notifyListeners` when the new value differs from the old one by `==`, and `List` compares by identity. `items.value.add(2)` mutates the list in place, so no notification fires; assigning the same list back (`items.value = items.value`) is also skipped because it is the same instance. The two assignments of new lists (the spread and the literal `[1, 2]`) are different instances, each notifying once, so `calls` is 2. This is why the UI does not update when you only mutate a list inside a `ValueNotifier`."
+      }
+    },
+    {
+      "id": "flutter.lifecycle.018",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "lifecycle",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "`CartBadge` chạy đúng lúc đầu, nhưng sau vài lần đổi dark/light mode (hàm `build` có dùng `Theme.of(context)`), mỗi thay đổi giỏ hàng gây ra nhiều lần `setState` và bộ nhớ tăng dần. Lỗi nằm ở đâu?",
+        "en": "`CartBadge` works at first, but after switching dark/light mode a few times (its `build` uses `Theme.of(context)`), every cart change triggers several `setState` calls and memory keeps growing. Where is the bug?"
+      },
+      "code": {
+        "language": "dart",
+        "source": "StreamSubscription<Cart>? _sub;\nint _count = 0;\n\n@override\nvoid didChangeDependencies() {\n  super.didChangeDependencies();\n  final repo = CartScope.of(context);\n  _sub = repo.watchCart().listen((cart) {\n    setState(() => _count = cart.items.length);\n  });\n}\n\n@override\nvoid dispose() {\n  _sub?.cancel();\n  super.dispose();\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`didChangeDependencies` chạy lại khi dependency đổi; mỗi lần tạo subscription mới mà không hủy cái cũ",
+            "en": "`didChangeDependencies` reruns when a dependency changes; each run adds a subscription without cancelling the old one"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Không được gọi `CartScope.of(context)` trong `didChangeDependencies`; phải chuyển sang `initState`",
+            "en": "You cannot call `CartScope.of(context)` in `didChangeDependencies`; it must move to `initState`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Gọi `setState` trong callback của stream luôn ném lỗi, nên phải bọc trong `WidgetsBinding.instance.addPostFrameCallback`",
+            "en": "Calling `setState` from a stream callback always throws, so it must be wrapped in `WidgetsBinding.instance.addPostFrameCallback`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Trong `dispose`, phải gọi `super.dispose()` trước rồi mới `cancel()` subscription",
+            "en": "In `dispose`, `super.dispose()` must be called before cancelling the subscription"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`didChangeDependencies` chạy sau `initState` và chạy lại mỗi khi một `InheritedWidget` mà State phụ thuộc thay đổi, ở đây là `Theme`. Mỗi lần như vậy code tạo subscription mới và ghi đè `_sub`, còn subscription cũ không bao giờ bị hủy nên callback bị gọi nhiều lần và giữ State trong bộ nhớ. Cách sửa: chỉ subscribe lại khi repository thực sự đổi (so với giá trị cũ) và `cancel()` subscription cũ trước đó. Gọi `CartScope.of(context)` trong `didChangeDependencies` là đúng chỗ, còn gọi trong `initState` mới là lỗi.",
+        "en": "`didChangeDependencies` runs after `initState` and again whenever an `InheritedWidget` the State depends on changes, here `Theme`. Each time, the code creates a new subscription and overwrites `_sub`, while the old one is never cancelled, so the callback fires several times and keeps the State in memory. Fix: only resubscribe when the repository actually changes (compare with the previous one) and `cancel()` the old subscription first. Calling `CartScope.of(context)` in `didChangeDependencies` is the right place; doing it in `initState` is what would be wrong."
+      }
+    },
+    {
+      "id": "flutter.lifecycle.019",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "lifecycle",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Màn hình bản đồ giữ một stream vị trí GPS, một WebSocket và một `AnimationController`. Khi người dùng push màn hình khác lên trên hoặc đưa app xuống nền, bạn quản lý các tài nguyên này thế nào để không hao pin mà vẫn khôi phục đúng khi quay lại?",
+        "en": "A map screen holds a GPS location stream, a WebSocket and an `AnimationController`. When the user pushes another screen on top or sends the app to the background, how do you manage these resources to save battery while still restoring correctly on return?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Push route mới lên trên không gọi `dispose` cho màn hình bên dưới; State vẫn sống nên stream vẫn chạy",
+          "en": "Pushing a route on top does not call `dispose` on the screen below; its State lives on and streams keep running"
+        },
+        {
+          "vi": "Dùng `RouteObserver` + `RouteAware` (`didPushNext`/`didPopNext`) để tạm dừng/tiếp tục GPS và WebSocket",
+          "en": "Use `RouteObserver` + `RouteAware` (`didPushNext`/`didPopNext`) to pause/resume GPS and the WebSocket"
+        },
+        {
+          "vi": "Dùng `AppLifecycleListener` để dừng khi app `hidden`/`paused` và nối lại khi `resumed`",
+          "en": "Use `AppLifecycleListener` to stop when the app is `hidden`/`paused` and reconnect on `resumed`"
+        },
+        {
+          "vi": "Ticker của route bị che hoàn toàn được `TickerMode` tắt tự động, còn stream/socket thì không",
+          "en": "Tickers of fully covered routes are muted by `TickerMode` automatically; streams and sockets are not"
+        },
+        {
+          "vi": "Khi resume thì đồng bộ lại dữ liệu bị lỡ; vẫn cancel/dispose mọi thứ trong `dispose`",
+          "en": "On resume, resync missed data; still cancel/dispose everything in `dispose`"
+        }
+      ],
+      "explanation": {
+        "vi": "Push route mới không dispose màn hình bên dưới, nên stream và socket vẫn chạy nếu không xử lý. `RouteObserver` kết hợp `RouteAware` cho biết khi màn hình bị che (`didPushNext`) hoặc hiện lại (`didPopNext`), còn `AppLifecycleListener` báo khi app xuống nền hoặc quay lại. Ticker của route bị che hoàn toàn được `TickerMode` tắt tự động, nhưng GPS và WebSocket thì phải tự dừng. Khi resume cần đồng bộ lại dữ liệu bị lỡ, và mọi thứ vẫn phải được dọn trong `dispose`.",
+        "en": "Pushing a route does not dispose the screen below, so streams and sockets keep running unless you handle it. A `RouteObserver` with `RouteAware` tells you when the screen is covered (`didPushNext`) or visible again (`didPopNext`), while `AppLifecycleListener` reports when the app goes to the background or returns. Tickers of fully covered routes are muted automatically by `TickerMode`, but GPS and the WebSocket must be paused by you. On resume, resync missed data, and everything must still be cleaned up in `dispose`."
+      }
+    },
+    {
+      "id": "flutter.layout.017",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "layout",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Badge số lượng được đặt bằng `Positioned(top: -8, right: -8)` trong `Stack(clipBehavior: Clip.none)` nên hiển thị tràn ra ngoài icon. Nhưng chạm vào phần badge nằm ngoài vùng của `Stack` thì không có phản hồi. Vì sao?",
+        "en": "A count badge is placed with `Positioned(top: -8, right: -8)` inside `Stack(clipBehavior: Clip.none)`, so it is drawn outside the icon. But tapping the part of the badge outside the `Stack`'s bounds does nothing. Why?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`Clip.none` chỉ có tác dụng trên web; trên mobile badge vẫn bị cắt nên không còn gì để chạm",
+            "en": "`Clip.none` only works on the web; on mobile the badge is still clipped, so there is nothing to tap"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`Positioned` âm làm mất `behavior` của `GestureDetector`, phải đặt `HitTestBehavior.opaque`",
+            "en": "Negative `Positioned` offsets drop the `GestureDetector`'s `behavior`; set `HitTestBehavior.opaque`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`RepaintBoundary` mặc định của `Stack` chặn sự kiện chạm",
+            "en": "The `Stack`'s default `RepaintBoundary` blocks touch events"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Hit test bỏ qua vị trí nằm ngoài kích thước của `Stack`, nên phần tràn chỉ được vẽ chứ không nhận chạm",
+            "en": "Hit testing skips positions outside the `Stack`'s size, so the overflow is painted but never receives taps"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Hit test đi từ cha xuống con, và `RenderBox.hitTest` trả về `false` ngay khi vị trí chạm nằm ngoài `size` của chính nó. Vì vậy phần con tràn ra ngoài `Stack` vẫn được vẽ (do `Clip.none`) nhưng không bao giờ nhận được sự kiện chạm. Cách sửa thường gặp là làm `Stack` đủ lớn để chứa badge (thêm padding/kích thước rồi đặt badge ở vị trí không âm). `Clip.none` có tác dụng trên mọi nền tảng, còn `HitTestBehavior` hay `RepaintBoundary` không thay đổi giới hạn này.",
+        "en": "Hit testing goes from parent to child, and `RenderBox.hitTest` returns `false` as soon as the position lies outside its own `size`. So the part of a child overflowing the `Stack` is still painted (thanks to `Clip.none`) but never receives taps. The usual fix is to make the `Stack` large enough to contain the badge (add padding/size and position the badge with non-negative offsets). `Clip.none` works on every platform, and neither `HitTestBehavior` nor `RepaintBoundary` changes this limit."
+      }
+    },
+    {
+      "id": "flutter.layout.018",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "layout",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Danh sách 10.000 tin nhắn có chiều cao mỗi dòng cố định 72. Khi `jumpTo` tới vị trí xa hoặc kéo thanh cuộn nhanh thì bị giật, và DevTools cho thấy rất nhiều item được layout. Thay đổi nào hiệu quả nhất?",
+        "en": "A list of 10,000 messages has a fixed row height of 72. Jumping far with `jumpTo` or dragging the scrollbar quickly janks, and DevTools shows a huge number of items being laid out. Which change is the most effective?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Tăng `cacheExtent` thật lớn để mọi item được build sẵn trước khi cuộn tới",
+            "en": "Raise `cacheExtent` a lot so every item is built before it is scrolled to"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Đặt `itemExtent: 72` (hoặc `prototypeItem`) để vị trí được tính trực tiếp thay vì layout từng item để đo",
+            "en": "Set `itemExtent: 72` (or `prototypeItem`) so positions are computed directly instead of measuring each item"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Tự bọc từng item trong `RepaintBoundary` để giảm chi phí layout",
+            "en": "Wrap each item in a `RepaintBoundary` yourself to cut layout cost"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chuyển sang `ListView(children: ...)` để Flutter biết trước tổng chiều cao của danh sách",
+            "en": "Switch to `ListView(children: ...)` so Flutter knows the total height of the list up front"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Không biết trước kích thước, `SliverList` phải layout tuần tự các item từ item đã biết tới vị trí đích để biết offset, nên nhảy xa rất tốn. Khi khai báo `itemExtent` (hoặc `prototypeItem`), `ListView` dùng sliver kích thước cố định, tính index trực tiếp từ offset và chỉ build những item nhìn thấy. Tăng `cacheExtent` làm build thêm nhiều item hơn; `ListView.builder` đã tự bọc `RepaintBoundary` cho từng item; còn `ListView(children: ...)` tạo sẵn cả 10.000 widget.",
+        "en": "Without known sizes, a `SliverList` must lay out items one by one from a known item up to the target to learn their offsets, so far jumps are expensive. With `itemExtent` (or `prototypeItem`), `ListView` uses a fixed-extent sliver that computes the index straight from the offset and only builds visible items. Raising `cacheExtent` builds even more items; `ListView.builder` already wraps each item in a `RepaintBoundary`; and `ListView(children: ...)` creates all 10,000 widgets up front."
+      }
+    },
+    {
+      "id": "flutter.form.016",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "form",
+      "level": "middle",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Ô nhập số tiền tự thêm dấu phân cách hàng nghìn khi gõ. Khi người dùng sửa một chữ số ở giữa, con trỏ nhảy lung tung, và khi gõ bằng bộ gõ có composing (ví dụ Telex) thì đôi lúc mất ký tự. Lỗi nằm ở đâu?",
+        "en": "An amount field inserts thousands separators while typing. When the user edits a digit in the middle, the cursor jumps around, and with composing input methods (e.g. Vietnamese Telex) characters are sometimes lost. Where is the bug?"
+      },
+      "code": {
+        "language": "dart",
+        "source": "TextField(\n  controller: _amount,\n  keyboardType: TextInputType.number,\n  onChanged: (value) {\n    final digits = value.replaceAll(RegExp(r'[^0-9]'), '');\n    _amount.text = _format(int.tryParse(digits) ?? 0);\n  },\n)"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`TextInputType.number` không cho nhập ký tự phân cách, nên kiểu bàn phím phải đổi sang `TextInputType.text`",
+            "en": "`TextInputType.number` rejects separator characters, so the keyboard type must be switched to `TextInputType.text`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Tạo `RegExp` mới mỗi lần gõ quá chậm, khiến frame bị trễ và mất ký tự",
+            "en": "Creating a new `RegExp` on every keystroke is too slow, delaying frames and dropping characters"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Gán `_amount.text` trong `onChanged` reset selection và composing; nên định dạng bằng `TextInputFormatter`",
+            "en": "Assigning `_amount.text` in `onChanged` resets selection and composing; format with a `TextInputFormatter`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`onChanged` không được gọi khi sửa giữa chuỗi; phải chuyển sang `controller.addListener` để bắt mọi thay đổi",
+            "en": "`onChanged` is not called for edits in the middle of the text; switch to `controller.addListener` to catch every change"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Setter `controller.text` thay toàn bộ `TextEditingValue`, đặt lại selection và xóa vùng composing, nên con trỏ không còn ở chỗ người dùng đang sửa và bộ gõ đang ghép ký tự bị cắt ngang. Định dạng nên làm trong một `TextInputFormatter` truyền vào `inputFormatters`: `formatEditUpdate` nhận giá trị cũ và mới, trả về `TextEditingValue` có vị trí con trỏ được tính lại theo số chữ số đứng trước nó. `onChanged` vẫn được gọi khi sửa ở giữa, và tạo `RegExp` không đủ chậm để làm mất ký tự.",
+        "en": "The `controller.text` setter replaces the whole `TextEditingValue`, resetting the selection and clearing the composing region, so the cursor leaves the spot being edited and an in-progress IME composition is broken. Formatting belongs in a `TextInputFormatter` passed to `inputFormatters`: `formatEditUpdate` receives the old and new values and returns a `TextEditingValue` whose cursor is recomputed from the number of digits before it. `onChanged` is still called for edits in the middle, and building a `RegExp` is not slow enough to drop characters."
+      }
+    },
+    {
+      "id": "flutter.form.017",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "form",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Form đánh giá cần một ô chọn số sao (1–5) tự vẽ, nhưng nó phải tham gia `validate()`, `save()` và `reset()` của `Form` giống như `TextFormField`. Bạn xây widget này thế nào?",
+        "en": "A review form needs a custom star picker (1–5), but it must take part in the `Form`'s `validate()`, `save()` and `reset()` just like a `TextFormField`. How would you build this widget?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Kế thừa/bọc `FormField<int>` với `validator`, `onSaved`, `initialValue` thay vì tự quản lý state riêng",
+          "en": "Extend/wrap `FormField<int>` with `validator`, `onSaved`, `initialValue` instead of managing separate state"
+        },
+        {
+          "vi": "Trong `builder`, đọc `field.value`, gọi `field.didChange(v)` khi chạm và hiển thị `field.errorText`",
+          "en": "In `builder`, read `field.value`, call `field.didChange(v)` on tap and show `field.errorText`"
+        },
+        {
+          "vi": "`FormField` tự đăng ký với `Form` cha nên `validate/save/reset` của `FormState` gọi tới nó",
+          "en": "`FormField` registers with the enclosing `Form`, so `FormState`'s `validate/save/reset` reach it"
+        },
+        {
+          "vi": "Hỗ trợ `autovalidateMode`, `enabled` và semantics cho từng sao",
+          "en": "Support `autovalidateMode`, `enabled` and semantics for each star"
+        },
+        {
+          "vi": "Widget test: chạm sao, gọi `formKey.currentState!.validate()` và kiểm tra lỗi hiển thị",
+          "en": "Widget test: tap a star, call `formKey.currentState!.validate()` and check the displayed error"
+        }
+      ],
+      "explanation": {
+        "vi": "Cách đúng là kế thừa hoặc bọc `FormField<int>`: nó tự đăng ký với `Form` cha nên `validate`, `save`, `reset` của `FormState` gọi tới, và nhận sẵn `validator`, `onSaved`, `initialValue`, `autovalidateMode`. Trong `builder`, widget đọc `field.value`, gọi `field.didChange(v)` khi người dùng chạm sao và hiển thị `field.errorText`. Đừng quên semantics cho từng sao và một widget test gọi `validate()` để kiểm tra thông báo lỗi.",
+        "en": "The right approach is to extend or wrap `FormField<int>`: it registers itself with the enclosing `Form`, so `FormState`'s `validate`, `save` and `reset` reach it, and it already accepts `validator`, `onSaved`, `initialValue` and `autovalidateMode`. In `builder`, the widget reads `field.value`, calls `field.didChange(v)` when a star is tapped and shows `field.errorText`. Don't forget semantics for each star and a widget test that calls `validate()` and checks the error message."
+      }
+    },
+    {
+      "id": "flutter.navigation.016",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "navigation",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "App dùng `StatefulShellRoute.indexedStack` cho 3 tab. Route `/shop/product/:id` nằm trong nhánh Shop nên trang chi tiết hiện bên trong shell, vẫn thấy bottom navigation bar. Bạn muốn trang này phủ toàn màn hình mà vẫn giữ URL đó. Cách nào go_router hỗ trợ trực tiếp?",
+        "en": "The app uses `StatefulShellRoute.indexedStack` for 3 tabs. The `/shop/product/:id` route sits in the Shop branch, so the detail page appears inside the shell with the bottom navigation bar still visible. You want it to cover the full screen while keeping that URL. What does go_router support directly?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đặt `parentNavigatorKey: _rootNavigatorKey` cho `GoRoute` chi tiết để nó được đặt lên navigator gốc",
+            "en": "Set `parentNavigatorKey: _rootNavigatorKey` on the detail `GoRoute` so it goes on the root navigator"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Gọi `context.go('/shop/product/42')` thay cho `context.push` để trang thoát khỏi navigator của shell",
+            "en": "Call `context.go('/shop/product/42')` instead of `context.push` so the page escapes the shell's navigator"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Trong builder của shell, đọc `GoRouterState.of(context).uri` và ẩn bottom bar mỗi khi URL trỏ tới một trang chi tiết",
+            "en": "In the shell builder, read `GoRouterState.of(context).uri` and hide the bottom bar whenever the URL points to a detail page"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Bọc route chi tiết trong một `ShellRoute` lồng bên trong nhánh Shop",
+            "en": "Wrap the detail route in a nested `ShellRoute` inside the Shop branch"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Mỗi nhánh của `StatefulShellRoute` có navigator riêng nằm trong shell. Đặt `parentNavigatorKey: _rootNavigatorKey` (key của navigator gốc truyền vào `GoRouter`) cho `GoRoute` chi tiết khiến trang được đặt lên navigator gốc, phủ lên shell mà vẫn giữ đường dẫn và stack của tab. `context.go` không đổi navigator mà route được hiển thị; ẩn bottom bar theo URL là cách vá giao diện và dễ sai; `ShellRoute` lồng thêm chỉ tạo thêm một lớp shell.",
+        "en": "Each `StatefulShellRoute` branch has its own navigator inside the shell. Setting `parentNavigatorKey: _rootNavigatorKey` (the root navigator key passed to `GoRouter`) on the detail `GoRoute` places the page on the root navigator, covering the shell while keeping the path and the tab's stack. `context.go` does not change which navigator shows the route; hiding the bottom bar based on the URL is a UI hack that is easy to get wrong; a nested `ShellRoute` only adds another shell layer."
+      }
+    },
+    {
+      "id": "flutter.navigation.017",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "navigation",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Người dùng chưa đăng nhập mở deep link `myapp://orders/123` khi app đang tắt hẳn. Bạn thiết kế luồng với `go_router` thế nào để sau khi đăng nhập họ vào đúng đơn hàng đó, kể cả khi phải qua màn hình splash?",
+        "en": "A signed-out user opens the deep link `myapp://orders/123` while the app is fully closed. How would you design the flow with `go_router` so that after signing in they land on that order, even when a splash screen is involved?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Trong `redirect`, giữ đích ban đầu dưới dạng tham số (ví dụ `/login?from=...` đã encode) thay vì bỏ đi",
+          "en": "In `redirect`, keep the original destination as a parameter (e.g. an encoded `/login?from=...`) instead of dropping it"
+        },
+        {
+          "vi": "Sau đăng nhập, kiểm tra `from` là đường dẫn nội bộ hợp lệ (tránh open redirect) rồi `go` tới đó",
+          "en": "After sign-in, validate that `from` is an internal path (avoid open redirects) and `go` there"
+        },
+        {
+          "vi": "Splash chỉ chờ khôi phục phiên; dùng `refreshListenable` để router chạy lại redirect khi auth đổi",
+          "en": "The splash only waits for session restore; use `refreshListenable` so the router reruns redirect on auth changes"
+        },
+        {
+          "vi": "Màn hình đích tự load theo id và xử lý đơn không tồn tại/không thuộc user với đường quay về Home",
+          "en": "The destination loads by id and handles missing/foreign orders with a way back to Home"
+        },
+        {
+          "vi": "Test cả cold start và warm start vì hai luồng nhận link khác nhau",
+          "en": "Test both cold and warm starts because links arrive through different paths"
+        }
+      ],
+      "explanation": {
+        "vi": "`redirect` không nên bỏ đích ban đầu mà chuyển nó thành tham số, ví dụ `/login?from=%2Forders%2F123`, rồi sau khi đăng nhập đọc lại `from`, kiểm tra đó là đường dẫn nội bộ hợp lệ và `go` tới đó. Splash chỉ chờ khôi phục phiên; khi trạng thái auth đổi, `refreshListenable` làm router chạy lại `redirect` thay vì điều hướng thủ công. Màn hình đích phải tự load theo id và xử lý trường hợp đơn không tồn tại hoặc không thuộc user. Cold start và warm start đi qua hai đường nhận link khác nhau nên cần test cả hai.",
+        "en": "`redirect` should not drop the original destination but turn it into a parameter, e.g. `/login?from=%2Forders%2F123`; after sign-in, read `from`, check it is a valid internal path and `go` there. The splash only waits for the session to be restored; when the auth state changes, `refreshListenable` makes the router rerun `redirect` instead of navigating manually. The destination screen must load by id and handle an order that does not exist or belongs to someone else. Cold and warm starts receive links through different paths, so test both."
+      }
+    },
+    {
+      "id": "flutter.performance.018",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "performance",
+      "level": "middle",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Mỗi `ProductTile` trong danh sách 200 sản phẩm gọi `context.watch<CartCubit>().state` chỉ để biết sản phẩm đó đã có trong giỏ chưa. Mỗi lần thêm một món, cả 200 tile đều rebuild. Cách sửa nào gọn và hiệu quả nhất?",
+        "en": "Each `ProductTile` in a list of 200 products calls `context.watch<CartCubit>().state` just to know whether its product is in the cart. Adding one item rebuilds all 200 tiles. Which fix is the cleanest and most effective?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Đổi `watch` thành `read` để tile không rebuild nữa",
+            "en": "Switch `watch` to `read` so tiles no longer rebuild"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Bọc từng tile trong một `RepaintBoundary` riêng để rebuild ở một tile không còn lan sang các tile khác",
+            "en": "Wrap every tile in its own `RepaintBoundary` so a rebuild in one tile can no longer spread to the others"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Cho `CartState` kế thừa `Equatable` để cubit ngừng emit state mới mỗi khi nội dung giỏ hàng thay đổi",
+            "en": "Make `CartState` extend `Equatable` so the cubit stops emitting new states whenever the cart contents change"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Dùng `context.select((CartCubit c) => c.state.contains(product.id))` để chỉ rebuild khi bool đó đổi",
+            "en": "Use `context.select((CartCubit c) => c.state.contains(product.id))` to rebuild only when that bool changes"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`context.select` (hoặc `BlocSelector`) chỉ đăng ký rebuild khi giá trị được chọn thay đổi theo `==`, nên mỗi tile chỉ rebuild khi bool của chính nó đổi từ `false` sang `true` hoặc ngược lại. `read` làm tile không bao giờ cập nhật. `RepaintBoundary` không ngăn rebuild mà chỉ tách vùng vẽ. `Equatable` giúp bỏ qua state trùng lặp, nhưng khi giỏ thật sự thay đổi thì state vẫn mới và mọi `watch` vẫn rebuild.",
+        "en": "`context.select` (or `BlocSelector`) only rebuilds when the selected value changes by `==`, so each tile rebuilds only when its own bool flips. `read` means the tile never updates. `RepaintBoundary` does not prevent rebuilds; it only isolates painting. `Equatable` helps skip duplicate states, but when the cart really changes the state is new and every `watch` still rebuilds."
+      }
+    },
+    {
+      "id": "flutter.performance.019",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "performance",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "QA báo màn hình feed bị giật khi cuộn trên một máy Android tầm trung, còn trên máy của dev thì mượt. Mô tả quy trình bạn điều tra và xử lý.",
+        "en": "QA reports that the feed screen janks while scrolling on a mid-range Android phone, while it is smooth on developers' devices. Describe how you would investigate and fix it."
+      },
+      "keyPoints": [
+        {
+          "vi": "Tái hiện trên thiết bị thật tầm trung ở profile mode, không đo bằng debug hay emulator",
+          "en": "Reproduce on a real mid-range device in profile mode, not in debug or on an emulator"
+        },
+        {
+          "vi": "Dùng DevTools Performance để xem frame chậm do UI thread (build/layout) hay raster thread",
+          "en": "Use DevTools Performance to see whether slow frames come from the UI thread (build/layout) or the raster thread"
+        },
+        {
+          "vi": "UI thread: tìm rebuild quá rộng và việc nặng trong `build`; raster: tìm `saveLayer`, clip, opacity, ảnh lớn chưa resize",
+          "en": "UI thread: look for broad rebuilds and heavy work in `build`; raster: look for `saveLayer`, clips, opacity, large unresized images"
+        },
+        {
+          "vi": "Sửa từng nguyên nhân rồi đo lại bằng số liệu (thời gian frame, số frame jank)",
+          "en": "Fix one cause at a time and re-measure with numbers (frame times, janky frame count)"
+        },
+        {
+          "vi": "Thêm benchmark/integration test đo frame (ví dụ `traceAction`) để tránh tái phát",
+          "en": "Add a benchmark/integration test measuring frames (e.g. `traceAction`) to prevent regressions"
+        }
+      ],
+      "explanation": {
+        "vi": "Số liệu chỉ đáng tin khi đo ở profile mode trên thiết bị thật tương tự máy của QA. DevTools Performance cho biết frame vượt ngân sách vì UI thread (build/layout quá nặng, rebuild quá rộng, việc nặng trong `build`) hay raster thread (`saveLayer`, clip, opacity, ảnh lớn chưa resize). Sửa từng nguyên nhân và đo lại để chứng minh bằng số, sau đó thêm benchmark hoặc theo dõi frame timing để tránh tái phát.",
+        "en": "Numbers are only trustworthy in profile mode on a real device similar to QA's. DevTools Performance shows whether frames miss the budget on the UI thread (heavy build/layout, overly broad rebuilds, heavy work in `build`) or the raster thread (`saveLayer`, clips, opacity, large unresized images). Fix one cause at a time and re-measure to prove the gain with numbers, then add a benchmark or frame-timing monitoring to prevent regressions."
+      }
+    },
+    {
+      "id": "flutter.architecture.017",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "architecture",
+      "level": "middle",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Team muốn thêm golden test cho các component UI. Khi nào golden test đáng giá, và làm sao để chúng ổn định trên CI thay vì vỡ liên tục?",
+        "en": "The team wants to add golden tests for UI components. When are golden tests worth it, and how do you keep them stable on CI instead of constantly breaking?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Hợp cho component design system và layout phức tạp; không thay thế test hành vi",
+          "en": "Good for design-system components and complex layouts; not a replacement for behavior tests"
+        },
+        {
+          "vi": "Render khác nhau giữa các OS: tạo và so sánh golden trên cùng một môi trường (ví dụ CI/Docker)",
+          "en": "Rendering differs across OSes: generate and compare goldens in one environment (e.g. CI/Docker)"
+        },
+        {
+          "vi": "Font mặc định trong test vẽ chữ thành ô vuông; load font thật nếu cần kiểm tra chữ",
+          "en": "The default test font renders boxes; load real fonts if text needs checking"
+        },
+        {
+          "vi": "Cố định kích thước màn hình, devicePixelRatio, theme, locale; tắt animation và ảnh mạng",
+          "en": "Pin screen size, devicePixelRatio, theme, locale; disable animations and network images"
+        },
+        {
+          "vi": "Review diff ảnh trong PR khi chạy `--update-goldens`, không cập nhật đại trà",
+          "en": "Review image diffs in the PR when running `--update-goldens`; never bulk-update blindly"
+        }
+      ],
+      "explanation": {
+        "vi": "Golden test hợp nhất với component trong design system và layout phức tạp, nơi lỗi hiển thị khó bắt bằng `find`, nhưng không thay thế test hành vi. Ảnh render khác nhau giữa macOS, Linux và Windows, nên phải tạo và so sánh golden trên cùng một môi trường như CI. Font mặc định trong test vẽ chữ thành các ô vuông, nên cần load font thật (hoặc dùng thư viện như `alchemist`) nếu muốn kiểm tra chữ. Cố định kích thước, devicePixelRatio, theme, locale, tắt animation và ảnh mạng, và review diff ảnh khi chạy `--update-goldens`.",
+        "en": "Golden tests fit design-system components and complex layouts, where visual bugs are hard to catch with `find`, but they do not replace behavior tests. Rendering differs between macOS, Linux and Windows, so goldens must be generated and compared in one environment such as CI. The default test font draws glyphs as boxes, so load real fonts (or use a library such as `alchemist`) if text matters. Pin the size, devicePixelRatio, theme and locale, disable animations and network images, and review image diffs when running `--update-goldens`."
+      }
+    },
+    {
+      "id": "flutter.widget.020",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "widget",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "App cần đạt chuẩn accessibility trước khi ký hợp đồng với một khách hàng doanh nghiệp. Bạn kiểm tra và sửa vấn đề accessibility cho một codebase Flutter lớn thế nào, và làm sao để không bị thoái lui sau đó?",
+        "en": "The app must meet accessibility requirements before signing an enterprise customer. How would you audit and fix accessibility in a large Flutter codebase, and keep it from regressing afterwards?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Kiểm tra bằng TalkBack/VoiceOver và Semantics debugger, ưu tiên các luồng chính",
+          "en": "Audit with TalkBack/VoiceOver and the Semantics debugger, starting with key flows"
+        },
+        {
+          "vi": "Thêm `Semantics`/`tooltip`/label cho widget tự vẽ; gộp hoặc loại node bằng `MergeSemantics`/`ExcludeSemantics`",
+          "en": "Add `Semantics`/`tooltip`/labels to custom widgets; merge or drop nodes with `MergeSemantics`/`ExcludeSemantics`"
+        },
+        {
+          "vi": "Hỗ trợ text scale lớn (`TextScaler`) mà không overflow, không khóa cỡ chữ toàn app",
+          "en": "Support large text scales (`TextScaler`) without overflow; don't lock font size app-wide"
+        },
+        {
+          "vi": "Vùng chạm tối thiểu 48x48, đủ tương phản; kiểm tra bằng `meetsGuideline` trong widget test",
+          "en": "48x48 minimum tap targets and sufficient contrast, asserted with `meetsGuideline` in widget tests"
+        },
+        {
+          "vi": "Đưa vào definition of done, checklist review và hướng dẫn team để tránh thoái lui",
+          "en": "Make it part of the definition of done, review checklists and team guidance to prevent regressions"
+        }
+      ],
+      "explanation": {
+        "vi": "Bắt đầu bằng kiểm tra thực tế với TalkBack/VoiceOver và Semantics debugger trên các luồng quan trọng. Widget tự vẽ hoặc chỉ có `GestureDetector` thường thiếu label/role, cần `Semantics`, `tooltip`, và gộp hay loại node thừa bằng `MergeSemantics`/`ExcludeSemantics`. Giao diện phải chịu được text scale lớn qua `TextScaler` thay vì khóa cỡ chữ, vùng chạm tối thiểu 48x48 và tương phản màu đủ. Các guideline như `androidTapTargetGuideline`, `labeledTapTargetGuideline`, `textContrastGuideline` dùng được trong widget test qua `meetsGuideline`, và nên đưa vào definition of done cùng checklist review.",
+        "en": "Start with hands-on checks using TalkBack/VoiceOver and the Semantics debugger on key flows. Custom-painted widgets or bare `GestureDetector`s usually lack labels/roles and need `Semantics`, `tooltip`, and merging or dropping redundant nodes with `MergeSemantics`/`ExcludeSemantics`. The UI must survive large text scales via `TextScaler` instead of locking font size, with 48x48 minimum tap targets and sufficient contrast. Guidelines such as `androidTapTargetGuideline`, `labeledTapTargetGuideline` and `textContrastGuideline` can be asserted in widget tests via `meetsGuideline`, and belong in the definition of done along with a review checklist."
+      }
+    },
+    {
+      "id": "flutter.state.020",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "state",
+      "level": "senior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Tính năng like dùng optimistic update. Trên mạng chập chờn, người dùng like bài A rồi like bài B ngay sau đó; request của A thất bại, và like của B cũng biến mất dù request của B thành công. Lỗi nằm ở đâu?",
+        "en": "The like feature uses optimistic updates. On a flaky network, the user likes post A and then post B right after; A's request fails, and B's like disappears too even though B's request succeeded. Where is the bug?"
+      },
+      "code": {
+        "language": "dart",
+        "source": "Future<void> toggleLike(String postId) async {\n  final previous = state;\n  emit(state.toggleLike(postId));\n  try {\n    await _api.setLiked(postId, state.isLiked(postId));\n  } catch (_) {\n    emit(previous);\n  }\n}"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`state.isLiked(postId)` được đọc sau `emit` nên gửi sai giá trị lên server",
+            "en": "`state.isLiked(postId)` is read after `emit`, so the wrong value is sent to the server"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`emit(previous)` khôi phục cả snapshot cũ, xóa luôn thay đổi sau đó; chỉ nên đảo lại `postId` lỗi trên state hiện tại",
+            "en": "`emit(previous)` restores the whole old snapshot, erasing later changes; only revert the failed `postId` on the current state"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Cubit không cho gọi `emit` trong `catch`; phải dùng `addError` để rollback",
+            "en": "A Cubit cannot `emit` inside `catch`; rollback must go through `addError`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Hai lần `toggleLike` chạy song song khiến Cubit ném `StateError`; cần đổi sang `Bloc` với `droppable()`",
+            "en": "Two concurrent `toggleLike` calls make the Cubit throw `StateError`; use a `Bloc` with `droppable()`"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "`previous` là snapshot toàn bộ state tại thời điểm bắt đầu like A. Khi request A lỗi (sau khi B đã được like), `emit(previous)` đưa cả state về thời điểm đó và xóa luôn thay đổi của B. Rollback phải là thao tác bù trên state hiện tại, chỉ đảo lại đúng `postId` bị lỗi; với nhiều lần chạm liên tiếp trên cùng một bài, nên tuần tự hóa request theo `postId` hoặc gửi giá trị cuối cùng. Đọc `isLiked` sau `emit` là đúng giá trị mới, và `emit` trong `catch` hoàn toàn hợp lệ.",
+        "en": "`previous` is a snapshot of the whole state taken when liking A started. When A's request fails (after B was liked), `emit(previous)` rewinds the entire state to that moment and erases B's change. A rollback must be a compensating change on the current state that only reverts the failed `postId`; for rapid repeated taps on one post, serialize requests per `postId` or send only the final value. Reading `isLiked` after `emit` gives the new value as intended, and emitting inside `catch` is perfectly valid."
+      }
+    },
+    {
+      "id": "flutter.lifecycle.020",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "lifecycle",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Sau một phiên dùng dài, app bị hệ điều hành kill vì hết bộ nhớ. Bạn nghi màn hình chi tiết bị rò rỉ: State của nó không được giải phóng sau khi pop. Bạn điều tra và ngăn tái phát thế nào?",
+        "en": "After long sessions the OS kills the app for running out of memory. You suspect the detail screen leaks: its State is not released after being popped. How do you investigate and prevent recurrences?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Chụp heap snapshot trước/sau khi mở-đóng màn hình nhiều lần, so số instance State/controller còn sống",
+          "en": "Take heap snapshots before/after opening and closing the screen repeatedly; compare surviving State/controller instances"
+        },
+        {
+          "vi": "Xem retaining path: listener chưa remove, subscription chưa cancel, singleton/static giữ `context` hoặc closure",
+          "en": "Inspect retaining paths: unremoved listeners, uncancelled subscriptions, singletons/statics holding a `context` or closure"
+        },
+        {
+          "vi": "Cân xứng mọi `addListener`/`listen`/controller với `removeListener`/`cancel`/`dispose`",
+          "en": "Pair every `addListener`/`listen`/controller with `removeListener`/`cancel`/`dispose`"
+        },
+        {
+          "vi": "Bật `leak_tracker` trong widget test để tự phát hiện object chưa dispose hoặc không được thu hồi",
+          "en": "Enable `leak_tracker` in widget tests to catch objects that are not disposed or not collected"
+        },
+        {
+          "vi": "Thêm lint (`cancel_subscriptions`, `close_sinks`) và theo dõi bộ nhớ trên thiết bị thật sau mỗi release",
+          "en": "Add lints (`cancel_subscriptions`, `close_sinks`) and monitor memory on real devices after each release"
+        }
+      ],
+      "explanation": {
+        "vi": "DevTools Memory cho phép chụp heap snapshot trước và sau khi mở-đóng màn hình nhiều lần, rồi so số instance của State hoặc controller còn sống. Retaining path chỉ ra ai đang giữ tham chiếu: listener chưa remove, subscription chưa cancel, singleton hoặc biến static giữ `context` hay closure. Sau khi sửa bằng cách cân xứng mọi đăng ký với việc hủy, có thể bật `leak_tracker` trong widget test để tự phát hiện object disposable bị rò, cùng lint `cancel_subscriptions`/`close_sinks` để chặn tái phát.",
+        "en": "DevTools Memory lets you take heap snapshots before and after opening and closing the screen several times, then compare how many State or controller instances survive. The retaining path shows who holds the reference: a listener never removed, a subscription never cancelled, a singleton or static holding a `context` or closure. After fixing it by pairing every registration with a teardown, enable `leak_tracker` in widget tests to catch leaked disposables automatically, plus the `cancel_subscriptions`/`close_sinks` lints to block regressions."
+      }
+    },
+    {
+      "id": "flutter.layout.019",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "layout",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "App vốn chỉ thiết kế cho điện thoại dọc, giờ phải chạy tốt trên tablet, máy gập và desktop với khoảng 60 màn hình. Bạn đề xuất chiến lược layout nào cho cả team?",
+        "en": "The app was designed only for portrait phones and must now work well on tablets, foldables and desktop across about 60 screens. What layout strategy would you propose for the whole team?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Định nghĩa breakpoint dùng chung theo kích thước cửa sổ (compact/medium/expanded), không theo loại thiết bị",
+          "en": "Define shared breakpoints by window size (compact/medium/expanded), not by device type"
+        },
+        {
+          "vi": "`MediaQuery.sizeOf` cho quyết định cấp màn hình, `LayoutBuilder` cho component theo không gian của nó",
+          "en": "`MediaQuery.sizeOf` for screen-level decisions, `LayoutBuilder` for components based on their own space"
+        },
+        {
+          "vi": "Điều hướng thích ứng: bottom bar → navigation rail; list → master-detail trên màn hình rộng",
+          "en": "Adaptive navigation: bottom bar → navigation rail; list → master-detail on wide screens"
+        },
+        {
+          "vi": "Xử lý hinge (`MediaQuery.displayFeatures`), resize cửa sổ, xoay màn hình và giới hạn độ rộng nội dung",
+          "en": "Handle hinges (`MediaQuery.displayFeatures`), window resizing, rotation and capped content width"
+        },
+        {
+          "vi": "Làm dần theo màn hình nhiều traffic, golden test ở nhiều kích thước, không khóa orientation",
+          "en": "Roll out by high-traffic screens, golden tests at several sizes, and no locked orientation"
+        }
+      ],
+      "explanation": {
+        "vi": "Quyết định layout nên dựa trên kích thước cửa sổ với bộ breakpoint dùng chung (compact/medium/expanded của Material 3), không dựa trên loại thiết bị, vì cửa sổ có thể resize hoặc chia đôi. `MediaQuery.sizeOf` hợp cho quyết định cấp màn hình, còn `LayoutBuilder` cho component phụ thuộc không gian của chính nó. Điều hướng và cấu trúc cần thích ứng: bottom bar thành navigation rail, list thành master-detail, giới hạn độ rộng nội dung, xử lý hinge qua `MediaQuery.displayFeatures`. Làm dần theo màn hình nhiều traffic, có golden test theo nhiều kích thước và không khóa orientation.",
+        "en": "Layout decisions should be based on window size with shared breakpoints (Material 3 compact/medium/expanded), not on device type, because windows can be resized or split. `MediaQuery.sizeOf` fits screen-level decisions, while `LayoutBuilder` suits components that depend on their own space. Navigation and structure must adapt: bottom bar to navigation rail, list to master-detail, capped content width, and hinges handled via `MediaQuery.displayFeatures`. Roll it out starting with high-traffic screens, with golden tests at several sizes and no locked orientation."
+      }
+    },
+    {
+      "id": "flutter.form.018",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "form",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Form KYC được dựng động từ JSON backend trả về (danh sách field và rule validate). Nhiều phiên bản app cũ vẫn đang được dùng. Backend muốn thêm loại field bắt buộc mới là `signature`. Cách tiếp cận nào an toàn nhất?",
+        "en": "A KYC form is built dynamically from JSON returned by the backend (field list and validation rules). Many old app versions are still in use. The backend wants to add a new required field type, `signature`. Which approach is safest?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Client lặng lẽ bỏ qua mọi field có `type` không nhận ra để form vẫn submit được như bình thường",
+            "en": "The client silently skips any field whose `type` it does not recognize, so the form can still be submitted as usual"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Bật force update cho toàn bộ người dùng ngay trước khi backend thêm field mới vào schema của form",
+            "en": "Force every user to update the app right before the backend adds the new field to the form schema"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "App gửi phiên bản schema nó hỗ trợ; field bắt buộc lạ thì chặn submit, yêu cầu cập nhật",
+            "en": "The app sends its schema version; unknown required fields block submit and prompt an update"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Gửi kèm mã Dart render field mới ngay trong JSON và để app thực thi lúc chạy, giống cách web app đẩy code mới",
+            "en": "Ship Dart code that renders the new field inside the JSON and let the app execute it at runtime, the way web apps push new code"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Với form động, app cũ không biết cách render `signature`. Nếu client bỏ qua field lạ, hồ sơ được gửi thiếu field bắt buộc và lỗi chỉ lộ ra ở backend hoặc khâu duyệt. An toàn nhất là để app gửi phiên bản schema nó hỗ trợ; backend chỉ trả schema tương thích, và khi app gặp field bắt buộc không hiểu thì chặn submit, yêu cầu cập nhật. Force update toàn bộ người dùng là quá tay cho một thay đổi cục bộ, còn app Flutter AOT không thể tải và chạy code Dart từ JSON.",
+        "en": "With a dynamic form, old apps do not know how to render `signature`. If the client skips unknown fields, submissions miss a required field and the problem only shows up on the backend or during review. The safest approach is for the app to send the schema version it supports; the backend returns a compatible schema, and when the app meets a required field it does not understand, it blocks submission and asks for an update. Forcing every user to update is overkill for a local change, and an AOT-compiled Flutter app cannot download and run Dart code from JSON."
+      }
+    },
+    {
+      "id": "flutter.navigation.018",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "navigation",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "App 50 màn hình đang dùng `Navigator.pushNamed` và `onGenerateRoute` tự viết, với nhiều deep link đã gửi qua email và push notification. Bạn lên kế hoạch chuyển sang `go_router` thế nào mà không làm hỏng link cũ và vẫn phát hành đều đặn?",
+        "en": "A 50-screen app uses `Navigator.pushNamed` and a hand-written `onGenerateRoute`, with many deep links already sent via email and push notifications. How would you plan a migration to `go_router` without breaking old links while still shipping regularly?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Kiểm kê mọi route, tham số, deep link (cả trong email/push/analytics) và viết test cho từng link trước khi đổi",
+          "en": "Inventory all routes, parameters and deep links (incl. email/push/analytics) and test each link before changing anything"
+        },
+        {
+          "vi": "Dựng route mới, giữ link cũ hoạt động bằng `redirect` ánh xạ path cũ sang path mới",
+          "en": "Build the new routes and keep old links working with `redirect` mapping old paths to new ones"
+        },
+        {
+          "vi": "Đặt điều hướng sau abstraction (typed routes/navigation service) để màn hình không phụ thuộc chuỗi path",
+          "en": "Put navigation behind an abstraction (typed routes/navigation service) so screens don't depend on path strings"
+        },
+        {
+          "vi": "Truyền id thay vì object phức tạp để màn hình tự load khi mở từ link",
+          "en": "Pass ids instead of complex objects so screens load their own data when opened from a link"
+        },
+        {
+          "vi": "Bật theo feature flag, theo dõi crash/analytics màn hình và có kế hoạch rollback",
+          "en": "Ship behind a feature flag, monitor crashes/screen analytics and keep a rollback plan"
+        }
+      ],
+      "explanation": {
+        "vi": "Trước hết phải kiểm kê mọi route, tham số và deep link đang tồn tại (kể cả trong email, push và báo cáo analytics) và có test cho chúng. Có thể dựng cấu trúc route mới nhưng giữ link cũ bằng `redirect` ánh xạ path cũ sang mới. Đặt điều hướng sau một abstraction (typed routes hoặc service điều hướng) giúp màn hình không phụ thuộc chuỗi path và dễ đổi dần. Dữ liệu phức tạp nên truyền bằng id rồi load lại để màn hình hoạt động khi mở từ link. Bật theo feature flag, theo dõi crash và analytics màn hình, có kế hoạch rollback.",
+        "en": "First inventory every existing route, parameter and deep link (including those in emails, pushes and analytics reports) and put tests on them. You can build the new route structure while keeping old links alive with `redirect` mapping old paths to new ones. Putting navigation behind an abstraction (typed routes or a navigation service) decouples screens from path strings and allows a gradual switch. Pass complex data as ids and reload it so screens work when opened from a link. Ship behind a feature flag, watch crashes and screen analytics, and have a rollback plan."
+      }
+    },
+    {
+      "id": "flutter.performance.020",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "performance",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Bản APK universal đã lên 90 MB và tỷ lệ cài đặt ở các thị trường mạng yếu giảm rõ. Bạn phân tích và giảm kích thước app thế nào?",
+        "en": "The universal APK has grown to 90 MB and install rates in low-bandwidth markets have clearly dropped. How would you analyze and reduce the app size?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Đo bằng `--analyze-size` và DevTools App Size để thấy phần Dart, assets, native libs",
+          "en": "Measure with `--analyze-size` and DevTools App Size to see Dart code, assets and native libs"
+        },
+        {
+          "vi": "Phát hành App Bundle (Play tách theo ABI/mật độ màn hình) thay vì APK universal; nếu cần APK thì `--split-per-abi`",
+          "en": "Ship an App Bundle (Play splits by ABI/density) instead of a universal APK; if APKs are needed, use `--split-per-abi`"
+        },
+        {
+          "vi": "Nén/đổi định dạng asset (WebP, vector), bỏ asset và font thừa, tải nội dung nặng khi cần",
+          "en": "Compress/convert assets (WebP, vectors), drop unused assets and fonts, download heavy content on demand"
+        },
+        {
+          "vi": "Rà plugin/SDK native nặng; dùng `--split-debug-info` (và `--obfuscate`) để bỏ symbol khỏi binary",
+          "en": "Review heavy native plugins/SDKs; use `--split-debug-info` (and `--obfuscate`) to strip symbols from the binary"
+        },
+        {
+          "vi": "Theo dõi kích thước trong CI với ngưỡng cảnh báo; cân nhắc deferred components cho tính năng ít dùng",
+          "en": "Track size in CI with alert thresholds; consider deferred components for rarely used features"
+        }
+      ],
+      "explanation": {
+        "vi": "Cần đo trước khi sửa: `flutter build appbundle --analyze-size` kết hợp DevTools App Size cho thấy phần code Dart, assets và thư viện native chiếm bao nhiêu. Phát hành App Bundle để Play tự tách theo ABI và mật độ màn hình thường giảm mạnh dung lượng tải về so với APK universal. Sau đó nén hoặc đổi định dạng asset, bỏ asset/font thừa, rà các plugin/SDK native nặng, và dùng `--split-debug-info` để đưa symbol ra khỏi binary. Đặt ngưỡng kích thước trong CI để chặn tăng trở lại, cân nhắc deferred components cho tính năng ít dùng.",
+        "en": "Measure before fixing: `flutter build appbundle --analyze-size` together with DevTools App Size shows how much comes from Dart code, assets and native libraries. Shipping an App Bundle so Play splits by ABI and screen density usually cuts the download size a lot compared with a universal APK. Then compress or convert assets, drop unused assets/fonts, review heavy native plugins/SDKs, and use `--split-debug-info` to move symbols out of the binary. Add a size threshold in CI to block regressions, and consider deferred components for rarely used features."
+      }
+    },
+    {
+      "id": "flutter.performance.021",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "performance",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn muốn thu thập số liệu jank từ người dùng thật trên bản release để biết màn hình nào giật nhiều nhất, không cần kết nối DevTools. API nào phù hợp?",
+        "en": "You want to collect jank data from real users on release builds to find which screens stutter most, without attaching DevTools. Which API fits?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`SchedulerBinding.instance.addTimingsCallback`, nhận `FrameTiming` với thời gian build và raster từng frame",
+            "en": "`SchedulerBinding.instance.addTimingsCallback`, which receives `FrameTiming`s with per-frame build and raster times"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Bật `debugProfileBuildsEnabled = true` rồi gửi log build lên server",
+            "en": "Set `debugProfileBuildsEnabled = true` and upload the build logs"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Bọc mọi hàm `build` bằng `Timeline.startSync`/`finishSync` rồi gửi toàn bộ timeline đã ghi lên server",
+            "en": "Wrap every `build` method in `Timeline.startSync`/`finishSync` calls and upload the whole recorded timeline to the server"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đăng ký `addPersistentFrameCallback` và đo khoảng thời gian giữa hai lần gọi liên tiếp bằng `DateTime.now()`",
+            "en": "Register an `addPersistentFrameCallback` and measure the time between consecutive calls using `DateTime.now()` stamps"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`SchedulerBinding.instance.addTimingsCallback` hoạt động cả ở release và trả về các `FrameTiming` theo lô, mỗi cái có `buildDuration`, `rasterDuration` và `totalSpan`, đủ để đếm frame vượt ngân sách và gắn với route hiện tại trước khi gửi lên server. `debugProfileBuildsEnabled` chỉ có ý nghĩa ở debug/profile. Timeline cần công cụ kết nối để đọc và quá nặng để gửi từ mọi máy. Đo khoảng cách giữa các persistent frame callback bằng `DateTime.now()` bỏ sót thời gian của raster thread.",
+        "en": "`SchedulerBinding.instance.addTimingsCallback` works in release and delivers batches of `FrameTiming`s, each with `buildDuration`, `rasterDuration` and `totalSpan`, enough to count frames over budget and tag them with the current route before sending them to a server. `debugProfileBuildsEnabled` only matters in debug/profile. The timeline needs an attached tool to read and is too heavy to ship from every device. Measuring gaps between persistent frame callbacks with `DateTime.now()` misses raster-thread time."
+      }
+    },
+    {
+      "id": "flutter.architecture.018",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "architecture",
+      "level": "senior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Vài giờ sau khi rollout bản mới, tỷ lệ crash trên Android tăng từ 0,2% lên 3%. Là tech lead, bạn xử lý sự cố thế nào, và cần chuẩn bị gì từ trước khi app Flutter thường không thể vá code ngay như web?",
+        "en": "A few hours after rolling out a new release, the Android crash rate jumps from 0.2% to 3%. As tech lead, how do you handle the incident, and what should be in place beforehand given that a Flutter app usually cannot be patched instantly like the web?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Dừng staged rollout ngay, khoanh vùng theo thiết bị/OS/phiên bản qua Crashlytics hoặc Sentry",
+          "en": "Halt the staged rollout immediately; narrow down by device/OS/version in Crashlytics or Sentry"
+        },
+        {
+          "vi": "Tắt tính năng qua feature flag/remote config nếu có; nếu không thì hotfix nhỏ nhất từ tag release",
+          "en": "Disable the feature via feature flag/remote config if possible; otherwise ship a minimal hotfix from the release tag"
+        },
+        {
+          "vi": "Upload sẵn symbol (`--split-debug-info`) để đọc được stack trace đã obfuscate",
+          "en": "Upload symbols (`--split-debug-info`) ahead of time so obfuscated stack traces are readable"
+        },
+        {
+          "vi": "Giao tiếp rõ với các bên liên quan và theo dõi chỉ số sau hotfix",
+          "en": "Communicate clearly with stakeholders and watch metrics after the hotfix"
+        },
+        {
+          "vi": "Postmortem không đổ lỗi: thêm test, rollout phần trăm nhỏ, cảnh báo crash-free rate tự động",
+          "en": "Blameless postmortem: add tests, smaller rollout percentages and automatic crash-free-rate alerts"
+        }
+      ],
+      "explanation": {
+        "vi": "Việc đầu tiên là cầm máu: dừng staged rollout trên Play Console hoặc phased release trên App Store, rồi khoanh vùng theo thiết bị, OS, phiên bản qua Crashlytics/Sentry. Nếu tính năng gây lỗi nằm sau feature flag thì tắt từ xa; nếu không, build hotfix từ tag release với thay đổi nhỏ nhất. Đọc được stack trace cần symbol từ `--split-debug-info` đã upload sẵn. Trong lúc xử lý, cập nhật thường xuyên cho các bên liên quan; sau đó làm postmortem không đổ lỗi và bổ sung test, rollout phần trăm nhỏ và cảnh báo crash-free rate tự động.",
+        "en": "The first job is to stop the bleeding: halt the staged rollout on Play Console or the App Store phased release, then narrow the scope by device, OS and version in Crashlytics/Sentry. If the failing feature is behind a feature flag, turn it off remotely; otherwise build a hotfix from the release tag with the smallest possible change. Readable stack traces require symbols from `--split-debug-info` uploaded ahead of time. Keep stakeholders updated during the incident; afterwards run a blameless postmortem and add tests, smaller rollout percentages and automatic crash-free-rate alerts."
+      }
+    },
+    {
+      "id": "flutter.architecture.019",
+      "contentVersion": 1,
+      "trackId": "flutter",
+      "topicId": "architecture",
+      "level": "senior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Monorepo có 15 package Dart/Flutter, mỗi package có `pubspec.lock` riêng nên phiên bản dependency hay lệch nhau và IDE phân tích chậm. Từ Dart 3.6, pub workspaces giải quyết vấn đề này thế nào?",
+        "en": "A monorepo has 15 Dart/Flutter packages, each with its own `pubspec.lock`, so dependency versions drift and the IDE analyzes slowly. Since Dart 3.6, how do pub workspaces address this?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Tự động publish mọi package lên pub.dev mỗi khi version trong `pubspec.yaml` thay đổi",
+            "en": "They automatically publish every package to pub.dev whenever a `pubspec.yaml` version changes"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Cho phép package import thư mục `src/` của package khác mà không cần khai báo dependency",
+            "en": "They let a package import another package's `src/` folder without declaring a dependency"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Package có `resolution: workspace` được resolve chung, dùng một `pubspec.lock` ở root",
+            "en": "Packages using `resolution: workspace` resolve together into one root `pubspec.lock`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Biên dịch mọi package thành một thư viện chung để `build_runner` chạy xong nhanh hơn nhiều",
+            "en": "They compile all packages into one shared library so `build_runner` can finish much faster"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Với pub workspaces, `pubspec.yaml` ở root liệt kê các package trong `workspace`, và mỗi package khai báo `resolution: workspace`. `pub get` giải quyết dependency cho tất cả cùng lúc, tạo một `pubspec.lock` duy nhất ở root nên mọi package dùng cùng phiên bản, và analyzer chỉ cần một context thay vì mỗi package một context. Workspaces không tự publish, không cho import `src/` của package khác mà không khai báo dependency, và không gộp code thành một binary.",
+        "en": "With pub workspaces, the root `pubspec.yaml` lists the packages under `workspace`, and each package declares `resolution: workspace`. `pub get` resolves dependencies for all of them at once, producing a single root `pubspec.lock` so every package uses the same versions, and the analyzer needs one context instead of one per package. Workspaces do not publish anything, do not allow importing another package's `src/` without a dependency, and do not merge code into one binary."
+      }
     }
   ]
 }

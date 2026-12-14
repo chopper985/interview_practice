@@ -2190,6 +2190,748 @@
         "vi": "Khi phân vùng mạng hồi phục, master cũ bị hạ thành replica và full-sync từ master mới, nên mọi ghi nó nhận trong lúc bị cô lập đều bị bỏ, dù đã fsync xuống đĩa. `min-replicas-to-write`/`min-replicas-max-lag` khiến master ngừng nhận ghi khi không còn replica nào ack trong khoảng lag cho phép, nên cửa sổ mất dữ liệu bị giới hạn ở mức vài giây. Nó không loại bỏ hoàn toàn rủi ro vì replication vẫn bất đồng bộ; với ghi quan trọng có thể dùng thêm `WAIT`, hoặc đặt dữ liệu đó ở hệ thống CP. Redis không tự merge hai nhánh dữ liệu.",
         "en": "When the partition heals, the old master is demoted to a replica and fully resyncs from the new master, so every write it took while isolated is discarded, even if fsynced to disk. `min-replicas-to-write`/`min-replicas-max-lag` make the master stop accepting writes when no replica has acked within the allowed lag, bounding the loss window to a few seconds. It doesn't eliminate the risk, since replication stays asynchronous; critical writes can add `WAIT`, or live in a CP system instead. Redis never merges diverged data."
       }
+    },
+    {
+      "id": "redis.data_structures.014",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "data_structures",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Mỗi bài viết có một tập tag không trùng lặp, và bạn thường phải kiểm tra nhanh một bài có tag `redis` hay không. Kiểu dữ liệu Redis nào phù hợp?",
+        "en": "Each article has a set of unique tags, and you often need to check quickly whether an article has the `redis` tag. Which Redis data type fits?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "List với `RPUSH`, kiểm tra bằng `LPOS` vì list tự loại bỏ phần tử trùng",
+            "en": "A list with `RPUSH`, checked with `LPOS`, since lists drop duplicates"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Set với `SADD`, kiểm tra bằng `SISMEMBER` trong `O(1)`",
+            "en": "A set with `SADD`, checked with `SISMEMBER` in `O(1)`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "String chứa các tag nối bằng dấu phẩy, đọc bằng `GET`",
+            "en": "A string of comma-joined tags, read with `GET`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Sorted set với score bằng 0, vì set thường không kiểm tra thành viên được",
+            "en": "A sorted set with every score at 0, since plain sets cannot test membership"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Set lưu các phần tử không trùng lặp: `SADD` tự bỏ qua giá trị đã có, còn `SISMEMBER` kiểm tra thành viên trong `O(1)`. Bạn còn có thể dùng `SINTER` để tìm tag chung của nhiều bài. List cho phép phần tử trùng và `LPOS` phải duyệt `O(N)`; string nối bằng dấu phẩy thì phải tự parse; sorted set dùng được nhưng tốn bộ nhớ hơn mà không cần thiết vì bạn không cần thứ tự.",
+        "en": "A set stores unique members: `SADD` ignores values already present, and `SISMEMBER` tests membership in `O(1)`. You can also use `SINTER` to find tags shared by several articles. Lists allow duplicates and `LPOS` scans in `O(N)`; a comma-joined string must be parsed by hand; a sorted set would work but costs more memory for ordering you don't need."
+      }
+    },
+    {
+      "id": "redis.data_structures.015",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "data_structures",
+      "level": "fresher",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Chạy lần lượt các lệnh sau trên một Redis trống. Lệnh cuối cùng trả về các phần tử theo thứ tự nào?",
+        "en": "Run the following commands in order on an empty Redis. In what order does the last command return the elements?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "redis-cli RPUSH q a\nredis-cli LPUSH q b c\nredis-cli LRANGE q 0 -1"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`a`, `b`, `c`",
+            "en": "`a`, `b`, `c`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`b`, `c`, `a`",
+            "en": "`b`, `c`, `a`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`a`, `c`, `b`",
+            "en": "`a`, `c`, `b`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`c`, `b`, `a`",
+            "en": "`c`, `b`, `a`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`RPUSH` thêm vào cuối list, nên sau lệnh đầu list là `a`. `LPUSH q b c` chèn lần lượt từng giá trị vào đầu: `b` vào trước, rồi `c` đè lên đầu, nên list thành `c`, `b`, `a`. `LRANGE q 0 -1` trả về toàn bộ list từ đầu đến cuối. Đây là lý do khi dùng `LPUSH` nhiều giá trị, thứ tự bị đảo so với lúc bạn viết.",
+        "en": "`RPUSH` appends to the tail, so after the first command the list is `a`. `LPUSH q b c` inserts each value at the head in turn: `b` first, then `c` in front of it, giving `c`, `b`, `a`. `LRANGE q 0 -1` returns the whole list from head to tail. That is why a multi-value `LPUSH` reverses the order in which you wrote the values."
+      }
+    },
+    {
+      "id": "redis.data_structures.016",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "data_structures",
+      "level": "fresher",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Vì sao các team thường đặt tên key Redis theo dạng `object:id:field` (ví dụ `user:42:profile`)? Bạn sẽ đặt quy ước đặt tên key như thế nào?",
+        "en": "Why do teams usually name Redis keys like `object:id:field` (e.g. `user:42:profile`)? What key naming conventions would you set?"
+      },
+      "keyPoints": [
+        {
+          "vi": "Redis không có bảng hay namespace riêng, mọi key chung một keyspace nên tiền tố giúp tránh đụng tên giữa các tính năng và service",
+          "en": "Redis has no tables or namespaces; all keys share one keyspace, so prefixes prevent collisions between features and services"
+        },
+        {
+          "vi": "Tên có cấu trúc dễ đọc khi debug và quét được theo pattern bằng `SCAN MATCH user:*` thay vì `KEYS`",
+          "en": "Structured names are readable when debugging and can be iterated by pattern with `SCAN MATCH user:*` instead of `KEYS`"
+        },
+        {
+          "vi": "Thêm version hoặc tên service vào tiền tố (ví dụ `v2:product:1`) để đổi format dữ liệu an toàn",
+          "en": "Adding a version or service name to the prefix (e.g. `v2:product:1`) makes data-format changes safe"
+        },
+        {
+          "vi": "Giữ key ngắn vừa phải vì mỗi key tốn bộ nhớ, và không đưa dữ liệu nhạy cảm như email hay token vào tên key",
+          "en": "Keep keys reasonably short since each one costs memory, and never put sensitive data such as emails or tokens in key names"
+        }
+      ],
+      "explanation": {
+        "vi": "Redis không có bảng hay schema, mọi key nằm chung một keyspace, nên tiền tố rõ ràng là cách duy nhất để phân vùng dữ liệu theo tính năng hoặc service và tránh đụng tên. Tên có cấu trúc giúp debug, đếm hay dọn dẹp theo pattern bằng `SCAN MATCH`, và thêm version vào tiền tố cho phép đổi format dữ liệu mà không đọc nhầm dữ liệu cũ. Đồng thời key nên ngắn vừa phải vì mỗi key tốn bộ nhớ, và không nên chứa dữ liệu nhạy cảm vì tên key hiện ra trong log, `MONITOR` hay công cụ quản trị.",
+        "en": "Redis has no tables or schemas and every key lives in one keyspace, so clear prefixes are the only way to partition data by feature or service and avoid collisions. Structured names make it easy to debug, count or clean up by pattern with `SCAN MATCH`, and a version in the prefix lets you change the data format without misreading old entries. Keys should still be reasonably short, since each costs memory, and should not contain sensitive data, because key names show up in logs, `MONITOR` and admin tools."
+      }
+    },
+    {
+      "id": "redis.caching.014",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "caching",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Dashboard báo cache hit ratio của Redis là 90%. Con số này nghĩa là gì?",
+        "en": "The dashboard shows a 90% Redis cache hit ratio. What does that mean?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "90% lượt đọc có sẵn trong cache, 10% phải xuống DB",
+            "en": "90% of reads were served from the cache; 10% went to the DB"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Đã dùng 90% `maxmemory`, Redis sắp phải bắt đầu evict key",
+            "en": "90% of `maxmemory` is already used, so eviction is about to start"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "90% số key có TTL, 10% còn lại sống vĩnh viễn",
+            "en": "90% of keys have a TTL and the rest live forever"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Dữ liệu trong cache khớp với DB 90% thời gian, 10% còn lại là dữ liệu cũ",
+            "en": "The cache matches the DB 90% of the time and is stale the other 10%"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Hit ratio = số lần hit / (hit + miss). Với 90%, cứ 10 lượt đọc thì 9 lượt có sẵn dữ liệu trong cache, 1 lượt phải xuống nguồn gốc (DB, API) rồi nạp lại cache. Redis cung cấp `keyspace_hits` và `keyspace_misses` trong `INFO stats` để tính chỉ số này. Hit ratio thấp thường do TTL quá ngắn, key thiếu nhất quán hoặc bị evict vì thiếu bộ nhớ; nó không nói gì về mức dùng `maxmemory` hay độ mới của dữ liệu.",
+        "en": "Hit ratio = hits / (hits + misses). At 90%, 9 out of 10 reads found the data in the cache and 1 had to go to the source (DB, API) and refill the cache. Redis exposes `keyspace_hits` and `keyspace_misses` in `INFO stats` to compute it. A low ratio usually comes from TTLs that are too short, inconsistent keys or eviction under memory pressure; it says nothing about `maxmemory` usage or data freshness."
+      }
+    },
+    {
+      "id": "redis.caching.015",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "caching",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Với chiến lược write-through, khi ứng dụng cập nhật dữ liệu thì điều gì xảy ra?",
+        "en": "With a write-through strategy, what happens when the application updates data?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Ghi vào cache trước, rồi một job nền đồng bộ xuống DB sau vài giây",
+            "en": "It writes to the cache, and a background job syncs the DB a few seconds later"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Chỉ ghi DB, lần đọc miss tiếp theo sẽ nạp lại cache",
+            "en": "It writes only to the DB and lets the next read miss refill the cache"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Ghi DB và cập nhật cache ngay trong luồng ghi",
+            "en": "It updates the DB and the cache together in the write path"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Xoá toàn bộ cache, rồi ghi vào DB",
+            "en": "It flushes the whole cache, then writes to the DB"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "Write-through ghi vào DB và cập nhật cache ngay trong cùng luồng ghi, nên lần đọc tiếp theo thấy dữ liệu mới mà không phải chờ miss. Đổi lại thao tác ghi chậm hơn một chút và cache có thể chứa cả dữ liệu ít khi được đọc, nên vẫn nên đặt TTL. Ghi cache trước rồi đồng bộ DB sau là write-behind (rủi ro mất dữ liệu nếu Redis chết), còn chỉ ghi DB và để lần miss sau nạp lại là cache-aside.",
+        "en": "Write-through writes to the DB and updates the cache in the same write path, so the next read sees fresh data without waiting for a miss. The trade-off is slightly slower writes and a cache that may hold rarely read data, so you still set a TTL. Writing the cache first and syncing the DB later is write-behind (risking data loss if Redis dies), and writing only the DB and letting the next miss reload it is cache-aside."
+      }
+    },
+    {
+      "id": "redis.patterns.013",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "patterns",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Worker xử lý job bằng vòng lặp `BRPOP jobs 5`. Lệnh này làm gì khi list `jobs` đang rỗng?",
+        "en": "A worker processes jobs in a loop with `BRPOP jobs 5`. What does the command do when the `jobs` list is empty?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Trả về `nil` ngay, số 5 là số phần tử tối đa lấy ra",
+            "en": "It returns `nil` at once; 5 is the maximum number of elements to pop"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Báo lỗi vì không thể pop từ list rỗng",
+            "en": "It errors, because you cannot pop from an empty list"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Đọc 5 phần tử cuối nhưng vẫn giữ chúng trong list",
+            "en": "It reads the last 5 elements but leaves them in the list"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chặn tối đa 5 giây chờ phần tử mới, hết giờ thì trả về `nil`",
+            "en": "It blocks for up to 5 seconds waiting for an element, then returns `nil`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "`BRPOP` là phiên bản blocking của `RPOP`: nếu list rỗng, kết nối bị giữ lại tối đa `timeout` giây (0 là chờ mãi) và trả về ngay khi có phần tử mới, hết giờ thì trả về `nil`. Nhờ vậy worker không phải poll liên tục. Khi nhiều worker cùng chờ, mỗi phần tử chỉ được giao cho một worker. Lưu ý: nếu worker chết sau khi pop, job bị mất; muốn an toàn hơn thì dùng `BLMOVE` sang list \"processing\" hoặc Redis Streams.",
+        "en": "`BRPOP` is the blocking version of `RPOP`: if the list is empty, the connection waits up to `timeout` seconds (0 means forever) and returns as soon as an element arrives, or `nil` on timeout. Workers therefore don't need to poll in a tight loop. When several workers wait, each element goes to only one of them. Note that a job is lost if the worker dies right after popping it; for more safety use `BLMOVE` into a \"processing\" list, or Redis Streams."
+      }
+    },
+    {
+      "id": "redis.patterns.014",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "patterns",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Về `MULTI` ... `EXEC` trong Redis, nhận định nào đúng?",
+        "en": "Which statement about `MULTI` ... `EXEC` in Redis is correct?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Giống transaction SQL: nếu một lệnh lỗi, Redis rollback toàn bộ",
+            "en": "Like an SQL transaction: if one command fails, Redis rolls everything back"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Các lệnh chạy liền một mạch không bị chen ngang, nhưng lệnh lỗi không rollback các lệnh khác",
+            "en": "They run back to back with no interleaving, but a failing command does not roll back the rest"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Các lệnh được chạy song song trên nhiều thread cho nhanh",
+            "en": "The commands run in parallel on several threads for speed"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Mỗi lệnh trong `MULTI` trả kết quả ngay để dùng cho lệnh tiếp theo",
+            "en": "Each command inside `MULTI` returns its result at once for use in the next one"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Sau `MULTI`, các lệnh được xếp hàng (trả về `QUEUED`) và `EXEC` chạy chúng liền một mạch, không lệnh của client khác chen vào giữa. Nhưng đây không phải transaction kiểu SQL: lệnh bị lỗi khi chạy (ví dụ `WRONGTYPE`) không làm rollback các lệnh còn lại; chỉ lỗi cú pháp lúc xếp hàng mới khiến cả `EXEC` bị huỷ. Client cũng không đọc được kết quả giữa chừng, nên logic kiểu \"đọc rồi quyết định\" cần `WATCH` hoặc Lua script.",
+        "en": "After `MULTI`, commands are queued (replying `QUEUED`) and `EXEC` runs them back to back, with no other client's commands in between. But it is not an SQL-style transaction: a command failing at runtime (e.g. `WRONGTYPE`) does not roll back the others; only a syntax error while queuing aborts the whole `EXEC`. The client also can't read intermediate results, so \"read then decide\" logic needs `WATCH` or a Lua script."
+      }
+    },
+    {
+      "id": "redis.operations.013",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "operations",
+      "level": "fresher",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Bạn cần xoá một key là set chứa vài triệu phần tử trên production. Vì sao nên dùng `UNLINK` thay vì `DEL`?",
+        "en": "You need to delete a key holding a set with several million members in production. Why use `UNLINK` instead of `DEL`?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`UNLINK` giải phóng bộ nhớ ở thread nền nên main thread không bị chặn khi xoá key lớn",
+            "en": "`UNLINK` frees the memory in a background thread, so the main thread is not blocked by large keys"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`UNLINK` chỉ đánh dấu key là đã xoá và có thể khôi phục lại trong 24 giờ",
+            "en": "`UNLINK` only marks the key as deleted, and it can be restored within 24 hours"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`DEL` không xoá được set, chỉ xoá được string",
+            "en": "`DEL` cannot delete sets, only strings"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`UNLINK` xoá key trên cả replica, còn `DEL` chỉ xoá trên master",
+            "en": "`UNLINK` also deletes the key on replicas, while `DEL` only removes it on the master"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "`DEL` giải phóng bộ nhớ của key ngay trên main thread, nên với key lớn nó là `O(N)` và có thể chặn mọi lệnh khác hàng trăm ms. `UNLINK` chỉ gỡ key khỏi keyspace (gần như `O(1)`) rồi để một thread nền giải phóng bộ nhớ. Cả hai đều xoá thật và đều được replicate sang replica; không có cơ chế khôi phục. Từ Redis 7 có thể bật `lazyfree-lazy-user-del yes` để `DEL` cũng chạy như `UNLINK`.",
+        "en": "`DEL` frees the key's memory on the main thread, so for a big key it is `O(N)` and can block every other command for hundreds of ms. `UNLINK` only removes the key from the keyspace (close to `O(1)`) and lets a background thread free the memory. Both really delete and both replicate to replicas; there is no undo. Since Redis 7 you can set `lazyfree-lazy-user-del yes` so `DEL` behaves like `UNLINK`."
+      }
+    },
+    {
+      "id": "redis.data_structures.017",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "data_structures",
+      "level": "junior",
+      "type": "outputPrediction",
+      "prompt": {
+        "vi": "Chạy lần lượt các lệnh sau trên một Redis trống. Lệnh cuối cùng trả về gì?",
+        "en": "Run the following commands in order on an empty Redis. What does the last command return?"
+      },
+      "code": {
+        "language": "bash",
+        "source": "redis-cli ZADD board 10 alice 20 bob 15 carol\nredis-cli ZINCRBY board 15 alice\nredis-cli ZREVRANK board alice"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`1`",
+            "en": "`1`"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`2`",
+            "en": "`2`"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`0`",
+            "en": "`0`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`25`",
+            "en": "`25`"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`ZINCRBY board 15 alice` cộng 15 vào score hiện tại của alice, từ 10 lên 25, nên alice có điểm cao nhất (bob 20, carol 15). `ZREVRANK` xếp hạng theo score giảm dần và bắt đầu từ 0, nên người đứng đầu có rank `0`. Nếu dùng `ZRANK` (tăng dần) thì kết quả là `2`. Nhớ cộng 1 khi hiển thị thứ hạng cho người dùng.",
+        "en": "`ZINCRBY board 15 alice` adds 15 to alice's current score, from 10 to 25, so alice now has the highest score (bob 20, carol 15). `ZREVRANK` ranks by descending score and is zero-based, so the top player has rank `0`. `ZRANK` (ascending) would return `2`. Remember to add 1 when showing the rank to users."
+      }
+    },
+    {
+      "id": "redis.data_structures.018",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "data_structures",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Flag đã được bật trong Redis, nhưng `enable_dark_mode()` không bao giờ được gọi. Lỗi nằm ở đâu?",
+        "en": "The flag is set in Redis, yet `enable_dark_mode()` is never called. Where is the bug?"
+      },
+      "code": {
+        "language": "python",
+        "source": "import redis\n\nr = redis.Redis(host='localhost', port=6379)\nr.set('feature:dark_mode', 'on')\n\nif r.get('feature:dark_mode') == 'on':\n    enable_dark_mode()"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Mặc định client trả về `b'on'` (bytes), nên `== 'on'` không bao giờ đúng",
+            "en": "redis-py returns `b'on'` (bytes) by default, so `== 'on'` is never true"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`r.set` không có TTL nên Redis xoá key ngay sau khi ghi",
+            "en": "`r.set` has no TTL, so Redis deletes the key right away"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Tên key không được chứa dấu `:`, nên Redis lưu giá trị vào key khác",
+            "en": "Key names cannot contain `:`, so Redis stores it under another key"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`r.get` là bất đồng bộ, phải `await` trước khi so sánh",
+            "en": "`r.get` is asynchronous and must be awaited before comparing"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Mặc định redis-py trả về `bytes`, nên `r.get(...)` cho `b'on'` và `b'on' == 'on'` luôn là `False` trong Python 3. Cách sửa phổ biến là tạo client với `decode_responses=True` để nhận về `str`, hoặc so sánh với `b'on'`. Client này là đồng bộ nên không cần `await`, dấu `:` trong tên key hoàn toàn hợp lệ, và key không có TTL thì tồn tại đến khi bị xoá.",
+        "en": "By default redis-py returns `bytes`, so `r.get(...)` yields `b'on'`, and `b'on' == 'on'` is always `False` in Python 3. The usual fix is creating the client with `decode_responses=True` to get `str` back, or comparing against `b'on'`. This client is synchronous so no `await` is needed, `:` in key names is perfectly valid, and a key without a TTL lives until it is deleted."
+      }
+    },
+    {
+      "id": "redis.caching.016",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "caching",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "API `GET /products?lang=vi&page=2` được cache với key `products:list`. Người dùng báo thỉnh thoảng thấy danh sách sai ngôn ngữ hoặc sai trang. Cách sửa đúng là gì?",
+        "en": "The API `GET /products?lang=vi&page=2` is cached under the key `products:list`. Users report sometimes seeing the list in the wrong language or page. What is the right fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Giảm TTL xuống vài giây để dữ liệu sai tự hết hạn sớm hơn",
+            "en": "Lower the TTL to a few seconds so that the wrong entries expire sooner"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Gọi `FLUSHDB` mỗi khi người dùng đổi ngôn ngữ",
+            "en": "Run `FLUSHDB` whenever a user switches language"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Lưu cache bằng Hash để Redis tự tách dữ liệu theo từng người dùng",
+            "en": "Store the cache in a hash so Redis separates the data per user automatically"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Đưa mọi tham số ảnh hưởng kết quả vào key: `products:list:vi:2`",
+            "en": "Put every result-affecting parameter in the key: `products:list:vi:2`"
+          }
+        }
+      ],
+      "answerId": "d",
+      "explanation": {
+        "vi": "Mọi tham số làm thay đổi kết quả (ngôn ngữ, trang, bộ lọc, đôi khi cả quyền của user) phải nằm trong cache key, nếu không request đầu tiên sẽ \"đặt\" kết quả cho tất cả các request khác. Giảm TTL chỉ thu hẹp khoảng thời gian sai chứ không sửa lỗi, `FLUSHDB` phá cả cache của tính năng khác, còn hash không tự tách dữ liệu theo người dùng. Với nhiều tham số, hãy chuẩn hoá thứ tự tham số trước khi ghép key để tránh tạo key trùng nghĩa.",
+        "en": "Every parameter that changes the result (language, page, filters, sometimes the user's permissions) must be part of the cache key, otherwise the first request decides the result for everyone else. Lowering the TTL only shrinks the window of wrong data, `FLUSHDB` wipes other features' caches too, and a hash does not split data per user by itself. With many parameters, normalise their order before building the key to avoid equivalent duplicate keys."
+      }
+    },
+    {
+      "id": "redis.caching.017",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "caching",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Sau mỗi lần deploy, job warm-up nạp 50.000 key sản phẩm với cùng `EX 3600`. Đúng một giờ sau, DB luôn bị tăng tải đột biến. Cách khắc phục hợp lý nhất là gì?",
+        "en": "After every deploy, a warm-up job loads 50,000 product keys, all with `EX 3600`. Exactly one hour later the DB always gets a load spike. What is the most sensible fix?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Bỏ TTL khỏi tất cả key sản phẩm",
+            "en": "Remove the TTL from every product key"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Cộng thêm khoảng ngẫu nhiên vào TTL (ví dụ 3600 ± 300 giây)",
+            "en": "Add random jitter to each TTL (e.g. 3600 ± 300 s)"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Tăng TTL lên 24 giờ, vẫn giữ giống nhau cho mọi key",
+            "en": "Raise the TTL to 24 hours, still the same for every key"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Chạy lại job warm-up mỗi giờ để nạp lại toàn bộ 50.000 key cùng lúc",
+            "en": "Re-run the warm-up job every hour to reload all 50,000 keys at once"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Các key được ghi cùng lúc với cùng TTL nên cũng hết hạn cùng lúc, khiến hàng loạt request miss và dồn xuống DB (cache avalanche). Cộng thêm một khoảng ngẫu nhiên vào TTL giúp thời điểm hết hạn trải đều. Bỏ TTL làm dữ liệu cũ tồn tại mãi, tăng TTL nhưng vẫn giống nhau chỉ dời cơn spike sang thời điểm khác, còn nạp lại toàn bộ mỗi giờ lại tự tạo ra một spike mới.",
+        "en": "The keys are written at the same time with the same TTL, so they also expire together, and a burst of misses falls through to the DB (a cache avalanche). Adding random jitter to the TTL spreads the expiry times out. Removing the TTL keeps stale data forever, a longer but still identical TTL just moves the spike, and reloading everything every hour creates a spike of its own."
+      }
+    },
+    {
+      "id": "redis.patterns.015",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "patterns",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Session lưu ở key `sess:{id}` với `EX 1800`, yêu cầu là chỉ hết hạn sau 30 phút không hoạt động. Code hiện chỉ `GET` session ở mỗi request nên user đang thao tác vẫn bị đăng xuất sau 30 phút. Sửa thế nào?",
+        "en": "Sessions live at `sess:{id}` with `EX 1800`, and should expire only after 30 minutes of inactivity. The code just `GET`s the session on each request, so active users still get logged out after 30 minutes. How do you fix it?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Bỏ TTL và để trình duyệt tự xoá cookie khi hết hạn",
+            "en": "Drop the TTL and let the browser delete the cookie when it expires"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "Gọi `PERSIST` ở mỗi request để key không hết hạn",
+            "en": "Call `PERSIST` on every request so the key never expires"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Gia hạn TTL ở mỗi request bằng `GETEX sess:{id} EX 1800`",
+            "en": "Renew the TTL on each request with `GETEX sess:{id} EX 1800`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Tăng TTL lên 24 giờ, vì `GET` tự gia hạn TTL khi TTL còn lớn hơn 1 giờ",
+            "en": "Raise the TTL to 24 hours, since `GET` renews the TTL itself once it exceeds 1 hour"
+          }
+        }
+      ],
+      "answerId": "c",
+      "explanation": {
+        "vi": "`GET` không chạm vào TTL, nên session hết hạn đúng 30 phút sau lần ghi, bất kể user có hoạt động hay không. Để có sliding expiration, mỗi request cần gia hạn TTL: `GETEX sess:{id} EX 1800` (Redis 6.2+) đọc và đặt lại TTL trong một lệnh, hoặc gọi `EXPIRE` sau `GET`. `PERSIST` làm session sống mãi, còn bỏ TTL và trông vào cookie phía client thì session rác sẽ tích tụ trong Redis.",
+        "en": "`GET` does not touch the TTL, so the session expires exactly 30 minutes after it was written, whether or not the user is active. For sliding expiration each request must renew the TTL: `GETEX sess:{id} EX 1800` (Redis 6.2+) reads and resets the TTL in one command, or call `EXPIRE` after `GET`. `PERSIST` makes sessions live forever, and dropping the TTL in favour of client cookies leaves stale sessions piling up in Redis."
+      }
+    },
+    {
+      "id": "redis.patterns.016",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "patterns",
+      "level": "junior",
+      "type": "selfExplain",
+      "prompt": {
+        "vi": "Hãy thiết kế tính năng \"sản phẩm vừa xem\" bằng Redis: mỗi user giữ tối đa 10 sản phẩm, mới nhất đứng đầu, không trùng lặp. Bạn dùng kiểu dữ liệu và lệnh nào?",
+        "en": "Design a \"recently viewed products\" feature with Redis: each user keeps at most 10 products, newest first, with no duplicates. Which data type and commands do you use?"
+      },
+      "keyPoints": [
+        {
+          "vi": "List: `LREM` bỏ bản trùng, `LPUSH` thêm lên đầu, `LTRIM 0 9` giữ 10 phần tử, gom trong `MULTI` hoặc pipeline",
+          "en": "List: `LREM` drops the duplicate, `LPUSH` adds at the head, `LTRIM 0 9` keeps 10, wrapped in `MULTI` or a pipeline"
+        },
+        {
+          "vi": "Hoặc sorted set với score là timestamp: `ZADD` tự cập nhật bản trùng, `ZREMRANGEBYRANK` cắt bớt phần cũ",
+          "en": "Or a sorted set scored by timestamp: `ZADD` updates duplicates in place and `ZREMRANGEBYRANK` trims old entries"
+        },
+        {
+          "vi": "Một key cho mỗi user, ví dụ `recent:{userId}`, kèm TTL để user không quay lại không chiếm bộ nhớ mãi",
+          "en": "One key per user, e.g. `recent:{userId}`, with a TTL so inactive users don't hold memory forever"
+        },
+        {
+          "vi": "Chỉ lưu id sản phẩm, lấy chi tiết từ cache/DB khi hiển thị để tránh dữ liệu cũ",
+          "en": "Store only product ids and fetch details from the cache/DB when rendering, to avoid stale data"
+        }
+      ],
+      "explanation": {
+        "vi": "Có hai cách phổ biến. Với list: `LREM recent:{uid} 0 {pid}` bỏ bản cũ, `LPUSH` thêm lên đầu, `LTRIM recent:{uid} 0 9` giữ 10 phần tử, gom trong `MULTI` hoặc pipeline để không bị chen ngang. Với sorted set: `ZADD` với score là timestamp tự cập nhật phần tử đã có, `ZREMRANGEBYRANK recent:{uid} 0 -11` cắt phần cũ, đọc bằng `ZRANGE ... REV`. Đặt TTL cho key để user không quay lại không chiếm bộ nhớ mãi, và chỉ lưu id sản phẩm thay vì cả object để tránh dữ liệu cũ.",
+        "en": "There are two common options. With a list: `LREM recent:{uid} 0 {pid}` drops the old copy, `LPUSH` adds it at the head and `LTRIM recent:{uid} 0 9` keeps 10 items, wrapped in `MULTI` or a pipeline so nothing interleaves. With a sorted set: `ZADD` scored by timestamp updates an existing member in place, `ZREMRANGEBYRANK recent:{uid} 0 -11` trims old entries, and you read with `ZRANGE ... REV`. Put a TTL on the key so inactive users don't hold memory forever, and store only product ids rather than whole objects to avoid stale data."
+      }
+    },
+    {
+      "id": "redis.operations.014",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "operations",
+      "level": "junior",
+      "type": "findBug",
+      "prompt": {
+        "vi": "Endpoint chạy tốt khi test, nhưng lúc tải cao Redis báo `ERR max number of clients reached` và latency tăng vọt. Lỗi nằm ở đâu?",
+        "en": "The endpoint works in testing, but under load Redis reports `ERR max number of clients reached` and latency soars. Where is the bug?"
+      },
+      "code": {
+        "language": "javascript",
+        "source": "const Redis = require('ioredis');\n\napp.get('/views/:id', async (req, res) => {\n  const redis = new Redis(process.env.REDIS_URL);\n  const views = await redis.incr(`views:${req.params.id}`);\n  res.json({ views });\n});"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "Mỗi request mở một kết nối không bao giờ đóng; nên dùng chung một client",
+            "en": "Each request opens a connection that is never closed; share one client"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`INCR` không atomic nên các request đồng thời tranh chấp kết nối",
+            "en": "`INCR` is not atomic, so concurrent requests fight over connections"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "Thiếu `await redis.connect()` trước khi gọi `incr`",
+            "en": "`await redis.connect()` is missing before calling `incr`"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "Key `views:${id}` không có TTL nên Redis cạn bộ nhớ",
+            "en": "The `views:${id}` key has no TTL, so Redis runs out of memory"
+          }
+        }
+      ],
+      "answerId": "a",
+      "explanation": {
+        "vi": "Mỗi request tạo một client ioredis mới, tức là một kết nối TCP mới (kèm handshake, có thể cả TLS và `AUTH`), và kết nối đó không bao giờ được đóng. Dưới tải, số kết nối chạm `maxclients` (mặc định 10000) và mọi request sau đều lỗi. Hãy tạo một client dùng chung khi app khởi động; một kết nối ioredis đã tự pipeline nhiều lệnh đồng thời. ioredis tự kết nối nên không cần `connect()`, còn `INCR` vốn atomic.",
+        "en": "Every request creates a new ioredis client, i.e. a new TCP connection (with a handshake, maybe TLS and `AUTH` too), and it is never closed. Under load the connection count hits `maxclients` (10000 by default) and every later request fails. Create one shared client at startup; a single ioredis connection already pipelines concurrent commands. ioredis connects automatically, so `connect()` isn't needed, and `INCR` is atomic anyway."
+      }
+    },
+    {
+      "id": "redis.operations.015",
+      "contentVersion": 1,
+      "trackId": "redis",
+      "topicId": "operations",
+      "level": "junior",
+      "type": "multipleChoice",
+      "prompt": {
+        "vi": "Người dùng phàn nàn Redis thỉnh thoảng chậm. Bạn muốn biết lệnh nào đã chạy lâu trên server. Công cụ có sẵn nào phù hợp nhất để bắt đầu?",
+        "en": "Users complain that Redis is occasionally slow. You want to know which commands took long to execute on the server. Which built-in tool is the best place to start?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "vi": "`MONITOR`, để chạy vài giờ trên production nhằm ghi lại mọi lệnh",
+            "en": "`MONITOR`, left running for a few hours in production to record every command"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "vi": "`SLOWLOG GET 10`, xem các lệnh chạy chậm hơn ngưỡng cấu hình",
+            "en": "`SLOWLOG GET 10`, which lists commands slower than a set threshold"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "vi": "`DBSIZE`, vì số key lớn là nguyên nhân duy nhất làm Redis chậm",
+            "en": "`DBSIZE`, since a large key count is the only cause of a slow Redis"
+          }
+        },
+        {
+          "id": "d",
+          "text": {
+            "vi": "`INFO keyspace` để xem lệnh nào chạy lâu nhất",
+            "en": "`INFO keyspace`, to see which commands ran longest"
+          }
+        }
+      ],
+      "answerId": "b",
+      "explanation": {
+        "vi": "Slow log ghi lại các lệnh có thời gian thực thi vượt `slowlog-log-slower-than` (mặc định 10000 micro giây), kèm thời điểm và tham số, nên rất hợp để tìm `KEYS`, `HGETALL` trên hash lớn hay Lua script chậm. Lưu ý nó chỉ đo thời gian chạy trên server, không gồm mạng hay thời gian chờ trong hàng đợi. `MONITOR` in mọi lệnh và tốn tài nguyên đáng kể nên không để chạy lâu trên production; `DBSIZE` hay `INFO keyspace` chỉ cho biết số key.",
+        "en": "The slow log records commands whose execution time exceeds `slowlog-log-slower-than` (10000 microseconds by default), with timestamps and arguments, so it is ideal for spotting `KEYS`, `HGETALL` on a huge hash or slow Lua scripts. Note that it only measures server execution time, not network or queueing time. `MONITOR` streams every command and is expensive, so it shouldn't run for long in production; `DBSIZE` and `INFO keyspace` only report key counts."
+      }
     }
   ]
 }
