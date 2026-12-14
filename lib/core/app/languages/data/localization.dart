@@ -303,6 +303,12 @@ class Strings {
   static const String profileResetMessage = "profileResetMessage";
   static const String profileResetConfirm = "profileResetConfirm";
   static const String profileResetDone = "profileResetDone";
+  static const String aboutTitle = "aboutTitle";
+  static const String aboutPrivacy = "aboutPrivacy";
+  static const String aboutDeleteData = "aboutDeleteData";
+  static const String aboutSupport = "aboutSupport";
+  static const String aboutVersion = "aboutVersion";
+  static const String aboutOpenError = "aboutOpenError";
   static const String onboardingStep = "onboardingStep";
   static const String onboardingNameTitle = "onboardingNameTitle";
   static const String onboardingNameSubtitle = "onboardingNameSubtitle";
@@ -313,6 +319,12 @@ class Strings {
       "onboardingExperienceSubtitle";
   static const String onboardingStackTitle = "onboardingStackTitle";
   static const String onboardingStackSubtitle = "onboardingStackSubtitle";
+  static const String onboardingStackSearchHint = "onboardingStackSearchHint";
+  static const String onboardingStackNoResult = "onboardingStackNoResult";
+  static const String onboardingStackSuggested = "onboardingStackSuggested";
+  static const String onboardingStackOthers = "onboardingStackOthers";
+  static const String onboardingStackShowMore = "onboardingStackShowMore";
+  static const String onboardingStackShowLess = "onboardingStackShowLess";
   static const String onboardingInterviewDate = "onboardingInterviewDate";
   static const String onboardingPickDate = "onboardingPickDate";
   static const String onboardingClearDate = "onboardingClearDate";
@@ -414,6 +426,8 @@ class Strings {
   static const String practiceSubmit = "practiceSubmit";
   static const String practiceLeaveTitle = "practiceLeaveTitle";
   static const String practiceLeaveMessage = "practiceLeaveMessage";
+  static const String practiceLeaveRemainingFree = "practiceLeaveRemainingFree";
+  static const String practiceLeaveRemaining = "practiceLeaveRemaining";
   static const String practiceLeaveConfirm = "practiceLeaveConfirm";
   static const String practiceLeaveCancel = "practiceLeaveCancel";
   static const String practiceNotFound = "practiceNotFound";

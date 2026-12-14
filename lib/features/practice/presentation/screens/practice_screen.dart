@@ -64,6 +64,14 @@ class _PracticeScreenState extends State<PracticeScreen> {
   }
 
   Future<void> _confirmLeave(BuildContext context) async {
+    // The session was counted when it started; leaving does not give it
+    // back, so show what is left for today.
+    final quota = context.read<QuotaCubit>().state;
+    final remaining = (quota.isPremium
+            ? Strings.practiceLeaveRemaining
+            : Strings.practiceLeaveRemainingFree)
+        .i18n
+        .fill([quota.remainingToday, quota.dailyLimit]);
     final leave = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -72,13 +80,53 @@ class _PracticeScreenState extends State<PracticeScreen> {
           Strings.practiceLeaveTitle.i18n,
           style: AppText.sans(18, height: 26, weight: FontWeight.w600),
         ),
-        content: Text(
-          Strings.practiceLeaveMessage.i18n,
-          style: AppText.sans(
-            14,
-            height: 20,
-            color: AppPalette.onSurfaceVariant,
-          ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              Strings.practiceLeaveMessage.i18n,
+              style: AppText.sans(
+                14,
+                height: 20,
+                color: AppPalette.onSurfaceVariant,
+              ),
+            ),
+            SizedBox(height: 12.dsp),
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.all(12.dsp),
+              decoration: BoxDecoration(
+                color: AppPalette.surfaceHigh,
+                borderRadius: BorderRadius.circular(8.dsp),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    remaining,
+                    style: AppText.sans(
+                      14,
+                      height: 20,
+                      weight: FontWeight.w600,
+                      color: quota.remainingToday == 0
+                          ? AppPalette.error
+                          : AppPalette.primary,
+                    ),
+                  ),
+                  if (quota.extraSessions > 0)
+                    Text(
+                      Strings.planExtra.i18n.fill([quota.extraSessions]),
+                      style: AppText.sans(
+                        13,
+                        height: 18,
+                        color: AppPalette.onSurfaceVariant,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
         ),
         actions: [
           TextButton(

@@ -36,7 +36,7 @@ void main() {
         'backend',
         'tester',
         'data_analyst',
-        'business_analyst'
+        'business_analyst',
       ],
     );
     expect(

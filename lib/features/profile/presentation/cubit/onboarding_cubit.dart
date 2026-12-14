@@ -6,7 +6,9 @@ import 'package:injectable/injectable.dart';
 // Project imports:
 import 'package:hirebound/core/analytics/app_analytics.dart';
 import 'package:hirebound/features/catalog/domain/entities/track_overview.dart';
+import 'package:hirebound/features/catalog/domain/usecase/filter_tracks.dart';
 import 'package:hirebound/features/catalog/domain/usecase/get_explore_data.dart';
+import 'package:hirebound/features/catalog/domain/usecase/get_role_technologies.dart';
 import 'package:hirebound/features/profile/domain/entities/learner_profile.dart';
 import 'package:hirebound/features/profile/domain/usecase/profile_usecases.dart';
 
@@ -18,16 +20,35 @@ class OnboardingCubit extends Cubit<OnboardingState> {
   final SaveProfile _saveProfile;
   final AppAnalytics _analytics;
 
+  /// Technologies of each position, to suggest a stack for the chosen role.
+  /// Optional: without it every technology is listed.
+  final GetRoleTechnologies? _getRoleTechnologies;
+
   OnboardingCubit(
     this._getTracks,
     this._saveProfile, {
     AppAnalytics analytics = const NoopAppAnalytics(),
+    GetRoleTechnologies? getRoleTechnologies,
   })  : _analytics = analytics,
+        _getRoleTechnologies = getRoleTechnologies,
         super(const OnboardingState());
 
   Future<void> load() async {
     final tracks = (await _getTracks()).value ?? const <TrackOverview>[];
-    if (!isClosed) emit(state.copyWith(tracks: tracks));
+    final roles = await _getRoleTechnologies?.call() ?? const [];
+    if (isClosed) return;
+    emit(
+      state.copyWith(
+        tracks: tracks,
+        roleTrackIds: {
+          for (final role in roles)
+            role.position.id: [
+              for (final overview in [...role.main, ...role.shared])
+                overview.track.id,
+            ],
+        },
+      ),
+    );
   }
 
   void setName(String name) => emit(
@@ -38,10 +59,18 @@ class OnboardingCubit extends Cubit<OnboardingState> {
         ),
       );
 
-  void selectRole(TargetRole role) => emit(state.copyWith(role: role));
+  /// A new role shows its suggested technologies first again.
+  void selectRole(TargetRole role) =>
+      emit(state.copyWith(role: role, showAllTracks: false));
 
   void selectExperience(ExperienceLevel experience) =>
       emit(state.copyWith(experience: experience));
+
+  void searchStack(String query) => emit(state.copyWith(stackQuery: query));
+
+  /// Shows or hides the technologies outside the role's suggestions.
+  void toggleAllTracks() =>
+      emit(state.copyWith(showAllTracks: !state.showAllTracks));
 
   void toggleTrack(String trackId) {
     final stack = [...state.techStack];

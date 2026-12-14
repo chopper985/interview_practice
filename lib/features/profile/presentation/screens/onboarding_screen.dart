@@ -8,6 +8,7 @@ import 'package:hirebound/core/app/languages/data/localization.dart';
 import 'package:hirebound/core/app/themes/data/app_text.dart';
 import 'package:hirebound/core/navigator/app_router.dart';
 import 'package:hirebound/core/utils/sizer/design_size.dart';
+import 'package:hirebound/core/utils/widgets/app_search_field.dart';
 import 'package:hirebound/core/utils/widgets/app_progress_bar.dart';
 import 'package:hirebound/features/catalog/domain/entities/track_overview.dart';
 import 'package:hirebound/features/catalog/presentation/widgets/track_icon_box.dart';
@@ -176,12 +177,13 @@ class _StepBody extends StatelessWidget {
           title: Strings.onboardingStackTitle.i18n,
           subtitle: Strings.onboardingStackSubtitle.i18n,
           children: [
-            for (final overview in state.tracks)
-              _TrackTile(
-                overview: overview,
-                selected: state.techStack.contains(overview.track.id),
-                onTap: () => cubit.toggleTrack(overview.track.id),
-              ),
+            AppSearchField(
+              initial: state.stackQuery,
+              hint: Strings.onboardingStackSearchHint.i18n,
+              onChanged: cubit.searchStack,
+            ),
+            SizedBox(height: 12.dsp),
+            ..._stackList(state, cubit),
             SizedBox(height: 8.dsp),
             _InterviewDateField(
               date: state.interviewDate,
@@ -190,6 +192,98 @@ class _StepBody extends StatelessWidget {
           ],
         ),
     };
+  }
+}
+
+/// Tech stack choices: search results across every technology while
+/// searching; otherwise the role's suggestions first, then the other
+/// technologies behind a "pick another technology" toggle.
+List<Widget> _stackList(OnboardingState state, OnboardingCubit cubit) {
+  Widget tile(TrackOverview overview) => _TrackTile(
+        overview: overview,
+        selected: state.techStack.contains(overview.track.id),
+        onTap: () => cubit.toggleTrack(overview.track.id),
+      );
+
+  if (state.isSearchingStack) {
+    final found = state.visibleTracks;
+    return [
+      if (found.isEmpty) const _StackNote(),
+      for (final overview in found) tile(overview),
+    ];
+  }
+  final suggested = state.suggestedTracks;
+  final role = state.role;
+  if (suggested.isEmpty || role == null) {
+    return [for (final overview in state.tracks) tile(overview)];
+  }
+  final others = state.otherTracks;
+  return [
+    _StackGroupLabel(Strings.onboardingStackSuggested.i18n.fill([role.label])),
+    for (final overview in suggested) tile(overview),
+    if (state.showAllTracks) ...[
+      SizedBox(height: 8.dsp),
+      _StackGroupLabel(Strings.onboardingStackOthers.i18n),
+      for (final overview in others) tile(overview),
+    ] else
+      // Keep picks outside the suggestions visible while collapsed.
+      for (final overview in state.pickedOtherTracks) tile(overview),
+    if (others.isNotEmpty)
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: cubit.toggleAllTracks,
+          icon: Icon(
+            state.showAllTracks ? Icons.expand_less : Icons.expand_more,
+            size: 20.dsp,
+            color: AppPalette.primary,
+          ),
+          label: Text(
+            state.showAllTracks
+                ? Strings.onboardingStackShowLess.i18n
+                : Strings.onboardingStackShowMore.i18n.fill([others.length]),
+            style: AppText.sans(
+              14,
+              height: 20,
+              weight: FontWeight.w600,
+              color: AppPalette.primary,
+            ),
+          ),
+        ),
+      ),
+  ];
+}
+
+class _StackGroupLabel extends StatelessWidget {
+  final String text;
+
+  const _StackGroupLabel(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: 8.dsp),
+      child: Text(
+        text.toUpperCase(),
+        style: AppText.mono(11, height: 16, letterSpacing: 0.8),
+      ),
+    );
+  }
+}
+
+class _StackNote extends StatelessWidget {
+  const _StackNote();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: 16.dsp),
+      child: Text(
+        Strings.onboardingStackNoResult.i18n,
+        textAlign: TextAlign.center,
+        style: AppText.sans(14, height: 20, color: AppPalette.onSurfaceVariant),
+      ),
+    );
   }
 }
 

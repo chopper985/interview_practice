@@ -15,6 +15,7 @@ import 'package:hirebound/core/utils/widgets/app_toast.dart';
 import 'package:hirebound/features/catalog/presentation/widgets/learner_tab_header.dart';
 import 'package:hirebound/features/premium/presentation/widgets/plan_section.dart';
 import 'package:hirebound/features/profile/presentation/cubit/profile_cubit.dart';
+import 'package:hirebound/features/profile/presentation/widgets/about_section.dart';
 import 'package:hirebound/features/profile/presentation/widgets/account_section.dart';
 import 'package:hirebound/features/profile/presentation/widgets/choice_tile.dart';
 import 'package:hirebound/features/profile/presentation/widgets/profile_sections.dart';
@@ -86,6 +87,8 @@ class _Body extends StatelessWidget {
               const ReminderSettingTile(),
               SizedBox(height: 16.dsp),
               const _ResetProgressTile(),
+              SizedBox(height: 24.dsp),
+              const AboutSection(),
             ],
           ),
         ),
