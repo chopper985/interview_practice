@@ -116,6 +116,7 @@ Map<String, String> english = {
   Strings.practiceSelfExplainHint:
       "This question has no options. Answer out loud or in your head; after submitting you will compare with the key points.",
   Strings.practiceNext: "Next question",
+  Strings.practicePrevious: "Previous question",
   Strings.practiceSubmit: "Submit",
   Strings.practiceLeaveTitle: "Leave this session?",
   Strings.practiceLeaveMessage:

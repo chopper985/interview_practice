@@ -427,6 +427,7 @@ class Strings {
   static const String practiceTipSelfExplain = "practiceTipSelfExplain";
   static const String practiceSelfExplainHint = "practiceSelfExplainHint";
   static const String practiceNext = "practiceNext";
+  static const String practicePrevious = "practicePrevious";
   static const String practiceSubmit = "practiceSubmit";
   static const String practiceLeaveTitle = "practiceLeaveTitle";
   static const String practiceLeaveMessage = "practiceLeaveMessage";

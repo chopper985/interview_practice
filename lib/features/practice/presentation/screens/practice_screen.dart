@@ -305,6 +305,7 @@ class _InProgress extends StatelessWidget {
         _Footer(
           isLast: session.isLastQuestion,
           onPressed: session.isLastQuestion ? cubit.submit : cubit.next,
+          onPrevious: session.currentIndex > 0 ? cubit.previous : null,
         ),
       ],
     );
@@ -333,7 +334,14 @@ class _Footer extends StatelessWidget {
   final bool isLast;
   final VoidCallback onPressed;
 
-  const _Footer({required this.isLast, required this.onPressed});
+  /// Back to the previous question; `null` on the first one.
+  final VoidCallback? onPrevious;
+
+  const _Footer({
+    required this.isLast,
+    required this.onPressed,
+    this.onPrevious,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -347,64 +355,92 @@ class _Footer extends StatelessWidget {
         top: false,
         child: Padding(
           padding: EdgeInsets.all(12.dsp),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: radius,
-              boxShadow: [
-                BoxShadow(
-                  color: AppPalette.primaryStrong.withValues(alpha: 0.3),
-                  blurRadius: 16,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Material(
-              color: AppPalette.primaryStrong,
-              borderRadius: radius,
-              child: InkWell(
-                onTap: onPressed,
-                borderRadius: radius,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: 56.dsp),
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 16.dsp,
-                      vertical: 8.dsp,
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            isLast
-                                ? Strings.practiceSubmit.i18n
-                                : Strings.practiceNext.i18n,
-                            textAlign: TextAlign.center,
-                            style: AppText.sans(
-                              15,
-                              height: 22,
-                              weight: FontWeight.w600,
-                              color: AppPalette.onPrimaryStrong,
-                            ),
-                          ),
+          child: Row(
+            children: [
+              if (onPrevious case final onPrevious?) ...[
+                Tooltip(
+                  message: Strings.practicePrevious.i18n,
+                  child: Material(
+                    color: AppPalette.surfaceLow,
+                    borderRadius: radius,
+                    child: InkWell(
+                      onTap: onPrevious,
+                      borderRadius: radius,
+                      child: SizedBox.square(
+                        dimension: 56.dsp,
+                        child: Icon(
+                          Icons.arrow_back,
+                          size: 20.dsp,
+                          color: AppPalette.onSurface,
                         ),
-                        SizedBox(width: 8.dsp),
-                        Icon(
-                          isLast ? Icons.check : Icons.arrow_forward,
-                          size: 18.dsp,
-                          color: AppPalette.onPrimaryStrong,
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ),
+                SizedBox(width: 12.dsp),
+              ],
+              Expanded(child: _primary(radius)),
+            ],
           ),
         ),
       ),
     );
   }
+
+  Widget _primary(BorderRadius radius) => DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          boxShadow: [
+            BoxShadow(
+              color: AppPalette.primaryStrong.withValues(alpha: 0.3),
+              blurRadius: 16,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Material(
+          color: AppPalette.primaryStrong,
+          borderRadius: radius,
+          child: InkWell(
+            onTap: onPressed,
+            borderRadius: radius,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: 56.dsp),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: 16.dsp,
+                  vertical: 8.dsp,
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        isLast
+                            ? Strings.practiceSubmit.i18n
+                            : Strings.practiceNext.i18n,
+                        textAlign: TextAlign.center,
+                        style: AppText.sans(
+                          15,
+                          height: 22,
+                          weight: FontWeight.w600,
+                          color: AppPalette.onPrimaryStrong,
+                        ),
+                      ),
+                    ),
+                    SizedBox(width: 8.dsp),
+                    Icon(
+                      isLast ? Icons.check : Icons.arrow_forward,
+                      size: 18.dsp,
+                      color: AppPalette.onPrimaryStrong,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
 }
 
 class _NotFound extends StatelessWidget {

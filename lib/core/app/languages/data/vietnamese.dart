@@ -115,6 +115,7 @@ Map<String, String> vietnamese = {
   Strings.practiceSelfExplainHint:
       "Câu này không có đáp án để chọn. Hãy trả lời thành tiếng hoặc trong đầu, sau khi nộp bài bạn sẽ so sánh với các ý chính.",
   Strings.practiceNext: "Câu tiếp theo",
+  Strings.practicePrevious: "Câu trước",
   Strings.practiceSubmit: "Nộp bài",
   Strings.practiceLeaveTitle: "Rời khỏi bài làm?",
   Strings.practiceLeaveMessage:
