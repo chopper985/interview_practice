@@ -45,7 +45,7 @@ class RoadmapCard extends StatelessWidget {
         child: Opacity(
           opacity: track.isAvailable ? 1 : 0.6,
           child: Padding(
-            padding: EdgeInsets.all(16.dsp),
+            padding: EdgeInsets.all(12.dsp),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -75,8 +75,8 @@ class RoadmapCard extends StatelessWidget {
                               Text(
                                 track.name.text,
                                 style: AppText.sans(
-                                  16,
-                                  height: 24,
+                                  15,
+                                  height: 22,
                                   weight: FontWeight.w600,
                                 ),
                               ),
@@ -97,8 +97,8 @@ class RoadmapCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: AppText.sans(
-                              12,
-                              height: 18,
+                              11,
+                              height: 16,
                               color: AppPalette.onSurfaceVariant,
                             ),
                           ),
@@ -109,8 +109,8 @@ class RoadmapCard extends StatelessWidget {
                     Text(
                       track.isAvailable ? '${(completion * 100).round()}%' : '',
                       style: AppText.mono(
-                        11,
-                        height: 16,
+                        10,
+                        height: 14,
                         color: style.percentColor,
                       ),
                     ),
@@ -134,8 +134,8 @@ class RoadmapCard extends StatelessWidget {
                           ? Strings.completedOfTotal.i18n.fill([done, total])
                           : Strings.comingSoon.i18n,
                       style: AppText.mono(
-                        11,
-                        height: 16,
+                        10,
+                        height: 14,
                         weight: FontWeight.w400,
                       ),
                     ),

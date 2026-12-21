@@ -138,7 +138,7 @@ class _Header extends StatelessWidget {
         SizedBox(height: 16.dsp),
         Text(
           Strings.premiumTitle.i18n,
-          style: AppText.sans(26, height: 34, weight: FontWeight.w700),
+          style: AppText.sans(24, height: 30, weight: FontWeight.w700),
         ),
         SizedBox(height: 6.dsp),
         Text(
@@ -149,8 +149,8 @@ class _Header extends StatelessWidget {
                       .fill([formatPlanDate(quota.premiumExpiresAt!)]))
               : Strings.premiumSubtitle.i18n,
           style: AppText.sans(
-            15,
-            height: 22,
+            14,
+            height: 20,
             color:
                 quota.isPremium ? AppPalette.teal : AppPalette.onSurfaceVariant,
           ),
@@ -190,7 +190,7 @@ class _Benefits extends StatelessWidget {
                 Expanded(
                   child: Text(
                     benefit,
-                    style: AppText.sans(14, height: 20),
+                    style: AppText.sans(13, height: 18),
                   ),
                 ),
               ],
@@ -209,7 +209,7 @@ class _Note extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: EdgeInsets.all(16.dsp),
+      padding: EdgeInsets.all(12.dsp),
       decoration: BoxDecoration(
         color: AppPalette.surfaceContainer,
         borderRadius: BorderRadius.circular(12.dsp),
@@ -217,7 +217,7 @@ class _Note extends StatelessWidget {
       child: Text(
         text,
         textAlign: TextAlign.center,
-        style: AppText.sans(14, height: 20, color: AppPalette.onSurfaceVariant),
+        style: AppText.sans(13, height: 18, color: AppPalette.onSurfaceVariant),
       ),
     );
   }
@@ -238,13 +238,13 @@ class _Footer extends StatelessWidget {
         backgroundColor: AppPalette.surfaceContainer,
         title: Text(
           Strings.premiumGuestTitle.i18n,
-          style: AppText.sans(18, height: 26, weight: FontWeight.w600),
+          style: AppText.sans(16, height: 22, weight: FontWeight.w600),
         ),
         content: Text(
           Strings.premiumSignInFirst.i18n,
           style: AppText.sans(
-            14,
-            height: 20,
+            13,
+            height: 18,
             color: AppPalette.onSurfaceVariant,
           ),
         ),
@@ -253,7 +253,7 @@ class _Footer extends StatelessWidget {
             onPressed: () => Navigator.of(context).pop(false),
             child: Text(
               Strings.premiumGuestContinue.i18n,
-              style: AppText.sans(14, weight: FontWeight.w600),
+              style: AppText.sans(13, weight: FontWeight.w600),
             ),
           ),
           TextButton(
@@ -261,7 +261,7 @@ class _Footer extends StatelessWidget {
             child: Text(
               Strings.premiumGuestSignIn.i18n,
               style: AppText.sans(
-                14,
+                13,
                 weight: FontWeight.w600,
                 color: AppPalette.primary,
               ),
@@ -317,7 +317,7 @@ class _Footer extends StatelessWidget {
                 : Text(
                     Strings.continueAction.i18n,
                     style: AppText.sans(
-                      15,
+                      14,
                       weight: FontWeight.w600,
                       color: canBuy
                           ? AppPalette.onPrimaryStrong
@@ -332,7 +332,7 @@ class _Footer extends StatelessWidget {
             child: Text(
               Strings.premiumRestore.i18n,
               style: AppText.sans(
-                13,
+                12,
                 weight: FontWeight.w600,
                 color: AppPalette.onSurfaceVariant,
               ),
@@ -343,8 +343,8 @@ class _Footer extends StatelessWidget {
               Strings.premiumRenewNote.i18n,
               textAlign: TextAlign.center,
               style: AppText.sans(
-                11,
-                height: 16,
+                10,
+                height: 14,
                 color: AppPalette.onSurfaceVariant,
               ),
             ),

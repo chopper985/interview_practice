@@ -19,8 +19,8 @@ class DailySnippetCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final codeStyle = AppText.mono(
-      12,
-      height: 16,
+      11,
+      height: 14,
       weight: FontWeight.w400,
       color: AppPalette.onSurface,
     );
@@ -30,7 +30,7 @@ class DailySnippetCard extends StatelessWidget {
     final lines = snippet.code.split('\n');
 
     return Container(
-      padding: EdgeInsets.all(16.dsp),
+      padding: EdgeInsets.all(12.dsp),
       decoration: BoxDecoration(
         color: AppPalette.surfaceContainer,
         borderRadius: BorderRadius.circular(8.dsp),
@@ -51,8 +51,8 @@ class DailySnippetCard extends StatelessWidget {
                 child: Text(
                   Strings.trackSnippetTitle.i18n,
                   style: AppText.mono(
-                    12,
-                    height: 16,
+                    11,
+                    height: 14,
                     weight: FontWeight.w700,
                     color: AppPalette.primary,
                   ),
@@ -60,7 +60,7 @@ class DailySnippetCard extends StatelessWidget {
               ),
               Text(
                 Strings.trackSnippetReward.i18n.fill([snippet.rewardXp]),
-                style: AppText.mono(11, height: 16, weight: FontWeight.w500),
+                style: AppText.mono(10, height: 14, weight: FontWeight.w500),
               ),
             ],
           ),
@@ -100,8 +100,8 @@ class DailySnippetCard extends StatelessWidget {
                   child: Text(
                     snippet.question.text,
                     style: AppText.sans(
-                      12,
-                      height: 18,
+                      11,
+                      height: 16,
                       color: AppPalette.onSurfaceVariant,
                     ),
                   ),
@@ -119,8 +119,8 @@ class DailySnippetCard extends StatelessWidget {
                   child: Text(
                     Strings.trackSnippetSolve.i18n,
                     style: AppText.sans(
-                      12,
-                      height: 18,
+                      11,
+                      height: 16,
                       weight: FontWeight.w600,
                       color: AppPalette.primary,
                     ),

@@ -58,15 +58,15 @@ class _CompletedDialog extends StatelessWidget {
       backgroundColor: AppPalette.surfaceContainer,
       title: Text(
         Strings.retryTitle.i18n,
-        style: AppText.sans(18, height: 26, weight: FontWeight.w600),
+        style: AppText.sans(16, height: 22, weight: FontWeight.w600),
       ),
       content: Text(
         graded
             ? Strings.retryMessageScore.i18n.fill([result.scorePercent])
             : Strings.retryMessage.i18n,
         style: AppText.sans(
-          14,
-          height: 20,
+          13,
+          height: 18,
           color: AppPalette.onSurfaceVariant,
         ),
       ),
@@ -77,7 +77,7 @@ class _CompletedDialog extends StatelessWidget {
           child: Text(
             Strings.cancel.i18n,
             style: AppText.sans(
-              14,
+              13,
               weight: FontWeight.w600,
               color: AppPalette.onSurfaceVariant,
             ),
@@ -87,7 +87,7 @@ class _CompletedDialog extends StatelessWidget {
           onPressed: () => Navigator.of(context).pop(_RetryChoice.viewResult),
           child: Text(
             Strings.retryViewResult.i18n,
-            style: AppText.sans(14, weight: FontWeight.w600),
+            style: AppText.sans(13, weight: FontWeight.w600),
           ),
         ),
         TextButton(
@@ -95,7 +95,7 @@ class _CompletedDialog extends StatelessWidget {
           child: Text(
             Strings.retryConfirm.i18n,
             style: AppText.sans(
-              14,
+              13,
               weight: FontWeight.w600,
               color: AppPalette.primary,
             ),

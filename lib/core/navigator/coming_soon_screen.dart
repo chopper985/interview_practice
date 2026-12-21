@@ -23,12 +23,12 @@ class ComingSoonScreen extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(title, style: AppText.sans(20, weight: FontWeight.w600)),
+                Text(title, style: AppText.sans(18, weight: FontWeight.w600)),
                 SizedBox(height: 8.dsp),
                 Text(
                   '${Strings.comingSoon.i18n} · ${Strings.comingSoonMessage.i18n}',
                   textAlign: TextAlign.center,
-                  style: AppText.sans(14, color: AppPalette.onSurfaceVariant),
+                  style: AppText.sans(13, color: AppPalette.onSurfaceVariant),
                 ),
               ],
             ),

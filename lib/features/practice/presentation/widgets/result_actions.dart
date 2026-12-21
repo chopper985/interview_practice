@@ -99,8 +99,8 @@ class _ReviewButton extends StatelessWidget {
                   child: Text(
                     Strings.resultReviewMistakes.i18n.fill([count]),
                     style: AppText.sans(
-                      16,
-                      height: 24,
+                      15,
+                      height: 22,
                       weight: FontWeight.w600,
                       color: AppPalette.onErrorStrong,
                     ),
@@ -167,7 +167,7 @@ class _SecondaryButton extends StatelessWidget {
                   child: Text(
                     label,
                     textAlign: TextAlign.center,
-                    style: AppText.sans(14, height: 20),
+                    style: AppText.sans(13, height: 18),
                   ),
                 ),
               ],

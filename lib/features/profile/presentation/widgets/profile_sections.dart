@@ -23,10 +23,10 @@ class ProfileSectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.only(bottom: 12.dsp),
+      padding: EdgeInsets.only(bottom: 8.dsp),
       child: Text(
         title,
-        style: AppText.sans(18, height: 28, weight: FontWeight.w600),
+        style: AppText.sans(16, height: 24, weight: FontWeight.w600),
       ),
     );
   }
@@ -43,7 +43,7 @@ class ProfilePanel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: padding ?? EdgeInsets.all(16.dsp),
+      padding: padding ?? EdgeInsets.all(12.dsp),
       decoration: BoxDecoration(
         color: AppPalette.surfaceContainer,
         borderRadius: BorderRadius.circular(8.dsp),
@@ -98,16 +98,16 @@ class ProfileCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppText.sans(
-                        20,
-                        height: 28,
+                        18,
+                        height: 24,
                         weight: FontWeight.w700,
                       ),
                     ),
                     Text(
                       '${profile.role.label} · ${profile.experience.label}',
                       style: AppText.sans(
-                        13,
-                        height: 18,
+                        12,
+                        height: 16,
                         color: AppPalette.onSurfaceVariant,
                       ),
                     ),
@@ -134,7 +134,7 @@ class ProfileCard extends StatelessWidget {
                         text,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: AppText.sans(13, height: 18),
+                        style: AppText.sans(12, height: 16),
                       ),
                     ),
                   ],
@@ -164,8 +164,8 @@ class ProfileCard extends StatelessWidget {
                   child: Text(
                     overview.track.name.text,
                     style: AppText.mono(
-                      11,
-                      height: 16,
+                      10,
+                      height: 14,
                       color: AppPalette.onSurface,
                     ),
                   ),
@@ -180,8 +180,8 @@ class ProfileCard extends StatelessWidget {
               Text(
                 '${Strings.interviewDate.i18n}: ',
                 style: AppText.sans(
-                  13,
-                  height: 18,
+                  12,
+                  height: 16,
                   color: AppPalette.onSurfaceVariant,
                 ),
               ),
@@ -190,7 +190,7 @@ class ProfileCard extends StatelessWidget {
                   interview == null
                       ? Strings.profileInterviewNone.i18n
                       : localizations.formatMediumDate(interview),
-                  style: AppText.sans(13, height: 18, weight: FontWeight.w600),
+                  style: AppText.sans(12, height: 16, weight: FontWeight.w600),
                 ),
               ),
             ],
@@ -201,7 +201,7 @@ class ProfileCard extends StatelessWidget {
             child: OutlinedButton.icon(
               onPressed: onEdit,
               style: OutlinedButton.styleFrom(
-                minimumSize: Size.fromHeight(44.dsp),
+                minimumSize: Size.fromHeight(40.dsp),
                 side: const BorderSide(color: AppPalette.primaryStrong),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8.dsp),
@@ -211,8 +211,8 @@ class ProfileCard extends StatelessWidget {
               label: Text(
                 Strings.editProfile.i18n,
                 style: AppText.sans(
-                  14,
-                  height: 20,
+                  13,
+                  height: 18,
                   weight: FontWeight.w600,
                   color: AppPalette.primary,
                 ),
@@ -253,8 +253,8 @@ class ProfileStats extends StatelessWidget {
                     '${Strings.levelNumber.i18n.fill([learner.level])} · '
                     '${learner.xp} XP',
                     style: AppText.mono(
-                      12,
-                      height: 16,
+                      11,
+                      height: 14,
                       color: AppPalette.primary,
                     ),
                   ),
@@ -269,8 +269,8 @@ class ProfileStats extends StatelessWidget {
               Text(
                 Strings.profileXpToNext.i18n.fill([perLevel - inLevel]),
                 style: AppText.sans(
-                  12,
-                  height: 16,
+                  11,
+                  height: 14,
                   color: AppPalette.onSurfaceVariant,
                 ),
               ),
@@ -338,8 +338,8 @@ class _StatTile extends StatelessWidget {
           Text(
             value,
             style: AppText.mono(
-              15,
-              height: 22,
+              14,
+              height: 20,
               weight: FontWeight.w700,
               color: color,
             ),

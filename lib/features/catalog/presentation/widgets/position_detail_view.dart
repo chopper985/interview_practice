@@ -36,7 +36,7 @@ class PositionDetailView extends StatelessWidget {
             child: CircularProgressIndicator(color: AppPalette.primary),
           ),
         PositionDetailNotFound() => Padding(
-            padding: EdgeInsets.all(16.dsp),
+            padding: EdgeInsets.all(12.dsp),
             child: Column(
               children: [
                 top,
@@ -44,7 +44,7 @@ class PositionDetailView extends StatelessWidget {
                   child: Center(
                     child: Text(
                       Strings.trackNotFound.i18n,
-                      style: AppText.sans(15, height: 22),
+                      style: AppText.sans(14, height: 20),
                     ),
                   ),
                 ),
@@ -97,7 +97,7 @@ class _Body extends StatelessWidget {
               SizedBox(height: 24.dsp),
               Text(
                 Strings.positionTracks.i18n,
-                style: AppText.sans(18, height: 28, weight: FontWeight.w600),
+                style: AppText.sans(16, height: 24, weight: FontWeight.w600),
               ),
               SizedBox(height: 12.dsp),
               for (final track in detail.coreTracks)
@@ -113,7 +113,7 @@ class _Body extends StatelessWidget {
                     child: Text(
                       Strings.addonsTitle.i18n,
                       style:
-                          AppText.sans(18, height: 28, weight: FontWeight.w600),
+                          AppText.sans(16, height: 24, weight: FontWeight.w600),
                     ),
                   ),
                   TextButton.icon(
@@ -123,7 +123,7 @@ class _Body extends StatelessWidget {
                     icon: Icon(Icons.add, size: 18.dsp),
                     label: Text(
                       Strings.addonsEdit.i18n,
-                      style: AppText.sans(13, weight: FontWeight.w600),
+                      style: AppText.sans(12, weight: FontWeight.w600),
                     ),
                   ),
                 ],
@@ -134,8 +134,8 @@ class _Body extends StatelessWidget {
                   child: Text(
                     Strings.addonsEmpty.i18n,
                     style: AppText.sans(
-                      13,
-                      height: 18,
+                      12,
+                      height: 16,
                       color: AppPalette.onSurfaceVariant,
                     ),
                   ),
@@ -162,7 +162,7 @@ class _Hero extends StatelessWidget {
         if (level.index <= detail.level.index) level.label,
     ].join(' / ');
     return Container(
-      padding: EdgeInsets.all(16.dsp),
+      padding: EdgeInsets.all(12.dsp),
       decoration: BoxDecoration(
         color: AppPalette.surfaceContainer,
         borderRadius: BorderRadius.circular(12.dsp),
@@ -186,16 +186,16 @@ class _Hero extends StatelessWidget {
                           ? Strings.customRoadmap.i18n
                           : detail.position.name.text,
                       style: AppText.sans(
-                        20,
-                        height: 28,
+                        18,
+                        height: 24,
                         weight: FontWeight.w700,
                       ),
                     ),
                     Text(
                       detail.option.name.text,
                       style: AppText.sans(
-                        13,
-                        height: 18,
+                        12,
+                        height: 16,
                         color: AppPalette.onSurfaceVariant,
                       ),
                     ),
@@ -216,7 +216,7 @@ class _Hero extends StatelessWidget {
               Expanded(
                 child: Text(
                   Strings.overallProgress.i18n,
-                  style: AppText.sans(13, height: 18),
+                  style: AppText.sans(12, height: 16),
                 ),
               ),
               Text(
@@ -225,7 +225,7 @@ class _Hero extends StatelessWidget {
                       detail.answered,
                       detail.total,
                     ])})',
-                style: AppText.mono(12, height: 16, color: AppPalette.primary),
+                style: AppText.mono(11, height: 14, color: AppPalette.primary),
               ),
             ],
           ),
@@ -306,8 +306,8 @@ class _TrackRow extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: AppText.sans(
-                                14,
-                                height: 20,
+                                13,
+                                height: 18,
                                 weight: FontWeight.w600,
                               ),
                             ),
@@ -343,8 +343,8 @@ class _TrackRow extends StatelessWidget {
                         Strings.positionAnswered.i18n
                             .fill([progress.answered, progress.total]),
                         style: AppText.mono(
-                          11,
-                          height: 16,
+                          10,
+                          height: 14,
                           weight: FontWeight.w400,
                         ),
                       ),

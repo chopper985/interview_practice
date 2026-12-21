@@ -63,7 +63,7 @@ class TrackLogo extends StatelessWidget {
           monogram.text,
           maxLines: 1,
           style: AppText.mono(
-            12,
+            11,
             height: 14,
             weight: FontWeight.w700,
             color: monogram.color,

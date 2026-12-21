@@ -64,8 +64,8 @@ class PracticeOptionTile extends StatelessWidget {
                     child: Text(
                       letter,
                       style: AppText.mono(
-                        12,
-                        height: 16,
+                        11,
+                        height: 14,
                         weight: FontWeight.w700,
                         color: selected
                             ? AppPalette.onPrimaryStrong
@@ -81,8 +81,8 @@ class PracticeOptionTile extends StatelessWidget {
                         Text(
                           text,
                           style: AppText.mono(
-                            12,
-                            height: 18,
+                            11,
+                            height: 16,
                             weight: FontWeight.w500,
                             color: selected
                                 ? AppPalette.primary

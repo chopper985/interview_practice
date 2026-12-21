@@ -50,13 +50,13 @@ class _AppSearchFieldState extends State<AppSearchField> {
       controller: _controller,
       onChanged: widget.onChanged,
       textInputAction: TextInputAction.search,
-      style: AppText.sans(15, height: 22),
+      style: AppText.sans(14, height: 20),
       cursorColor: AppPalette.primary,
       decoration: InputDecoration(
         hintText: widget.hint,
         hintStyle: AppText.sans(
-          15,
-          height: 22,
+          14,
+          height: 20,
           color: AppPalette.onSurfaceVariant.withValues(alpha: 0.6),
         ),
         prefixIcon: Icon(

@@ -58,7 +58,7 @@ class PackageCard extends StatelessWidget {
         borderRadius: radius,
         onTap: onTap,
         child: Padding(
-          padding: EdgeInsets.all(16.dsp),
+          padding: EdgeInsets.all(12.dsp),
           child: Row(
             children: [
               Icon(
@@ -83,8 +83,8 @@ class PackageCard extends StatelessWidget {
                         Text(
                           title,
                           style: AppText.sans(
-                            16,
-                            height: 22,
+                            15,
+                            height: 20,
                             weight: FontWeight.w600,
                           ),
                         ),
@@ -113,8 +113,8 @@ class PackageCard extends StatelessWidget {
                     Text(
                       hint,
                       style: AppText.sans(
-                        12,
-                        height: 18,
+                        11,
+                        height: 16,
                         color: AppPalette.onSurfaceVariant,
                       ),
                     ),
@@ -128,14 +128,14 @@ class PackageCard extends StatelessWidget {
                   Text(
                     package.price,
                     style:
-                        AppText.sans(16, height: 22, weight: FontWeight.w700),
+                        AppText.sans(15, height: 20, weight: FontWeight.w700),
                   ),
                   if (period.isNotEmpty)
                     Text(
                       period,
                       style: AppText.sans(
-                        12,
-                        height: 16,
+                        11,
+                        height: 14,
                         color: AppPalette.onSurfaceVariant,
                       ),
                     ),

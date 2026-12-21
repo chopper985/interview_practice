@@ -95,8 +95,8 @@ class SessionTopBar extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: AppText.sans(
-                              16,
-                              height: 22,
+                              15,
+                              height: 20,
                               weight: FontWeight.w700,
                             ),
                           ),
@@ -106,8 +106,8 @@ class SessionTopBar extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: AppText.mono(
-                              11,
-                              height: 16,
+                              10,
+                              height: 14,
                               weight: FontWeight.w500,
                               color: AppPalette.teal,
                             ),

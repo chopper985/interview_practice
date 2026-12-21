@@ -21,12 +21,12 @@ class ResultCodeView extends StatelessWidget {
   Widget build(BuildContext context) {
     final lines = code.source.trimRight().split('\n');
     final numberStyle = AppText.mono(
-      11,
-      height: 16,
+      10,
+      height: 14,
       weight: FontWeight.w400,
       color: AppPalette.onSurfaceVariant.withValues(alpha: 0.3),
     );
-    final codeStyle = AppText.mono(11, height: 16, weight: FontWeight.w400);
+    final codeStyle = AppText.mono(10, height: 14, weight: FontWeight.w400);
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(8.dsp),

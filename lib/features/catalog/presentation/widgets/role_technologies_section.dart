@@ -87,8 +87,8 @@ class RoleTechnologiesSection extends StatelessWidget {
           Text(
             description,
             style: AppText.sans(
-              13,
-              height: 18,
+              12,
+              height: 16,
               color: AppPalette.onSurfaceVariant,
             ),
           ),
@@ -155,8 +155,8 @@ class _RolePill extends StatelessWidget {
               Text(
                 role.position.name.text,
                 style: AppText.sans(
-                  13,
-                  height: 18,
+                  12,
+                  height: 16,
                   weight: FontWeight.w600,
                   color: selected ? AppPalette.primary : AppPalette.onSurface,
                 ),
@@ -180,7 +180,7 @@ class _GroupLabel extends StatelessWidget {
       padding: EdgeInsets.only(bottom: 8.dsp),
       child: Text(
         text.toUpperCase(),
-        style: AppText.mono(11, height: 16, letterSpacing: 0.8),
+        style: AppText.mono(10, height: 14, letterSpacing: 0.8),
       ),
     );
   }
@@ -260,7 +260,7 @@ class _TechRow extends StatelessWidget {
                   overview.track.name.text,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppText.sans(14, height: 20, weight: FontWeight.w600),
+                  style: AppText.sans(13, height: 18, weight: FontWeight.w600),
                 ),
                 if (stack != null)
                   Text(
@@ -275,8 +275,8 @@ class _TechRow extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppText.sans(
-                    11,
-                    height: 16,
+                    10,
+                    height: 14,
                     color: AppPalette.onSurfaceVariant,
                   ),
                 ),
@@ -349,8 +349,8 @@ class _SmallAction extends StatelessWidget {
               Text(
                 label,
                 style: AppText.sans(
-                  12,
-                  height: 16,
+                  11,
+                  height: 14,
                   weight: FontWeight.w600,
                   color: foreground,
                 ),

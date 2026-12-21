@@ -83,7 +83,7 @@ class _CompactCard extends StatelessWidget {
                     Text(
                       '$percent%',
                       style:
-                          AppText.mono(11, height: 16, color: AppPalette.teal),
+                          AppText.mono(10, height: 14, color: AppPalette.teal),
                     ),
                   ],
                 ),
@@ -92,7 +92,7 @@ class _CompactCard extends StatelessWidget {
                   overview.track.name.text,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppText.sans(13, height: 18, weight: FontWeight.w600),
+                  style: AppText.sans(12, height: 16, weight: FontWeight.w600),
                 ),
                 SizedBox(height: 6.dsp),
                 ClipRRect(

@@ -46,7 +46,7 @@ class InterviewHistoryScreen extends StatelessWidget {
                     child: Text(
                       Strings.interviewHistoryTitle.i18n,
                       style:
-                          AppText.sans(18, height: 26, weight: FontWeight.w600),
+                          AppText.sans(16, height: 22, weight: FontWeight.w600),
                     ),
                   ),
                 ],

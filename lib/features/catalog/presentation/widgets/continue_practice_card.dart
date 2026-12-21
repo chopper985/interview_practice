@@ -69,7 +69,7 @@ class ContinuePracticeCard extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: EdgeInsets.all(16.dsp),
+              padding: EdgeInsets.all(12.dsp),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -104,8 +104,8 @@ class ContinuePracticeCard extends StatelessWidget {
                       Text(
                         '${(ratio * 100).round()}%',
                         style: AppText.mono(
-                          11,
-                          height: 16,
+                          10,
+                          height: 14,
                           color: AppPalette.teal,
                         ),
                       ),
@@ -122,8 +122,8 @@ class ContinuePracticeCard extends StatelessWidget {
                             Text(
                               title,
                               style: AppText.sans(
-                                16,
-                                height: 24,
+                                15,
+                                height: 22,
                                 weight: FontWeight.w600,
                               ),
                             ),
@@ -131,8 +131,8 @@ class ContinuePracticeCard extends StatelessWidget {
                             Text(
                               subtitle,
                               style: AppText.sans(
-                                12,
-                                height: 18,
+                                11,
+                                height: 16,
                                 color: AppPalette.onSurfaceVariant,
                               ),
                             ),
@@ -165,8 +165,8 @@ class ContinuePracticeCard extends StatelessWidget {
                         Strings.answeredOfTotal.i18n
                             .fill([session.answeredCount, totalQuestions]),
                         style: AppText.mono(
-                          11,
-                          height: 16,
+                          10,
+                          height: 14,
                           weight: FontWeight.w400,
                           color: AppPalette.onSurface,
                         ),
@@ -204,8 +204,8 @@ class ContinuePracticeCard extends StatelessWidget {
                               Text(
                                 Strings.continuePractice.i18n,
                                 style: AppText.sans(
-                                  16,
-                                  height: 24,
+                                  15,
+                                  height: 22,
                                   weight: FontWeight.w600,
                                   color: AppPalette.onPrimaryStrong,
                                 ),

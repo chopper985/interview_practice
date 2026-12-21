@@ -60,7 +60,7 @@ class ResultOverviewCard extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: EdgeInsets.all(16.dsp),
+              padding: EdgeInsets.all(12.dsp),
               child: Column(
                 children: [
                   Padding(
@@ -166,7 +166,7 @@ class _Feedback extends StatelessWidget {
             ? [(strong, false), (weak, true)]
             : [(weak, true)];
     final base =
-        AppText.sans(14, height: 20, color: AppPalette.onSurfaceVariant);
+        AppText.sans(13, height: 18, color: AppPalette.onSurfaceVariant);
 
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: 320.dsp),
@@ -193,7 +193,7 @@ class _Feedback extends StatelessWidget {
                 Flexible(
                   child: Text(
                     label.i18n,
-                    style: AppText.mono(12, height: 16, color: color),
+                    style: AppText.mono(11, height: 14, color: color),
                   ),
                 ),
               ],
@@ -210,8 +210,8 @@ class _Feedback extends StatelessWidget {
                     (
                       name,
                       AppText.sans(
-                        14,
-                        height: 20,
+                        13,
+                        height: 18,
                         weight: FontWeight.w500,
                         color: isWeak ? AppPalette.error : AppPalette.onSurface,
                       ),
@@ -286,7 +286,7 @@ class _SummaryCard extends StatelessWidget {
           Text(
             value,
             textAlign: TextAlign.center,
-            style: AppText.mono(13, height: 20, color: valueColor),
+            style: AppText.mono(12, height: 18, color: valueColor),
           ),
         ],
       ),

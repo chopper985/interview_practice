@@ -27,7 +27,7 @@ class PracticeNoteBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: EdgeInsets.all(16.dsp),
+      padding: EdgeInsets.all(12.dsp),
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(8.dsp),
@@ -56,8 +56,8 @@ class PracticeNoteBox extends StatelessWidget {
                 ],
               ),
               style: AppText.sans(
-                13,
-                height: 20,
+                12,
+                height: 18,
                 color: AppPalette.onSurfaceVariant,
               ),
             ),

@@ -20,7 +20,7 @@ class FieldLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = AppText.mono(11, height: 16);
+    final style = AppText.mono(10, height: 14);
     return Padding(
       padding: EdgeInsets.only(bottom: 8.dsp),
       child: Text.rich(
@@ -98,19 +98,19 @@ class _ProfileTextFieldState extends State<ProfileTextField> {
       textCapitalization: widget.textCapitalization,
       inputFormatters: widget.inputFormatters,
       textInputAction: widget.textInputAction,
-      style: AppText.sans(16, height: 24),
+      style: AppText.sans(15, height: 22),
       cursorColor: AppPalette.primary,
       onChanged: widget.onChanged,
       onSubmitted: (_) => widget.onSubmitted?.call(),
       decoration: InputDecoration(
         hintText: widget.hint,
         hintStyle: AppText.sans(
-          16,
-          height: 24,
+          15,
+          height: 22,
           color: AppPalette.onSurfaceVariant.withValues(alpha: 0.6),
         ),
         errorText: widget.errorText,
-        errorStyle: AppText.sans(12, height: 16, color: AppPalette.error),
+        errorStyle: AppText.sans(11, height: 14, color: AppPalette.error),
         counterStyle: AppText.mono(10, height: 14),
         filled: true,
         fillColor: AppPalette.surfaceLow,
@@ -180,8 +180,8 @@ class DatePickerField extends StatelessWidget {
                   ? placeholder
                   : MaterialLocalizations.of(context).formatMediumDate(value),
               style: AppText.sans(
-                14,
-                height: 20,
+                13,
+                height: 18,
                 color: value == null
                     ? AppPalette.onSurfaceVariant
                     : AppPalette.onSurface,
@@ -241,8 +241,8 @@ class SelectChip extends StatelessWidget {
             child: Text(
               label,
               style: AppText.sans(
-                13,
-                height: 18,
+                12,
+                height: 16,
                 weight: FontWeight.w600,
                 color: selected ? AppPalette.primary : AppPalette.onSurface,
               ),

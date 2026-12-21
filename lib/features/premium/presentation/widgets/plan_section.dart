@@ -46,8 +46,8 @@ class PlanSection extends StatelessWidget {
                             ? Strings.premium.i18n
                             : Strings.free.i18n,
                         style: AppText.sans(
-                          15,
-                          height: 22,
+                          14,
+                          height: 20,
                           weight: FontWeight.w600,
                         ),
                       ),
@@ -60,8 +60,8 @@ class PlanSection extends StatelessWidget {
                     Strings.premiumActiveUntil.i18n
                         .fill([formatPlanDate(quota.premiumExpiresAt!)]),
                     style: AppText.sans(
-                      12,
-                      height: 18,
+                      11,
+                      height: 16,
                       color: AppPalette.onSurfaceVariant,
                     ),
                   ),
@@ -70,7 +70,7 @@ class PlanSection extends StatelessWidget {
                 Text(
                   Strings.planToday.i18n
                       .fill([quota.remainingToday, quota.dailyLimit]),
-                  style: AppText.sans(13, height: 18),
+                  style: AppText.sans(12, height: 16),
                 ),
                 SizedBox(height: 6.dsp),
                 ClipRRect(
@@ -89,8 +89,8 @@ class PlanSection extends StatelessWidget {
                   Text(
                     Strings.planExtra.i18n.fill([quota.extraSessions]),
                     style: AppText.sans(
-                      12,
-                      height: 18,
+                      11,
+                      height: 16,
                       color: AppPalette.onSurfaceVariant,
                     ),
                   ),
@@ -102,7 +102,7 @@ class PlanSection extends StatelessWidget {
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppPalette.primary,
                       side: const BorderSide(color: AppPalette.primaryStrong),
-                      minimumSize: Size.fromHeight(44.dsp),
+                      minimumSize: Size.fromHeight(40.dsp),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8.dsp),
                       ),
@@ -113,7 +113,7 @@ class PlanSection extends StatelessWidget {
                           ? Strings.planBuyMore.i18n
                           : Strings.planUpgrade.i18n,
                       style: AppText.sans(
-                        14,
+                        13,
                         weight: FontWeight.w600,
                         color: AppPalette.primary,
                       ),

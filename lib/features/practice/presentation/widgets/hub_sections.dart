@@ -24,7 +24,7 @@ class HubSectionTitle extends StatelessWidget {
       padding: EdgeInsets.only(bottom: 12.dsp),
       child: Text(
         title,
-        style: AppText.sans(18, height: 28, weight: FontWeight.w600),
+        style: AppText.sans(16, height: 24, weight: FontWeight.w600),
       ),
     );
   }
@@ -101,8 +101,8 @@ class _StatTile extends StatelessWidget {
           Text(
             value,
             style: AppText.mono(
-              20,
-              height: 28,
+              18,
+              height: 24,
               weight: FontWeight.w700,
               color: color,
             ),
@@ -164,8 +164,8 @@ class HubRow extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: AppText.sans(
-                          14,
-                          height: 20,
+                          13,
+                          height: 18,
                           weight: FontWeight.w600,
                         ),
                       ),
@@ -175,8 +175,8 @@ class HubRow extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppText.mono(
-                          11,
-                          height: 16,
+                          10,
+                          height: 14,
                           weight: FontWeight.w400,
                         ),
                       ),
@@ -215,7 +215,7 @@ class MistakeRow extends StatelessWidget {
         ),
         child: Text(
           Strings.hubReviewNow.i18n,
-          style: AppText.mono(11, height: 16, color: AppPalette.error),
+          style: AppText.mono(10, height: 14, color: AppPalette.error),
         ),
       ),
     );
@@ -244,7 +244,7 @@ class SavedQuestionRow extends StatelessWidget {
         ),
         child: Text(
           Strings.savedQuestionsPractice.i18n.fill([group.practiceIds.length]),
-          style: AppText.mono(11, height: 16, color: AppPalette.primary),
+          style: AppText.mono(10, height: 14, color: AppPalette.primary),
         ),
       ),
     );
@@ -278,7 +278,7 @@ class ReviewRow extends StatelessWidget {
                 ? count
                 : GetReviewQueue.sessionSize,
           ]),
-          style: AppText.mono(11, height: 16, color: AppPalette.teal),
+          style: AppText.mono(10, height: 14, color: AppPalette.teal),
         ),
       ),
     );
@@ -342,8 +342,8 @@ class HistoryRow extends StatelessWidget {
       trailing: Text(
         graded ? '${result.scorePercent}%' : '—',
         style: AppText.mono(
-          16,
-          height: 24,
+          15,
+          height: 22,
           weight: FontWeight.w700,
           color: graded
               ? scoreColor(result.scorePercent)
@@ -364,7 +364,7 @@ class HubEmpty extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.all(16.dsp),
+      padding: EdgeInsets.all(12.dsp),
       decoration: BoxDecoration(
         color: AppPalette.surfaceLow,
         borderRadius: BorderRadius.circular(8.dsp),
@@ -373,8 +373,8 @@ class HubEmpty extends StatelessWidget {
       child: Text(
         message,
         style: AppText.sans(
-          13,
-          height: 20,
+          12,
+          height: 18,
           color: AppPalette.onSurfaceVariant,
         ),
       ),

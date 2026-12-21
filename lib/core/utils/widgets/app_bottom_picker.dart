@@ -19,7 +19,7 @@ class AppBottomPicker {
   static double get itemExtent => 40.dsp;
 
   static TextStyle get wheelTextStyle =>
-      AppText.sans(22, height: 28, weight: FontWeight.w500);
+      AppText.sans(20, height: 24, weight: FontWeight.w500);
 
   /// Title and close button.
   static Widget Function(BuildContext context) header(String title) =>
@@ -28,7 +28,7 @@ class AppBottomPicker {
               Expanded(
                 child: Text(
                   title,
-                  style: AppText.sans(17, height: 24, weight: FontWeight.w600),
+                  style: AppText.sans(16, height: 22, weight: FontWeight.w600),
                 ),
               ),
               IconButton(
@@ -67,8 +67,8 @@ class AppBottomPicker {
                     child: Text(
                       label,
                       style: AppText.sans(
-                        15,
-                        height: 20,
+                        14,
+                        height: 18,
                         weight: FontWeight.w600,
                         color: AppPalette.onPrimaryStrong,
                       ),

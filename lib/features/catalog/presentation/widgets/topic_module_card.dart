@@ -34,7 +34,7 @@ class TopicSectionHeader extends StatelessWidget {
         Expanded(
           child: Text(
             Strings.trackTopicsHeader.i18n.fill([topicCount]),
-            style: AppText.sans(16, height: 24, weight: FontWeight.w600),
+            style: AppText.sans(15, height: 22, weight: FontWeight.w600),
           ),
         ),
         SizedBox(width: 8.dsp),
@@ -74,7 +74,7 @@ class TopicModuleCard extends StatelessWidget {
     final needsReview = progress.status == TopicStatus.needsReview;
 
     return Container(
-      padding: EdgeInsets.all(16.dsp),
+      padding: EdgeInsets.all(12.dsp),
       decoration: BoxDecoration(
         color: AppPalette.surfaceContainer,
         borderRadius: BorderRadius.circular(8.dsp),
@@ -97,8 +97,8 @@ class TopicModuleCard extends StatelessWidget {
                 child: Text(
                   index.toString().padLeft(2, '0'),
                   style: AppText.mono(
-                    13,
-                    height: 20,
+                    12,
+                    height: 18,
                     weight: FontWeight.w700,
                     color: look.indexColor,
                   ),
@@ -112,8 +112,8 @@ class TopicModuleCard extends StatelessWidget {
                     Text(
                       progress.topic.name.text,
                       style: AppText.sans(
-                        16,
-                        height: 20,
+                        15,
+                        height: 18,
                         weight: FontWeight.w600,
                       ),
                     ),
@@ -145,8 +145,8 @@ class TopicModuleCard extends StatelessWidget {
                     TextSpan(
                       text: '${progress.answered}/${progress.total}',
                       style: AppText.mono(
-                        14,
-                        height: 20,
+                        13,
+                        height: 18,
                         weight: FontWeight.w700,
                         color: look.scoreColor,
                       ),
@@ -169,7 +169,7 @@ class TopicModuleCard extends StatelessWidget {
             Text(
               description,
               style: AppText.sans(
-                13,
+                12,
                 height: 19.5,
                 color: AppPalette.onSurfaceVariant,
               ),
@@ -315,8 +315,8 @@ class _Footer extends StatelessWidget {
                             ? Strings.continueAction.i18n
                             : Strings.trackTopicReview.i18n,
                         style: AppText.mono(
-                          12,
-                          height: 16,
+                          11,
+                          height: 14,
                           weight: FontWeight.w700,
                           color: onPractice == null
                               ? AppPalette.onSurfaceVariant

@@ -73,7 +73,7 @@ class MockInterviewCard extends StatelessWidget {
         borderRadius: radius,
         onTap: () => _start(context),
         child: Padding(
-          padding: EdgeInsets.all(16.dsp),
+          padding: EdgeInsets.all(12.dsp),
           child: Row(
             children: [
               Icon(
@@ -91,8 +91,8 @@ class MockInterviewCard extends StatelessWidget {
                           ? Strings.fullInterviewTitle.i18n
                           : Strings.mockInterviewTitle.i18n,
                       style: AppText.sans(
-                        16,
-                        height: 24,
+                        15,
+                        height: 22,
                         weight: FontWeight.w700,
                         color: foreground,
                       ),
@@ -104,8 +104,8 @@ class MockInterviewCard extends StatelessWidget {
                           .i18n
                           .fill([questionCount, durationMinutes]),
                       style: AppText.sans(
-                        12,
-                        height: 16,
+                        11,
+                        height: 14,
                         color: full
                             ? AppPalette.onPrimaryStrong
                             : AppPalette.onSurfaceVariant,

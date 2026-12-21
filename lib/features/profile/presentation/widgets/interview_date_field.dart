@@ -91,8 +91,8 @@ class InterviewDateField extends StatelessWidget {
             label: Text(
               label,
               style: AppText.sans(
-                14,
-                height: 20,
+                13,
+                height: 18,
                 color: date == null
                     ? AppPalette.onSurfaceVariant
                     : AppPalette.onSurface,
@@ -151,8 +151,8 @@ class InterviewReminderSwitch extends StatelessWidget {
                 Text(
                   Strings.editProfileInterviewRemind.i18n,
                   style: AppText.sans(
-                    14,
-                    height: 20,
+                    13,
+                    height: 18,
                     weight: FontWeight.w600,
                     color: foreground,
                   ),
@@ -160,8 +160,8 @@ class InterviewReminderSwitch extends StatelessWidget {
                 Text(
                   Strings.editProfileInterviewRemindHint.i18n,
                   style: AppText.sans(
-                    12,
-                    height: 16,
+                    11,
+                    height: 14,
                     color: AppPalette.onSurfaceVariant,
                   ),
                 ),

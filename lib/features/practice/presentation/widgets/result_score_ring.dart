@@ -46,7 +46,7 @@ class ResultScoreRing extends StatelessWidget {
                   Text(
                     '$correct/$graded',
                     style:
-                        AppText.sans(24, height: 32, weight: FontWeight.w700),
+                        AppText.sans(22, height: 28, weight: FontWeight.w700),
                   ),
                   Text(
                     Strings.resultPassedPercent.i18n.fill([percent]),

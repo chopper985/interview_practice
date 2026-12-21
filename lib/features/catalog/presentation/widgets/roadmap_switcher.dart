@@ -97,13 +97,13 @@ class RoadmapSwitcher extends StatelessWidget {
         backgroundColor: AppPalette.surfaceContainer,
         title: Text(
           Strings.switcherRemoveTitle.i18n,
-          style: AppText.sans(18, height: 26, weight: FontWeight.w600),
+          style: AppText.sans(16, height: 22, weight: FontWeight.w600),
         ),
         content: Text(
           Strings.switcherRemoveMessage.i18n,
           style: AppText.sans(
-            14,
-            height: 20,
+            13,
+            height: 18,
             color: AppPalette.onSurfaceVariant,
           ),
         ),
@@ -112,7 +112,7 @@ class RoadmapSwitcher extends StatelessWidget {
             onPressed: () => Navigator.of(context).pop(false),
             child: Text(
               Strings.cancel.i18n,
-              style: AppText.sans(14, weight: FontWeight.w600),
+              style: AppText.sans(13, weight: FontWeight.w600),
             ),
           ),
           TextButton(
@@ -120,7 +120,7 @@ class RoadmapSwitcher extends StatelessWidget {
             child: Text(
               Strings.switcherRemoveConfirm.i18n,
               style: AppText.sans(
-                14,
+                13,
                 weight: FontWeight.w600,
                 color: AppPalette.error,
               ),
@@ -168,8 +168,8 @@ class RoadmapSwitcher extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppText.sans(
-                        14,
-                        height: 20,
+                        13,
+                        height: 18,
                         weight: FontWeight.w600,
                       ),
                     ),
@@ -237,7 +237,7 @@ class _RoadmapSheet extends StatelessWidget {
               padding: EdgeInsets.fromLTRB(16.dsp, 4.dsp, 16.dsp, 8.dsp),
               child: Text(
                 Strings.yourRoadmaps.i18n,
-                style: AppText.sans(18, height: 26, weight: FontWeight.w600),
+                style: AppText.sans(16, height: 22, weight: FontWeight.w600),
               ),
             ),
             for (final roadmap in roadmaps)
@@ -251,8 +251,8 @@ class _RoadmapSheet extends StatelessWidget {
                     tracks,
                   ),
                   style: AppText.sans(
-                    14,
-                    height: 20,
+                    13,
+                    height: 18,
                     weight: FontWeight.w600,
                     color: roadmap.id == active.id
                         ? AppPalette.primary
@@ -293,8 +293,8 @@ class _RoadmapSheet extends StatelessWidget {
               title: Text(
                 Strings.addRoadmap.i18n,
                 style: AppText.sans(
-                  15,
-                  height: 22,
+                  14,
+                  height: 20,
                   weight: FontWeight.w600,
                   color: AppPalette.primary,
                 ),

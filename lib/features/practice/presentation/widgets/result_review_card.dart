@@ -177,8 +177,8 @@ class ResultExplanationBox extends StatelessWidget {
                 child: Text(
                   Strings.resultInsightTitle.i18n,
                   style: AppText.mono(
-                    12,
-                    height: 16,
+                    11,
+                    height: 14,
                     color: AppPalette.primary,
                     letterSpacing: 0.6,
                   ),
@@ -192,13 +192,13 @@ class ResultExplanationBox extends StatelessWidget {
               children: resultInlineSpans(
                 text,
                 base: AppText.sans(
-                  12,
+                  11,
                   height: 19.5,
                   color: AppPalette.onSurfaceVariant,
                 ),
                 code: AppText.mono(
-                  11,
-                  height: 16,
+                  10,
+                  height: 14,
                   weight: FontWeight.w500,
                   color: AppPalette.primary,
                 ),
@@ -220,7 +220,7 @@ class _ReviewCardFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.all(16.dsp),
+      padding: EdgeInsets.all(12.dsp),
       decoration: BoxDecoration(
         color: AppPalette.surfaceContainer,
         borderRadius: BorderRadius.circular(8.dsp),
@@ -312,10 +312,10 @@ class _QuestionHeader extends StatelessWidget {
           TextSpan(
             children: resultInlineSpans(
               prompt,
-              base: AppText.sans(16, height: 24, weight: FontWeight.w600),
+              base: AppText.sans(15, height: 22, weight: FontWeight.w600),
               code: AppText.mono(
-                15,
-                height: 24,
+                14,
+                height: 22,
                 color: AppPalette.primary,
               ),
             ),
@@ -389,8 +389,8 @@ class _AnswerBox extends StatelessWidget {
                 Text(
                   option!,
                   style: AppText.mono(
-                    11,
-                    height: 16,
+                    10,
+                    height: 14,
                     weight: FontWeight.w400,
                     color: color,
                   ),
@@ -403,10 +403,10 @@ class _AnswerBox extends StatelessWidget {
             TextSpan(
               children: resultInlineSpans(
                 text,
-                base: AppText.sans(14, height: 20, color: color),
+                base: AppText.sans(13, height: 18, color: color),
                 code: AppText.mono(
-                  13,
-                  height: 20,
+                  12,
+                  height: 18,
                   weight: FontWeight.w500,
                   color: AppPalette.onSurface,
                 ),
@@ -470,15 +470,15 @@ class _KeyPointRow extends StatelessWidget {
                     children: resultInlineSpans(
                       text,
                       base: AppText.sans(
-                        14,
-                        height: 20,
+                        13,
+                        height: 18,
                         color: checked
                             ? AppPalette.onSurface
                             : AppPalette.onSurfaceVariant,
                       ),
                       code: AppText.mono(
-                        13,
-                        height: 20,
+                        12,
+                        height: 18,
                         weight: FontWeight.w500,
                         color: AppPalette.primary,
                       ),

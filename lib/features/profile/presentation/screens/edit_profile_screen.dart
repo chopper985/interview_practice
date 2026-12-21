@@ -36,13 +36,13 @@ class EditProfileScreen extends StatelessWidget {
         backgroundColor: AppPalette.surfaceContainer,
         title: Text(
           Strings.editProfileDiscardTitle.i18n,
-          style: AppText.sans(18, height: 26, weight: FontWeight.w600),
+          style: AppText.sans(16, height: 22, weight: FontWeight.w600),
         ),
         content: Text(
           Strings.editProfileDiscardMessage.i18n,
           style: AppText.sans(
-            14,
-            height: 20,
+            13,
+            height: 18,
             color: AppPalette.onSurfaceVariant,
           ),
         ),
@@ -51,7 +51,7 @@ class EditProfileScreen extends StatelessWidget {
             onPressed: () => Navigator.of(context).pop(false),
             child: Text(
               Strings.editProfileKeepEditing.i18n,
-              style: AppText.sans(14, weight: FontWeight.w600),
+              style: AppText.sans(13, weight: FontWeight.w600),
             ),
           ),
           TextButton(
@@ -59,7 +59,7 @@ class EditProfileScreen extends StatelessWidget {
             child: Text(
               Strings.editProfileDiscardConfirm.i18n,
               style: AppText.sans(
-                14,
+                13,
                 weight: FontWeight.w600,
                 color: AppPalette.error,
               ),
@@ -150,7 +150,7 @@ class _TopBar extends StatelessWidget {
           Expanded(
             child: Text(
               Strings.editProfile.i18n,
-              style: AppText.sans(18, height: 26, weight: FontWeight.w600),
+              style: AppText.sans(16, height: 22, weight: FontWeight.w600),
             ),
           ),
         ],
@@ -235,8 +235,8 @@ class _Form extends StatelessWidget {
         Text(
           Strings.editProfileLocalNote.i18n,
           style: AppText.sans(
-            12,
-            height: 16,
+            11,
+            height: 14,
             color: AppPalette.onSurfaceVariant,
           ),
         ),
@@ -411,8 +411,8 @@ class _AvatarEditor extends StatelessWidget {
             Text(
               Strings.editProfileAvatar.i18n,
               style: AppText.sans(
-                13,
-                height: 18,
+                12,
+                height: 16,
                 weight: FontWeight.w600,
                 color: AppPalette.primary,
               ),
@@ -443,7 +443,7 @@ class _SheetOption extends StatelessWidget {
       leading: Icon(icon, size: 22.dsp, color: color),
       title: Text(
         label,
-        style: AppText.sans(15, height: 22, color: color),
+        style: AppText.sans(14, height: 20, color: color),
       ),
       onTap: onTap,
     );
@@ -482,8 +482,8 @@ class _SaveButton extends StatelessWidget {
                   : Text(
                       Strings.profileSave.i18n,
                       style: AppText.sans(
-                        16,
-                        height: 24,
+                        15,
+                        height: 22,
                         weight: FontWeight.w600,
                         color: enabled
                             ? AppPalette.onPrimaryStrong

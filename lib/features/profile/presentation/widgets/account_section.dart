@@ -60,7 +60,7 @@ class _Guest extends StatelessWidget {
               Expanded(
                 child: Text(
                   Strings.accountGuest.i18n,
-                  style: AppText.sans(15, height: 22, weight: FontWeight.w600),
+                  style: AppText.sans(14, height: 20, weight: FontWeight.w600),
                 ),
               ),
             ],
@@ -69,8 +69,8 @@ class _Guest extends StatelessWidget {
           Text(
             Strings.accountGuestHint.i18n,
             style: AppText.sans(
-              13,
-              height: 18,
+              12,
+              height: 16,
               color: AppPalette.onSurfaceVariant,
             ),
           ),
@@ -81,7 +81,7 @@ class _Guest extends StatelessWidget {
               style: FilledButton.styleFrom(
                 backgroundColor: AppPalette.primaryStrong,
                 foregroundColor: AppPalette.onPrimaryStrong,
-                minimumSize: Size.fromHeight(44.dsp),
+                minimumSize: Size.fromHeight(40.dsp),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8.dsp),
                 ),
@@ -90,7 +90,7 @@ class _Guest extends StatelessWidget {
               child: Text(
                 Strings.accountSignIn.i18n,
                 style: AppText.sans(
-                  14,
+                  13,
                   weight: FontWeight.w600,
                   color: AppPalette.onPrimaryStrong,
                 ),
@@ -121,13 +121,13 @@ class _LinkedAccount extends StatelessWidget {
         backgroundColor: AppPalette.surfaceContainer,
         title: Text(
           title,
-          style: AppText.sans(18, height: 26, weight: FontWeight.w600),
+          style: AppText.sans(16, height: 22, weight: FontWeight.w600),
         ),
         content: Text(
           message,
           style: AppText.sans(
-            14,
-            height: 20,
+            13,
+            height: 18,
             color: AppPalette.onSurfaceVariant,
           ),
         ),
@@ -136,7 +136,7 @@ class _LinkedAccount extends StatelessWidget {
             onPressed: () => Navigator.of(context).pop(false),
             child: Text(
               Strings.cancel.i18n,
-              style: AppText.sans(14, weight: FontWeight.w600),
+              style: AppText.sans(13, weight: FontWeight.w600),
             ),
           ),
           TextButton(
@@ -144,7 +144,7 @@ class _LinkedAccount extends StatelessWidget {
             child: Text(
               confirm,
               style: AppText.sans(
-                14,
+                13,
                 weight: FontWeight.w600,
                 color: AppPalette.error,
               ),
@@ -213,7 +213,7 @@ class _LinkedAccount extends StatelessWidget {
                   Strings.accountSignedInWith.i18n.fill([identifier]),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppText.sans(14, height: 20, weight: FontWeight.w600),
+                  style: AppText.sans(13, height: 18, weight: FontWeight.w600),
                 ),
               ),
             ],
@@ -230,7 +230,7 @@ class _LinkedAccount extends StatelessWidget {
               Expanded(
                 child: Text(
                   Strings.accountSynced.i18n,
-                  style: AppText.sans(12, height: 16, color: AppPalette.teal),
+                  style: AppText.sans(11, height: 14, color: AppPalette.teal),
                 ),
               ),
             ],
@@ -242,7 +242,7 @@ class _LinkedAccount extends StatelessWidget {
                 child: OutlinedButton(
                   onPressed: busy ? null : () => _signOut(context),
                   style: OutlinedButton.styleFrom(
-                    minimumSize: Size.fromHeight(44.dsp),
+                    minimumSize: Size.fromHeight(40.dsp),
                     side: const BorderSide(color: AppPalette.surfaceHigh),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8.dsp),
@@ -256,7 +256,7 @@ class _LinkedAccount extends StatelessWidget {
                         )
                       : Text(
                           Strings.accountSignOut.i18n,
-                          style: AppText.sans(14, weight: FontWeight.w600),
+                          style: AppText.sans(13, weight: FontWeight.w600),
                         ),
                 ),
               ),
@@ -269,7 +269,7 @@ class _LinkedAccount extends StatelessWidget {
               child: Text(
                 Strings.accountDelete.i18n,
                 style: AppText.sans(
-                  13,
+                  12,
                   weight: FontWeight.w600,
                   color: AppPalette.error,
                 ),

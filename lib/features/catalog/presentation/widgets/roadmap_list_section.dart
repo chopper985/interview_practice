@@ -36,8 +36,8 @@ class RoadmapSectionHeader extends StatelessWidget {
               Text(
                 title,
                 style: AppText.sans(
-                  16,
-                  height: 24,
+                  15,
+                  height: 22,
                   weight: FontWeight.w600,
                   letterSpacing: -0.4,
                 ),
@@ -46,8 +46,8 @@ class RoadmapSectionHeader extends StatelessWidget {
                 Text(
                   subtitle!,
                   style: AppText.sans(
-                    12,
-                    height: 18,
+                    11,
+                    height: 16,
                     color: AppPalette.onSurfaceVariant,
                   ),
                 ),

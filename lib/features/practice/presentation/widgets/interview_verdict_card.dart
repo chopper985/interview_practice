@@ -31,7 +31,7 @@ class InterviewVerdictCard extends StatelessWidget {
     final color = passed ? AppPalette.teal : AppPalette.error;
 
     return Container(
-      padding: EdgeInsets.all(16.dsp),
+      padding: EdgeInsets.all(12.dsp),
       decoration: BoxDecoration(
         color: AppPalette.surfaceContainer,
         borderRadius: BorderRadius.circular(12.dsp),
@@ -57,8 +57,8 @@ class InterviewVerdictCard extends StatelessWidget {
                       .i18n
                       .fill([verdict.level.label]),
                   style: AppText.sans(
-                    16,
-                    height: 24,
+                    15,
+                    height: 22,
                     weight: FontWeight.w700,
                     color: color,
                   ),
@@ -71,8 +71,8 @@ class InterviewVerdictCard extends StatelessWidget {
                     verdict.needed,
                   ]),
                   style: AppText.sans(
-                    13,
-                    height: 18,
+                    12,
+                    height: 16,
                     color: AppPalette.onSurfaceVariant,
                   ),
                 ),
@@ -82,7 +82,7 @@ class InterviewVerdictCard extends StatelessWidget {
                     Strings.interviewVerdictWeak.i18n.fill([
                       verdict.weakTopics.map((topic) => topic.text).join(', '),
                     ]),
-                    style: AppText.sans(13, height: 18),
+                    style: AppText.sans(12, height: 16),
                   ),
                 ],
                 SizedBox(height: 8.dsp),
@@ -92,8 +92,8 @@ class InterviewVerdictCard extends StatelessWidget {
                   child: Text(
                     Strings.interviewProgressLink.i18n,
                     style: AppText.sans(
-                      13,
-                      height: 18,
+                      12,
+                      height: 16,
                       weight: FontWeight.w600,
                       color: AppPalette.primary,
                     ),

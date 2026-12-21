@@ -26,7 +26,7 @@ class DailyChallengeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: EdgeInsets.all(16.dsp),
+      padding: EdgeInsets.all(12.dsp),
       decoration: BoxDecoration(
         color: AppPalette.surfaceContainer,
         borderRadius: BorderRadius.circular(8.dsp),
@@ -62,14 +62,14 @@ class DailyChallengeCard extends StatelessWidget {
                   title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: AppText.sans(16, height: 24, weight: FontWeight.w600),
+                  style: AppText.sans(15, height: 22, weight: FontWeight.w600),
                 ),
                 SizedBox(height: 2.dsp),
                 Text(
                   Strings.dailyReward.i18n.fill([rewardXp, streakDays]),
                   style: AppText.sans(
-                    12,
-                    height: 18,
+                    11,
+                    height: 16,
                     color: AppPalette.onSurfaceVariant,
                   ),
                 ),
@@ -94,8 +94,8 @@ class DailyChallengeCard extends StatelessWidget {
                     Text(
                       Strings.solveNow.i18n,
                       style: AppText.mono(
-                        12,
-                        height: 16,
+                        11,
+                        height: 14,
                         color: AppPalette.teal,
                       ),
                     ),

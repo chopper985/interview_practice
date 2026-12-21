@@ -65,8 +65,8 @@ class AuthButton extends StatelessWidget {
                           label,
                           overflow: TextOverflow.ellipsis,
                           style: AppText.sans(
-                            15,
-                            height: 22,
+                            14,
+                            height: 20,
                             weight: FontWeight.w600,
                             color: foreground,
                           ),

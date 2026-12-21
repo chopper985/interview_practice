@@ -179,6 +179,8 @@ void main() {
       300,
     );
     expect(tester.takeException(), isNull);
+    await tester.ensureVisible(find.text(Strings.profileReset.i18n));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(Strings.profileReset.i18n));
     await tester.pumpAndSettle();
     expect(find.text(Strings.profileResetTitle.i18n), findsOneWidget);

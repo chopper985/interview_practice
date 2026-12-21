@@ -42,7 +42,7 @@ class TrackDetailView extends StatelessWidget {
               child: Text(
                 Strings.trackNotFound.i18n,
                 textAlign: TextAlign.center,
-                style: AppText.sans(15, height: 22),
+                style: AppText.sans(14, height: 20),
               ),
             ),
           ),
@@ -81,7 +81,7 @@ class _Fallback extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.all(16.dsp),
+      padding: EdgeInsets.all(12.dsp),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

@@ -21,8 +21,8 @@ class CodeBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     final lines = snippet.source.trimRight().split('\n');
     final codeStyle = AppText.mono(
-      12,
-      height: 20,
+      11,
+      height: 18,
       weight: FontWeight.w400,
       color: AppPalette.onSurface,
     );
@@ -144,8 +144,8 @@ class _WindowBar extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppText.mono(
-                        11,
-                        height: 16,
+                        10,
+                        height: 14,
                         weight: FontWeight.w500,
                         color: AppPalette.onSurface,
                       ),

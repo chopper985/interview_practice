@@ -83,8 +83,8 @@ class _Heading extends StatelessWidget {
         Text(
           title,
           style: AppText.sans(
-            24,
-            height: 32,
+            22,
+            height: 28,
             weight: FontWeight.w700,
             letterSpacing: -0.6,
           ),
@@ -93,8 +93,8 @@ class _Heading extends StatelessWidget {
         Text(
           subtitle,
           style: AppText.sans(
-            14,
-            height: 20,
+            13,
+            height: 18,
             color: AppPalette.onSurfaceVariant,
           ),
         ),
@@ -189,7 +189,7 @@ class _CodeStep extends StatelessWidget {
               onPressed: cubit.editPhone,
               child: Text(
                 Strings.authChangePhone.i18n,
-                style: AppText.sans(13, color: AppPalette.onSurfaceVariant),
+                style: AppText.sans(12, color: AppPalette.onSurfaceVariant),
               ),
             ),
             TextButton(
@@ -199,7 +199,7 @@ class _CodeStep extends StatelessWidget {
                     ? Strings.authResendIn.i18n.fill([state.resendSeconds])
                     : Strings.authResend.i18n,
                 style: AppText.sans(
-                  13,
+                  12,
                   weight: FontWeight.w600,
                   color: state.canResend
                       ? AppPalette.primary

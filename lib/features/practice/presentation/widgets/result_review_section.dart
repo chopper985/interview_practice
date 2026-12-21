@@ -135,7 +135,7 @@ class _SectionTitle extends StatelessWidget {
         Expanded(
           child: Text(
             title,
-            style: AppText.sans(16, height: 24, weight: FontWeight.w600),
+            style: AppText.sans(15, height: 22, weight: FontWeight.w600),
           ),
         ),
         if (trailing != null) ...[
@@ -159,7 +159,7 @@ class _NoMistakes extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: EdgeInsets.all(16.dsp),
+      padding: EdgeInsets.all(12.dsp),
       decoration: BoxDecoration(
         color: AppPalette.tealContainer,
         borderRadius: BorderRadius.circular(8.dsp),
@@ -177,8 +177,8 @@ class _NoMistakes extends StatelessWidget {
             Strings.resultNoMistakesTitle.i18n,
             textAlign: TextAlign.center,
             style: AppText.sans(
-              16,
-              height: 24,
+              15,
+              height: 22,
               weight: FontWeight.w600,
               color: AppPalette.teal,
             ),
@@ -188,8 +188,8 @@ class _NoMistakes extends StatelessWidget {
             Strings.resultNoMistakesBody.i18n,
             textAlign: TextAlign.center,
             style: AppText.sans(
-              14,
-              height: 20,
+              13,
+              height: 18,
               color: AppPalette.onSurfaceVariant,
             ),
           ),

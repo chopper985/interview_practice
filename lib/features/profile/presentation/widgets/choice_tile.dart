@@ -42,7 +42,7 @@ class ChoiceTile extends StatelessWidget {
           borderRadius: radius,
           onTap: onTap,
           child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: 56.dsp),
+            constraints: BoxConstraints(minHeight: 48.dsp),
             child: Padding(
               padding: EdgeInsets.symmetric(
                 horizontal: 16.dsp,
@@ -62,8 +62,8 @@ class ChoiceTile extends StatelessWidget {
                         Text(
                           title,
                           style: AppText.sans(
-                            15,
-                            height: 22,
+                            14,
+                            height: 20,
                             weight: FontWeight.w600,
                             color: selected
                                 ? AppPalette.primary
@@ -75,8 +75,8 @@ class ChoiceTile extends StatelessWidget {
                           Text(
                             hint!,
                             style: AppText.sans(
-                              12,
-                              height: 16,
+                              11,
+                              height: 14,
                               color: AppPalette.onSurfaceVariant,
                             ),
                           ),

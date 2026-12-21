@@ -49,16 +49,16 @@ class ReminderSettingTile extends StatelessWidget {
                           Text(
                             Strings.reminderTitle.i18n,
                             style: AppText.sans(
-                              15,
-                              height: 22,
+                              14,
+                              height: 20,
                               weight: FontWeight.w600,
                             ),
                           ),
                           Text(
                             Strings.reminderHint.i18n,
                             style: AppText.sans(
-                              12,
-                              height: 16,
+                              11,
+                              height: 14,
                               color: AppPalette.onSurfaceVariant,
                             ),
                           ),
@@ -82,13 +82,13 @@ class ReminderSettingTile extends StatelessWidget {
                     dense: true,
                     title: Text(
                       Strings.reminderTime.i18n,
-                      style: AppText.sans(13, height: 18),
+                      style: AppText.sans(12, height: 16),
                     ),
                     trailing: Text(
                       time.format(context),
                       style: AppText.mono(
-                        14,
-                        height: 20,
+                        13,
+                        height: 18,
                         color: AppPalette.primary,
                       ),
                     ),

@@ -63,8 +63,8 @@ class AppTabHeader extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppText.sans(
-                          20,
-                          height: 28,
+                          18,
+                          height: 24,
                           weight: FontWeight.w700,
                           letterSpacing: -0.5,
                         ),
@@ -75,8 +75,8 @@ class AppTabHeader extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppText.mono(
-                            11,
-                            height: 16,
+                            10,
+                            height: 14,
                             weight: FontWeight.w500,
                           ),
                         ),
@@ -136,8 +136,8 @@ class _StreakChip extends StatelessWidget {
           Text(
             Strings.profileStreakValue.i18n.fill([days]),
             style: AppText.mono(
-              11,
-              height: 16,
+              10,
+              height: 14,
               color: days > 0 ? AppPalette.teal : AppPalette.onSurface,
             ),
           ),

@@ -70,7 +70,7 @@ class TrackHeroCard extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: EdgeInsets.all(16.dsp),
+              padding: EdgeInsets.all(12.dsp),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -139,8 +139,8 @@ class TrackHeroCard extends StatelessWidget {
                               Strings.trackHeroTitle.i18n
                                   .fill([track.name.text]),
                               style: AppText.sans(
-                                20,
-                                height: 28,
+                                18,
+                                height: 24,
                                 weight: FontWeight.w700,
                               ),
                             ),
@@ -248,8 +248,8 @@ class _Pill extends StatelessWidget {
             child: Text(
               label,
               style: AppText.mono(
-                11,
-                height: 16,
+                10,
+                height: 14,
                 weight: FontWeight.w500,
                 color: color,
               ),
@@ -289,7 +289,7 @@ class _OverallProgress extends StatelessWidget {
               Expanded(
                 child: Text(
                   Strings.overallProgress.i18n,
-                  style: AppText.sans(12, height: 18),
+                  style: AppText.sans(11, height: 16),
                 ),
               ),
               Text.rich(
@@ -298,8 +298,8 @@ class _OverallProgress extends StatelessWidget {
                     TextSpan(
                       text: '${progress.percent}%',
                       style: AppText.mono(
-                        13,
-                        height: 20,
+                        12,
+                        height: 18,
                         weight: FontWeight.w700,
                         color: AppPalette.primary,
                       ),
@@ -308,8 +308,8 @@ class _OverallProgress extends StatelessWidget {
                       text: Strings.trackAnsweredOfTotal.i18n
                           .fill([progress.answered, progress.total]),
                       style: AppText.mono(
-                        11,
-                        height: 16,
+                        10,
+                        height: 14,
                         weight: FontWeight.w400,
                       ),
                     ),

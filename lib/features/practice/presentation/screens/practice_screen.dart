@@ -78,7 +78,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
         backgroundColor: AppPalette.surfaceContainer,
         title: Text(
           Strings.practiceLeaveTitle.i18n,
-          style: AppText.sans(18, height: 26, weight: FontWeight.w600),
+          style: AppText.sans(16, height: 22, weight: FontWeight.w600),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -87,8 +87,8 @@ class _PracticeScreenState extends State<PracticeScreen> {
             Text(
               Strings.practiceLeaveMessage.i18n,
               style: AppText.sans(
-                14,
-                height: 20,
+                13,
+                height: 18,
                 color: AppPalette.onSurfaceVariant,
               ),
             ),
@@ -106,8 +106,8 @@ class _PracticeScreenState extends State<PracticeScreen> {
                   Text(
                     remaining,
                     style: AppText.sans(
-                      14,
-                      height: 20,
+                      13,
+                      height: 18,
                       weight: FontWeight.w600,
                       color: quota.remainingToday == 0
                           ? AppPalette.error
@@ -118,8 +118,8 @@ class _PracticeScreenState extends State<PracticeScreen> {
                     Text(
                       Strings.planExtra.i18n.fill([quota.extraSessions]),
                       style: AppText.sans(
-                        13,
-                        height: 18,
+                        12,
+                        height: 16,
                         color: AppPalette.onSurfaceVariant,
                       ),
                     ),
@@ -133,7 +133,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
             onPressed: () => Navigator.of(context).pop(false),
             child: Text(
               Strings.practiceLeaveCancel.i18n,
-              style: AppText.sans(14, weight: FontWeight.w600),
+              style: AppText.sans(13, weight: FontWeight.w600),
             ),
           ),
           TextButton(
@@ -141,7 +141,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
             child: Text(
               Strings.practiceLeaveConfirm.i18n,
               style: AppText.sans(
-                14,
+                13,
                 weight: FontWeight.w600,
                 color: AppPalette.error,
               ),
@@ -259,7 +259,7 @@ class _InProgress extends StatelessWidget {
                 SizedBox(height: 12.dsp),
                 Text(
                   question.prompt.text,
-                  style: AppText.sans(18, height: 26, weight: FontWeight.w600),
+                  style: AppText.sans(16, height: 22, weight: FontWeight.w600),
                 ),
                 if (question.code case final code?) ...[
                   SizedBox(height: 16.dsp),
@@ -346,7 +346,7 @@ class _Footer extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: EdgeInsets.all(16.dsp),
+          padding: EdgeInsets.all(12.dsp),
           child: DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: radius,
@@ -381,8 +381,8 @@ class _Footer extends StatelessWidget {
                                 : Strings.practiceNext.i18n,
                             textAlign: TextAlign.center,
                             style: AppText.sans(
-                              16,
-                              height: 24,
+                              15,
+                              height: 22,
                               weight: FontWeight.w600,
                               color: AppPalette.onPrimaryStrong,
                             ),
@@ -422,7 +422,7 @@ class _NotFound extends StatelessWidget {
               Text(
                 Strings.practiceNotFound.i18n,
                 textAlign: TextAlign.center,
-                style: AppText.sans(16, height: 24, weight: FontWeight.w600),
+                style: AppText.sans(15, height: 22, weight: FontWeight.w600),
               ),
               SizedBox(height: 16.dsp),
               TextButton(
@@ -430,7 +430,7 @@ class _NotFound extends StatelessWidget {
                 child: Text(
                   Strings.practiceBack.i18n,
                   style: AppText.sans(
-                    14,
+                    13,
                     weight: FontWeight.w600,
                     color: AppPalette.primary,
                   ),
@@ -475,7 +475,7 @@ class _Locked extends StatelessWidget {
                     ? Strings.lockedPremiumTitle.i18n
                     : Strings.lockedQuotaTitle.i18n,
                 textAlign: TextAlign.center,
-                style: AppText.sans(20, height: 28, weight: FontWeight.w700),
+                style: AppText.sans(18, height: 24, weight: FontWeight.w700),
               ),
               SizedBox(height: 8.dsp),
               Text(
@@ -484,8 +484,8 @@ class _Locked extends StatelessWidget {
                     : Strings.lockedQuotaMessage.i18n.fill([quota.dailyLimit]),
                 textAlign: TextAlign.center,
                 style: AppText.sans(
-                  14,
-                  height: 20,
+                  13,
+                  height: 18,
                   color: AppPalette.onSurfaceVariant,
                 ),
               ),
@@ -503,7 +503,7 @@ class _Locked extends StatelessWidget {
                 child: Text(
                   Strings.lockedSeePlans.i18n,
                   style: AppText.sans(
-                    15,
+                    14,
                     weight: FontWeight.w600,
                     color: AppPalette.onPrimaryStrong,
                   ),
@@ -515,7 +515,7 @@ class _Locked extends StatelessWidget {
                 child: Text(
                   Strings.practiceBack.i18n,
                   style: AppText.sans(
-                    14,
+                    13,
                     weight: FontWeight.w600,
                     color: AppPalette.onSurfaceVariant,
                   ),

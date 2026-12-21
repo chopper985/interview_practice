@@ -30,7 +30,7 @@ class TrackRoadmapScreen extends StatelessWidget {
               ),
               label: Text(
                 Strings.trackBackToPosition.i18n,
-                style: AppText.mono(12, height: 16, weight: FontWeight.w500),
+                style: AppText.mono(11, height: 14, weight: FontWeight.w500),
               ),
             ),
           ),

@@ -125,8 +125,8 @@ class SignInScreen extends StatelessWidget {
                             Strings.authGuest.i18n,
                             textAlign: TextAlign.center,
                             style: AppText.sans(
-                              14,
-                              height: 20,
+                              13,
+                              height: 18,
                               weight: FontWeight.w600,
                               color: AppPalette.onSurfaceVariant,
                             ),
@@ -192,8 +192,8 @@ class _Brand extends StatelessWidget {
           child: Text(
             Strings.authBadge.i18n,
             style: AppText.mono(
-              11,
-              height: 16,
+              10,
+              height: 14,
               color: AppPalette.primary,
               letterSpacing: 1,
             ),
@@ -224,8 +224,8 @@ class _Brand extends StatelessWidget {
           Strings.authSubtitle.i18n,
           textAlign: TextAlign.center,
           style: AppText.sans(
-            15,
-            height: 22,
+            14,
+            height: 20,
             color: AppPalette.onSurfaceVariant,
           ),
         ),
@@ -293,8 +293,8 @@ class _ProviderButton extends StatelessWidget {
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: AppText.sans(
-                                15,
-                                height: 22,
+                                14,
+                                height: 20,
                                 weight: FontWeight.w600,
                                 color: foreground,
                               ),
@@ -331,8 +331,8 @@ class _Terms extends StatelessWidget {
       ),
       textAlign: TextAlign.center,
       style: AppText.sans(
-        12,
-        height: 18,
+        11,
+        height: 16,
         color: AppPalette.onSurfaceVariant,
       ),
     );

@@ -43,7 +43,7 @@ class SelfRatingPanel extends StatelessWidget {
           expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
           title: Text(
             Strings.selfRateShowPoints.i18n,
-            style: AppText.sans(14, height: 20, weight: FontWeight.w600),
+            style: AppText.sans(13, height: 18, weight: FontWeight.w600),
           ),
           children: [
             for (final point in keyPoints)
@@ -63,7 +63,7 @@ class SelfRatingPanel extends StatelessWidget {
                     Expanded(
                       child: Text(
                         point,
-                        style: AppText.sans(13, height: 18),
+                        style: AppText.sans(12, height: 16),
                       ),
                     ),
                   ],
@@ -73,8 +73,8 @@ class SelfRatingPanel extends StatelessWidget {
             Text(
               Strings.selfRateQuestion.i18n,
               style: AppText.sans(
-                12,
-                height: 16,
+                11,
+                height: 14,
                 color: AppPalette.onSurfaceVariant,
               ),
             ),
@@ -147,7 +147,7 @@ class _RateButton extends StatelessWidget {
                 child: Text(
                   label,
                   style: AppText.sans(
-                    13,
+                    12,
                     weight: FontWeight.w600,
                     color: selected ? color : AppPalette.onSurface,
                   ),

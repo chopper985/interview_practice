@@ -51,8 +51,8 @@ class ResultScreen extends StatelessWidget {
                             Strings.resultNotFound.i18n,
                             textAlign: TextAlign.center,
                             style: AppText.sans(
-                              14,
-                              height: 20,
+                              13,
+                              height: 18,
                               color: AppPalette.onSurfaceVariant,
                             ),
                           ),

@@ -68,26 +68,26 @@ class _Body extends StatelessWidget {
                   stack: state.stack,
                   onEdit: () => const EditProfileRoute().push<void>(context),
                 ),
-                SizedBox(height: 24.dsp),
+                SizedBox(height: 16.dsp),
               ],
               if (profile == null) ...[
                 const _CreateProfileCard(),
-                SizedBox(height: 24.dsp),
+                SizedBox(height: 16.dsp),
               ],
               ProfileSectionTitle(Strings.profileStatsTitle.i18n),
               ProfileStats(learner: state.learner),
-              SizedBox(height: 24.dsp),
+              SizedBox(height: 16.dsp),
               const PlanSection(),
-              SizedBox(height: 24.dsp),
+              SizedBox(height: 16.dsp),
               const AccountSection(),
-              SizedBox(height: 24.dsp),
+              SizedBox(height: 16.dsp),
               ProfileSectionTitle(Strings.profileSettingsTitle.i18n),
               const _LanguageSetting(),
-              SizedBox(height: 16.dsp),
+              SizedBox(height: 14.dsp),
               const ReminderSettingTile(),
-              SizedBox(height: 16.dsp),
+              SizedBox(height: 14.dsp),
               const _ResetProgressTile(),
-              SizedBox(height: 24.dsp),
+              SizedBox(height: 16.dsp),
               const AboutSection(),
             ],
           ),
@@ -108,7 +108,7 @@ class _LanguageSetting extends StatelessWidget {
       children: [
         Text(
           Strings.language.i18n,
-          style: AppText.mono(11, height: 16),
+          style: AppText.mono(10, height: 14),
         ),
         SizedBox(height: 8.dsp),
         for (final language in Language.values) ...[
@@ -140,13 +140,13 @@ class _ResetProgressTile extends StatelessWidget {
         backgroundColor: AppPalette.surfaceContainer,
         title: Text(
           Strings.profileResetTitle.i18n,
-          style: AppText.sans(18, height: 26, weight: FontWeight.w600),
+          style: AppText.sans(16, height: 22, weight: FontWeight.w600),
         ),
         content: Text(
           Strings.profileResetMessage.i18n,
           style: AppText.sans(
-            14,
-            height: 20,
+            13,
+            height: 18,
             color: AppPalette.onSurfaceVariant,
           ),
         ),
@@ -155,7 +155,7 @@ class _ResetProgressTile extends StatelessWidget {
             onPressed: () => Navigator.of(context).pop(false),
             child: Text(
               Strings.cancel.i18n,
-              style: AppText.sans(14, weight: FontWeight.w600),
+              style: AppText.sans(13, weight: FontWeight.w600),
             ),
           ),
           TextButton(
@@ -163,7 +163,7 @@ class _ResetProgressTile extends StatelessWidget {
             child: Text(
               Strings.profileResetConfirm.i18n,
               style: AppText.sans(
-                14,
+                13,
                 weight: FontWeight.w600,
                 color: AppPalette.error,
               ),
@@ -190,7 +190,7 @@ class _ResetProgressTile extends StatelessWidget {
         borderRadius: radius,
         onTap: () => _confirm(context),
         child: Padding(
-          padding: EdgeInsets.all(16.dsp),
+          padding: EdgeInsets.all(12.dsp),
           child: Row(
             children: [
               Icon(
@@ -206,8 +206,8 @@ class _ResetProgressTile extends StatelessWidget {
                     Text(
                       Strings.profileReset.i18n,
                       style: AppText.sans(
-                        15,
-                        height: 22,
+                        14,
+                        height: 20,
                         weight: FontWeight.w600,
                         color: AppPalette.error,
                       ),
@@ -216,8 +216,8 @@ class _ResetProgressTile extends StatelessWidget {
                     Text(
                       Strings.profileResetHint.i18n,
                       style: AppText.sans(
-                        12,
-                        height: 16,
+                        11,
+                        height: 14,
                         color: AppPalette.onSurfaceVariant,
                       ),
                     ),
@@ -245,14 +245,14 @@ class _CreateProfileCard extends StatelessWidget {
         children: [
           Text(
             Strings.profileCreateTitle.i18n,
-            style: AppText.sans(15, height: 22, weight: FontWeight.w600),
+            style: AppText.sans(14, height: 20, weight: FontWeight.w600),
           ),
           SizedBox(height: 4.dsp),
           Text(
             Strings.profileCreateHint.i18n,
             style: AppText.sans(
-              13,
-              height: 18,
+              12,
+              height: 16,
               color: AppPalette.onSurfaceVariant,
             ),
           ),
@@ -263,7 +263,7 @@ class _CreateProfileCard extends StatelessWidget {
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppPalette.primary,
                 side: const BorderSide(color: AppPalette.primaryStrong),
-                minimumSize: Size.fromHeight(44.dsp),
+                minimumSize: Size.fromHeight(40.dsp),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8.dsp),
                 ),
@@ -273,7 +273,7 @@ class _CreateProfileCard extends StatelessWidget {
               label: Text(
                 Strings.profileCreate.i18n,
                 style: AppText.sans(
-                  14,
+                  13,
                   weight: FontWeight.w600,
                   color: AppPalette.primary,
                 ),

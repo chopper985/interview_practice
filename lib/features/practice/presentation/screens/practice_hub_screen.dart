@@ -73,8 +73,8 @@ class _Body extends StatelessWidget {
                 child: Text(
                   Strings.reviewHint.i18n,
                   style: AppText.sans(
-                    12,
-                    height: 16,
+                    11,
+                    height: 14,
                     color: AppPalette.onSurfaceVariant,
                   ),
                 ),
@@ -112,8 +112,8 @@ class _Body extends StatelessWidget {
                         Strings.savedQuestionsSeeAll.i18n
                             .fill([state.saved.total]),
                         style: AppText.sans(
-                          13,
-                          height: 18,
+                          12,
+                          height: 16,
                           weight: FontWeight.w600,
                           color: AppPalette.primary,
                         ),

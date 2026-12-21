@@ -80,7 +80,7 @@ class _LinkTile extends StatelessWidget {
         borderRadius: radius,
         onTap: onTap,
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: 16.dsp, vertical: 14.dsp),
+          padding: EdgeInsets.symmetric(horizontal: 12.dsp, vertical: 10.dsp),
           child: Row(
             children: [
               Icon(icon, size: 20.dsp, color: AppPalette.primary),
@@ -92,8 +92,8 @@ class _LinkTile extends StatelessWidget {
                     Text(
                       label,
                       style: AppText.sans(
-                        15,
-                        height: 22,
+                        14,
+                        height: 20,
                         weight: FontWeight.w600,
                       ),
                     ),
@@ -101,8 +101,8 @@ class _LinkTile extends StatelessWidget {
                       Text(
                         detail!,
                         style: AppText.sans(
-                          12,
-                          height: 16,
+                          11,
+                          height: 14,
                           color: AppPalette.onSurfaceVariant,
                         ),
                       ),
@@ -136,7 +136,7 @@ class _VersionText extends StatelessWidget {
         return Text(
           Strings.aboutVersion.i18n.fill([info.version, info.buildNumber]),
           textAlign: TextAlign.center,
-          style: AppText.mono(11, height: 16),
+          style: AppText.mono(10, height: 14),
         );
       },
     );

@@ -35,7 +35,7 @@ class AppToast {
         message,
         maxLines: 3,
         overflow: TextOverflow.ellipsis,
-        style: AppText.sans(14, height: 20, weight: FontWeight.w500),
+        style: AppText.sans(13, height: 18, weight: FontWeight.w500),
       ),
       primaryColor: accent,
       backgroundColor: AppPalette.surfaceHighest,

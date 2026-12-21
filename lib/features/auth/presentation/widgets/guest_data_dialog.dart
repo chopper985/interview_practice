@@ -49,13 +49,13 @@ class _GuestDataDialog extends StatelessWidget {
         backgroundColor: AppPalette.surfaceContainer,
         title: Text(
           Strings.guestDataTitle.i18n,
-          style: AppText.sans(18, height: 26, weight: FontWeight.w600),
+          style: AppText.sans(16, height: 22, weight: FontWeight.w600),
         ),
         content: Text(
           Strings.guestDataMessage.i18n.fill([sessions]),
           style: AppText.sans(
-            14,
-            height: 20,
+            13,
+            height: 18,
             color: AppPalette.onSurfaceVariant,
           ),
         ),
@@ -66,7 +66,7 @@ class _GuestDataDialog extends StatelessWidget {
             child: Text(
               Strings.guestDataDiscard.i18n,
               style: AppText.sans(
-                14,
+                13,
                 weight: FontWeight.w600,
                 color: AppPalette.onSurfaceVariant,
               ),
@@ -77,7 +77,7 @@ class _GuestDataDialog extends StatelessWidget {
             child: Text(
               Strings.guestDataMerge.i18n,
               style: AppText.sans(
-                14,
+                13,
                 weight: FontWeight.w600,
                 color: AppPalette.primary,
               ),

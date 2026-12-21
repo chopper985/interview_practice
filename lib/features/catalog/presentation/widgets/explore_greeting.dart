@@ -24,8 +24,8 @@ class ExploreGreeting extends StatelessWidget {
         Text(
           Strings.greeting.i18n.fill([learner.displayName]),
           style: AppText.sans(
-            24,
-            height: 32,
+            22,
+            height: 28,
             weight: FontWeight.w700,
             letterSpacing: -0.6,
           ),
@@ -124,8 +124,8 @@ class _StatTile extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppText.mono(
-                    11,
-                    height: 16,
+                    10,
+                    height: 14,
                     color: AppPalette.onSurface,
                   ),
                 ),

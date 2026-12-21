@@ -44,8 +44,8 @@ class PracticeStepTracker extends StatelessWidget {
                 Strings.practiceQuestionCounter.i18n
                     .fill([session.currentIndex + 1, total]),
                 style: AppText.mono(
-                  12,
-                  height: 16,
+                  11,
+                  height: 14,
                   weight: FontWeight.w700,
                   color: AppPalette.primary,
                   letterSpacing: 0.6,
@@ -67,8 +67,8 @@ class PracticeStepTracker extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppText.sans(
-                    12,
-                    height: 18,
+                    11,
+                    height: 16,
                     color: AppPalette.onSurfaceVariant,
                   ),
                 ),

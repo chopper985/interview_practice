@@ -120,8 +120,8 @@ class _Body extends StatelessWidget {
                                     .join(' + '),
                               ]),
                         style: AppText.sans(
-                          12,
-                          height: 16,
+                          11,
+                          height: 14,
                           color: state.selectedTrackIds.isEmpty
                               ? AppPalette.onSurfaceVariant
                               : AppPalette.primary,
@@ -148,8 +148,8 @@ class _Body extends StatelessWidget {
                             Strings.roadmapsNoResult.i18n,
                             textAlign: TextAlign.center,
                             style: AppText.sans(
-                              14,
-                              height: 20,
+                              13,
+                              height: 18,
                               color: AppPalette.onSurfaceVariant,
                             ),
                           ),
@@ -188,8 +188,8 @@ class _Body extends StatelessWidget {
                       Text(
                         Strings.addonsHint.i18n,
                         style: AppText.sans(
-                          12,
-                          height: 16,
+                          11,
+                          height: 14,
                           color: AppPalette.onSurfaceVariant,
                         ),
                       ),
@@ -242,8 +242,8 @@ class _Body extends StatelessWidget {
                           ? Strings.pickerExisting.i18n
                           : Strings.pickerLevelHint.i18n,
                       style: AppText.sans(
-                        12,
-                        height: 16,
+                        11,
+                        height: 14,
                         color: state.isExisting
                             ? AppPalette.teal
                             : AppPalette.onSurfaceVariant,
@@ -304,8 +304,8 @@ class _Body extends StatelessWidget {
                   .join(', '),
             ]),
             style: AppText.sans(
-              12,
-              height: 16,
+              11,
+              height: 14,
               color: AppPalette.onSurfaceVariant,
             ),
           ),
@@ -374,8 +374,8 @@ class _CollapsingHeader extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppText.sans(
-                        18,
-                        height: 26,
+                        16,
+                        height: 22,
                         weight: FontWeight.w600,
                       ),
                     ),
@@ -398,8 +398,8 @@ class _CollapsingHeader extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppText.sans(
-                          22,
-                          height: 30,
+                          20,
+                          height: 28,
                           weight: FontWeight.w700,
                           letterSpacing: -0.5,
                         ),
@@ -410,8 +410,8 @@ class _CollapsingHeader extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: AppText.sans(
-                          14,
-                          height: 20,
+                          13,
+                          height: 18,
                           color: AppPalette.onSurfaceVariant,
                         ),
                       ),
@@ -459,8 +459,8 @@ class _ConfirmButton extends StatelessWidget {
                   : Text(
                       Strings.pickerConfirm.i18n,
                       style: AppText.sans(
-                        16,
-                        height: 24,
+                        15,
+                        height: 22,
                         weight: FontWeight.w600,
                         color: enabled
                             ? AppPalette.onPrimaryStrong
@@ -514,8 +514,8 @@ class _ModeSwitch extends StatelessWidget {
                         label.i18n,
                         textAlign: TextAlign.center,
                         style: AppText.sans(
-                          14,
-                          height: 20,
+                          13,
+                          height: 18,
                           weight: FontWeight.w600,
                           color: mode == value
                               ? AppPalette.onPrimaryStrong

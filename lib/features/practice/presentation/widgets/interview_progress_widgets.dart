@@ -50,7 +50,7 @@ class InterviewSuggestionCard extends StatelessWidget {
         ),
     };
     return Container(
-      padding: EdgeInsets.all(16.dsp),
+      padding: EdgeInsets.all(12.dsp),
       decoration: BoxDecoration(
         color: AppPalette.surfaceContainer,
         borderRadius: BorderRadius.circular(12.dsp),
@@ -63,7 +63,7 @@ class InterviewSuggestionCard extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: AppText.sans(14, height: 20, weight: FontWeight.w600),
+              style: AppText.sans(13, height: 18, weight: FontWeight.w600),
             ),
           ),
         ],
@@ -87,7 +87,7 @@ class InterviewTrendChart extends StatelessWidget {
     final shown = attempts.take(maxBars).toList().reversed.toList();
     final height = 96.dsp;
     return Container(
-      padding: EdgeInsets.all(16.dsp),
+      padding: EdgeInsets.all(12.dsp),
       decoration: BoxDecoration(
         color: AppPalette.surfaceContainer,
         borderRadius: BorderRadius.circular(12.dsp),
@@ -97,7 +97,7 @@ class InterviewTrendChart extends StatelessWidget {
         children: [
           Text(
             Strings.interviewHistoryTrend.i18n,
-            style: AppText.sans(14, height: 20, weight: FontWeight.w600),
+            style: AppText.sans(13, height: 18, weight: FontWeight.w600),
           ),
           SizedBox(height: 12.dsp),
           SizedBox(
@@ -178,8 +178,8 @@ class InterviewAttemptRow extends StatelessWidget {
       trailing: Text(
         '$percent%',
         style: AppText.mono(
-          16,
-          height: 24,
+          15,
+          height: 22,
           weight: FontWeight.w700,
           color: verdict.passed ? AppPalette.teal : AppPalette.error,
         ),

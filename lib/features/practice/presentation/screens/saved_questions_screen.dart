@@ -52,7 +52,7 @@ class SavedQuestionsScreen extends StatelessWidget {
                     child: Text(
                       Strings.savedQuestionsTitle.i18n,
                       style:
-                          AppText.sans(18, height: 26, weight: FontWeight.w600),
+                          AppText.sans(16, height: 22, weight: FontWeight.w600),
                     ),
                   ),
                 ],
@@ -116,14 +116,14 @@ class _GroupHeader extends StatelessWidget {
                   group.track.name.text,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppText.sans(15, height: 22, weight: FontWeight.w600),
+                  style: AppText.sans(14, height: 20, weight: FontWeight.w600),
                 ),
                 Text(
                   Strings.savedQuestionsCount.i18n
                       .fill([group.questions.length]),
                   style: AppText.sans(
-                    12,
-                    height: 16,
+                    11,
+                    height: 14,
                     color: AppPalette.onSurfaceVariant,
                   ),
                 ),
@@ -148,8 +148,8 @@ class _GroupHeader extends StatelessWidget {
             label: Text(
               Strings.savedQuestionsPractice.i18n.fill([ids.length]),
               style: AppText.sans(
-                13,
-                height: 18,
+                12,
+                height: 16,
                 weight: FontWeight.w600,
                 color: AppPalette.onPrimaryStrong,
               ),
@@ -188,7 +188,7 @@ class _QuestionTile extends StatelessWidget {
                   question.prompt.text,
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
-                  style: AppText.sans(14, height: 20),
+                  style: AppText.sans(13, height: 18),
                 ),
                 SizedBox(height: 4.dsp),
                 Text(

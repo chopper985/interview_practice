@@ -46,7 +46,7 @@ class ResultTopicBreakdown extends StatelessWidget {
       ..sort((a, b) => ratio(a).compareTo(ratio(b)));
 
     return Container(
-      padding: EdgeInsets.all(16.dsp),
+      padding: EdgeInsets.all(12.dsp),
       decoration: BoxDecoration(
         color: AppPalette.surfaceContainer,
         borderRadius: BorderRadius.circular(12.dsp),
@@ -56,7 +56,7 @@ class ResultTopicBreakdown extends StatelessWidget {
         children: [
           Text(
             Strings.resultByTopicTitle.i18n,
-            style: AppText.sans(16, height: 24, weight: FontWeight.w600),
+            style: AppText.sans(15, height: 22, weight: FontWeight.w600),
           ),
           SizedBox(height: 12.dsp),
           for (final key in keys) ...[
@@ -67,7 +67,7 @@ class ResultTopicBreakdown extends StatelessWidget {
                     names[key]!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppText.sans(13, height: 18),
+                    style: AppText.sans(12, height: 16),
                   ),
                 ),
                 if (ratio(key) < weakThreshold)
@@ -82,7 +82,7 @@ class ResultTopicBreakdown extends StatelessWidget {
                 Text(
                   '${correct[key] ?? 0}/${total[key]}',
                   style:
-                      AppText.mono(12, height: 16, color: AppPalette.primary),
+                      AppText.mono(11, height: 14, color: AppPalette.primary),
                 ),
               ],
             ),

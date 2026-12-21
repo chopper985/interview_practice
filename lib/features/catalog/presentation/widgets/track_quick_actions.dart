@@ -62,8 +62,8 @@ class RandomPracticeButton extends StatelessWidget {
                         Strings.trackQuickRandomTitle.i18n
                             .fill([questionCount]),
                         style: AppText.sans(
-                          15,
-                          height: 20,
+                          14,
+                          height: 18,
                           weight: FontWeight.w700,
                           color: AppPalette.onPrimaryStrong,
                         ),
@@ -157,8 +157,8 @@ class TimedMockCard extends StatelessWidget {
                     Text(
                       Strings.trackTimedTitle.i18n,
                       style: AppText.sans(
-                        16,
-                        height: 24,
+                        15,
+                        height: 22,
                         weight: FontWeight.w600,
                       ),
                     ),
@@ -178,8 +178,8 @@ class TimedMockCard extends StatelessWidget {
                 Text(
                   Strings.trackTimedSubtitle.i18n.fill([questionCount]),
                   style: AppText.sans(
-                    12,
-                    height: 18,
+                    11,
+                    height: 16,
                     color: AppPalette.onSurfaceVariant,
                   ),
                 ),
@@ -203,8 +203,8 @@ class TimedMockCard extends StatelessWidget {
                       Text(
                         Strings.trackStart.i18n,
                         style: AppText.mono(
-                          12,
-                          height: 16,
+                          11,
+                          height: 14,
                           weight: FontWeight.w700,
                           color: AppPalette.primary,
                         ),

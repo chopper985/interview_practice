@@ -105,7 +105,7 @@ class _Header extends StatelessWidget {
           Text(
             Strings.onboardingStep.i18n
                 .fill([state.stepNumber, state.stepCount]),
-            style: AppText.mono(11, height: 16),
+            style: AppText.mono(10, height: 14),
           ),
         ],
       ),
@@ -140,7 +140,7 @@ class _StepBody extends StatelessWidget {
                 child: Text(
                   Strings.authHaveAccount.i18n,
                   style: AppText.sans(
-                    14,
+                    13,
                     weight: FontWeight.w600,
                     color: AppPalette.primary,
                   ),
@@ -243,8 +243,8 @@ List<Widget> _stackList(OnboardingState state, OnboardingCubit cubit) {
                 ? Strings.onboardingStackShowLess.i18n
                 : Strings.onboardingStackShowMore.i18n.fill([others.length]),
             style: AppText.sans(
-              14,
-              height: 20,
+              13,
+              height: 18,
               weight: FontWeight.w600,
               color: AppPalette.primary,
             ),
@@ -265,7 +265,7 @@ class _StackGroupLabel extends StatelessWidget {
       padding: EdgeInsets.only(bottom: 8.dsp),
       child: Text(
         text.toUpperCase(),
-        style: AppText.mono(11, height: 16, letterSpacing: 0.8),
+        style: AppText.mono(10, height: 14, letterSpacing: 0.8),
       ),
     );
   }
@@ -281,7 +281,7 @@ class _StackNote extends StatelessWidget {
       child: Text(
         Strings.onboardingStackNoResult.i18n,
         textAlign: TextAlign.center,
-        style: AppText.sans(14, height: 20, color: AppPalette.onSurfaceVariant),
+        style: AppText.sans(13, height: 18, color: AppPalette.onSurfaceVariant),
       ),
     );
   }
@@ -306,8 +306,8 @@ class _StepLayout extends StatelessWidget {
         Text(
           title,
           style: AppText.sans(
-            24,
-            height: 32,
+            22,
+            height: 28,
             weight: FontWeight.w700,
             letterSpacing: -0.6,
           ),
@@ -317,8 +317,8 @@ class _StepLayout extends StatelessWidget {
           Text(
             subtitle!,
             style: AppText.sans(
-              14,
-              height: 20,
+              13,
+              height: 18,
               color: AppPalette.onSurfaceVariant,
             ),
           ),
@@ -371,15 +371,15 @@ class _NameFieldState extends State<_NameField> {
       maxLength: LearnerProfile.maxNameLength,
       textCapitalization: TextCapitalization.words,
       textInputAction: TextInputAction.next,
-      style: AppText.sans(16, height: 24),
+      style: AppText.sans(15, height: 22),
       cursorColor: AppPalette.primary,
       onChanged: widget.onChanged,
       onSubmitted: (_) => widget.onSubmitted(),
       decoration: InputDecoration(
         hintText: Strings.onboardingNameHint.i18n,
         hintStyle: AppText.sans(
-          16,
-          height: 24,
+          15,
+          height: 22,
           color: AppPalette.onSurfaceVariant.withValues(alpha: 0.6),
         ),
         counterStyle: AppText.mono(10, height: 14),
@@ -484,8 +484,8 @@ class _PrimaryButton extends StatelessWidget {
                   : Text(
                       label,
                       style: AppText.sans(
-                        16,
-                        height: 24,
+                        15,
+                        height: 22,
                         weight: FontWeight.w600,
                         color: enabled
                             ? AppPalette.onPrimaryStrong

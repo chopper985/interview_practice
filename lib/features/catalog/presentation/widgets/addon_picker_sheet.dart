@@ -61,7 +61,7 @@ class _AddonPickerSheetState extends State<AddonPickerSheet> {
                 padding: EdgeInsets.fromLTRB(16.dsp, 16.dsp, 16.dsp, 4.dsp),
                 child: Text(
                   Strings.addonsTitle.i18n,
-                  style: AppText.sans(18, height: 26, weight: FontWeight.w600),
+                  style: AppText.sans(16, height: 22, weight: FontWeight.w600),
                 ),
               ),
               Padding(
@@ -69,8 +69,8 @@ class _AddonPickerSheetState extends State<AddonPickerSheet> {
                 child: Text(
                   Strings.addonsHint.i18n,
                   style: AppText.sans(
-                    13,
-                    height: 18,
+                    12,
+                    height: 16,
                     color: AppPalette.onSurfaceVariant,
                   ),
                 ),
@@ -96,8 +96,8 @@ class _AddonPickerSheetState extends State<AddonPickerSheet> {
                             Text(
                               addon.name.text,
                               style: AppText.sans(
-                                14,
-                                height: 20,
+                                13,
+                                height: 18,
                                 weight: FontWeight.w600,
                               ),
                             ),
@@ -114,8 +114,8 @@ class _AddonPickerSheetState extends State<AddonPickerSheet> {
                             : Text(
                                 addon.tagline!.text,
                                 style: AppText.sans(
-                                  12,
-                                  height: 16,
+                                  11,
+                                  height: 14,
                                   color: AppPalette.onSurfaceVariant,
                                 ),
                               ),
@@ -124,7 +124,7 @@ class _AddonPickerSheetState extends State<AddonPickerSheet> {
                 ),
               ),
               Padding(
-                padding: EdgeInsets.all(16.dsp),
+                padding: EdgeInsets.all(12.dsp),
                 child: FilledButton(
                   style: FilledButton.styleFrom(
                     backgroundColor: AppPalette.primaryStrong,
@@ -138,7 +138,7 @@ class _AddonPickerSheetState extends State<AddonPickerSheet> {
                   child: Text(
                     Strings.addonsSave.i18n.fill([selected.length]),
                     style: AppText.sans(
-                      15,
+                      14,
                       weight: FontWeight.w600,
                       color: AppPalette.onPrimaryStrong,
                     ),
