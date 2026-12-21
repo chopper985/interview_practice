@@ -71,89 +71,97 @@ class _ExploreBody extends StatelessWidget {
           },
         ),
         Expanded(
-          child: ListView(
+          // A Column, not a ListView: the page has a dozen blocks and their
+          // fractional heights made the lazy list's layout assertion fire
+          // while scrolling (sliver_list estimatedMaxScrollOffset).
+          child: SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(16.dsp, 4.dsp, 16.dsp, 24.dsp),
-            children: [
-              ExploreGreeting(learner: learner),
-              if (continueSession != null && continueTrack != null) ...[
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ExploreGreeting(learner: learner),
+                if (continueSession != null && continueTrack != null) ...[
+                  SizedBox(height: 24.dsp),
+                  ContinuePracticeCard(
+                    session: continueSession,
+                    title: continueTrack.track.name.text,
+                    subtitle: continueTrack.track.tagline?.text ?? '',
+                    onContinue: () => PracticeRoute(
+                      setId: continueSession.setId,
+                      sessionId: continueSession.sessionId,
+                    ).push<void>(context),
+                  ),
+                ],
+                if (challenge != null) ...[
+                  SizedBox(height: 24.dsp),
+                  DailyChallengeCard(
+                    title: challenge.title,
+                    rewardXp: challenge.rewardXp,
+                    streakDays: learner.streakDays,
+                    onSolve: () =>
+                        openPractice(context, setId: challenge.setId),
+                  ),
+                ],
                 SizedBox(height: 24.dsp),
-                ContinuePracticeCard(
-                  session: continueSession,
-                  title: continueTrack.track.name.text,
-                  subtitle: continueTrack.track.tagline?.text ?? '',
-                  onContinue: () => PracticeRoute(
-                    setId: continueSession.setId,
-                    sessionId: continueSession.sessionId,
-                  ).push<void>(context),
+                RoadmapSectionHeader(
+                  title: Strings.yourRoadmaps.i18n,
+                  subtitle: Strings.exploreMyTracksSubtitle.i18n,
+                  onSeeAll: () async {
+                    final added =
+                        await const RoadmapPickerRoute().push<bool>(context);
+                    if ((added ?? false) && context.mounted) {
+                      const RoadmapsRoute().go(context);
+                    }
+                  },
                 ),
-              ],
-              if (challenge != null) ...[
-                SizedBox(height: 24.dsp),
-                DailyChallengeCard(
-                  title: challenge.title,
-                  rewardXp: challenge.rewardXp,
-                  streakDays: learner.streakDays,
-                  onSolve: () => openPractice(context, setId: challenge.setId),
-                ),
-              ],
-              SizedBox(height: 24.dsp),
-              RoadmapSectionHeader(
-                title: Strings.yourRoadmaps.i18n,
-                subtitle: Strings.exploreMyTracksSubtitle.i18n,
-                onSeeAll: () async {
-                  final added =
-                      await const RoadmapPickerRoute().push<bool>(context);
-                  if ((added ?? false) && context.mounted) {
-                    const RoadmapsRoute().go(context);
-                  }
-                },
-              ),
-              SizedBox(height: 12.dsp),
-              CompactRoadmapStrip(
-                tracks: state.myTracks,
-                completion: dashboard.trackCompletion,
-                onOpen: (overview) async {
-                  await context
-                      .read<ExploreCubit>()
-                      .openTrack(overview.track.id);
-                  if (context.mounted) const RoadmapsRoute().go(context);
-                },
-              ),
-              if (state.selectedRole case final role?) ...[
-                SizedBox(height: 24.dsp),
-                RoleTechnologiesSection(
-                  roles: state.roles,
-                  selected: role,
-                  onSelectRole: context.read<ExploreCubit>().selectRole,
-                  addedTrackIds: state.roadmapTrackIds,
-                  allTracks: state.tracks,
-                  onAdd: (overview) async {
+                SizedBox(height: 12.dsp),
+                CompactRoadmapStrip(
+                  tracks: state.myTracks,
+                  completion: dashboard.trackCompletion,
+                  onOpen: (overview) async {
                     await context
                         .read<ExploreCubit>()
-                        .addTrack(overview.track.id);
-                    AppToast.success(
-                      Strings.exploreRoleAddedMessage.i18n
-                          .fill([overview.track.name.text]),
-                    );
-                  },
-                  onTry: (overview) async {
-                    final target = await context.read<ExploreCubit>().trialFor(
-                          overview.track.id,
-                          positionId: role.position.id,
-                        );
-                    if (!context.mounted) return;
-                    if (target == null) {
-                      AppToast.info(Strings.comingSoon.i18n);
-                      return;
-                    }
-                    await PracticeRoute(
-                      setId: target.setId,
-                      only: target.onlyQuestionIds?.join(','),
-                    ).push<void>(context);
+                        .openTrack(overview.track.id);
+                    if (context.mounted) const RoadmapsRoute().go(context);
                   },
                 ),
+                if (state.selectedRole case final role?) ...[
+                  SizedBox(height: 24.dsp),
+                  RoleTechnologiesSection(
+                    roles: state.roles,
+                    selected: role,
+                    onSelectRole: context.read<ExploreCubit>().selectRole,
+                    addedTrackIds: state.roadmapTrackIds,
+                    allTracks: state.tracks,
+                    onAdd: (overview) async {
+                      await context
+                          .read<ExploreCubit>()
+                          .addTrack(overview.track.id);
+                      AppToast.success(
+                        Strings.exploreRoleAddedMessage.i18n
+                            .fill([overview.track.name.text]),
+                      );
+                    },
+                    onTry: (overview) async {
+                      final target =
+                          await context.read<ExploreCubit>().trialFor(
+                                overview.track.id,
+                                positionId: role.position.id,
+                              );
+                      if (!context.mounted) return;
+                      if (target == null) {
+                        AppToast.info(Strings.comingSoon.i18n);
+                        return;
+                      }
+                      await PracticeRoute(
+                        setId: target.setId,
+                        only: target.onlyQuestionIds?.join(','),
+                      ).push<void>(context);
+                    },
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ],
