@@ -50,21 +50,25 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  Future<SignInResult> signInWithGoogle() async {
+  Future<SignInResult> signInWithGoogle({bool allowSwitch = true}) async {
     if (_auth == null) {
       return SignInFailed(AuthFailure(AuthFailureCode.notConfigured));
     }
     final (credential, outcome) = await _googleCredential();
-    return credential == null ? outcome! : _linkOrSignIn(credential);
+    return credential == null
+        ? outcome!
+        : _linkOrSignIn(credential, allowSwitch: allowSwitch);
   }
 
   @override
-  Future<SignInResult> signInWithFacebook() async {
+  Future<SignInResult> signInWithFacebook({bool allowSwitch = true}) async {
     if (_auth == null) {
       return SignInFailed(AuthFailure(AuthFailureCode.notConfigured));
     }
     final (credential, outcome) = await _facebookCredential();
-    return credential == null ? outcome! : _linkOrSignIn(credential);
+    return credential == null
+        ? outcome!
+        : _linkOrSignIn(credential, allowSwitch: allowSwitch);
   }
 
   @override
@@ -233,6 +237,14 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<void> signOut() async {
     final auth = _auth;
     if (auth == null) return;
+    await _signOutProviders();
+    await auth.signOut();
+    await ensureSignedIn();
+  }
+
+  /// Forgets the Google/Facebook session, so the next sign-in asks again
+  /// which account to use.
+  Future<void> _signOutProviders() async {
     if (_googleReady) {
       try {
         await GoogleSignIn.instance.signOut();
@@ -241,8 +253,6 @@ class AuthRepositoryImpl implements AuthRepository {
       }
     }
     await _facebookLogOut();
-    await auth.signOut();
-    await ensureSignedIn();
   }
 
   @override
@@ -278,8 +288,12 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   /// Links [credential] to the current user, or signs in when there is no
-  /// user or the credential already belongs to another account.
-  Future<SignInResult> _linkOrSignIn(AuthCredential credential) async {
+  /// user or the credential already belongs to another account (unless
+  /// [allowSwitch] is `false`: then the guest account is kept).
+  Future<SignInResult> _linkOrSignIn(
+    AuthCredential credential, {
+    bool allowSwitch = true,
+  }) async {
     final auth = _auth!;
     final current = auth.currentUser;
     try {
@@ -293,6 +307,12 @@ class AuthRepositoryImpl implements AuthRepository {
       if (error.code == 'credential-already-in-use' ||
           error.code == 'email-already-in-use' ||
           error.code == 'provider-already-linked') {
+        if (!allowSwitch) {
+          await _signOutProviders();
+          return SignInFailed(
+            AuthFailure(AuthFailureCode.accountInUse, error.code),
+          );
+        }
         try {
           final result = await auth.signInWithCredential(
             error.credential ?? credential,

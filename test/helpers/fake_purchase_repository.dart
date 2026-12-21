@@ -50,6 +50,9 @@ class FakePurchaseRepository implements PurchaseRepository {
   Stream<StoreStatus> get statusChanges => _changes.stream;
 
   @override
+  Future<void> start() async {}
+
+  @override
   Future<void> identify(String uid) async => identified.add(uid);
 
   @override

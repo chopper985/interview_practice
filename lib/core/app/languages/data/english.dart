@@ -200,7 +200,8 @@ Map<String, String> english = {
   Strings.onboardingStackTitle: "Which technologies do you work with?",
   Strings.onboardingStackSubtitle:
       "Pick at least one. Matching roadmaps come first.",
-  Strings.onboardingStackSearchHint: "Search technologies: Flutter, Java, React…",
+  Strings.onboardingStackSearchHint:
+      "Search technologies: Flutter, Java, React…",
   Strings.onboardingStackNoResult: "No matching technology.",
   Strings.onboardingStackSuggested: "Suggested for %s",
   Strings.onboardingStackOthers: "Other technologies",
@@ -488,7 +489,12 @@ Map<String, String> english = {
   Strings.premiumNotReady:
       "The store is not available yet, please try again later.",
   Strings.premiumSignInFirst:
-      "Sign in so your purchase is saved to your account and works on other devices.",
+      "You are using a guest account, so this plan only works on this device. Sign in with Google to use it on other devices and keep it if you reinstall the app.",
+  Strings.authErrorAccountInUse:
+      "This account already has Hirebound data. Since you bought a plan as a guest, sign in with a Google account that has never used Hirebound to keep your plan and sync your data.",
+  Strings.premiumGuestTitle: "You are not signed in",
+  Strings.premiumGuestSignIn: "Sign in",
+  Strings.premiumGuestContinue: "Buy anyway",
   Strings.premiumPurchased: "Thank you! Premium is now active.",
   Strings.premiumSessionsAdded: "%d sessions added",
   Strings.premiumRestored: "Purchases restored",

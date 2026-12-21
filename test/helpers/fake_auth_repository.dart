@@ -65,14 +65,14 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<SignInResult> signInWithGoogle() async {
+  Future<SignInResult> signInWithGoogle({bool allowSwitch = true}) async {
     calls.add('google');
     if (googleResult case SignInSuccess(:final user)) emitUser(user);
     return googleResult;
   }
 
   @override
-  Future<SignInResult> signInWithFacebook() async {
+  Future<SignInResult> signInWithFacebook({bool allowSwitch = true}) async {
     calls.add('facebook');
     if (facebookResult case SignInSuccess(:final user)) emitUser(user);
     return facebookResult;

@@ -10,6 +10,7 @@ import 'package:injectable/injectable.dart';
 import 'package:hirebound/features/auth/domain/entities/auth_failure.dart';
 import 'package:hirebound/features/auth/domain/entities/auth_results.dart';
 import 'package:hirebound/features/auth/domain/usecase/account_usecases.dart';
+import 'package:hirebound/features/premium/domain/repositories/purchase_repository.dart';
 import 'package:hirebound/features/sync/domain/entities/guest_data_prompt.dart';
 import 'package:hirebound/features/sync/domain/usecase/learner_sync.dart';
 
@@ -28,6 +29,7 @@ class SignInCubit extends Cubit<SignInState> {
   final RequestPhoneCode _requestPhoneCode;
   final ConfirmPhoneCode _confirmPhoneCode;
   final LearnerSync _sync;
+  final PurchaseRepository? _purchases;
   Timer? _countdown;
   GuestDataPrompt? _prompt;
 
@@ -36,19 +38,29 @@ class SignInCubit extends Cubit<SignInState> {
     this._signInWithFacebook,
     this._requestPhoneCode,
     this._confirmPhoneCode,
-    this._sync,
-  ) : super(const SignInState());
+    this._sync, {
+    PurchaseRepository? purchases,
+  })  : _purchases = purchases,
+        super(const SignInState());
+
+  /// A guest who bought a plan may only link a new account: switching to an
+  /// account that already has data would leave the plan behind.
+  bool get _allowSwitch {
+    final status = _purchases?.status;
+    return status == null ||
+        (!status.isPremium && status.purchasedSessions == 0);
+  }
 
   Future<void> signInWithGoogle() async {
     if (state.busy) return;
     emit(state.copyWith(busy: true, failure: () => null));
-    await _handle(await _signInWithGoogle());
+    await _handle(await _signInWithGoogle(allowSwitch: _allowSwitch));
   }
 
   Future<void> signInWithFacebook() async {
     if (state.busy) return;
     emit(state.copyWith(busy: true, failure: () => null));
-    await _handle(await _signInWithFacebook());
+    await _handle(await _signInWithFacebook(allowSwitch: _allowSwitch));
   }
 
   void setPhone(String phone) =>

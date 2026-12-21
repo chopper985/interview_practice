@@ -483,7 +483,12 @@ Map<String, String> vietnamese = {
       "Gói tháng/năm tự động gia hạn, huỷ bất cứ lúc nào trong phần gói đăng ký của cửa hàng.",
   Strings.premiumNotReady: "Cửa hàng chưa sẵn sàng, vui lòng thử lại sau.",
   Strings.premiumSignInFirst:
-      "Đăng nhập để giao dịch được lưu vào tài khoản và dùng được trên máy khác.",
+      "Bạn đang dùng tài khoản khách nên gói chỉ dùng được trên máy này. Hãy đăng nhập Google để dùng gói trên thiết bị khác và không bị mất khi cài lại app.",
+  Strings.authErrorAccountInUse:
+      "Tài khoản này đã có dữ liệu trên Hirebound. Vì bạn đã mua gói khi dùng tài khoản khách, hãy đăng nhập bằng một tài khoản Google chưa từng dùng Hirebound để giữ gói và đồng bộ dữ liệu.",
+  Strings.premiumGuestTitle: "Bạn chưa đăng nhập",
+  Strings.premiumGuestSignIn: "Đăng nhập",
+  Strings.premiumGuestContinue: "Vẫn mua",
   Strings.premiumPurchased: "Cảm ơn bạn! Premium đã được kích hoạt.",
   Strings.premiumSessionsAdded: "Đã thêm %d lượt luyện",
   Strings.premiumRestored: "Đã khôi phục giao dịch",

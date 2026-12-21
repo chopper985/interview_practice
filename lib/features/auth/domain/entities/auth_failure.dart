@@ -17,6 +17,10 @@ enum AuthFailureCode {
   /// The email already belongs to an account with another provider.
   accountExistsWithOtherProvider,
 
+  /// The account already has data, and switching to it was not allowed
+  /// (the guest bought a plan that would not move along).
+  accountInUse,
+
   /// The provider is not configured for this build (missing OAuth client / SHA).
   notConfigured,
   unknown,

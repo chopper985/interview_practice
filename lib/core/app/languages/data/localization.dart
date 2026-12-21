@@ -100,6 +100,10 @@ class Strings {
   static const String premiumRenewNote = "premiumRenewNote";
   static const String premiumNotReady = "premiumNotReady";
   static const String premiumSignInFirst = "premiumSignInFirst";
+  static const String authErrorAccountInUse = "authErrorAccountInUse";
+  static const String premiumGuestTitle = "premiumGuestTitle";
+  static const String premiumGuestSignIn = "premiumGuestSignIn";
+  static const String premiumGuestContinue = "premiumGuestContinue";
   static const String premiumPurchased = "premiumPurchased";
   static const String premiumSessionsAdded = "premiumSessionsAdded";
   static const String premiumRestored = "premiumRestored";

@@ -45,28 +45,35 @@ class RevenueCatPurchaseRepository implements PurchaseRepository {
   Stream<StoreStatus> get statusChanges => _changes.stream;
 
   @override
+  Future<void> start() async {
+    if (!isConfigured) return;
+    try {
+      await (_configuring ??= _configure());
+    } on PlatformException catch (error) {
+      _configuring = null;
+      debugPrint('RevenueCat configure failed: ${error.message}');
+    }
+  }
+
+  @override
   Future<void> identify(String uid) async {
     if (!isConfigured || uid == _uid) return;
+    await start();
+    if (_configuring == null || uid == _uid) return;
+    _uid = uid;
     try {
-      if (_configuring == null) {
-        _uid = uid;
-        _configuring = _configure(uid);
-        await _configuring;
-        return;
-      }
-      await _configuring;
-      if (uid == _uid) return;
-      _uid = uid;
       final result = await Purchases.logIn(uid);
       _update(result.customerInfo);
     } on PlatformException catch (error) {
+      _uid = null;
       debugPrint('RevenueCat identify failed: ${error.message}');
     }
   }
 
-  Future<void> _configure(String uid) async {
+  /// Configures with an anonymous RevenueCat id; [identify] logs in later.
+  Future<void> _configure() async {
     await Purchases.setLogLevel(kDebugMode ? LogLevel.debug : LogLevel.warn);
-    await Purchases.configure(PurchasesConfiguration(_apiKey)..appUserID = uid);
+    await Purchases.configure(PurchasesConfiguration(_apiKey));
     Purchases.addCustomerInfoUpdateListener(_update);
     _update(await Purchases.getCustomerInfo());
   }
@@ -134,7 +141,9 @@ class RevenueCatPurchaseRepository implements PurchaseRepository {
   }
 
   Future<bool> _ready() async {
-    if (!isConfigured || _configuring == null) return false;
+    if (!isConfigured) return false;
+    await start();
+    if (_configuring == null) return false;
     try {
       await _configuring;
       return true;

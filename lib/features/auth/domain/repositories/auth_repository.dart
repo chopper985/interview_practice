@@ -13,11 +13,13 @@ abstract class AuthRepository {
   Future<void> ensureSignedIn();
 
   /// Links Google to the current (anonymous) account, or signs in to the
-  /// existing account that already uses it.
-  Future<SignInResult> signInWithGoogle();
+  /// existing account that already uses it. With [allowSwitch] `false` the
+  /// existing account is refused with [AuthFailureCode.accountInUse] and the
+  /// guest account is kept (a guest who bought a plan keeps it).
+  Future<SignInResult> signInWithGoogle({bool allowSwitch = true});
 
   /// Same as [signInWithGoogle], with a Facebook account.
-  Future<SignInResult> signInWithFacebook();
+  Future<SignInResult> signInWithFacebook({bool allowSwitch = true});
 
   /// Sends an SMS code to [phoneNumber] in E.164 form (`+84912345678`).
   Future<PhoneCodeRequest> requestPhoneCode(

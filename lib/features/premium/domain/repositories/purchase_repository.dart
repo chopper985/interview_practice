@@ -10,6 +10,9 @@ abstract class PurchaseRepository {
 
   Stream<StoreStatus> get statusChanges;
 
+  /// Starts the store without an account, so guests can see the plans.
+  Future<void> start();
+
   /// Ties purchases to the Firebase account so they follow the learner.
   Future<void> identify(String uid);
 

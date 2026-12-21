@@ -34,7 +34,8 @@ class SignInWithGoogle {
 
   SignInWithGoogle(this._repository);
 
-  Future<SignInResult> call() => _repository.signInWithGoogle();
+  Future<SignInResult> call({bool allowSwitch = true}) =>
+      _repository.signInWithGoogle(allowSwitch: allowSwitch);
 }
 
 @injectable
@@ -43,7 +44,8 @@ class SignInWithFacebook {
 
   SignInWithFacebook(this._repository);
 
-  Future<SignInResult> call() => _repository.signInWithFacebook();
+  Future<SignInResult> call({bool allowSwitch = true}) =>
+      _repository.signInWithFacebook(allowSwitch: allowSwitch);
 }
 
 @injectable

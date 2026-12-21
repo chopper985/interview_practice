@@ -228,21 +228,63 @@ class _Footer extends StatelessWidget {
 
   const _Footer({required this.state});
 
+  /// Guests may buy, but are told the purchase stays on this device unless
+  /// they sign in. Returns `false` when the learner backs out.
+  Future<bool> _confirmGuest(BuildContext context) async {
+    if (context.read<AuthCubit>().state.isLinked) return true;
+    final signIn = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppPalette.surfaceContainer,
+        title: Text(
+          Strings.premiumGuestTitle.i18n,
+          style: AppText.sans(18, height: 26, weight: FontWeight.w600),
+        ),
+        content: Text(
+          Strings.premiumSignInFirst.i18n,
+          style: AppText.sans(
+            14,
+            height: 20,
+            color: AppPalette.onSurfaceVariant,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(
+              Strings.premiumGuestContinue.i18n,
+              style: AppText.sans(14, weight: FontWeight.w600),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(
+              Strings.premiumGuestSignIn.i18n,
+              style: AppText.sans(
+                14,
+                weight: FontWeight.w600,
+                color: AppPalette.primary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (signIn == null || !context.mounted) return false;
+    if (!signIn) return true;
+    final signedIn = await const SignInRoute().push<bool>(context);
+    return signedIn ?? false;
+  }
+
   Future<void> _buy(BuildContext context) async {
     final cubit = context.read<PaywallCubit>();
-    final linked = context.read<AuthCubit>().state.isLinked;
-    if (!linked) {
-      AppToast.info(Strings.premiumSignInFirst.i18n);
-      final signedIn = await const SignInRoute().push<bool>(context);
-      if (!(signedIn ?? false)) return;
-    }
+    if (!await _confirmGuest(context)) return;
     await cubit.purchase();
   }
 
   @override
   Widget build(BuildContext context) {
     final canBuy = state.configured && state.selected != null && !state.busy;
-    final cubit = context.read<PaywallCubit>();
     return Container(
       padding: EdgeInsets.fromLTRB(20.dsp, 12.dsp, 20.dsp, 12.dsp),
       decoration: const BoxDecoration(
@@ -284,7 +326,9 @@ class _Footer extends StatelessWidget {
                   ),
           ),
           TextButton(
-            onPressed: state.configured && !state.busy ? cubit.restore : null,
+            onPressed: state.configured && !state.busy
+                ? context.read<PaywallCubit>().restore
+                : null,
             child: Text(
               Strings.premiumRestore.i18n,
               style: AppText.sans(

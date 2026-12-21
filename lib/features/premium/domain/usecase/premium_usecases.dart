@@ -49,6 +49,7 @@ class PurchaseIdentity {
   PurchaseIdentity(this._auth, this._purchases);
 
   void start() {
+    unawaited(_purchases.start());
     final current = _auth.currentUser;
     if (current != null) unawaited(_purchases.identify(current.uid));
     _subscription ??= _auth.userChanges.listen((user) {

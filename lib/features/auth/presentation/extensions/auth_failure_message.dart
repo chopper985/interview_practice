@@ -13,6 +13,7 @@ extension AuthFailureMessage on AuthFailure {
         AuthFailureCode.userMismatch => Strings.authErrorUserMismatch,
         AuthFailureCode.accountExistsWithOtherProvider =>
           Strings.authErrorOtherProvider,
+        AuthFailureCode.accountInUse => Strings.authErrorAccountInUse,
         AuthFailureCode.notConfigured => Strings.authErrorNotConfigured,
         AuthFailureCode.unknown => Strings.authErrorUnknown,
       }
