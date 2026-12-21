@@ -12,6 +12,7 @@ import 'package:hirebound/core/utils/widgets/app_badge.dart';
 import 'package:hirebound/core/utils/widgets/app_progress_bar.dart';
 import 'package:hirebound/features/catalog/domain/entities/position_detail.dart';
 import 'package:hirebound/features/catalog/presentation/cubit/position_detail_cubit.dart';
+import 'package:hirebound/features/catalog/presentation/widgets/roadmap_stages_section.dart';
 import 'package:hirebound/features/catalog/presentation/widgets/addon_picker_sheet.dart';
 import 'package:hirebound/features/catalog/presentation/widgets/position_icon_box.dart';
 import 'package:hirebound/features/catalog/presentation/widgets/track_icon_box.dart';
@@ -79,6 +80,21 @@ class _Body extends StatelessWidget {
               top,
               SizedBox(height: 12.dsp),
               _Hero(detail: detail),
+              if (detail.stages.isNotEmpty) ...[
+                SizedBox(height: 24.dsp),
+                RoadmapStagesSection(
+                  stages: detail.stages,
+                  onStart: (lesson) => PracticeRoute(
+                    setId: lesson.setId,
+                    only: lesson.questionIds.join(','),
+                  ).push<void>(context),
+                ),
+                SizedBox(height: 24.dsp),
+                Text(
+                  Strings.roadmapMoreTitle.i18n,
+                  style: AppText.sans(16, height: 22, weight: FontWeight.w600),
+                ),
+              ],
               if (detail.interviewQuestionIds.isNotEmpty) ...[
                 SizedBox(height: 16.dsp),
                 MockInterviewCard(

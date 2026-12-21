@@ -116,6 +116,13 @@ Map<String, String> vietnamese = {
       "Câu này không có đáp án để chọn. Hãy trả lời thành tiếng hoặc trong đầu, sau khi nộp bài bạn sẽ so sánh với các ý chính.",
   Strings.practiceNext: "Câu tiếp theo",
   Strings.practicePrevious: "Câu trước",
+  Strings.roadmapPathTitle: "Lộ trình học",
+  Strings.roadmapPathHint: "Đúng %d%% mỗi chặng để mở chặng tiếp theo",
+  Strings.roadmapStageProgress: "%d/%d câu đúng",
+  Strings.roadmapStagePassed: "Đã qua",
+  Strings.roadmapStageLocked: "Cần thêm %d câu đúng ở chặng trước",
+  Strings.roadmapLesson: "Bài %d",
+  Strings.roadmapMoreTitle: "Luyện thêm",
   Strings.practiceSubmit: "Nộp bài",
   Strings.practiceLeaveTitle: "Rời khỏi bài làm?",
   Strings.practiceLeaveMessage:

@@ -50,7 +50,7 @@ class PracticeRepositoryImpl implements PracticeRepository {
     }
     // Interview pools are far larger than one run (a full interview pool is
     // the whole catalog): their questions are always picked per run.
-    if (onlyQuestionIds == null && ContentCatalog.isInterviewSet(setId)) {
+    if (onlyQuestionIds == null && ContentCatalog.isPickedPerRun(setId)) {
       return Result.failure(QuizSetNotFoundFailure(setId));
     }
 

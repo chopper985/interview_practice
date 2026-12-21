@@ -428,6 +428,13 @@ class Strings {
   static const String practiceSelfExplainHint = "practiceSelfExplainHint";
   static const String practiceNext = "practiceNext";
   static const String practicePrevious = "practicePrevious";
+  static const String roadmapPathTitle = "roadmapPathTitle";
+  static const String roadmapPathHint = "roadmapPathHint";
+  static const String roadmapStageProgress = "roadmapStageProgress";
+  static const String roadmapStagePassed = "roadmapStagePassed";
+  static const String roadmapStageLocked = "roadmapStageLocked";
+  static const String roadmapLesson = "roadmapLesson";
+  static const String roadmapMoreTitle = "roadmapMoreTitle";
   static const String practiceSubmit = "practiceSubmit";
   static const String practiceLeaveTitle = "practiceLeaveTitle";
   static const String practiceLeaveMessage = "practiceLeaveMessage";

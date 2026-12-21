@@ -75,6 +75,18 @@ class ContentCatalog extends Equatable {
   /// learner's plan allows.
   static String trackPoolSetId(String trackId) => '$trackId.pool';
 
+  /// Roadmap lessons of one level: every question of the catalog up to
+  /// [level] (a lesson mixes the roadmap's languages), untimed, Premium from
+  /// Middle. Questions are always picked per run (`onlyQuestionIds`).
+  static String levelSetId(String trackId, QuestionLevel level) =>
+      '$trackId.level.${level.name}';
+
+  /// Daily code puzzle of a track: one question picked per run. It does not
+  /// use a practice session and can be done once a day.
+  static String dailySetId(String trackId) => '$trackId.daily';
+
+  static bool isDailySet(String setId) => setId.endsWith('.daily');
+
   /// Timed pool of a track for mock interviews (questions picked per run).
   static String trackMockSetId(String trackId) => '$trackId.mock_interview';
 
@@ -93,6 +105,11 @@ class ContentCatalog extends Equatable {
   /// retry must reuse the questions of the run instead of the whole pool.
   static bool isInterviewSet(String setId) =>
       setId.endsWith('.mock_interview') || setId.endsWith('.full_interview');
+
+  /// Sets whose questions are picked per run (interviews, roadmap lessons,
+  /// daily puzzle): starting or retrying one needs `onlyQuestionIds`.
+  static bool isPickedPerRun(String setId) =>
+      isInterviewSet(setId) || isDailySet(setId) || setId.contains('.level.');
 
   static bool isFullInterviewSet(String setId) =>
       setId.endsWith('.full_interview');
@@ -117,6 +134,14 @@ class ContentCatalog extends Equatable {
     final allQuestionIds = List<String>.unmodifiable([
       for (final question in questions) question.id,
     ]);
+    // Shared by every track's level sets, one list per level.
+    final upToLevel = {
+      for (final level in QuestionLevel.values)
+        level: List<String>.unmodifiable([
+          for (final question in questions)
+            if (question.level.index <= level.index) question.id,
+        ]),
+    };
     for (final track in tracks) {
       final pool = [
         for (final question in questions)
@@ -133,6 +158,39 @@ class ContentCatalog extends Equatable {
                 language: language == LocalizedText.defaultLanguage
                     ? 'Luyện tổng hợp: $name'
                     : 'Mixed practice: $name',
+            }),
+            questionIds: pool,
+            isGenerated: true,
+          ),
+        );
+        for (final level in QuestionLevel.values) {
+          generated.add(
+            QuizSet(
+              id: levelSetId(track.id, level),
+              trackId: track.id,
+              title: LocalizedText({
+                for (final MapEntry(key: language, value: name)
+                    in track.name.values.entries)
+                  language: language == LocalizedText.defaultLanguage
+                      ? 'Lộ trình $name · ${level.name}'
+                      : 'Roadmap $name · ${level.name}',
+              }),
+              questionIds: upToLevel[level]!,
+              accessPlanId: level.isPremium ? premiumPlanId : null,
+              isGenerated: true,
+            ),
+          );
+        }
+        generated.add(
+          QuizSet(
+            id: dailySetId(track.id),
+            trackId: track.id,
+            title: LocalizedText({
+              for (final MapEntry(key: language, value: name)
+                  in track.name.values.entries)
+                language: language == LocalizedText.defaultLanguage
+                    ? 'Câu đố nhanh: $name'
+                    : 'Quick puzzle: $name',
             }),
             questionIds: pool,
             isGenerated: true,

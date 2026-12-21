@@ -14,6 +14,8 @@ class DailySnippetCard extends StatelessWidget {
   final DailySnippet snippet;
   final VoidCallback? onSolve;
 
+  static const int maxLines = 8;
+
   const DailySnippetCard({super.key, required this.snippet, this.onSolve});
 
   @override
@@ -27,7 +29,9 @@ class DailySnippetCard extends StatelessWidget {
     final commentStyle = codeStyle.copyWith(
       color: AppPalette.onSurfaceVariant.withValues(alpha: 0.5),
     );
-    final lines = snippet.code.split('\n');
+    // Long code is cut: the full question opens on "Solve".
+    final all = snippet.code.trimRight().split('\n');
+    final lines = all.length > maxLines ? [...all.take(maxLines), '…'] : all;
 
     return Container(
       padding: EdgeInsets.all(12.dsp),

@@ -117,6 +117,13 @@ Map<String, String> english = {
       "This question has no options. Answer out loud or in your head; after submitting you will compare with the key points.",
   Strings.practiceNext: "Next question",
   Strings.practicePrevious: "Previous question",
+  Strings.roadmapPathTitle: "Learning path",
+  Strings.roadmapPathHint: "Get %d%% right in a stage to open the next",
+  Strings.roadmapStageProgress: "%d/%d correct",
+  Strings.roadmapStagePassed: "Passed",
+  Strings.roadmapStageLocked: "%d more right answers needed in the previous stage",
+  Strings.roadmapLesson: "Lesson %d",
+  Strings.roadmapMoreTitle: "More practice",
   Strings.practiceSubmit: "Submit",
   Strings.practiceLeaveTitle: "Leave this session?",
   Strings.practiceLeaveMessage:

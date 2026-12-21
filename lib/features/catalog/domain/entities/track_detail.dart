@@ -6,6 +6,7 @@ import 'package:equatable/equatable.dart';
 
 // Project imports:
 import 'package:hirebound/features/catalog/domain/entities/quiz_set_summary.dart';
+import 'package:hirebound/features/catalog/domain/entities/roadmap_stage.dart';
 import 'package:hirebound/features/catalog/domain/entities/track_learning.dart';
 import 'package:hirebound/features/catalog/domain/entities/track_progress.dart';
 import 'package:hirebound/features/content/domain/entities/content_catalog.dart';
@@ -37,6 +38,9 @@ class TrackDetail extends Equatable {
   /// Generated set with every question of a topic in range, per topic id.
   final Map<String, String> topicSetIds;
 
+  /// The learning path: one stage per level, easiest first.
+  final List<RoadmapStage> stages;
+
   const TrackDetail({
     required this.track,
     required this.sets,
@@ -44,6 +48,7 @@ class TrackDetail extends Equatable {
     this.learning = TrackLearning.empty,
     this.maxLevel,
     this.topicSetIds = const {},
+    this.stages = const [],
   });
 
   int get questionCount =>
@@ -111,5 +116,13 @@ class TrackDetail extends Equatable {
 
   @override
   List<Object?> get props =>
-      [track, sets, questionIdsByTopic, learning, maxLevel, topicSetIds];
+  [
+        track,
+        sets,
+        questionIdsByTopic,
+        learning,
+        maxLevel,
+        topicSetIds,
+        stages,
+      ];
 }

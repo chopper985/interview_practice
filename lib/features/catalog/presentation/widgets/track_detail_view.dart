@@ -12,7 +12,7 @@ import 'package:hirebound/core/utils/widgets/app_progress_bar.dart';
 import 'package:hirebound/features/catalog/domain/entities/track_detail.dart';
 import 'package:hirebound/features/catalog/presentation/cubit/track_detail_cubit.dart';
 import 'package:hirebound/features/catalog/presentation/widgets/daily_snippet_card.dart';
-import 'package:hirebound/features/catalog/presentation/widgets/topic_module_card.dart';
+import 'package:hirebound/features/catalog/presentation/widgets/roadmap_stages_section.dart';
 import 'package:hirebound/features/catalog/presentation/widgets/track_hero_card.dart';
 import 'package:hirebound/features/catalog/presentation/widgets/track_quick_actions.dart';
 import 'package:hirebound/features/content/domain/entities/content_catalog.dart';
@@ -124,6 +124,24 @@ class _TrackDetailBody extends StatelessWidget {
                 progress: progress,
                 onToggleSaved: context.read<TrackDetailCubit>().toggleSaved,
               ),
+              if (detail.stages.isNotEmpty) ...[
+                SizedBox(height: 24.dsp),
+                RoadmapStagesSection(
+                  stages: detail.stages,
+                  onStart: (lesson) => _start(
+                    context,
+                    PracticeTarget(
+                      setId: lesson.setId,
+                      onlyQuestionIds: lesson.questionIds,
+                    ),
+                  ),
+                ),
+                SizedBox(height: 24.dsp),
+                Text(
+                  Strings.roadmapMoreTitle.i18n,
+                  style: AppText.sans(16, height: 22, weight: FontWeight.w600),
+                ),
+              ],
               if (quick != null) ...[
                 SizedBox(height: 24.dsp),
                 RandomPracticeButton(
@@ -165,28 +183,17 @@ class _TrackDetailBody extends StatelessWidget {
                   durationMinutes: ContentCatalog.mockInterviewMinutes,
                 ),
               ],
-              SizedBox(height: 24.dsp),
-              TopicSectionHeader(topicCount: progress.topics.length),
-              for (final (index, topic) in progress.topics.indexed) ...[
-                SizedBox(height: 16.dsp),
-                Builder(
-                  builder: (context) {
-                    final target = detail.topicPractice(topic.topic.id);
-                    return TopicModuleCard(
-                      index: index + 1,
-                      progress: topic,
-                      onPractice: target == null
-                          ? null
-                          : () => _startOrConfirm(context, target),
-                    );
-                  },
-                ),
-              ],
               if (snippet != null) ...[
                 SizedBox(height: 24.dsp),
                 DailySnippetCard(
                   snippet: snippet,
-                  onSolve: quick == null ? null : () => _start(context, quick),
+                  onSolve: () => _start(
+                    context,
+                    PracticeTarget(
+                      setId: snippet.setId,
+                      onlyQuestionIds: [snippet.questionId],
+                    ),
+                  ),
                 ),
               ],
             ],

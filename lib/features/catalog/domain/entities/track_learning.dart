@@ -24,20 +24,26 @@ class TopicPractice extends Equatable {
   List<Object?> get props => [correctRatio, wrongRatio, estimatedMinutes];
 }
 
-/// Short code puzzle teased at the bottom of a track.
+/// Code question of the day teased at the bottom of a track: one the
+/// learner has not answered yet, so it changes once solved.
 class DailySnippet extends Equatable {
+  /// Question to practice alone from [setId].
+  final String questionId;
+  final String setId;
   final String code;
   final LocalizedText question;
   final int rewardXp;
 
   const DailySnippet({
+    required this.questionId,
+    required this.setId,
     required this.code,
     required this.question,
     required this.rewardXp,
   });
 
   @override
-  List<Object?> get props => [code, question, rewardXp];
+  List<Object?> get props => [questionId, setId, code, question, rewardXp];
 }
 
 /// Learner data of one track.

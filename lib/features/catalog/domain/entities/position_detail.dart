@@ -3,6 +3,7 @@ import 'package:equatable/equatable.dart';
 
 // Project imports:
 import 'package:hirebound/features/catalog/domain/entities/explore_dashboard.dart';
+import 'package:hirebound/features/catalog/domain/entities/roadmap_stage.dart';
 import 'package:hirebound/features/content/domain/entities/position.dart';
 import 'package:hirebound/features/content/domain/entities/question.dart';
 import 'package:hirebound/features/content/domain/entities/track.dart';
@@ -68,6 +69,9 @@ class PositionDetail extends Equatable {
   final String interviewSetId;
   final List<String> interviewQuestionIds;
 
+  /// The learning path: one stage per level, languages mixed.
+  final List<RoadmapStage> stages;
+
   const PositionDetail({
     required this.position,
     required this.option,
@@ -83,6 +87,7 @@ class PositionDetail extends Equatable {
     this.isCustom = false,
     this.interviewSetId = '',
     this.interviewQuestionIds = const [],
+    this.stages = const [],
   });
 
   /// Main and core tracks (progress counts them), without add-ons.
@@ -114,5 +119,6 @@ class PositionDetail extends Equatable {
         isCustom,
         interviewSetId,
         interviewQuestionIds,
+        stages,
       ];
 }

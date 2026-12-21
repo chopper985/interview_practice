@@ -3,6 +3,7 @@ import 'package:injectable/injectable.dart';
 
 // Project imports:
 import 'package:hirebound/core/utils/dio_api/result.dart';
+import 'package:hirebound/features/content/domain/entities/content_catalog.dart';
 import 'package:hirebound/features/practice/domain/entities/practice_bundle.dart';
 import 'package:hirebound/features/practice/domain/entities/practice_session.dart';
 import 'package:hirebound/features/practice/domain/repositories/practice_gate.dart';
@@ -16,18 +17,22 @@ class StartPractice {
   StartPractice(this._repository, this._gate);
 
   /// Fails with [PracticeLockedFailure] when the plan does not allow it;
-  /// a started session uses one of the learner's sessions.
+  /// a started session uses one of the learner's sessions, except the daily
+  /// puzzle (shown once a day only).
   Future<Result<PracticeBundle>> call(
     String setId, {
     List<String>? onlyQuestionIds,
   }) async {
-    final denial = await _gate.check(setId);
-    if (denial != null) return Result.failure(PracticeLockedFailure(denial));
+    final daily = ContentCatalog.isDailySet(setId);
+    if (!daily) {
+      final denial = await _gate.check(setId);
+      if (denial != null) return Result.failure(PracticeLockedFailure(denial));
+    }
     final result = await _repository.startSession(
       setId,
       onlyQuestionIds: onlyQuestionIds,
     );
-    if (result.isSuccess) await _gate.consume();
+    if (result.isSuccess && !daily) await _gate.consume();
     return result;
   }
 }

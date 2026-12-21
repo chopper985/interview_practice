@@ -113,7 +113,7 @@ class _Body extends StatelessWidget {
           // questions rather than the whole pool.
           onRetrySet: () => PracticeRoute(
             setId: setId,
-            only: ContentCatalog.isInterviewSet(setId)
+            only: ContentCatalog.isPickedPerRun(setId)
                 ? result.items.map((item) => item.questionId).join(',')
                 : null,
           ).pushReplacement(context),

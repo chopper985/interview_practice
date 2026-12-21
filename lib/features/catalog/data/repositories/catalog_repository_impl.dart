@@ -13,6 +13,7 @@ import 'package:hirebound/features/catalog/domain/entities/explore_dashboard.dar
 import 'package:hirebound/features/catalog/domain/entities/learner_progress.dart';
 import 'package:hirebound/features/catalog/domain/entities/position_detail.dart';
 import 'package:hirebound/features/catalog/domain/entities/quiz_set_summary.dart';
+import 'package:hirebound/features/catalog/domain/entities/roadmap_stage.dart';
 import 'package:hirebound/features/catalog/domain/entities/track_detail.dart';
 import 'package:hirebound/features/catalog/domain/entities/track_learning.dart';
 import 'package:hirebound/features/catalog/domain/entities/track_not_found_failure.dart';
@@ -28,6 +29,7 @@ import 'package:hirebound/features/content/domain/entities/question.dart';
 import 'package:hirebound/features/content/domain/entities/quiz_set.dart';
 import 'package:hirebound/features/content/domain/entities/track.dart';
 import 'package:hirebound/features/content/domain/repositories/content_repository.dart';
+import 'package:hirebound/features/practice/domain/entities/session_result.dart';
 import 'package:hirebound/features/practice/domain/repositories/practice_repository.dart';
 import 'package:hirebound/features/profile/domain/repositories/profile_repository.dart';
 
@@ -177,11 +179,29 @@ class CatalogRepositoryImpl implements CatalogRepository {
               maxLevel ?? QuestionLevel.values.last,
             ),
         },
+        stages: _stages(
+          [
+            for (final question in catalog.questions)
+              if (question.trackId == trackId &&
+                  questionIdsByTopic.containsKey(question.topicId))
+                question,
+          ],
+          setTrackId: trackId,
+          seed: trackId,
+          maxLevel: maxLevel,
+          progress: progress,
+        ),
         learning: TrackLearning(
           learner: await _learner(progress),
           isSaved: _savedTracksRepository.isSaved(trackId),
           versionLabel: _dashboardDataSource.versionLabel(trackId),
-          dailySnippet: _dashboardDataSource.dailySnippet(trackId),
+          dailySnippet: _dailySnippet(
+            trackId,
+            catalog,
+            questionIdsByTopic.values.expand((ids) => ids),
+            progress,
+            await _practiceRepository.getResults(),
+          ),
           topicPractice: {
             for (final entry in questionIdsByTopic.entries)
               if (progress.topicPractice(entry.value) case final practice?)
@@ -303,6 +323,22 @@ class CatalogRepositoryImpl implements CatalogRepository {
             ? ''
             : ContentCatalog.fullInterviewSetId(interviewTrackIds.first),
         interviewQuestionIds: interviewQuestionIds,
+        stages: interviewTrackIds.isEmpty
+            ? const []
+            : _stages(
+                [
+                  for (final question in catalog.questions)
+                    if (keptByTrack.containsKey(question.trackId) &&
+                        (keptByTrack[question.trackId]
+                                ?.contains(question.topicId) ??
+                            true))
+                      question,
+                ],
+                setTrackId: interviewTrackIds.first,
+                seed: roadmap.id,
+                maxLevel: level,
+                progress: progress,
+              ),
         suggestedAddonIds: suggested,
         availableAddons: [
           ...addonTracks.where((track) => suggested.contains(track.id)),
@@ -361,6 +397,103 @@ class CatalogRepositoryImpl implements CatalogRepository {
       topicIds: topicIds,
       total: ids.length,
       answered: (progress.completion(ids) * ids.length).round(),
+    );
+  }
+
+  /// One stage per level up to [maxLevel], easiest first. A stage's
+  /// questions (every language and topic of the roadmap) are mixed and split
+  /// into lessons of at most [_lessonSize]; the order is fixed per roadmap
+  /// ([seed]) so lessons stay the same between visits. A stage opens once
+  /// the previous one is passed.
+  static const int _lessonSize = 8;
+
+  static List<RoadmapStage> _stages(
+    Iterable<Question> pool, {
+    required String setTrackId,
+    required String seed,
+    required QuestionLevel? maxLevel,
+    required LearnerProgress progress,
+  }) {
+    final seedValue = seed.codeUnits
+        .fold(17, (hash, unit) => (hash * 31 + unit) & 0x7fffffff);
+    final stages = <RoadmapStage>[];
+    for (final level in QuestionLevel.values) {
+      if (maxLevel != null && level.index > maxLevel.index) break;
+      final ids = [
+        for (final question in pool)
+          if (question.level == level) question.id,
+      ]
+        ..sort()
+        ..shuffle(math.Random(seedValue + level.index));
+      if (ids.isEmpty) continue;
+      final count = (ids.length / _lessonSize).ceil();
+      final size = (ids.length / count).ceil();
+      final setId = ContentCatalog.levelSetId(setTrackId, level);
+      stages.add(
+        RoadmapStage(
+          level: level,
+          unlocked: stages.isEmpty || stages.last.passed,
+          lessons: [
+            for (var start = 0; start < ids.length; start += size)
+              if (ids.sublist(start, math.min(start + size, ids.length))
+                  case final chunk)
+                RoadmapLesson(
+                  setId: setId,
+                  questionIds: chunk,
+                  answered:
+                      chunk.where(progress.latestStatus.containsKey).length,
+                  correct: chunk
+                      .where(
+                        (id) =>
+                            progress.latestStatus[id] == AnswerStatus.correct,
+                      )
+                      .length,
+                ),
+          ],
+        ),
+      );
+    }
+    return stages;
+  }
+
+  /// A code question of [trackId] not answered yet, the same all day; `null`
+  /// once a daily puzzle was done today (any track) or when every code
+  /// question has been answered.
+  DailySnippet? _dailySnippet(
+    String trackId,
+    ContentCatalog catalog,
+    Iterable<String> questionIds,
+    LearnerProgress progress,
+    List<SessionResult> results,
+  ) {
+    final now = _clock.now();
+    final doneToday = results.any(
+      (result) =>
+          ContentCatalog.isDailySet(result.setId) &&
+          result.submittedAt.year == now.year &&
+          result.submittedAt.month == now.month &&
+          result.submittedAt.day == now.day,
+    );
+    if (doneToday) return null;
+    final candidates = [
+      for (final id in questionIds)
+        if (catalog.questionById(id) case final question?
+            when question.code != null &&
+                question.type != QuestionType.selfExplain &&
+                !progress.latestStatus.containsKey(id))
+          question,
+    ]..sort((a, b) => a.id.compareTo(b.id));
+    if (candidates.isEmpty) return null;
+    final day = DateTime.utc(now.year, now.month, now.day)
+        .difference(DateTime.utc(2024))
+        .inDays;
+    final question = candidates[day % candidates.length];
+    return DailySnippet(
+      questionId: question.id,
+      setId: ContentCatalog.dailySetId(trackId),
+      code: question.code!.source,
+      question: question.prompt,
+      rewardXp: LearnerProgress.xpPerCorrect,
     );
   }
 
