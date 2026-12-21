@@ -9,7 +9,6 @@
 // ignore_for_file: type=lint
 // ignore_for_file: deprecated_member_use,directives_ordering,implicit_dynamic_list_literal,unnecessary_import
 
-// Flutter imports:
 import 'package:flutter/widgets.dart';
 
 class $AssetsContentGen {
@@ -25,11 +24,19 @@ class $AssetsContentGen {
   /// Directory path: assets/content/aws
   $AssetsContentAwsGen get aws => const $AssetsContentAwsGen();
 
+  /// Directory path: assets/content/business_analyst
+  $AssetsContentBusinessAnalystGen get businessAnalyst =>
+      const $AssetsContentBusinessAnalystGen();
+
   /// Directory path: assets/content/cicd
   $AssetsContentCicdGen get cicd => const $AssetsContentCicdGen();
 
   /// Directory path: assets/content/dart
   $AssetsContentDartGen get dart => const $AssetsContentDartGen();
+
+  /// Directory path: assets/content/data_analyst
+  $AssetsContentDataAnalystGen get dataAnalyst =>
+      const $AssetsContentDataAnalystGen();
 
   /// Directory path: assets/content/django_fastapi
   $AssetsContentDjangoFastapiGen get djangoFastapi =>
@@ -270,6 +277,19 @@ class $AssetsContentAwsGen {
   List<String> get values => [questions, sets];
 }
 
+class $AssetsContentBusinessAnalystGen {
+  const $AssetsContentBusinessAnalystGen();
+
+  /// File path: assets/content/business_analyst/questions.json
+  String get questions => 'assets/content/business_analyst/questions.json';
+
+  /// File path: assets/content/business_analyst/sets.json
+  String get sets => 'assets/content/business_analyst/sets.json';
+
+  /// List of all assets
+  List<String> get values => [questions, sets];
+}
+
 class $AssetsContentCicdGen {
   const $AssetsContentCicdGen();
 
@@ -291,6 +311,19 @@ class $AssetsContentDartGen {
 
   /// File path: assets/content/dart/sets.json
   String get sets => 'assets/content/dart/sets.json';
+
+  /// List of all assets
+  List<String> get values => [questions, sets];
+}
+
+class $AssetsContentDataAnalystGen {
+  const $AssetsContentDataAnalystGen();
+
+  /// File path: assets/content/data_analyst/questions.json
+  String get questions => 'assets/content/data_analyst/questions.json';
+
+  /// File path: assets/content/data_analyst/sets.json
+  String get sets => 'assets/content/data_analyst/sets.json';
 
   /// List of all assets
   List<String> get values => [questions, sets];
