@@ -65,10 +65,14 @@ class ReminderSettingTile extends StatelessWidget {
                         ],
                       ),
                     ),
-                    Switch(
-                      value: settings.enabled,
-                      activeThumbColor: AppPalette.primaryStrong,
-                      onChanged: state.saving ? null : cubit.setEnabled,
+                    Transform.scale(
+                      scale: 0.8,
+                      child: Switch(
+                        value: settings.enabled,
+                        activeThumbColor: AppPalette.primaryStrong,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        onChanged: state.saving ? null : cubit.setEnabled,
+                      ),
                     ),
                   ],
                 ),
