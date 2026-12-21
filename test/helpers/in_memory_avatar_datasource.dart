@@ -14,6 +14,9 @@ class InMemoryAvatarLocalDataSource implements AvatarLocalDataSource {
   }
 
   @override
+  Future<String> download(String url) => store(url);
+
+  @override
   Future<String?> pathOf(String fileName) async =>
       files.containsKey(fileName) ? '/avatars/$fileName' : null;
 

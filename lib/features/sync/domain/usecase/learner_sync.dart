@@ -16,6 +16,7 @@ import 'package:hirebound/features/practice/domain/repositories/practice_reposit
 import 'package:hirebound/features/practice/domain/repositories/saved_questions_repository.dart';
 import 'package:hirebound/features/premium/domain/repositories/usage_repository.dart';
 import 'package:hirebound/features/profile/domain/repositories/profile_repository.dart';
+import 'package:hirebound/features/profile/domain/usecase/profile_usecases.dart';
 import 'package:hirebound/features/sync/domain/entities/guest_data_prompt.dart';
 import 'package:hirebound/features/sync/domain/entities/learner_snapshot.dart';
 import 'package:hirebound/features/sync/domain/repositories/cloud_sync_repository.dart';
@@ -42,6 +43,9 @@ class LearnerSync {
   final SavedQuestionsRepository _savedQuestions;
   final MergeSnapshots _merge = const MergeSnapshots();
 
+  /// Builds the profile from the account after a sign-in.
+  final FillProfileFromAccount? _fillProfile;
+
   StreamSubscription<AuthUser?>? _authSubscription;
   AuthUser? _lastUser;
 
@@ -63,8 +67,9 @@ class LearnerSync {
     this._saved,
     this._roadmaps,
     this._usage,
-    this._savedQuestions,
-  );
+    this._savedQuestions, {
+    FillProfileFromAccount? fillProfile,
+  }) : _fillProfile = fillProfile;
 
   /// The uid being synced, `null` while anonymous or signed out.
   String? get syncingUid => _uid;
@@ -112,6 +117,15 @@ class LearnerSync {
       ])
         stream.listen((_) => _schedulePush()),
     ]);
+    // Only on a sign-in (not app start), once the account's own profile has
+    // been restored, so nothing the learner set is overwritten.
+    if (previous != null) {
+      await _fillProfile?.call(
+        name: user!.displayName,
+        email: user.email,
+        photoUrl: user.photoUrl,
+      );
+    }
   }
 
   /// Merges the cloud copy into the device and uploads the result.

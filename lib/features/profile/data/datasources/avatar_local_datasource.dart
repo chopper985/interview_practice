@@ -2,6 +2,7 @@
 import 'dart:io';
 
 // Package imports:
+import 'package:dio/dio.dart';
 import 'package:injectable/injectable.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -9,6 +10,9 @@ import 'package:path_provider/path_provider.dart';
 abstract class AvatarLocalDataSource {
   /// Copies [sourcePath] in and returns the new file name.
   Future<String> store(String sourcePath);
+
+  /// Downloads the image at [url] and returns the new file name.
+  Future<String> download(String url);
 
   Future<String?> pathOf(String fileName);
 
@@ -33,6 +37,14 @@ class FileAvatarLocalDataSource implements AvatarLocalDataSource {
         dot < 0 ? '.jpg' : sourcePath.substring(dot).toLowerCase();
     final name = 'avatar_${DateTime.now().microsecondsSinceEpoch}$extension';
     await File(sourcePath).copy('${dir.path}/$name');
+    return name;
+  }
+
+  @override
+  Future<String> download(String url) async {
+    final dir = await _dir();
+    final name = 'avatar_${DateTime.now().microsecondsSinceEpoch}.jpg';
+    await Dio().download(url, '${dir.path}/$name');
     return name;
   }
 

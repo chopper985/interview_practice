@@ -356,13 +356,19 @@ class AuthRepositoryImpl implements AuthRepository {
 
   static AuthUser? _map(User? user) {
     if (user == null) return null;
+    // A linked guest may keep empty top-level fields: use the provider's.
+    String? fromProviders(String? Function(UserInfo info) read) =>
+        user.providerData.map(read).firstWhere(
+              (value) => value != null && value.isNotEmpty,
+              orElse: () => null,
+            );
     return AuthUser(
       uid: user.uid,
       isAnonymous: user.isAnonymous,
-      displayName: user.displayName,
-      email: user.email,
+      displayName: user.displayName ?? fromProviders((i) => i.displayName),
+      email: user.email ?? fromProviders((i) => i.email),
       phoneNumber: user.phoneNumber,
-      photoUrl: user.photoURL,
+      photoUrl: user.photoURL ?? fromProviders((i) => i.photoURL),
       providers: {
         for (final info in user.providerData)
           if (info.providerId == GoogleAuthProvider.PROVIDER_ID)

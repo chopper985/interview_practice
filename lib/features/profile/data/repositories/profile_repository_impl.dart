@@ -69,5 +69,8 @@ class ProfileRepositoryImpl extends ProfileRepository {
   Future<String> storeAvatar(String sourcePath) => _avatars.store(sourcePath);
 
   @override
+  Future<String> storeAvatarFromUrl(String url) => _avatars.download(url);
+
+  @override
   Future<String?> avatarPath(String fileName) => _avatars.pathOf(fileName);
 }

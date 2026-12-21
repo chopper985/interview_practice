@@ -5,6 +5,7 @@ import 'package:injectable/injectable.dart';
 
 // Project imports:
 import 'package:hirebound/core/analytics/app_analytics.dart';
+import 'package:hirebound/features/auth/domain/usecase/account_usecases.dart';
 import 'package:hirebound/features/catalog/domain/entities/track_overview.dart';
 import 'package:hirebound/features/catalog/domain/usecase/get_explore_data.dart';
 import 'package:hirebound/features/profile/domain/entities/learner_profile.dart';
@@ -23,6 +24,9 @@ class EditProfileCubit extends Cubit<EditProfileState> {
   final RequestNotificationPermission _requestNotificationPermission;
   final AppAnalytics _analytics;
 
+  /// The signed-in account, to start a new profile with its name and email.
+  final WatchAuthUser? _authUser;
+
   EditProfileCubit(
     this._getProfile,
     this._getAvatarPath,
@@ -31,20 +35,27 @@ class EditProfileCubit extends Cubit<EditProfileState> {
     this._getTracks,
     this._requestNotificationPermission, {
     AppAnalytics analytics = const NoopAppAnalytics(),
+    WatchAuthUser? authUser,
   })  : _analytics = analytics,
+        _authUser = authUser,
         super(const EditProfileState());
 
   /// Fills the form synchronously so text fields start with saved values,
   /// then loads tracks and the avatar file.
   Future<void> load() async {
     final original = _getProfile()?.fields;
-    // Signed out (no profile): start from a blank one so it can be created.
+    // No profile yet: start from the account's name and email.
+    final user = _authUser?.current;
+    final name = user?.displayName?.trim() ?? '';
     final fields = original ??
-        const ProfileFields(
-          displayName: '',
+        ProfileFields(
+          displayName: name.length > ProfileFields.maxNameLength
+              ? name.substring(0, ProfileFields.maxNameLength)
+              : name,
           role: TargetRole.mobile,
           experience: ExperienceLevel.fresher,
-          techStack: [],
+          techStack: const [],
+          email: user?.email,
         );
     emit(EditProfileState(original: original, fields: fields));
     final tracks = (await _getTracks()).value ?? const <TrackOverview>[];

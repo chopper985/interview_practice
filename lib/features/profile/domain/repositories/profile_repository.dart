@@ -18,6 +18,9 @@ abstract class ProfileRepository {
   /// Copies the picked image into app storage and returns its file name.
   Future<String> storeAvatar(String sourcePath);
 
+  /// Downloads an account photo into app storage and returns its file name.
+  Future<String> storeAvatarFromUrl(String url);
+
   /// Absolute path of a stored avatar, `null` when the file is missing.
   Future<String?> avatarPath(String fileName);
 

@@ -80,7 +80,7 @@ import '../../features/practice/domain/usecase/find_completed_result.dart'
     as _i414;
 import '../../features/practice/domain/usecase/get_interview_history.dart'
     as _i207;
-import '../../features/practice/domain/usecase/get_practice_hub.dart' as _i1037;
+import '../../features/practice/domain/usecase/get_practice_hub.dart' as _i1036;
 import '../../features/practice/domain/usecase/get_review_queue.dart' as _i188;
 import '../../features/practice/domain/usecase/pick_mock_interview.dart'
     as _i123;
@@ -142,7 +142,7 @@ import '../../features/sync/data/repositories/firestore_sync_repository.dart'
     as _i978;
 import '../../features/sync/domain/repositories/cloud_sync_repository.dart'
     as _i576;
-import '../../features/sync/domain/usecase/learner_sync.dart' as _i1036;
+import '../../features/sync/domain/usecase/learner_sync.dart' as _i1037;
 import '../../features/theme/presentation/cubit/theme_cubit.dart' as _i5;
 import '../analytics/app_analytics.dart' as _i1033;
 import '../helpers/app_clock.dart' as _i472;
@@ -284,19 +284,9 @@ _i174.GetIt $initGetIt(
       () => _i301.SetRoadmapAddons(gh<_i409.UserRoadmapsRepository>()));
   gh.factory<_i301.AddCustomRoadmap>(
       () => _i301.AddCustomRoadmap(gh<_i409.UserRoadmapsRepository>()));
-  gh.lazySingleton<_i1036.LearnerSync>(() => _i1036.LearnerSync(
-        gh<_i787.AuthRepository>(),
-        gh<_i576.CloudSyncRepository>(),
-        gh<_i980.PracticeRepository>(),
-        gh<_i894.ProfileRepository>(),
-        gh<_i452.SavedTracksRepository>(),
-        gh<_i409.UserRoadmapsRepository>(),
-        gh<_i599.UsageRepository>(),
-        gh<_i677.SavedQuestionsRepository>(),
-      ));
   gh.lazySingleton<_i841.PracticeGate>(
       () => practiceGateModule.gate(gh<_i486.PracticeAccess>()));
-  gh.factory<_i1037.GetPracticeHub>(() => _i1037.GetPracticeHub(
+  gh.factory<_i1036.GetPracticeHub>(() => _i1036.GetPracticeHub(
         gh<_i1027.ContentRepository>(),
         gh<_i980.PracticeRepository>(),
         gh<_i894.ProfileRepository>(),
@@ -311,6 +301,8 @@ _i174.GetIt $initGetIt(
       () => _i852.StoreAvatar(gh<_i894.ProfileRepository>()));
   gh.factory<_i852.GetAvatarPath>(
       () => _i852.GetAvatarPath(gh<_i894.ProfileRepository>()));
+  gh.factory<_i852.FillProfileFromAccount>(
+      () => _i852.FillProfileFromAccount(gh<_i894.ProfileRepository>()));
   gh.factory<_i594.ShouldShowAds>(() => _i594.ShouldShowAds(
         gh<_i1055.AdsRepository>(),
         gh<_i486.PracticeAccess>(),
@@ -347,6 +339,17 @@ _i174.GetIt $initGetIt(
       ));
   gh.factory<_i301.SuggestRoadmapLevel>(
       () => _i301.SuggestRoadmapLevel(gh<_i894.ProfileRepository>()));
+  gh.lazySingleton<_i1037.LearnerSync>(() => _i1037.LearnerSync(
+        gh<_i787.AuthRepository>(),
+        gh<_i576.CloudSyncRepository>(),
+        gh<_i980.PracticeRepository>(),
+        gh<_i894.ProfileRepository>(),
+        gh<_i452.SavedTracksRepository>(),
+        gh<_i409.UserRoadmapsRepository>(),
+        gh<_i599.UsageRepository>(),
+        gh<_i677.SavedQuestionsRepository>(),
+        fillProfile: gh<_i852.FillProfileFromAccount>(),
+      ));
   gh.lazySingleton<_i1018.CatalogRepository>(() => _i428.CatalogRepositoryImpl(
         gh<_i1027.ContentRepository>(),
         gh<_i980.PracticeRepository>(),
@@ -366,7 +369,7 @@ _i174.GetIt $initGetIt(
       ));
   gh.factory<_i509.ResetProgressEverywhere>(() => _i509.ResetProgressEverywhere(
         gh<_i980.PracticeRepository>(),
-        gh<_i1036.LearnerSync>(),
+        gh<_i1037.LearnerSync>(),
       ));
   gh.factory<_i873.InterviewHistoryCubit>(
       () => _i873.InterviewHistoryCubit(gh<_i207.GetInterviewHistory>()));
@@ -380,7 +383,7 @@ _i174.GetIt $initGetIt(
       ));
   gh.factory<_i509.DeleteAccount>(() => _i509.DeleteAccount(
         gh<_i787.AuthRepository>(),
-        gh<_i1036.LearnerSync>(),
+        gh<_i1037.LearnerSync>(),
         gh<_i509.ClearLocalLearnerData>(),
         gh<_i1033.AppAnalytics>(),
       ));
@@ -398,7 +401,7 @@ _i174.GetIt $initGetIt(
       ));
   gh.factory<_i509.SignOut>(() => _i509.SignOut(
         gh<_i787.AuthRepository>(),
-        gh<_i1036.LearnerSync>(),
+        gh<_i1037.LearnerSync>(),
         gh<_i509.ClearLocalLearnerData>(),
       ));
   gh.lazySingleton<_i594.ShowInterstitialAfterSession>(
@@ -416,7 +419,7 @@ _i174.GetIt $initGetIt(
         gh<_i509.SignInWithFacebook>(),
         gh<_i509.RequestPhoneCode>(),
         gh<_i509.ConfirmPhoneCode>(),
-        gh<_i1036.LearnerSync>(),
+        gh<_i1037.LearnerSync>(),
         purchases: gh<_i158.PurchaseRepository>(),
       ));
   gh.factory<_i36.ResultCubit>(
@@ -444,6 +447,16 @@ _i174.GetIt $initGetIt(
         gh<_i301.SetRoadmapAddons>(),
         gh<_i4.WatchProgress>(),
       ));
+  gh.factory<_i990.EditProfileCubit>(() => _i990.EditProfileCubit(
+        gh<_i852.GetProfile>(),
+        gh<_i852.GetAvatarPath>(),
+        gh<_i852.StoreAvatar>(),
+        gh<_i852.SaveProfile>(),
+        gh<_i4.GetTracks>(),
+        gh<_i620.RequestNotificationPermission>(),
+        analytics: gh<_i1033.AppAnalytics>(),
+        authUser: gh<_i509.WatchAuthUser>(),
+      ));
   gh.factory<_i842.PlanReminders>(() => _i842.PlanReminders(
         gh<_i472.AppClock>(),
         gh<_i894.ProfileRepository>(),
@@ -465,7 +478,7 @@ _i174.GetIt $initGetIt(
         gh<_i509.DeleteAccount>(),
       ));
   gh.factory<_i269.PracticeHubCubit>(() => _i269.PracticeHubCubit(
-        gh<_i1037.GetPracticeHub>(),
+        gh<_i1036.GetPracticeHub>(),
         gh<_i4.GetExploreDashboard>(),
         gh<_i188.GetReviewQueue>(),
         gh<_i796.GetSavedQuestions>(),
@@ -495,15 +508,6 @@ _i174.GetIt $initGetIt(
         gh<_i4.GetTracks>(),
         gh<_i509.ResetProgressEverywhere>(),
         gh<_i4.WatchProgress>(),
-        analytics: gh<_i1033.AppAnalytics>(),
-      ));
-  gh.factory<_i990.EditProfileCubit>(() => _i990.EditProfileCubit(
-        gh<_i852.GetProfile>(),
-        gh<_i852.GetAvatarPath>(),
-        gh<_i852.StoreAvatar>(),
-        gh<_i852.SaveProfile>(),
-        gh<_i4.GetTracks>(),
-        gh<_i620.RequestNotificationPermission>(),
         analytics: gh<_i1033.AppAnalytics>(),
       ));
   gh.factory<_i979.ExploreCubit>(() => _i979.ExploreCubit(
