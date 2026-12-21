@@ -14,12 +14,17 @@ import 'package:hirebound/features/content/domain/entities/content_catalog.dart'
 import 'package:hirebound/features/content/presentation/widgets/content_issue_view.dart';
 import 'package:hirebound/features/practice/domain/usecase/get_review_queue.dart';
 import 'package:hirebound/features/practice/presentation/cubit/practice_hub_cubit.dart';
+import 'package:hirebound/features/practice/domain/entities/practice_hub.dart';
 import 'package:hirebound/features/practice/presentation/widgets/hub_sections.dart';
+import 'package:hirebound/features/practice/presentation/widgets/quick_practice_sheet.dart';
 
 /// Practice tab: mistakes to review, quick practice and history.
 class PracticeHubScreen extends StatelessWidget {
   /// Saved-question tracks listed on the tab; the rest are on "See all".
   static const int savedGroupsShown = 3;
+
+  /// Quick practices listed on the tab; the rest open in a search sheet.
+  static const int quickShown = 5;
 
   const PracticeHubScreen({super.key});
 
@@ -135,14 +140,41 @@ class _Body extends StatelessWidget {
                   ),
               if (hub.quickPractices.isNotEmpty) ...[
                 SizedBox(height: 24.dsp),
-                HubSectionTitle(Strings.hubQuickTitle.i18n),
-                for (final practice in hub.quickPractices)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: HubSectionTitle(Strings.hubQuickTitle.i18n),
+                    ),
+                    if (hub.quickPractices.length >
+                        PracticeHubScreen.quickShown)
+                      TextButton(
+                        onPressed: () async {
+                          final picked = await QuickPracticeSheet.show(
+                            context,
+                            hub.quickPractices,
+                          );
+                          if (picked != null && context.mounted) {
+                            _startQuick(context, picked);
+                          }
+                        },
+                        child: Text(
+                          Strings.seeAll.i18n,
+                          style: AppText.sans(
+                            12,
+                            height: 16,
+                            weight: FontWeight.w600,
+                            color: AppPalette.primary,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                for (final practice
+                    in hub.quickPractices.take(PracticeHubScreen.quickShown))
                   QuickPracticeRow(
                     practice: practice,
-                    onTap: () => PracticeRoute(
-                      setId: practice.set.id,
-                      only: practice.pickQuestions()?.join(','),
-                    ).push<void>(context),
+                    onTap: () => _startQuick(context, practice),
                   ),
               ],
               SizedBox(height: 24.dsp),
@@ -189,4 +221,11 @@ class _Body extends StatelessWidget {
       ],
     );
   }
+}
+
+void _startQuick(BuildContext context, QuickPractice practice) {
+  PracticeRoute(
+    setId: practice.set.id,
+    only: practice.pickQuestions()?.join(','),
+  ).push<void>(context);
 }
